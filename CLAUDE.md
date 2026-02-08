@@ -19,14 +19,16 @@ Templates in `data/templates/` as KDL 1.0 *NOT* 2.0.
 
 ## Reference Docs
 
-`docs/ref/` is the source of truth for Ebitengine and Ebitenui. Read the ref source for every Ebitengine/Ebitenui API you call. Do not rely on training data.
+UI widgets, layouts, and visual components use Ebitenui. `docs/ref/` is the source of truth for both. Do not rely on training data.
+
+Before writing or modifying UI code, glob `docs/ref/` for the relevant widget/layout/API source and read it.
 
 - Widget/layout source: `docs/ref/ebitenui/widget/`; check `<Widget>Options` for opts
 - Widget/layout docs: `docs/ref/ebitenui.github.io/content/`
 - Working examples: `docs/ref/ebitenui/_examples/widget_demos/`
 - Ebitengine source + examples: `docs/ref/ebiten/`
 
-If unsure of a filename, glob for it. If no ref exists, ask.
+If no ref exists, ask before proceeding.
 
 ---
 
