@@ -19,7 +19,14 @@ Templates in `data/templates/` as KDL 1.0 *NOT* 2.0.
 
 ## Reference Docs
 
-`docs/ref/` contains source references: `ebiten/` (Ebitengine), `ebitenui/` (Ebitenui source), `ebitenui.github.io/` (Ebitenui docs).
+`docs/ref/` is the source of truth for Ebitengine and Ebitenui. Read the ref source for every Ebitengine/Ebitenui API you call. Do not rely on training data.
+
+- Widget/layout source: `docs/ref/ebitenui/widget/`; check `<Widget>Options` for opts
+- Widget/layout docs: `docs/ref/ebitenui.github.io/content/`
+- Working examples: `docs/ref/ebitenui/_examples/widget_demos/`
+- Ebitengine source + examples: `docs/ref/ebiten/`
+
+If unsure of a filename, glob for it. If no ref exists, ask.
 
 ---
 
@@ -112,3 +119,4 @@ Not chained in Cmd — breaks testability, visibility, replay.
 - [ ] Sequential effects: Task Pattern
 - [ ] `json.Marshal(model)` works
 - [ ] Imports: every `internal/` import targets a lower layer or permitted same-layer edge (see Project Structure)
+- [ ] Ebitengine/Ebitenui calls verified against `docs/ref/` source
