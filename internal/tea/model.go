@@ -25,6 +25,8 @@ type Model struct {
 	PlayerRoster []entity.Unit
 	// Drag-and-drop state for inter-combat repositioning
 	DragState model.DragState
+	// Settings (resolution, fullscreen, vsync)
+	Settings model.Settings
 }
 
 func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
@@ -52,6 +54,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		}
 		combat := m.Combat
 		combat.Phase = model.CombatPaused
+		combat.PauseMenuCursor = 0
 		m.Combat = combat
 		return m, nil
 
@@ -122,6 +125,35 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleUnitDragEnded(msg)
 	case model.UnitDragCanceled:
 		return m.handleUnitDragCanceled(msg)
+
+	// Settings menu messages
+	case model.PauseMenuNavigated:
+		if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatPaused {
+			return m, nil
+		}
+		combat := m.Combat
+		combat.PauseMenuCursor = (combat.PauseMenuCursor + msg.Delta + model.PauseMenuItemCount) % model.PauseMenuItemCount
+		m.Combat = combat
+		return m, nil
+
+	case model.SettingValueCycled:
+		if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatPaused {
+			return m, nil
+		}
+		settings := m.Settings
+		switch m.Combat.PauseMenuCursor {
+		case 0: // Resolution
+			n := len(model.ResolutionPresets)
+			settings.ResolutionIndex = (settings.ResolutionIndex + msg.Delta + n) % n
+		case 1: // Fullscreen
+			settings.Fullscreen = !settings.Fullscreen
+		case 2: // VSync
+			settings.VSync = !settings.VSync
+		case 3: // Quit — handled in pollPauseMenuInput, no-op here
+			return m, nil
+		}
+		m.Settings = settings
+		return m, SaveSettings(m.Settings)
 	}
 	panic(fmt.Sprintf("tea.Update: unhandled Msg type %T", msg))
 }

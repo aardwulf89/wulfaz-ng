@@ -20,6 +20,7 @@ var (
 	centerOffset image.Point
 	centerWidth  int
 	centerHeight int
+	boardShiftY  float32 // Vertical offset to center board in taller windows
 )
 
 // offsetX returns x coordinate offset into center area
@@ -290,7 +291,7 @@ func getUnitCenter(unitID string, combat model.CombatModel, boardX float32) (flo
 			if u.ID == unitID {
 				// Player command: centered below player board
 				cmdX := boardX + (float32(BoardWidth)+2*float32(BoardMargin)-float32(CommandUnitWidth))/2
-				cmdY := float32(playerBoardY + SlotHeight + 2*BoardMargin + CommandGap)
+				cmdY := float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap) + boardShiftY
 				return cmdX + float32(CommandUnitWidth)/2, cmdY + float32(CommandUnitHeight)/2
 			}
 			continue
@@ -298,7 +299,7 @@ func getUnitCenter(unitID string, combat model.CombatModel, boardX float32) (flo
 		cw := GetCombatWidth(u)
 		w := CalcUnitWidth(cw)
 		if u.ID == unitID {
-			return currentX + w/2, float32(playerBoardY+BoardMargin) + float32(SlotHeight)/2
+			return currentX + w/2, float32(playerBoardY+BoardMargin) + boardShiftY + float32(SlotHeight)/2
 		}
 		currentX += w + float32(UnitGap)
 	}
@@ -310,7 +311,7 @@ func getUnitCenter(unitID string, combat model.CombatModel, boardX float32) (flo
 			if u.ID == unitID {
 				// Enemy command: centered above enemy board
 				cmdX := boardX + (float32(BoardWidth)+2*float32(BoardMargin)-float32(CommandUnitWidth))/2
-				cmdY := float32(enemyBoardY - CommandGap - CommandUnitHeight)
+				cmdY := float32(enemyBoardY-CommandGap-CommandUnitHeight) + boardShiftY
 				return cmdX + float32(CommandUnitWidth)/2, cmdY + float32(CommandUnitHeight)/2
 			}
 			continue
@@ -318,7 +319,7 @@ func getUnitCenter(unitID string, combat model.CombatModel, boardX float32) (flo
 		cw := GetCombatWidth(u)
 		w := CalcUnitWidth(cw)
 		if u.ID == unitID {
-			return currentX + w/2, float32(enemyBoardY+BoardMargin) + float32(SlotHeight)/2
+			return currentX + w/2, float32(enemyBoardY+BoardMargin) + boardShiftY + float32(SlotHeight)/2
 		}
 		currentX += w + float32(UnitGap)
 	}
@@ -466,6 +467,15 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle)
 	centerWidth = centerRect.Dx()
 	centerHeight = centerRect.Dy()
 
+	// Board layout was designed for the center area at a 720px window.
+	// When center area is taller, split extra space above/below.
+	const boardDesignThreshold = 720
+	if centerHeight > boardDesignThreshold {
+		boardShiftY = float32(centerHeight-boardDesignThreshold) / 2
+	} else {
+		boardShiftY = 0
+	}
+
 	// Fill only the center area (not sidebars)
 	vector.FillRect(screen, float32(centerRect.Min.X), float32(centerRect.Min.Y),
 		float32(centerRect.Dx()), float32(centerRect.Dy()), colorBackground, false)
@@ -475,7 +485,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle)
 		renderMenu(screen)
 		return nil
 	case model.PhaseCombat:
-		return renderCombat(screen, m.Combat)
+		return renderCombat(screen, m.Combat, m.Settings)
 	case model.PhaseInterCombat:
 		return renderInterCombat(screen, m)
 	case model.PhaseGameOver:
@@ -503,7 +513,7 @@ func renderGameOver(screen *ebiten.Image) {
 	DrawTextCentered(screen, "Press ESC to quit", cx, cy+20)
 }
 
-func renderCombat(screen *ebiten.Image, combat model.CombatModel) []HitRegion {
+func renderCombat(screen *ebiten.Image, combat model.CombatModel, settings model.Settings) []HitRegion {
 	var regions []HitRegion
 	boardX := offsetX(CalcBoardX(centerWidth))
 
@@ -514,7 +524,7 @@ func renderCombat(screen *ebiten.Image, combat model.CombatModel) []HitRegion {
 	// Enemy command unit ABOVE enemy board
 	if enemyCmd != nil {
 		cmdX := boardX + (BoardWidth+2*BoardMargin-CommandUnitWidth)/2
-		cmdY := offsetY(float32(enemyBoardY - CommandGap - CommandUnitHeight))
+		cmdY := offsetY(float32(enemyBoardY-CommandGap-CommandUnitHeight) + boardShiftY)
 		rect := drawCommandUnit(screen, *enemyCmd, colorEnemy, cmdX, cmdY)
 		regions = append(regions, HitRegion{Rect: rect, Type: "unit", UnitID: enemyCmd.ID, DieIndex: -1})
 		diceRegions := drawUnitDice(screen, *enemyCmd, cmdX, cmdY, CommandUnitWidth, CommandUnitHeight, combat, false)
@@ -522,19 +532,19 @@ func renderCombat(screen *ebiten.Image, combat model.CombatModel) []HitRegion {
 	}
 
 	// Enemy board
-	drawBoardFrame(screen, boardX, offsetY(enemyBoardY))
-	boardRegions := drawUnitsOnBoard(screen, enemyBoard, boardX, offsetY(enemyBoardY), colorEnemy, combat, false)
+	drawBoardFrame(screen, boardX, offsetY(float32(enemyBoardY)+boardShiftY))
+	boardRegions := drawUnitsOnBoard(screen, enemyBoard, boardX, offsetY(float32(enemyBoardY)+boardShiftY), colorEnemy, combat, false)
 	regions = append(regions, boardRegions...)
 
 	// Player board
-	drawBoardFrame(screen, boardX, offsetY(playerBoardY))
-	boardRegions = drawUnitsOnBoard(screen, playerBoard, boardX, offsetY(playerBoardY), colorPlayer, combat, true)
+	drawBoardFrame(screen, boardX, offsetY(float32(playerBoardY)+boardShiftY))
+	boardRegions = drawUnitsOnBoard(screen, playerBoard, boardX, offsetY(float32(playerBoardY)+boardShiftY), colorPlayer, combat, true)
 	regions = append(regions, boardRegions...)
 
 	// Player command unit BELOW player board
 	if playerCmd != nil {
 		cmdX := boardX + (BoardWidth+2*BoardMargin-CommandUnitWidth)/2
-		cmdY := offsetY(float32(playerBoardY + SlotHeight + 2*BoardMargin + CommandGap))
+		cmdY := offsetY(float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap) + boardShiftY)
 		rect := drawCommandUnit(screen, *playerCmd, colorPlayer, cmdX, cmdY)
 		regions = append(regions, HitRegion{Rect: rect, Type: "unit", UnitID: playerCmd.ID, DieIndex: -1})
 		diceRegions := drawUnitDice(screen, *playerCmd, cmdX, cmdY, CommandUnitWidth, CommandUnitHeight, combat, true)
@@ -551,7 +561,7 @@ func renderCombat(screen *ebiten.Image, combat model.CombatModel) []HitRegion {
 
 	// Paused overlay (covers entire screen including sidebars)
 	if combat.Phase == model.CombatPaused {
-		renderPausedOverlay(screen)
+		renderPausedOverlay(screen, settings, combat.PauseMenuCursor)
 	}
 
 	return regions
@@ -589,16 +599,57 @@ func drawUnit(screen *ebiten.Image, unit entity.Unit, c color.RGBA, x, y, width 
 	}
 }
 
-func renderPausedOverlay(screen *ebiten.Image) {
+func renderPausedOverlay(screen *ebiten.Image, settings model.Settings, cursor int) {
 	w, h := screen.Bounds().Dx(), screen.Bounds().Dy()
 
 	// Semi-transparent overlay
-	overlay := color.RGBA{0, 0, 0, pausedOverlayAlpha}
-	vector.FillRect(screen, 0, 0, float32(w), float32(h), overlay, false)
+	vector.FillRect(screen, 0, 0, float32(w), float32(h),
+		color.RGBA{0, 0, 0, pausedOverlayAlpha}, false)
 
-	// PAUSED text
-	DrawTextCentered(screen, "=== PAUSED ===", w/2, h/2-10)
-	DrawTextCentered(screen, "Press SPACE to resume", w/2, h/2+20)
+	cx := w / 2
+	startY := h/2 - 80
+
+	DrawTextCentered(screen, "=== PAUSED ===", cx, startY)
+
+	// Settings rows
+	labels := [4]string{"Resolution", "Fullscreen", "VSync", "Quit"}
+	idx := settings.ResolutionIndex
+	if idx < 0 || idx >= len(model.ResolutionPresets) {
+		idx = 0
+	}
+	values := [4]string{
+		fmt.Sprintf("%d x %d",
+			model.ResolutionPresets[idx][0],
+			model.ResolutionPresets[idx][1]),
+		boolLabel(settings.Fullscreen),
+		boolLabel(settings.VSync),
+		"",
+	}
+
+	rowY := startY + 30
+	for i := 0; i < model.PauseMenuItemCount; i++ {
+		prefix := "  "
+		if i == cursor {
+			prefix = "> "
+		}
+		if values[i] != "" {
+			line := fmt.Sprintf("%s%-14s< %s >", prefix, labels[i], values[i])
+			DrawTextCentered(screen, line, cx, rowY)
+		} else {
+			line := fmt.Sprintf("%s%s", prefix, labels[i])
+			DrawTextCentered(screen, line, cx, rowY)
+		}
+		rowY += 20
+	}
+
+	DrawTextCentered(screen, "ESC to resume", cx, rowY+20)
+}
+
+func boolLabel(b bool) string {
+	if b {
+		return "On "
+	}
+	return "Off"
 }
 
 // renderInterCombat renders the inter-combat phase: board visible with overlay choices.
@@ -607,7 +658,7 @@ func renderInterCombat(screen *ebiten.Image, m tea.Model) []HitRegion {
 	boardX := offsetX(CalcBoardX(centerWidth))
 
 	// Draw player board frame
-	drawBoardFrame(screen, boardX, offsetY(playerBoardY))
+	drawBoardFrame(screen, boardX, offsetY(float32(playerBoardY)+boardShiftY))
 
 	// Separate command from board units
 	playerCmd, boardUnits := separateCommandUnit(m.PlayerRoster)
@@ -628,7 +679,7 @@ func renderInterCombat(screen *ebiten.Image, m tea.Model) []HitRegion {
 
 	// Draw board units with shift for drag gap
 	currentX := boardX + float32(BoardMargin)
-	unitY := offsetY(float32(playerBoardY + BoardMargin))
+	unitY := offsetY(float32(playerBoardY+BoardMargin) + boardShiftY)
 
 	// Track position in non-dragged units (for insertion comparison)
 	drawIdx := 0
@@ -668,7 +719,7 @@ func renderInterCombat(screen *ebiten.Image, m tea.Model) []HitRegion {
 	// Draw player command unit below board (not draggable)
 	if playerCmd != nil {
 		cmdX := boardX + (BoardWidth+2*BoardMargin-CommandUnitWidth)/2
-		cmdY := offsetY(float32(playerBoardY + SlotHeight + 2*BoardMargin + CommandGap))
+		cmdY := offsetY(float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap) + boardShiftY)
 		drawCommandUnit(screen, *playerCmd, colorPlayer, cmdX, cmdY)
 		// No hit region for command - not draggable
 	}
@@ -759,7 +810,7 @@ func getUnitBounds(unitID string, combat model.CombatModel, boardX float32) (x, 
 		if u.IsCommand() {
 			if u.ID == unitID {
 				cmdX := boardX + (float32(BoardWidth)+2*float32(BoardMargin)-float32(CommandUnitWidth))/2
-				cmdY := float32(playerBoardY + SlotHeight + 2*BoardMargin + CommandGap)
+				cmdY := float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap) + boardShiftY
 				return cmdX, cmdY, CommandUnitWidth, CommandUnitHeight
 			}
 			continue
@@ -767,7 +818,7 @@ func getUnitBounds(unitID string, combat model.CombatModel, boardX float32) (x, 
 		cw := GetCombatWidth(u)
 		uw := CalcUnitWidth(cw)
 		if u.ID == unitID {
-			return currentX, float32(playerBoardY + BoardMargin), uw, SlotHeight
+			return currentX, float32(playerBoardY+BoardMargin) + boardShiftY, uw, SlotHeight
 		}
 		currentX += uw + UnitGap
 	}
@@ -778,7 +829,7 @@ func getUnitBounds(unitID string, combat model.CombatModel, boardX float32) (x, 
 		if u.IsCommand() {
 			if u.ID == unitID {
 				cmdX := boardX + (float32(BoardWidth)+2*float32(BoardMargin)-float32(CommandUnitWidth))/2
-				cmdY := float32(enemyBoardY - CommandGap - CommandUnitHeight)
+				cmdY := float32(enemyBoardY-CommandGap-CommandUnitHeight) + boardShiftY
 				return cmdX, cmdY, CommandUnitWidth, CommandUnitHeight
 			}
 			continue
@@ -786,7 +837,7 @@ func getUnitBounds(unitID string, combat model.CombatModel, boardX float32) (x, 
 		cw := GetCombatWidth(u)
 		uw := CalcUnitWidth(cw)
 		if u.ID == unitID {
-			return currentX, float32(enemyBoardY + BoardMargin), uw, SlotHeight
+			return currentX, float32(enemyBoardY+BoardMargin) + boardShiftY, uw, SlotHeight
 		}
 		currentX += uw + UnitGap
 	}

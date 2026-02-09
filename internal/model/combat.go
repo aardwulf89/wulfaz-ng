@@ -80,6 +80,9 @@ type CombatModel struct {
 	// Undo system
 	UndoStack      []UndoSnapshot // Snapshots for undo, cleared on phase exit
 	InitialRerolls int            // RerollsRemaining at phase entry (for display)
+
+	// Settings menu cursor (0=Resolution, 1=Fullscreen, 2=VSync, 3=Quit)
+	PauseMenuCursor int
 }
 
 // TargetingArrow represents a line from attacker to target

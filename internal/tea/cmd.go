@@ -1,7 +1,9 @@
 package tea
 
 import (
+	"fmt"
 	"math/rand"
+	"os"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
@@ -324,6 +326,18 @@ func ApplyEnemyUnitEffects(unitID string, combat model.CombatModel, timestamp in
 			Results:      results,
 			Timestamp:    timestamp,
 		}
+	}
+}
+
+// SaveSettings writes current settings to settings.kdl.
+// Fire-and-forget: returns nil Msg, errors silently ignored (MVP).
+func SaveSettings(s model.Settings) model.Cmd {
+	return func() model.Msg {
+		w, h := s.WindowSize()
+		content := fmt.Sprintf("resolution %d %d\nfullscreen %t\nvsync %t\n",
+			w, h, s.Fullscreen, s.VSync)
+		_ = os.WriteFile("settings.kdl", []byte(content), 0644)
+		return nil
 	}
 }
 

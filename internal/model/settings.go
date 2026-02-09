@@ -1,0 +1,29 @@
+package model
+
+// PauseMenuItemCount is the number of rows in the pause settings menu
+// (Resolution, Fullscreen, VSync, Quit).
+const PauseMenuItemCount = 4
+
+type Settings struct {
+	ResolutionIndex int
+	Fullscreen      bool
+	VSync           bool
+}
+
+var ResolutionPresets = [][2]int{
+	{1280, 720},
+	{1920, 1080},
+	{2560, 1440},
+}
+
+func DefaultSettings() Settings {
+	return Settings{ResolutionIndex: 0, Fullscreen: false, VSync: true}
+}
+
+func (s Settings) WindowSize() (int, int) {
+	idx := s.ResolutionIndex
+	if idx < 0 || idx >= len(ResolutionPresets) {
+		idx = 0
+	}
+	return ResolutionPresets[idx][0], ResolutionPresets[idx][1]
+}

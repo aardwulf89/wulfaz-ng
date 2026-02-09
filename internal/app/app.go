@@ -1,14 +1,17 @@
 package app
 
 import (
+	"bytes"
 	"fmt"
 	"image"
 	"log"
+	"os"
 	"strings"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	kdl "github.com/sblinch/kdl-go"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
@@ -18,18 +21,14 @@ import (
 	"wulfaz/ui/renderer"
 )
 
-const (
-	screenWidth  = 1280
-	screenHeight = 720
-)
-
 // App implements ebiten.Game and drives the TEA runtime
 type App struct {
-	model         tea.Model
-	registry      *template.Registry   // Immutable after init; for shop/rewards later
-	hitRegions    []renderer.HitRegion // Updated each frame for input handling
-	gameUI        *layout.GameUI       // 3-column UI layout
-	hoveredUnitID string               // Currently hovered unit for stats display
+	model           tea.Model
+	registry        *template.Registry   // Immutable after init; for shop/rewards later
+	hitRegions      []renderer.HitRegion // Updated each frame for input handling
+	gameUI          *layout.GameUI       // 3-column UI layout
+	hoveredUnitID   string               // Currently hovered unit for stats display
+	appliedSettings model.Settings       // Last-applied settings for change detection
 }
 
 // New creates a new App with units loaded from templates
@@ -39,16 +38,26 @@ func New(seed int64) *App {
 	if err := template.LoadUnitsFromDir("data/templates/units", reg); err != nil {
 		log.Fatalf("load unit templates: %v", err)
 	}
+
+	settings := loadSettings()
+
+	// Apply initial window state (before RunGame)
+	w, h := settings.WindowSize()
+	ebiten.SetWindowSize(w, h)
+	ebiten.SetFullscreen(settings.Fullscreen)
+	ebiten.SetVsyncEnabled(settings.VSync)
+
 	a := &App{
 		model: tea.Model{
 			Version:     1,
 			Phase:       model.PhaseMenu,
 			Seed:        seed,
 			FightNumber: 0,
-			// F-155: PlayerRoster initialized below after App created
+			Settings:    settings,
 		},
-		registry: reg,
-		gameUI:   layout.NewGameUI(renderer.GetFace(), renderer.GetMonoFace()),
+		registry:        reg,
+		gameUI:          layout.NewGameUI(renderer.GetFace(), renderer.GetMonoFace()),
+		appliedSettings: settings,
 	}
 
 	// Build initial roster and store in model
@@ -75,6 +84,7 @@ func (a *App) Update() error {
 	a.gameUI.Update()
 
 	a.pollInput()
+	a.reconcileSettings()
 
 	if a.model.Phase == model.PhaseGameOver {
 		return ebiten.Termination
@@ -92,9 +102,10 @@ func (a *App) Draw(screen *ebiten.Image) {
 	a.hitRegions = renderer.RenderEbiten(screen, a.model, a.gameUI.CenterRect)
 }
 
-// Layout returns the game's screen size (implements ebiten.Game)
+// Layout returns the game's logical resolution (implements ebiten.Game).
+// Dynamic: logical resolution matches the actual window size.
 func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {
-	return screenWidth, screenHeight
+	return outsideWidth, outsideHeight
 }
 
 // syncUIState updates the sidebar UI widgets from the current model state
@@ -137,7 +148,11 @@ func (a *App) syncUIState() {
 	case model.PhaseCombat:
 		combat := a.model.Combat
 		a.gameUI.SetRoundText(fmt.Sprintf("Round: %d", combat.Round))
-		a.gameUI.SetKeysText("SPACE=Pause  ESC=Quit")
+		if combat.Phase == model.CombatPaused {
+			a.gameUI.SetKeysText("ESC=Resume  UP/DN  L/R")
+		} else {
+			a.gameUI.SetKeysText("ESC=Pause")
+		}
 
 		// Phase-specific hints
 		hint := ""
@@ -192,14 +207,51 @@ func (a *App) syncUIState() {
 	}
 }
 
+// reconcileSettings applies any settings diffs to ebiten.
+func (a *App) reconcileSettings() {
+	s := a.model.Settings
+	prev := a.appliedSettings
+	if s == prev {
+		return
+	}
+
+	if s.Fullscreen != prev.Fullscreen {
+		ebiten.SetFullscreen(s.Fullscreen)
+	}
+
+	// Apply window size when: resolution changed in windowed mode,
+	// OR fullscreen was just turned off (restore preset size).
+	w, h := s.WindowSize()
+	pw, ph := prev.WindowSize()
+	if !s.Fullscreen && (w != pw || h != ph || prev.Fullscreen) {
+		ebiten.SetWindowSize(w, h)
+	}
+
+	if s.VSync != prev.VSync {
+		ebiten.SetVsyncEnabled(s.VSync)
+	}
+
+	a.appliedSettings = s
+}
+
 // pollInput checks for player input and dispatches appropriate messages
 func (a *App) pollInput() {
-	// ESC handling - cancel drag first, then quit
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+		// Combat: ESC toggles pause
+		if a.model.Phase == model.PhaseCombat {
+			if a.model.Combat.Phase == model.CombatActive {
+				a.dispatch(model.PlayerPaused{})
+			} else if a.model.Combat.Phase == model.CombatPaused {
+				a.dispatch(model.PlayerResumed{})
+			}
+			return
+		}
+		// InterCombat: cancel drag first, then quit
 		if a.model.Phase == model.PhaseInterCombat && a.model.DragState.IsDragging {
 			a.dispatch(model.UnitDragCanceled{})
 			return
 		}
+		// All other phases: quit
 		a.dispatch(model.PlayerQuit{})
 		return
 	}
@@ -210,19 +262,35 @@ func (a *App) pollInput() {
 	case model.PhaseCombat:
 		if a.model.Combat.Phase == model.CombatActive {
 			a.pollCombatInput()
-		}
-		// Pause/resume
-		if inpututil.IsKeyJustPressed(ebiten.KeySpace) {
-			if a.model.Combat.Phase == model.CombatActive {
-				a.dispatch(model.PlayerPaused{})
-			} else if a.model.Combat.Phase == model.CombatPaused {
-				a.dispatch(model.PlayerResumed{})
-			}
+		} else if a.model.Combat.Phase == model.CombatPaused {
+			a.pollPauseMenuInput()
 		}
 	case model.PhaseInterCombat:
 		a.pollInterCombatInput()
 	case model.PhaseGameOver:
 		// ESC handled above
+	}
+}
+
+// pollPauseMenuInput handles arrow-key navigation of the pause settings menu.
+func (a *App) pollPauseMenuInput() {
+	if inpututil.IsKeyJustPressed(ebiten.KeyUp) {
+		a.dispatch(model.PauseMenuNavigated{Delta: -1})
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyDown) {
+		a.dispatch(model.PauseMenuNavigated{Delta: 1})
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyLeft) || inpututil.IsKeyJustPressed(ebiten.KeyRight) {
+		// Quit row: dispatch PlayerQuit directly
+		if a.model.Combat.PauseMenuCursor == model.PauseMenuItemCount-1 {
+			a.dispatch(model.PlayerQuit{})
+			return
+		}
+		delta := 1
+		if inpututil.IsKeyJustPressed(ebiten.KeyLeft) {
+			delta = -1
+		}
+		a.dispatch(model.SettingValueCycled{Delta: delta})
 	}
 }
 
@@ -599,4 +667,63 @@ func (a *App) buildCombatFromRoster() model.CombatModel {
 		EnemyUnits:  []entity.Unit{enemyCmd, enemy1, enemy2},
 		Log:         []string{"Combat started"},
 	}
+}
+
+func loadSettings() model.Settings {
+	data, err := os.ReadFile("settings.kdl")
+	if err != nil {
+		return model.DefaultSettings()
+	}
+
+	doc, err := kdl.Parse(bytes.NewReader(data))
+	if err != nil {
+		return model.DefaultSettings()
+	}
+
+	s := model.DefaultSettings()
+	for _, node := range doc.Nodes {
+		name, ok := node.Name.Value.(string)
+		if !ok {
+			continue
+		}
+		switch name {
+		case "resolution":
+			if len(node.Arguments) >= 2 {
+				w := kdlInt(node.Arguments[0].Value)
+				h := kdlInt(node.Arguments[1].Value)
+				for i, preset := range model.ResolutionPresets {
+					if preset[0] == w && preset[1] == h {
+						s.ResolutionIndex = i
+						break
+					}
+				}
+			}
+		case "fullscreen":
+			if len(node.Arguments) >= 1 {
+				if b, ok := node.Arguments[0].Value.(bool); ok {
+					s.Fullscreen = b
+				}
+			}
+		case "vsync":
+			if len(node.Arguments) >= 1 {
+				if b, ok := node.Arguments[0].Value.(bool); ok {
+					s.VSync = b
+				}
+			}
+		}
+	}
+	return s
+}
+
+// kdlInt converts KDL numeric values to int (same pattern as template/parse.go).
+func kdlInt(v any) int {
+	switch n := v.(type) {
+	case int64:
+		return int(n)
+	case int:
+		return n
+	case float64:
+		return int(n)
+	}
+	return 0
 }

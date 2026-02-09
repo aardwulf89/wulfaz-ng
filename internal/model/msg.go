@@ -318,3 +318,15 @@ func (UnitDragEnded) isMsg() {}
 type UnitDragCanceled struct{}
 
 func (UnitDragCanceled) isMsg() {}
+
+// ===== Settings Menu Messages =====
+
+// PauseMenuNavigated signals cursor moved in pause settings menu.
+type PauseMenuNavigated struct{ Delta int } // -1=up, +1=down
+
+func (PauseMenuNavigated) isMsg() {}
+
+// SettingValueCycled signals a setting value was cycled.
+type SettingValueCycled struct{ Delta int } // -1=left, +1=right
+
+func (SettingValueCycled) isMsg() {}

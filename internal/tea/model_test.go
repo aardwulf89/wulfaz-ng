@@ -249,3 +249,137 @@ func TestAppendLogEntries_Empty(t *testing.T) {
 	}
 }
 
+// ===== Settings Menu Tests =====
+
+func pausedModel() Model {
+	return Model{
+		Version: 1,
+		Phase:   model.PhaseCombat,
+		Combat: model.CombatModel{
+			Phase:           model.CombatPaused,
+			PauseMenuCursor: 0,
+		},
+		Settings: model.DefaultSettings(),
+	}
+}
+
+func TestPauseMenuNavigated_Down(t *testing.T) {
+	m := pausedModel()
+	m, _ = m.Update(model.PauseMenuNavigated{Delta: 1})
+	if m.Combat.PauseMenuCursor != 1 {
+		t.Errorf("expected cursor 1, got %d", m.Combat.PauseMenuCursor)
+	}
+}
+
+func TestPauseMenuNavigated_WrapDown(t *testing.T) {
+	m := pausedModel()
+	m.Combat.PauseMenuCursor = model.PauseMenuItemCount - 1
+	m, _ = m.Update(model.PauseMenuNavigated{Delta: 1})
+	if m.Combat.PauseMenuCursor != 0 {
+		t.Errorf("expected cursor 0 (wrap), got %d", m.Combat.PauseMenuCursor)
+	}
+}
+
+func TestPauseMenuNavigated_WrapUp(t *testing.T) {
+	m := pausedModel()
+	m.Combat.PauseMenuCursor = 0
+	m, _ = m.Update(model.PauseMenuNavigated{Delta: -1})
+	if m.Combat.PauseMenuCursor != model.PauseMenuItemCount-1 {
+		t.Errorf("expected cursor %d (wrap), got %d", model.PauseMenuItemCount-1, m.Combat.PauseMenuCursor)
+	}
+}
+
+func TestPauseMenuNavigated_NoopWhenNotPaused(t *testing.T) {
+	m := pausedModel()
+	m.Combat.Phase = model.CombatActive
+	m, _ = m.Update(model.PauseMenuNavigated{Delta: 1})
+	if m.Combat.PauseMenuCursor != 0 {
+		t.Errorf("expected cursor unchanged, got %d", m.Combat.PauseMenuCursor)
+	}
+}
+
+func TestSettingValueCycled_ResolutionCycles(t *testing.T) {
+	m := pausedModel()
+	m.Combat.PauseMenuCursor = 0 // Resolution
+	m.Settings.ResolutionIndex = 0
+
+	m, cmd := m.Update(model.SettingValueCycled{Delta: 1})
+	if m.Settings.ResolutionIndex != 1 {
+		t.Errorf("expected resolution index 1, got %d", m.Settings.ResolutionIndex)
+	}
+	if cmd == nil {
+		t.Error("expected SaveSettings command")
+	}
+}
+
+func TestSettingValueCycled_ResolutionWraps(t *testing.T) {
+	m := pausedModel()
+	m.Combat.PauseMenuCursor = 0
+	m.Settings.ResolutionIndex = len(model.ResolutionPresets) - 1
+
+	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
+	if m.Settings.ResolutionIndex != 0 {
+		t.Errorf("expected resolution index 0 (wrap), got %d", m.Settings.ResolutionIndex)
+	}
+}
+
+func TestSettingValueCycled_ResolutionWrapsBackward(t *testing.T) {
+	m := pausedModel()
+	m.Combat.PauseMenuCursor = 0
+	m.Settings.ResolutionIndex = 0
+
+	m, _ = m.Update(model.SettingValueCycled{Delta: -1})
+	if m.Settings.ResolutionIndex != len(model.ResolutionPresets)-1 {
+		t.Errorf("expected resolution index %d (wrap), got %d", len(model.ResolutionPresets)-1, m.Settings.ResolutionIndex)
+	}
+}
+
+func TestSettingValueCycled_FullscreenToggles(t *testing.T) {
+	m := pausedModel()
+	m.Combat.PauseMenuCursor = 1 // Fullscreen
+	m.Settings.Fullscreen = false
+
+	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
+	if !m.Settings.Fullscreen {
+		t.Error("expected fullscreen to be true")
+	}
+
+	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
+	if m.Settings.Fullscreen {
+		t.Error("expected fullscreen to be false after second toggle")
+	}
+}
+
+func TestSettingValueCycled_VSyncToggles(t *testing.T) {
+	m := pausedModel()
+	m.Combat.PauseMenuCursor = 2 // VSync
+
+	orig := m.Settings.VSync
+	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
+	if m.Settings.VSync == orig {
+		t.Error("expected VSync to toggle")
+	}
+}
+
+func TestSettingValueCycled_QuitNoop(t *testing.T) {
+	m := pausedModel()
+	m.Combat.PauseMenuCursor = 3 // Quit
+
+	m, cmd := m.Update(model.SettingValueCycled{Delta: 1})
+	if cmd != nil {
+		t.Error("expected nil cmd for quit row")
+	}
+}
+
+func TestSettingValueCycled_NoopWhenNotPaused(t *testing.T) {
+	m := pausedModel()
+	m.Combat.Phase = model.CombatActive
+	m.Combat.PauseMenuCursor = 0
+
+	origIdx := m.Settings.ResolutionIndex
+	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
+	if m.Settings.ResolutionIndex != origIdx {
+		t.Error("expected no change when not paused")
+	}
+}
+
