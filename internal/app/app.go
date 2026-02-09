@@ -56,7 +56,7 @@ func New(seed int64) *App {
 			Settings:    settings,
 		},
 		registry:        reg,
-		gameUI:          layout.NewGameUI(renderer.GetFace(), renderer.GetMonoFace()),
+		gameUI:          layout.NewGameUI(renderer.GetFace(), renderer.GetMonoFace(), w),
 		appliedSettings: settings,
 	}
 
@@ -105,6 +105,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 // Layout returns the game's logical resolution (implements ebiten.Game).
 // Dynamic: logical resolution matches the actual window size.
 func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {
+	a.gameUI.ResizeSidebars(outsideWidth)
 	return outsideWidth, outsideHeight
 }
 

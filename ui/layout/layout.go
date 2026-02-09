@@ -13,10 +13,8 @@ import (
 	"wulfaz/internal/entity"
 )
 
-const (
-	LeftSidebarWidth  = 200
-	RightSidebarWidth = 260
-)
+// SidebarWidth returns the width each sidebar should occupy for a given window width (20%).
+func SidebarWidth(windowWidth int) int { return windowWidth / 5 }
 
 var (
 	sidebarColor = color.RGBA{25, 25, 40, 255} // #191928
@@ -30,6 +28,10 @@ type GameUI struct {
 	UI          *ebitenui.UI
 	CenterRect  image.Rectangle
 	centerPanel *widget.Container
+
+	// Left sidebar
+	leftSidebar      *widget.Container
+	lastSidebarWidth int // skip no-op resizes
 
 	// Left sidebar text widgets
 	roundText *widget.Text
@@ -56,8 +58,9 @@ type GameUI struct {
 	footerText *widget.Text
 }
 
-func NewGameUI(face, monoFace *text.Face) *GameUI {
-	g := &GameUI{}
+func NewGameUI(face, monoFace *text.Face, windowWidth int) *GameUI {
+	sidebarW := SidebarWidth(windowWidth)
+	g := &GameUI{lastSidebarWidth: sidebarW}
 
 	// Header container
 	header := widget.NewContainer(
@@ -74,7 +77,7 @@ func NewGameUI(face, monoFace *text.Face) *GameUI {
 	leftSidebar := widget.NewContainer(
 		widget.ContainerOpts.BackgroundImage(eimage.NewNineSliceColor(sidebarColor)),
 		widget.ContainerOpts.WidgetOpts(
-			widget.WidgetOpts.MinSize(LeftSidebarWidth, 0),
+			widget.WidgetOpts.MinSize(sidebarW, 0),
 			widget.WidgetOpts.LayoutData(widget.GridLayoutData{
 				VerticalPosition: widget.GridLayoutPositionStart,
 			}),
@@ -95,9 +98,10 @@ func NewGameUI(face, monoFace *text.Face) *GameUI {
 	)
 	g.hintText = widget.NewText(
 		widget.TextOpts.Text("", face, textColor),
-		widget.TextOpts.MaxWidth(float64(LeftSidebarWidth-20)),
+		widget.TextOpts.MaxWidth(float64(sidebarW-20)),
 	)
 
+	g.leftSidebar = leftSidebar
 	leftSidebar.AddChild(g.roundText)
 	leftSidebar.AddChild(g.keysText)
 	leftSidebar.AddChild(g.hintText)
@@ -111,7 +115,7 @@ func NewGameUI(face, monoFace *text.Face) *GameUI {
 	rightSidebar := widget.NewContainer(
 		widget.ContainerOpts.BackgroundImage(eimage.NewNineSliceColor(sidebarColor)),
 		widget.ContainerOpts.WidgetOpts(
-			widget.WidgetOpts.MinSize(RightSidebarWidth, 0),
+			widget.WidgetOpts.MinSize(sidebarW, 0),
 		),
 		widget.ContainerOpts.Layout(widget.NewGridLayout(
 			widget.GridLayoutOpts.Columns(1),
@@ -133,15 +137,15 @@ func NewGameUI(face, monoFace *text.Face) *GameUI {
 	// Stats widgets
 	g.nameText = widget.NewText(
 		widget.TextOpts.Text("", face, textColor),
-		widget.TextOpts.MaxWidth(float64(RightSidebarWidth-20)),
+		widget.TextOpts.MaxWidth(float64(sidebarW-20)),
 	)
 	g.hpText = widget.NewText(
 		widget.TextOpts.Text("", monoFace, hpColor),
-		widget.TextOpts.MaxWidth(float64(RightSidebarWidth-20)),
+		widget.TextOpts.MaxWidth(float64(sidebarW-20)),
 	)
 	g.shieldText = widget.NewText(
 		widget.TextOpts.Text("", monoFace, shieldColor),
-		widget.TextOpts.MaxWidth(float64(RightSidebarWidth-20)),
+		widget.TextOpts.MaxWidth(float64(sidebarW-20)),
 	)
 	g.diceFont = monoFace
 	g.diceGraphic = widget.NewGraphic(
@@ -160,7 +164,7 @@ func NewGameUI(face, monoFace *text.Face) *GameUI {
 
 	g.logText = widget.NewText(
 		widget.TextOpts.Text("", face, textColor),
-		widget.TextOpts.MaxWidth(float64(RightSidebarWidth-20)),
+		widget.TextOpts.MaxWidth(float64(sidebarW-20)),
 		widget.TextOpts.WidgetOpts(
 			widget.WidgetOpts.LayoutData(widget.AnchorLayoutData{
 				VerticalPosition:   widget.AnchorLayoutPositionEnd,
@@ -222,6 +226,24 @@ func (g *GameUI) Update() {
 
 func (g *GameUI) Draw(screen *ebiten.Image) {
 	g.UI.Draw(screen)
+}
+
+// ResizeSidebars updates sidebar widths to match the current window width.
+// Safe to call every frame — returns immediately when width is unchanged.
+func (g *GameUI) ResizeSidebars(windowWidth int) {
+	sw := SidebarWidth(windowWidth)
+	if sw == g.lastSidebarWidth {
+		return
+	}
+	g.leftSidebar.GetWidget().MinWidth = sw
+	g.rightSidebar.GetWidget().MinWidth = sw
+	maxText := float64(sw - 20)
+	g.hintText.MaxWidth = maxText
+	g.nameText.MaxWidth = maxText
+	g.hpText.MaxWidth = maxText
+	g.shieldText.MaxWidth = maxText
+	g.logText.MaxWidth = maxText
+	g.lastSidebarWidth = sw
 }
 
 // SetRoundText updates the round display
