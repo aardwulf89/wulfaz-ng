@@ -7,6 +7,9 @@ docs/
 *.test
 coverage.out
 
+# Runtime settings
+settings.kdl
+
 # Dotfiles
 .bash_profile
 .bashrc
