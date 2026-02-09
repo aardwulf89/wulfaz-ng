@@ -382,4 +382,3 @@ func TestSettingValueCycled_NoopWhenNotPaused(t *testing.T) {
 		t.Error("expected no change when not paused")
 	}
 }
-

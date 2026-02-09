@@ -317,6 +317,8 @@ func ApplyEnemyUnitEffects(unitID string, combat model.CombatModel, timestamp in
 						NewHealth:    newHP,
 						NewShields:   newShields,
 					})
+				case entity.DieDamage, entity.DieBlank:
+					// Damage/blank dice handled elsewhere or irrelevant for defense
 				}
 			}
 		}
@@ -336,7 +338,7 @@ func SaveSettings(s model.Settings) model.Cmd {
 		w, h := s.WindowSize()
 		content := fmt.Sprintf("resolution %d %d\nfullscreen %t\nvsync %t\n",
 			w, h, s.Fullscreen, s.VSync)
-		_ = os.WriteFile("settings.kdl", []byte(content), 0644)
+		_ = os.WriteFile("settings.kdl", []byte(content), 0o644)
 		return nil
 	}
 }

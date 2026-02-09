@@ -1222,7 +1222,7 @@ func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model
 // pruneExpiredTexts removes floating texts older than CombatTextDuration.
 func pruneExpiredTexts(texts []model.FloatingText, nowNano int64) []model.FloatingText {
 	cutoff := nowNano - int64(model.CombatTextDuration)
-	result := texts[:0] // Reuse backing array
+	var result []model.FloatingText
 	for _, t := range texts {
 		if t.StartedAt > cutoff {
 			result = append(result, t)

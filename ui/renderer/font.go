@@ -16,13 +16,17 @@ var fontData []byte
 //go:embed fonts/ark-pixel-12px-monospaced-latin.otf
 var monoFontData []byte
 
-var arkPixelFace *text.GoTextFace
-var arkPixelMonoFace *text.GoTextFace
+var (
+	arkPixelFace     *text.GoTextFace
+	arkPixelMonoFace *text.GoTextFace
+)
 
 // fontFace is a package-level interface variable for ebitenui compatibility.
 // ebitenui expects *text.Face, and arkPixelFace implements text.Face.
-var fontFace text.Face
-var monoFontFace text.Face
+var (
+	fontFace     text.Face
+	monoFontFace text.Face
+)
 
 // FontSize is the pixel height of the font (exported for layout calculations).
 const FontSize = 12
@@ -39,8 +43,11 @@ func GetMonoFace() *text.Face {
 
 // Shadow settings (matches ebitenutil debug font)
 var shadowColor = color.RGBA{0, 0, 0, 128} // 50% black
-const shadowOffsetX = 1
-const shadowOffsetY = 1
+
+const (
+	shadowOffsetX = 1
+	shadowOffsetY = 1
+)
 
 func init() {
 	src, err := text.NewGoTextFaceSource(bytes.NewReader(fontData))

@@ -163,7 +163,7 @@ func TestLoadUnitsFromDir_InvalidKDL(t *testing.T) {
 
 	// Write invalid KDL file
 	invalidKDL := `unit id="broken" { this is not valid kdl!!!`
-	if writeErr := os.WriteFile(filepath.Join(dir, "broken.kdl"), []byte(invalidKDL), 0644); writeErr != nil {
+	if writeErr := os.WriteFile(filepath.Join(dir, "broken.kdl"), []byte(invalidKDL), 0o644); writeErr != nil {
 		t.Fatalf("write invalid KDL: %v", writeErr)
 	}
 
@@ -186,7 +186,7 @@ func TestLoadUnitsFromDir_MissingID(t *testing.T) {
 	missingIDKDL := `unit {
 		tags "mech"
 	}`
-	if writeErr := os.WriteFile(filepath.Join(dir, "missing.kdl"), []byte(missingIDKDL), 0644); writeErr != nil {
+	if writeErr := os.WriteFile(filepath.Join(dir, "missing.kdl"), []byte(missingIDKDL), 0o644); writeErr != nil {
 		t.Fatalf("write missing ID KDL: %v", writeErr)
 	}
 

@@ -196,8 +196,8 @@ func TestEnemyExecution_AppliesDamage(t *testing.T) {
 	m := Model{
 		Version: 1,
 		Combat: model.CombatModel{
-			Phase:     model.CombatActive,
-			DicePhase: model.DicePhaseExecution,
+			Phase:               model.CombatActive,
+			DicePhase:           model.DicePhaseExecution,
 			EnemyTargets:        map[string]string{"enemy1": "player_cmd"},
 			EnemyDefenseTargets: map[string]string{},
 			PlayerUnits: []entity.Unit{
@@ -260,8 +260,8 @@ func TestEnemyExecution_VictoryCheck(t *testing.T) {
 	m := Model{
 		Version: 1,
 		Combat: model.CombatModel{
-			Phase:     model.CombatActive,
-			DicePhase: model.DicePhaseExecution,
+			Phase:               model.CombatActive,
+			DicePhase:           model.DicePhaseExecution,
 			EnemyTargets:        map[string]string{"enemy1": "enemy_cmd"},
 			EnemyDefenseTargets: map[string]string{},
 			PlayerUnits: []entity.Unit{
@@ -390,8 +390,8 @@ func TestEnemyExecution_DefenseResults(t *testing.T) {
 	m := Model{
 		Version: 1,
 		Combat: model.CombatModel{
-			Phase:     model.CombatActive,
-			DicePhase: model.DicePhaseExecution,
+			Phase:               model.CombatActive,
+			DicePhase:           model.DicePhaseExecution,
 			EnemyTargets:        map[string]string{},
 			EnemyDefenseTargets: map[string]string{"enemy_cmd": "enemy1"},
 			PlayerUnits: []entity.Unit{
@@ -874,8 +874,8 @@ func TestEnemyExecution_SkipsDeadDefenseTarget(t *testing.T) {
 	m := Model{
 		Version: 1,
 		Combat: model.CombatModel{
-			Phase:     model.CombatActive,
-			DicePhase: model.DicePhaseExecution,
+			Phase:               model.CombatActive,
+			DicePhase:           model.DicePhaseExecution,
 			EnemyTargets:        map[string]string{},
 			EnemyDefenseTargets: map[string]string{"enemy_cmd": "enemy1"},
 			PlayerUnits: []entity.Unit{
