@@ -12,6 +12,7 @@ type Settings struct {
 
 var ResolutionPresets = [][2]int{
 	{1280, 720},
+	{1280, 800},
 	{1920, 1080},
 	{2560, 1440},
 }
