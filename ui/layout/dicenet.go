@@ -1,7 +1,6 @@
 package layout
 
 import (
-	"fmt"
 	"image/color"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -9,6 +8,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 
 	"wulfaz/internal/entity"
+	"wulfaz/ui/renderer"
 )
 
 // Dice net rendering constants
@@ -24,13 +24,9 @@ const (
 
 // Colors for dice net rendering
 var (
-	colorDiceNetBg    = color.RGBA{25, 25, 40, 255}    // #191928 sidebar color
-	colorDiceNetCell  = color.RGBA{40, 40, 40, 255}    // #282828 colorDieBox
-	colorDiceNetGrid  = color.RGBA{80, 80, 106, 255}   // #50506A grid lines
-	colorDiceNetDmg   = color.RGBA{255, 80, 80, 255}   // #FF5050 red damage
-	colorDiceNetHeal  = color.RGBA{80, 255, 140, 255}  // #50FF8C green heal
-	colorDiceNetShld  = color.RGBA{80, 140, 255, 255}  // #508CFF blue shield
-	colorDiceNetBlank = color.RGBA{100, 100, 100, 255} // #646464 gray blank
+	colorDiceNetBg   = color.RGBA{25, 25, 40, 255}  // #191928 sidebar color
+	colorDiceNetCell = color.RGBA{40, 40, 40, 255}  // #282828 colorDieBox
+	colorDiceNetGrid = color.RGBA{80, 80, 106, 255} // #50506A grid lines
 )
 
 // Cell positions for the cross-shaped layout
@@ -77,8 +73,8 @@ func RenderDiceNet(faces []entity.DieFace, font *text.Face) *ebiten.Image {
 		cell := diceNetCells[i]
 		x := float32(cell.col * diceNetCellSize)
 		y := float32(cell.row * diceNetCellSize)
-		label := formatDieFaceLabel(faces[i])
-		c := getDieFaceColor(faces[i].Type)
+		label := renderer.DieFaceLabel(faces[i])
+		c := renderer.DieTypeColor(faces[i].Type)
 		drawCenteredText(img, label, x, y, diceNetCellSize, diceNetCellSize, c, font)
 	}
 
@@ -144,39 +140,6 @@ func drawDiceNetGridLines(img *ebiten.Image) {
 	vector.StrokeLine(img, gx(1), gy(2), gx(1), gy(3), stroke, gridColor, false)
 	// Right of face 5 (col 2, rows 2-3)
 	vector.StrokeLine(img, gx(2), gy(2), gx(2), gy(3), stroke, gridColor, false)
-}
-
-// formatDieFaceLabel returns the display string for a die face.
-// Examples: "D1", "H2", "S1", "x"
-func formatDieFaceLabel(face entity.DieFace) string {
-	switch face.Type {
-	case entity.DieDamage:
-		return fmt.Sprintf("D%d", face.Value)
-	case entity.DieHeal:
-		return fmt.Sprintf("H%d", face.Value)
-	case entity.DieShield:
-		return fmt.Sprintf("S%d", face.Value)
-	case entity.DieBlank:
-		return "x"
-	default:
-		return "?"
-	}
-}
-
-// getDieFaceColor returns the appropriate color for a die face type.
-func getDieFaceColor(dieType entity.DieType) color.Color {
-	switch dieType {
-	case entity.DieDamage:
-		return colorDiceNetDmg
-	case entity.DieHeal:
-		return colorDiceNetHeal
-	case entity.DieShield:
-		return colorDiceNetShld
-	case entity.DieBlank:
-		return colorDiceNetBlank
-	default:
-		return colorDiceNetBlank
-	}
 }
 
 // drawCenteredText draws text centered within a cell.
