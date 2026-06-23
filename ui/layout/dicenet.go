@@ -22,7 +22,8 @@ const (
 	diceNetInset    = diceNetStroke / 2 // Inset so edge strokes aren't clipped
 )
 
-// Colors for dice net rendering
+// Structural colors for dice net chrome (background, cell fill, grid lines).
+// Semantic die type colors live in ui/renderer (see renderer.DieTypeColor).
 var (
 	colorDiceNetBg   = color.RGBA{25, 25, 40, 255}  // #191928 sidebar color
 	colorDiceNetCell = color.RGBA{40, 40, 40, 255}  // #282828 colorDieBox

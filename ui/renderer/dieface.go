@@ -8,7 +8,7 @@ import (
 )
 
 // Canonical die type colors — single source of truth, shared by the board
-// renderer and the right panel (dicenet). Matches the panel's original values.
+// renderer and the right panel (dicenet).
 var (
 	colorDieDamage    = color.RGBA{255, 80, 80, 255}   // #FF5050 red
 	colorDieHeal      = color.RGBA{80, 255, 140, 255}  // #50FF8C green
