@@ -201,11 +201,9 @@ func drawDieBox(screen *ebiten.Image, x, y float32, face entity.DieFace, state i
 // drawDieLabel draws the die's type label (e.g. "D3") centered in the box,
 // colored by type to match the right panel.
 func drawDieLabel(screen *ebiten.Image, x, y float32, face entity.DieFace) {
-	s := DieFaceLabel(face)
-	textW := MeasureTextWidth(s)
-	cx := int(x) + DieBoxSize/2 - textW/2
+	cx := int(x) + DieBoxSize/2
 	cy := int(y) + DieBoxSize/2 - FontSize/2
-	DrawTextColor(screen, s, cx, cy, DieTypeColor(face.Type))
+	DrawTextCenteredColor(screen, DieFaceLabel(face), cx, cy, DieTypeColor(face.Type))
 }
 
 // drawRedX draws an X for blank (0) die faces.
