@@ -188,23 +188,24 @@ func drawDieBox(screen *ebiten.Image, x, y float32, face entity.DieFace, state i
 	}
 	vector.StrokeRect(screen, x, y, DieBoxSize, DieBoxSize, 2, outline, false)
 
-	// Content: pips, X for blank, or number
+	// Content: red X for blank, colored type label otherwise
 	if face.Type == entity.DieBlank {
 		drawRedX(screen, x, y)
 	} else {
-		drawPips(screen, x, y, face.Value)
+		drawDieLabel(screen, x, y, face)
 	}
 
 	return image.Rect(int(x), int(y), int(x)+DieBoxSize, int(y)+DieBoxSize)
 }
 
-// drawPips draws the die value as a centered number.
-func drawPips(screen *ebiten.Image, x, y float32, count int) {
-	s := fmt.Sprintf("%d", count)
+// drawDieLabel draws the die's type label (e.g. "D3") centered in the box,
+// colored by type to match the right panel.
+func drawDieLabel(screen *ebiten.Image, x, y float32, face entity.DieFace) {
+	s := DieFaceLabel(face)
 	textW := MeasureTextWidth(s)
 	cx := int(x) + DieBoxSize/2 - textW/2
 	cy := int(y) + DieBoxSize/2 - FontSize/2
-	DrawText(screen, s, cx, cy)
+	DrawTextColor(screen, s, cx, cy, DieTypeColor(face.Type))
 }
 
 // drawRedX draws an X for blank (0) die faces.
