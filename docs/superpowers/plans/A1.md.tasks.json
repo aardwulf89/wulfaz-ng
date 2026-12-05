@@ -38,7 +38,7 @@
     {
       "id": 4,
       "subject": "A1.5: App wiring, sidebar labels, docs",
-      "status": "in_progress",
+      "status": "completed",
       "description": "**Goal:** Load the new content, start the run with `RunStarted`, remove the hardcoded enemies and the fight-2 quit, show option labels, and update the feature docs.\n\n**Files:**\n- Modify: `internal/app/app.go` (`New`, `pollInterCombatInput`, `syncUIState`; delete `buildCombatFromRoster`)\n- Modify: `FEATURES.md` (F-215, F-216, F-243, F-245 \u2192 Complete with one-line descriptions; Category 10/12 status rows)\n- Modify: `WAVES.md` (Wave 9 \u2192 Completed section; summary row \u2713; done count)\n\n**Acceptance Criteria:**\n- [ ] `New` loads units, items, encounters, and events, calls `template.ValidateContent` (fatal on error), and dispatches `model.RunStarted{Content: reg.Snapshot(), Roster: a.buildInitialRoster()}`.\n- [ ] Keys 1/2/3 only dispatch `ChoiceSelected{Index}`. No `PlayerQuit` or combat building in the app.\n- [ ] The sidebar lists `[n] <Label>` for the active option list and shows `Picks left: N` during event picks.\n- [ ] `CGO_ENABLED=1 go build ./... && CGO_ENABLED=1 go vet ./...` is clean, and all tests pass.\n\n**Verify:** `CGO_ENABLED=1 go build ./... && CGO_ENABLED=1 go vet ./... && CGO_ENABLED=1 go test ./...` \u2192 no errors, all PASS\n\nFull steps: docs/superpowers/plans/A1.md (Task A1.5). Spec: docs/superpowers/specs/A.md.\n\n```json:metadata\n{\"files\": [\"internal/app/app.go\", \"FEATURES.md\", \"WAVES.md\"], \"verifyCommand\": \"CGO_ENABLED=1 go build ./... && CGO_ENABLED=1 go vet ./... && CGO_ENABLED=1 go test ./...\", \"acceptanceCriteria\": [\"`New` loads units, items, encounters, and events, calls `template.ValidateContent` (fatal on error), and dispatches `model.RunStarted{Content: reg.Snapshot(), Roster: a.buildInitialRoster()}`.\", \"Keys 1/2/3 only dispatch `ChoiceSelected{Index}`. No `PlayerQuit` or combat building in the app.\", \"The sidebar lists `[n] <Label>` for the active option list and shows `Picks left: N` during event picks.\", \"`CGO_ENABLED=1 go build ./... && CGO_ENABLED=1 go vet ./...` is clean, and all tests pass.\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         1,
@@ -46,5 +46,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-05T09:43:11.900366"
+  "lastUpdated": "2026-12-05T09:44:44.333989"
 }
