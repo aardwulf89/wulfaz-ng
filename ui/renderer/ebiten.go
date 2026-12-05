@@ -75,12 +75,11 @@ var (
 	colorBackground  = color.RGBA{30, 30, 50, 255}
 	colorPlayer      = color.RGBA{60, 100, 200, 255}
 	colorEnemy       = color.RGBA{200, 60, 60, 255}
-	colorOrangeLock  = color.RGBA{255, 165, 0, 255} // Locked die
-	colorGreenSelect = color.RGBA{0, 255, 0, 255}   // Selected die
-	colorRedUsed     = color.RGBA{255, 0, 0, 255}   // Activated/used die
-	colorDieBox      = color.RGBA{40, 40, 40, 255}  // Die background
-	colorGrayBlank   = color.RGBA{40, 40, 40, 255}  // Blank die border (#282828)
-	colorDeadUnit    = color.RGBA{60, 60, 60, 180}  // F-124: Greyed out dead unit
+	colorGreenSelect = color.RGBA{0, 255, 0, 255}  // Selected die
+	colorRedUsed     = color.RGBA{255, 0, 0, 255}  // Activated/used die
+	colorDieBox      = color.RGBA{40, 40, 40, 255} // Die background
+	colorGrayBlank   = color.RGBA{40, 40, 40, 255} // Blank die border (#282828)
+	colorDeadUnit    = color.RGBA{60, 60, 60, 180} // F-124: Greyed out dead unit
 
 	// Wave 7: Arrow colors
 	colorArrowDamage = color.RGBA{255, 80, 80, 220}  // Red
@@ -143,8 +142,9 @@ func separateCommandUnit(units []entity.Unit) (*entity.Unit, []entity.Unit) {
 }
 
 // getDieState returns die outline state for an individual die:
-// 0=normal, 1=locked, 2=selected, 3=fired/activated, 4=blank
-// Priority: fired > selected > locked > blank > normal
+// 0=normal, 2=selected, 3=fired/activated, 4=blank
+// Priority: fired > selected > blank > normal
+// Lock state is shown by die position (spec B), not by outline.
 func getDieState(unitID string, rolled entity.RolledDie, combat model.CombatModel, isPlayerUnit bool) int {
 	// Fired die (spent) — highest priority
 	if rolled.Fired {
@@ -153,14 +153,6 @@ func getDieState(unitID string, rolled entity.RolledDie, combat model.CombatMode
 	// Selected (only for player units, only unfired dice)
 	if isPlayerUnit && combat.SelectedUnitID == unitID && !rolled.Fired {
 		return 2 // green
-	}
-	// During execution/round-end phases, blank dice show blank state
-	if (combat.DicePhase == model.DicePhaseExecution || combat.DicePhase == model.DicePhaseRoundEnd) && rolled.Type() == entity.DieBlank {
-		return 4 // gray for blank
-	}
-	// Locked
-	if rolled.Locked {
-		return 1 // orange
 	}
 	// Blank faces get gray state
 	if rolled.Type() == entity.DieBlank {
@@ -177,8 +169,6 @@ func drawDieBox(screen *ebiten.Image, x, y float32, face entity.DieFace, state i
 	// Outline based on state
 	var outline color.Color = color.White
 	switch state {
-	case 1:
-		outline = colorOrangeLock
 	case 2:
 		outline = colorGreenSelect
 	case 3:

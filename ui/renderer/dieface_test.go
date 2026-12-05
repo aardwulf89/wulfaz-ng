@@ -5,7 +5,32 @@ import (
 	"testing"
 
 	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
 )
+
+func TestGetDieStateIgnoresLock(t *testing.T) {
+	damage := []entity.DieFace{{Type: entity.DieDamage, Value: 3}}
+	blank := []entity.DieFace{{Type: entity.DieBlank}}
+	tests := []struct {
+		name     string
+		rolled   entity.RolledDie
+		selected string
+		want     int
+	}{
+		{"locked normal", entity.RolledDie{Faces: damage, Locked: true}, "", 0},
+		{"locked blank", entity.RolledDie{Faces: blank, Locked: true}, "", 4},
+		{"locked selected", entity.RolledDie{Faces: damage, Locked: true}, "p1", 2},
+		{"locked fired", entity.RolledDie{Faces: damage, Locked: true, Fired: true}, "", 3},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := model.CombatModel{DicePhase: model.DicePhasePlayerCommand, SelectedUnitID: tt.selected}
+			if got := getDieState("p1", tt.rolled, combat, true); got != tt.want {
+				t.Errorf("getDieState = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
 
 func TestDieFaceLabel(t *testing.T) {
 	tests := []struct {
