@@ -54,7 +54,14 @@ func NewDiceTweener() *DiceTweener {
 // Frame diffs player lock state against the previous call and returns
 // out-ness per player unit with dice: 0 = inside card (locked), 1 = straddling top edge.
 func (t *DiceTweener) Frame(fightNumber int, combat model.CombatModel, now int64) map[string]float32 {
+	// On a new round, a fresh roll starts from wherever the die was (normally
+	// inside, since rounds end locked; all-blank rounds can end with dice out).
+	// On a new fight, everything starts inside.
+	prev := map[string]dieTween{}
 	if fightNumber != t.fight || combat.Round != t.round {
+		if fightNumber == t.fight {
+			prev = t.units
+		}
 		t.fight, t.round = fightNumber, combat.Round
 		t.units = make(map[string]dieTween)
 	}
@@ -72,7 +79,11 @@ func (t *DiceTweener) Frame(fightNumber int, combat model.CombatModel, now int64
 		tw, seen := t.units[u.ID]
 		switch {
 		case !seen:
-			tw = dieTween{from: 0, to: target, start: now, dur: int64(DieRollOutDuration)}
+			var from float32
+			if p, ok := prev[u.ID]; ok {
+				from = p.value(now)
+			}
+			tw = dieTween{from: from, to: target, start: now, dur: int64(DieRollOutDuration)}
 		case tw.to != target:
 			tw = dieTween{from: tw.value(now), to: target, start: now, dur: int64(DieLockDuration)}
 		}

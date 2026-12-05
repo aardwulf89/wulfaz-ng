@@ -94,6 +94,14 @@ func TestDiceTweenNewRoundRollsOutAgain(t *testing.T) {
 	assertOut(t, tw.Frame(1, tweenCombat(2, false), 2150*ms), 1, "round 2 end")
 }
 
+// All-blank rounds skip locking, so dice can still be out when the round changes.
+func TestDiceTweenNewRoundFromOutDoesNotSnapIn(t *testing.T) {
+	tw := NewDiceTweener()
+	tw.Frame(1, tweenCombat(1, false), 0)
+	assertOut(t, tw.Frame(1, tweenCombat(1, false), 200*ms), 1, "round 1 settled out")
+	assertOut(t, tw.Frame(1, tweenCombat(2, false), 1000*ms), 1, "round 2 start")
+}
+
 func TestDiceTweenNewFightResets(t *testing.T) {
 	tw := NewDiceTweener()
 	tw.Frame(1, tweenCombat(1, false), 0)
