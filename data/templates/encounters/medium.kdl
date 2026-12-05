@@ -1,0 +1,12 @@
+encounter id="mixed_lance" name="Mixed Lance" tier="medium" {
+    command template="enemy_command"
+    unit template="medium_mech"
+    unit template="small_mech"
+    unit template="small_mech"
+}
+
+encounter id="brawler_pair" name="Brawler Pair" tier="medium" {
+    command template="enemy_command"
+    unit template="medium_mech"
+    unit template="medium_mech"
+}

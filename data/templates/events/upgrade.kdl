@@ -1,0 +1,9 @@
+event id="tune_actuators" name="Tune Actuators" {
+    description "+1 to a die face"
+    effect kind="upgrade_die" amount=1
+}
+
+event id="overcharge_cores" name="Overcharge Cores" {
+    description "+2 to a die face"
+    effect kind="upgrade_die" amount=2
+}

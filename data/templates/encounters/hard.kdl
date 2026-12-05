@@ -1,0 +1,13 @@
+encounter id="heavy_lance" name="Heavy Lance" tier="hard" {
+    command template="enemy_command"
+    unit template="large_mech"
+    unit template="medium_mech"
+    unit template="medium_mech"
+}
+
+encounter id="assault_wing" name="Assault Wing" tier="hard" {
+    command template="enemy_command"
+    unit template="large_mech"
+    unit template="large_mech"
+    unit template="small_mech"
+}

@@ -1,0 +1,10 @@
+encounter id="scout_pair" name="Scout Pair" tier="easy" {
+    command template="enemy_command"
+    unit template="small_mech"
+    unit template="small_mech"
+}
+
+encounter id="lone_brawler" name="Lone Brawler" tier="easy" {
+    command template="enemy_command"
+    unit template="medium_mech"
+}
