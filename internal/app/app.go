@@ -24,11 +24,12 @@ import (
 // App implements ebiten.Game and drives the TEA runtime
 type App struct {
 	model           tea.Model
-	registry        *template.Registry   // Immutable after init; for shop/rewards later
-	hitRegions      []renderer.HitRegion // Updated each frame for input handling
-	gameUI          *layout.GameUI       // 3-column UI layout
-	hoveredUnitID   string               // Currently hovered unit for stats display
-	appliedSettings model.Settings       // Last-applied settings for change detection
+	registry        *template.Registry    // Immutable after init; for shop/rewards later
+	hitRegions      []renderer.HitRegion  // Updated each frame for input handling
+	gameUI          *layout.GameUI        // 3-column UI layout
+	hoveredUnitID   string                // Currently hovered unit for stats display
+	appliedSettings model.Settings        // Last-applied settings for change detection
+	diceTween       *renderer.DiceTweener // View-only dice lock tween state (spec B)
 }
 
 // New creates a new App with units loaded from templates
@@ -70,6 +71,7 @@ func New(seed int64) *App {
 		registry:        reg,
 		gameUI:          layout.NewGameUI(renderer.GetFace(), renderer.GetMonoFace(), w),
 		appliedSettings: settings,
+		diceTween:       renderer.NewDiceTweener(),
 	}
 
 	// Start the run: Update stores content + roster and starts an easy fight.
@@ -107,7 +109,8 @@ func (a *App) Draw(screen *ebiten.Image) {
 	a.gameUI.Draw(screen)
 
 	// Then render game content in center area
-	a.hitRegions = renderer.RenderEbiten(screen, a.model, a.gameUI.CenterRect)
+	diceOut := a.diceTween.Frame(a.model.FightNumber, a.model.Combat, time.Now().UnixNano())
+	a.hitRegions = renderer.RenderEbiten(screen, a.model, a.gameUI.CenterRect, diceOut)
 }
 
 // Layout returns the game's logical resolution (implements ebiten.Game).

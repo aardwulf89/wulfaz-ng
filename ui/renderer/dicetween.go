@@ -31,6 +31,14 @@ func (d dieTween) value(now int64) float32 {
 	return d.from + (d.to-d.from)*eased
 }
 
+// dieRestY returns a die's top Y for a card at cardY with height cardH:
+// out=0 centers it in the card, out=1 centers it on the card's top edge.
+func dieRestY(cardY, cardH, out float32) float32 {
+	inY := cardY + (cardH-DieBoxSize)/2
+	outY := cardY - DieBoxSize/2
+	return inY + (outY-inY)*out
+}
+
 // DiceTweener is view-only state: it diffs player dice lock state frame to
 // frame and tweens each unit's dice between inside the card (0, locked) and
 // straddling the card's top edge (1, unlocked). It never touches the Model.

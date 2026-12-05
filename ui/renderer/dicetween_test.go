@@ -101,6 +101,14 @@ func TestDiceTweenNewFightResets(t *testing.T) {
 	assertOut(t, tw.Frame(2, tweenCombat(1, false), 1000*ms), 0, "fight 2 start")
 }
 
+func TestDieRestY(t *testing.T) {
+	for _, tc := range []struct{ out, want float32 }{{0, 144}, {1, 88}, {0.5, 116}} {
+		if got := dieRestY(100, 112, tc.out); got != tc.want {
+			t.Errorf("dieRestY(100, 112, %v) = %v, want %v", tc.out, got, tc.want)
+		}
+	}
+}
+
 func TestDiceTweenDropsUnitsWithoutDice(t *testing.T) {
 	tw := NewDiceTweener()
 	tw.Frame(1, tweenCombat(1, false), 0)
