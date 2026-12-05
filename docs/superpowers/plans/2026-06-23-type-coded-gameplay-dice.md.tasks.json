@@ -4,20 +4,20 @@
     {
       "id": 6,
       "subject": "Task 1: Shared die cosmetics (label + color)",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Add a single source of truth for die type -> display label and die type -> color in ui/renderer, with unit tests.\n\n**Files:**\n- Create: ui/renderer/dieface.go\n- Test: ui/renderer/dieface_test.go\n\n**Acceptance Criteria:**\n- DieFaceLabel returns D3/H2/S1/x/?\n- DieTypeColor returns FF5050/50FF8C/508CFF/646464\n- tests pass, build+vet clean\n\n**Verify:** go test ./ui/renderer/ -run 'TestDieFaceLabel|TestDieTypeColor' -v\n\n```json:metadata\n{\"files\": [\"ui/renderer/dieface.go\", \"ui/renderer/dieface_test.go\"], \"verifyCommand\": \"go test ./ui/renderer/ -run 'TestDieFaceLabel|TestDieTypeColor' -v\", \"acceptanceCriteria\": [\"DieFaceLabel returns D3/H2/S1/x/?\", \"DieTypeColor returns FF5050/50FF8C/508CFF/646464\", \"tests pass, build+vet clean\"], \"modelTier\": \"mechanical\"}\n```"
     },
     {
       "id": 7,
       "subject": "Task 2: Board dice render colored type label",
-      "status": "pending",
+      "status": "completed",
       "blockedBy": [6],
       "description": "**Goal:** Replace the plain white number on board dice with the type-colored label from Task 1; blanks keep the red X; outline state logic untouched.\n\n**Files:**\n- Modify: ui/renderer/ebiten.go (drawDieBox content branch; replace drawPips)\n\n**Acceptance Criteria:**\n- non-blank dice draw colored DieFaceLabel\n- blank still draws red X\n- drawPips removed, no dangling refs\n- build+vet clean\n\n**Verify:** go build ./... && go vet ./...\n\n```json:metadata\n{\"files\": [\"ui/renderer/ebiten.go\"], \"verifyCommand\": \"go build ./... && go vet ./...\", \"acceptanceCriteria\": [\"non-blank dice draw colored DieFaceLabel\", \"blank still draws red X\", \"drawPips removed, no dangling refs\", \"build+vet clean\"], \"modelTier\": \"mechanical\"}\n```"
     },
     {
       "id": 8,
       "subject": "Task 3: Refactor right panel to use shared cosmetics",
-      "status": "pending",
+      "status": "completed",
       "blockedBy": [6],
       "description": "**Goal:** Point the right panel (dicenet) at the shared DieFaceLabel/DieTypeColor and delete its duplicate private label/color code.\n\n**Files:**\n- Modify: ui/layout/dicenet.go (imports; RenderDiceNet body; remove duplicate color vars and 2 private functions)\n\n**Acceptance Criteria:**\n- RenderDiceNet uses renderer.DieFaceLabel/DieTypeColor\n- duplicate vars + 2 funcs deleted\n- fmt import removed\n- build+vet clean\n\n**Verify:** go build ./... && go vet ./...\n\n```json:metadata\n{\"files\": [\"ui/layout/dicenet.go\"], \"verifyCommand\": \"go build ./... && go vet ./...\", \"acceptanceCriteria\": [\"RenderDiceNet uses renderer.DieFaceLabel/DieTypeColor\", \"duplicate vars + 2 funcs deleted\", \"fmt import removed\", \"build+vet clean\"], \"modelTier\": \"mechanical\"}\n```"
     }
