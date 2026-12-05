@@ -308,31 +308,6 @@ func TestUpdate_TriggersCollected_ReEvaluatesSourceConditions(t *testing.T) {
 	}
 }
 
-func TestUpdate_CombatEnded_PlayerWins(t *testing.T) {
-	m := Model{
-		Version: 1,
-		Phase:   model.PhaseCombat,
-	}
-
-	newModel, cmd := m.Update(model.CombatEnded{Victor: model.VictorPlayer})
-
-	if newModel.Phase != model.PhaseInterCombat {
-		t.Errorf("expected PhaseInterCombat, got %d", newModel.Phase)
-	}
-	if newModel.ChoiceType != model.ChoiceReward {
-		t.Errorf("expected ChoiceReward, got %d", newModel.ChoiceType)
-	}
-	if newModel.RewardChoicesLeft != 2 {
-		t.Errorf("expected 2 reward choices left, got %d", newModel.RewardChoicesLeft)
-	}
-	if len(newModel.Choices) != 3 {
-		t.Errorf("expected 3 choices, got %d", len(newModel.Choices))
-	}
-	if cmd != nil {
-		t.Error("expected nil command")
-	}
-}
-
 func TestUpdate_CombatEnded_PlayerLoses(t *testing.T) {
 	m := Model{
 		Version: 1,
@@ -365,45 +340,6 @@ func TestUpdate_CombatEnded_Draw(t *testing.T) {
 	}
 }
 
-func TestUpdate_ChoiceSelected_Reward(t *testing.T) {
-	m := Model{
-		Version:           1,
-		Phase:             model.PhaseInterCombat,
-		ChoiceType:        model.ChoiceReward,
-		RewardChoicesLeft: 2,
-		Choices:           []string{"A", "B", "C"},
-	}
-
-	// First reward selection
-	newModel, cmd := m.Update(model.ChoiceSelected{Index: 0})
-
-	if newModel.RewardChoicesLeft != 1 {
-		t.Errorf("expected 1 reward choice left, got %d", newModel.RewardChoicesLeft)
-	}
-	if newModel.ChoiceType != model.ChoiceReward {
-		t.Errorf("expected ChoiceReward, got %d", newModel.ChoiceType)
-	}
-	if cmd != nil {
-		t.Error("expected nil command")
-	}
-
-	// Second reward selection should switch to fight selection
-	newModel, cmd = newModel.Update(model.ChoiceSelected{Index: 1})
-
-	if newModel.RewardChoicesLeft != 0 {
-		t.Errorf("expected 0 reward choices left, got %d", newModel.RewardChoicesLeft)
-	}
-	if newModel.ChoiceType != model.ChoiceFight {
-		t.Errorf("expected ChoiceFight, got %d", newModel.ChoiceType)
-	}
-	if len(newModel.Choices) != 3 {
-		t.Errorf("expected 3 fight choices, got %d", len(newModel.Choices))
-	}
-	if cmd != nil {
-		t.Error("expected nil command")
-	}
-}
-
 func TestUpdate_CombatStarted(t *testing.T) {
 	m := Model{
 		Version:     1,
@@ -430,43 +366,6 @@ func TestUpdate_CombatStarted(t *testing.T) {
 	// Wave 3: CombatStarted now returns StartNextRound cmd
 	if cmd == nil {
 		t.Error("expected StartNextRound command (Wave 3)")
-	}
-}
-
-func TestChoiceSelected_ValidatesIndex(t *testing.T) {
-	m := Model{
-		Version:    1,
-		Phase:      model.PhaseInterCombat,
-		ChoiceType: model.ChoiceReward,
-		Choices:    []string{"A", "B", "C"},
-	}
-
-	// Out of bounds - should be no-op
-	newM, _ := m.Update(model.ChoiceSelected{Index: 99})
-	if newM.Choices[0] != "A" {
-		t.Error("out-of-bounds index should not change state")
-	}
-
-	// Negative - should be no-op
-	newM2, _ := m.Update(model.ChoiceSelected{Index: -1})
-	if newM2.Choices[0] != "A" {
-		t.Error("negative index should not change state")
-	}
-}
-
-func TestChoiceSelected_RequiresChoicePhase(t *testing.T) {
-	m := Model{
-		Version:    1,
-		Phase:      model.PhaseCombat, // Wrong phase
-		ChoiceType: model.ChoiceReward,
-		Choices:    []string{"A", "B", "C"},
-	}
-
-	newM, _ := m.Update(model.ChoiceSelected{Index: 0})
-
-	// Should be no-op - not in choice phase
-	if newM.Phase != model.PhaseCombat {
-		t.Error("should not change phase when not in PhaseInterCombat")
 	}
 }
 

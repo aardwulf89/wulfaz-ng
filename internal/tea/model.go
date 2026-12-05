@@ -9,6 +9,7 @@ import (
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/resolve"
+	"wulfaz/internal/template"
 )
 
 type Model struct {
@@ -16,12 +17,17 @@ type Model struct {
 	Phase   model.GamePhase
 	Combat  model.CombatModel
 	Seed    int64
+	// Run content (templates snapshot; set by RunStarted)
+	Content template.Content
 	// Choice phase state
-	ChoiceType        model.ChoiceType
-	RewardChoicesLeft int
-	Choices           []string
+	ChoiceType     model.ChoiceType
+	EventOptions   []model.EventOption // active event pick screen (ChoiceReward)
+	FightOptions   []model.FightOption // active fight choice (ChoiceFight)
+	PicksRemaining int                 // event pick screens left before the fight choice
 	// Run progression
 	FightNumber int
+	CurrentTier string // tier of the current/last fight
+	DrawCounter int    // increments per draw Cmd (seeds draws deterministically)
 	// F-155/F-156: Persistent player roster (survives between fights)
 	PlayerRoster []entity.Unit
 	// Drag-and-drop state for inter-combat repositioning
@@ -42,9 +48,19 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 	case model.ChoiceSelected:
 		return m.handleChoiceSelected(msg)
 
+	case model.RunStarted:
+		m.Content = msg.Content
+		m.PlayerRoster = DeepCopyUnits(msg.Roster)
+		return m, DrawFirstFight(m.Content, m.Seed, m.PlayerRoster)
+	case model.EventOptionsDrawn:
+		return m.handleEventOptionsDrawn(msg)
+	case model.FightOptionsDrawn:
+		return m.handleFightOptionsDrawn(msg)
+
 	case model.CombatStarted:
 		m.Phase = model.PhaseCombat
 		m.FightNumber++
+		m.CurrentTier = msg.Tier
 		m.Combat = msg.Combat
 		// Trigger first round (Wave 3)
 		return m, StartNextRound(m.Seed, 1, getAllUnits(m.Combat))
@@ -1450,18 +1466,51 @@ func computeEnemyPreviewArrows(combat model.CombatModel) []model.TargetingArrow 
 }
 
 func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
-	if msg.Victor == model.VictorPlayer {
-		// F-155/F-156: Persist surviving units (syncRosterFromCombat filters dead)
-		m.PlayerRoster = syncRosterFromCombat(m.Combat.PlayerUnits)
-
-		m.Phase = model.PhaseInterCombat
-		m.ChoiceType = model.ChoiceReward
-		m.RewardChoicesLeft = 2
-		m.Choices = []string{"Reward A", "Reward B", "Reward C"}
-		m.DragState = model.DragState{} // Clear any existing drag state
-	} else {
+	if msg.Victor != model.VictorPlayer {
 		m.Phase = model.PhaseGameOver
+		return m, nil
 	}
+	// F-155/F-156: Persist surviving units; D12: a won tie revives the command.
+	m.PlayerRoster = syncRosterAfterWin(m.Combat.PlayerUnits, m.PlayerRoster)
+	m.Phase = model.PhaseInterCombat
+	m.DragState = model.DragState{} // Clear any existing drag state
+	m.ChoiceType = model.ChoiceReward
+	m.EventOptions = nil
+	m.FightOptions = nil
+	m.PicksRemaining = PicksForTier(m.CurrentTier)
+	return m.nextChoiceDraw()
+}
+
+// nextChoiceDraw requests the next event pick screen, or the fight choice
+// once no picks remain.
+func (m Model) nextChoiceDraw() (Model, model.Cmd) {
+	m.DrawCounter++
+	if m.PicksRemaining > 0 {
+		m.ChoiceType = model.ChoiceReward
+		return m, DrawEventOptions(m.Content, m.Seed, m.PlayerRoster, m.FightNumber, m.DrawCounter)
+	}
+	m.ChoiceType = model.ChoiceFight
+	return m, DrawFightOptions(m.Content, m.Seed, m.FightNumber, m.DrawCounter)
+}
+
+func (m Model) handleEventOptionsDrawn(msg model.EventOptionsDrawn) (Model, model.Cmd) {
+	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceReward {
+		return m, nil
+	}
+	if len(msg.Options) == 0 {
+		// D10: nothing eligible — skip the screen; it still consumes a pick.
+		m.PicksRemaining = max(0, m.PicksRemaining-1)
+		return m.nextChoiceDraw()
+	}
+	m.EventOptions = slices.Clone(msg.Options)
+	return m, nil
+}
+
+func (m Model) handleFightOptionsDrawn(msg model.FightOptionsDrawn) (Model, model.Cmd) {
+	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceFight {
+		return m, nil
+	}
+	m.FightOptions = slices.Clone(msg.Options)
 	return m, nil
 }
 
@@ -1470,20 +1519,59 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 	if m.Phase != model.PhaseInterCombat {
 		return m, nil
 	}
-	// Bounds validation - reject invalid indices
-	if msg.Index < 0 || msg.Index >= len(m.Choices) {
-		return m, nil
-	}
-	if m.ChoiceType == model.ChoiceReward {
-		m.RewardChoicesLeft--
-		if m.RewardChoicesLeft > 0 {
-			m.Choices = []string{"Reward D", "Reward E", "Reward F"}
-		} else {
-			m.ChoiceType = model.ChoiceFight
-			m.Choices = []string{"Fight: Easy", "Fight: Medium", "Fight: Hard"}
+	switch m.ChoiceType {
+	case model.ChoiceReward:
+		if msg.Index < 0 || msg.Index >= len(m.EventOptions) {
+			return m, nil
 		}
+		m.PlayerRoster = applyEventOption(m.PlayerRoster, m.EventOptions[msg.Index])
+		m.EventOptions = nil
+		m.PicksRemaining = max(0, m.PicksRemaining-1)
+		return m.nextChoiceDraw()
+	case model.ChoiceFight:
+		if msg.Index < 0 || msg.Index >= len(m.FightOptions) {
+			return m, nil
+		}
+		opt := m.FightOptions[msg.Index]
+		m.FightOptions = nil
+		combat := newCombat(m.PlayerRoster, opt.EnemyUnits)
+		return m, func() model.Msg { return model.CombatStarted{Combat: combat, Tier: opt.Tier} }
 	}
 	return m, nil
+}
+
+// syncRosterAfterWin keeps surviving units and, per D12, restores the player
+// command unit to 1 HP if it died — whether it is still in the combat units
+// or was already removed at round end (then taken from the pre-fight roster).
+func syncRosterAfterWin(combatUnits, prevRoster []entity.Unit) []entity.Unit {
+	survivors := syncRosterFromCombat(combatUnits)
+	for _, u := range survivors {
+		if u.IsCommand() {
+			return survivors
+		}
+	}
+	var cmd *entity.Unit
+	for i := range combatUnits {
+		if combatUnits[i].IsCommand() {
+			cmd = &combatUnits[i]
+			break
+		}
+	}
+	if cmd == nil {
+		for i := range prevRoster {
+			if prevRoster[i].IsCommand() {
+				cmd = &prevRoster[i]
+				break
+			}
+		}
+	}
+	if cmd == nil {
+		return survivors
+	}
+	hp := cmd.Attributes["health"]
+	hp.Base = 1
+	revived := withAttribute(entity.CopyUnit(*cmd, cmd.ID), "health", hp)
+	return append([]entity.Unit{revived}, survivors...)
 }
 
 // ===== Drag-and-Drop Handlers =====

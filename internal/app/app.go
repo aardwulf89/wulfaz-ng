@@ -126,13 +126,25 @@ func (a *App) syncUIState() {
 		a.gameUI.SetKeysText("1/2/3=Select  ESC=Quit")
 
 		// Inter-combat instructions with choice display
+		var labels []string
+		if a.model.ChoiceType == model.ChoiceReward {
+			for _, o := range a.model.EventOptions {
+				labels = append(labels, o.Label)
+			}
+		} else {
+			for _, o := range a.model.FightOptions {
+				labels = append(labels, o.Label)
+			}
+		}
 		hint := ""
-		if len(a.model.Choices) >= 3 {
-			hint = fmt.Sprintf("[1] %s\n[2] %s\n[3] %s\n\n",
-				a.model.Choices[0], a.model.Choices[1], a.model.Choices[2])
+		for i, label := range labels {
+			hint += fmt.Sprintf("[%d] %s\n", i+1, label)
+		}
+		if len(labels) > 0 {
+			hint += "\n"
 		}
 		if a.model.ChoiceType == model.ChoiceReward {
-			hint += fmt.Sprintf("Rewards left: %d\n", a.model.RewardChoicesLeft)
+			hint += fmt.Sprintf("Picks left: %d\n", a.model.PicksRemaining)
 		}
 		// Add drag instructions
 		if !a.model.DragState.IsDragging {
