@@ -76,8 +76,13 @@ func (t *DiceTweener) Frame(fightNumber int, combat model.CombatModel, now int64
 		case tw.to != target:
 			tw = dieTween{from: tw.value(now), to: target, start: now, dur: int64(DieLockDuration)}
 		}
+		v := tw.value(now)
+		if v == tw.to {
+			// Finished: collapse so a backward wall-clock step can't rewind it.
+			tw.from = tw.to
+		}
 		t.units[u.ID] = tw
-		out[u.ID] = tw.value(now)
+		out[u.ID] = v
 	}
 
 	for id := range t.units {

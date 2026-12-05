@@ -4,13 +4,13 @@
     {
       "id": 0,
       "subject": "B1.1: DiceTweener",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Pure diffing tween state that maps player unit IDs to out-ness in [0,1] for a given time.\n\n**Files:**\n- Create: `ui/renderer/dicetween.go`\n- Test: `ui/renderer/dicetween_test.go`\n\n**Acceptance Criteria:**\n- [ ] A player unit seen for the first time starts at 0. If unlocked, it eases to 1 over 150ms.\n- [ ] Lock and unlock changes on a known unit ease over 80ms, starting from the current value.\n- [ ] A change in `combat.Round` or `fightNumber` forgets every unit, which then follows the first-seen rule.\n- [ ] Units with no `RolledDice` entry, and all enemy units, are absent from the returned map.\n\n**Verify:** `go test ./ui/renderer/ -run DiceTween -v` \u2192 all PASS\n\nFull steps: docs/superpowers/plans/B1.md\n\n```json:metadata\n{\"files\": [\"ui/renderer/dicetween.go\", \"ui/renderer/dicetween_test.go\"], \"verifyCommand\": \"go test ./ui/renderer/ -run DiceTween -v\", \"acceptanceCriteria\": [\"fresh unlocked unit eases 0->1 over 150ms\", \"lock/unlock eases over 80ms from current value\", \"round or fight change resets\", \"units without dice and enemies absent\"], \"modelTier\": \"standard\"}\n```"
     },
     {
       "id": 1,
       "subject": "B1.2: Render dice at tweened position",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Player dice are drawn and hit-tested at the tweened Y. App feeds the tweener every frame.\n\n**Files:**\n- Modify: `ui/renderer/ebiten.go` (`drawUnitDice` ~216, `drawUnitsOnBoard` ~432, `RenderEbiten` ~458, `renderCombat` ~515)\n- Modify: `internal/app/app.go` (`App` struct ~25, `New` ~63, `Draw` ~105)\n- Test: `ui/renderer/dicetween_test.go`\n\n**Acceptance Criteria:**\n- [ ] `dieRestY(100, 112, 0) == 144`, `dieRestY(100, 112, 1) == 88`, `dieRestY(100, 112, 0.5) == 116`\n- [ ] Player board units and the player command unit use `out[unit.ID]`. Enemy board units and the enemy command unit use 0.\n- [ ] Hit regions equal the drawn die rects (they come from `drawDieBox` at the tweened Y).\n- [ ] `go build ./...` and `go vet ./...` are clean.\n\n**Verify:** `go test ./ui/renderer/ ./internal/app/ && go vet ./...` \u2192 ok\n\nFull steps: docs/superpowers/plans/B1.md\n\n```json:metadata\n{\"files\": [\"ui/renderer/dicetween.go\", \"ui/renderer/dicetween_test.go\", \"ui/renderer/ebiten.go\", \"internal/app/app.go\"], \"verifyCommand\": \"go test ./ui/renderer/ ./internal/app/ && go vet ./...\", \"acceptanceCriteria\": [\"dieRestY values 144/88/116\", \"player dice use out-ness, enemy use 0\", \"hit regions match drawn rects\", \"build and vet clean\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         0
@@ -19,7 +19,7 @@
     {
       "id": 2,
       "subject": "B1.3: Drop orange lock outline",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Locked dice use the normal outline. Position alone now carries lock state.\n\n**Files:**\n- Modify: `ui/renderer/ebiten.go` (`colorOrangeLock` ~78, `getDieState` ~145-170, `drawDieBox` ~180)\n- Test: `ui/renderer/dieface_test.go`\n\n**Acceptance Criteria:**\n- [ ] A locked, unfired, unselected die with a non-blank face \u2192 `getDieState` returns 0.\n- [ ] A locked blank die \u2192 4. Selected \u2192 2. Fired \u2192 3 (priorities unchanged).\n- [ ] `colorOrangeLock` and the `case 1` outline are gone, and the doc comment no longer lists the locked state.\n\n**Verify:** `go test ./ui/renderer/ -run TestGetDieState -v` \u2192 PASS\n\nFull steps: docs/superpowers/plans/B1.md\n\n```json:metadata\n{\"files\": [\"ui/renderer/ebiten.go\", \"ui/renderer/dieface_test.go\"], \"verifyCommand\": \"go test ./ui/renderer/ -run TestGetDieState -v\", \"acceptanceCriteria\": [\"locked normal die returns 0\", \"blank 4, selected 2, fired 3\", \"orange color and case removed\"], \"modelTier\": \"mechanical\"}\n```"
     }
   ],
