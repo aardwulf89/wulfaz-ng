@@ -1,16 +1,24 @@
 package template
 
-import "wulfaz/internal/entity"
+import (
+	"maps"
+
+	"wulfaz/internal/entity"
+)
 
 type Registry struct {
-	units map[string]entity.Unit
-	items map[string]entity.Item
+	units      map[string]entity.Unit
+	items      map[string]entity.Item
+	encounters map[string]EncounterTemplate
+	events     map[string]EventTemplate
 }
 
 func NewRegistry() *Registry {
 	return &Registry{
-		units: make(map[string]entity.Unit),
-		items: make(map[string]entity.Item),
+		units:      make(map[string]entity.Unit),
+		items:      make(map[string]entity.Item),
+		encounters: make(map[string]EncounterTemplate),
+		events:     make(map[string]EventTemplate),
 	}
 }
 
@@ -30,4 +38,32 @@ func (r *Registry) RegisterItem(id string, item entity.Item) {
 func (r *Registry) GetItem(id string) (entity.Item, bool) {
 	i, ok := r.items[id]
 	return i, ok
+}
+
+func (r *Registry) RegisterEncounter(enc EncounterTemplate) {
+	r.encounters[enc.ID] = enc
+}
+
+func (r *Registry) GetEncounter(id string) (EncounterTemplate, bool) {
+	e, ok := r.encounters[id]
+	return e, ok
+}
+
+func (r *Registry) RegisterEvent(ev EventTemplate) {
+	r.events[ev.ID] = ev
+}
+
+func (r *Registry) GetEvent(id string) (EventTemplate, bool) {
+	e, ok := r.events[id]
+	return e, ok
+}
+
+// Snapshot returns a serializable copy of unit, encounter, and event
+// templates, with encounters and events sorted by ID.
+func (r *Registry) Snapshot() Content {
+	return Content{
+		Units:      maps.Clone(r.units),
+		Encounters: sortedValues(r.encounters),
+		Events:     sortedValues(r.events),
+	}
 }

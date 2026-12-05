@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/sblinch/kdl-go"
+	"github.com/sblinch/kdl-go/document"
 )
 
 // LoadUnitsFromDir and LoadItemsFromDir load KDL template files from
@@ -111,5 +112,60 @@ func loadItemsFromFile(path string, reg *Registry) error {
 		reg.RegisterItem(item.ID, item)
 	}
 
+	return nil
+}
+
+// LoadEncountersFromDir loads all .kdl files from dir and registers encounter templates.
+func LoadEncountersFromDir(dir string, reg *Registry) error {
+	return loadNodesFromDir(dir, "encounter", func(node *document.Node, filename string) error {
+		enc, err := parseEncounter(node, filename)
+		if err != nil {
+			return err
+		}
+		reg.RegisterEncounter(enc)
+		return nil
+	})
+}
+
+// LoadEventsFromDir loads all .kdl files from dir and registers event templates.
+func LoadEventsFromDir(dir string, reg *Registry) error {
+	return loadNodesFromDir(dir, "event", func(node *document.Node, filename string) error {
+		ev, err := parseEvent(node, filename)
+		if err != nil {
+			return err
+		}
+		reg.RegisterEvent(ev)
+		return nil
+	})
+}
+
+// loadNodesFromDir calls handle for every top-level node named name in each
+// .kdl file of dir.
+func loadNodesFromDir(dir, name string, handle func(*document.Node, string) error) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return fmt.Errorf("reading %s directory: %w", name, err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".kdl") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			return fmt.Errorf("loading %s: reading file: %w", entry.Name(), err)
+		}
+		doc, err := kdl.Parse(bytes.NewReader(data))
+		if err != nil {
+			return fmt.Errorf("loading %s: parsing KDL: %w", entry.Name(), err)
+		}
+		for _, node := range doc.Nodes {
+			if nodeName(node) != name {
+				continue
+			}
+			if err := handle(node, entry.Name()); err != nil {
+				return fmt.Errorf("loading %s: %w", entry.Name(), err)
+			}
+		}
+	}
 	return nil
 }
