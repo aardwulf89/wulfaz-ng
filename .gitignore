@@ -46,3 +46,7 @@ __pycache__/
 # Lock files in subprojects
 website/package-lock.json
 ascii-renderer/uv.lock
+
+# Worktrees
+.worktrees/
+.superpowers/
