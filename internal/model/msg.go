@@ -106,7 +106,10 @@ type CombatEnded struct{ Victor Victor }
 func (CombatEnded) isMsg() {}
 
 // CombatStarted signals a new combat should begin (carries the combat state)
-type CombatStarted struct{ Combat CombatModel }
+type CombatStarted struct {
+	Combat CombatModel
+	Tier   string // encounter tier of this fight (drives event picks after a win)
+}
 
 func (CombatStarted) isMsg() {}
 
