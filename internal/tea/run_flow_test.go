@@ -301,4 +301,7 @@ func TestRunLoop_RealContent(t *testing.T) {
 	if r.model.Phase == model.PhaseGameOver {
 		t.Error("run must continue past fight 2")
 	}
+	if _, err := json.Marshal(r.model); err != nil {
+		t.Errorf("json.Marshal(model with real content): %v", err)
+	}
 }

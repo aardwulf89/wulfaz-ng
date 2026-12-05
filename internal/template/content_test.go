@@ -115,18 +115,55 @@ func validationRegistry() *Registry {
 	reg := NewRegistry()
 	reg.RegisterUnit("small_mech", widthUnit("small_mech", 1))
 	reg.RegisterUnit("large_mech", widthUnit("large_mech", 3))
-	reg.RegisterUnit("enemy_command", widthUnit("enemy_command", 3))
+	cmd := widthUnit("enemy_command", 3)
+	cmd.Tags = []core.Tag{"command"}
+	reg.RegisterUnit("enemy_command", cmd)
 	return reg
 }
 
-func TestValidateContent(t *testing.T) {
-	valid := func() *Registry {
-		reg := validationRegistry()
-		reg.RegisterEncounter(EncounterTemplate{ID: "ok", Name: "Ok", Tier: TierEasy, Command: "enemy_command",
-			Units: []string{"large_mech", "large_mech", "large_mech", "small_mech"}}) // width 10
-		reg.RegisterEvent(EventTemplate{ID: "r", Name: "R", Effect: EventEffect{Kind: EffectRecruit, Unit: "small_mech"}})
-		return reg
+// validContent is a minimal registry that passes ValidateContent:
+// one encounter per tier, a recruit event, positive amounts.
+func validContent() *Registry {
+	reg := validationRegistry()
+	reg.RegisterEncounter(EncounterTemplate{ID: "ok", Name: "Ok", Tier: TierEasy, Command: "enemy_command",
+		Units: []string{"large_mech", "large_mech", "large_mech", "small_mech"}}) // width 10
+	reg.RegisterEncounter(EncounterTemplate{ID: "med", Name: "Med", Tier: TierMedium, Command: "enemy_command", Units: []string{"small_mech"}})
+	reg.RegisterEncounter(EncounterTemplate{ID: "hard", Name: "Hard", Tier: TierHard, Command: "enemy_command", Units: []string{"large_mech"}})
+	reg.RegisterEvent(EventTemplate{ID: "r", Name: "R", Effect: EventEffect{Kind: EffectRecruit, Unit: "small_mech"}})
+	reg.RegisterEvent(EventTemplate{ID: "rep", Name: "Rep", Effect: EventEffect{Kind: EffectRepair, Amount: 2}})
+	return reg
+}
+
+func TestValidateContent_Rules(t *testing.T) {
+	cases := map[string]func(*Registry){
+		"missing easy tier": func(r *Registry) { delete(r.encounters, "ok") },
+		"command template without command tag": func(r *Registry) {
+			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Tier: TierEasy, Command: "small_mech"})
+		},
+		"command unit on the board": func(r *Registry) {
+			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Tier: TierEasy, Command: "enemy_command", Units: []string{"enemy_command"}})
+		},
+		"recruit of a command unit": func(r *Registry) {
+			r.RegisterEvent(EventTemplate{ID: "rc", Name: "RC", Effect: EventEffect{Kind: EffectRecruit, Unit: "enemy_command"}})
+		},
+		"repair amount 0": func(r *Registry) {
+			r.RegisterEvent(EventTemplate{ID: "r0", Name: "R0", Effect: EventEffect{Kind: EffectRepair, Amount: 0}})
+		},
+		"upgrade_die amount 0": func(r *Registry) {
+			r.RegisterEvent(EventTemplate{ID: "u0", Name: "U0", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 0}})
+		},
 	}
+	for name, breakIt := range cases {
+		reg := validContent()
+		breakIt(reg)
+		if err := ValidateContent(reg); err == nil {
+			t.Errorf("%s: expected validation error", name)
+		}
+	}
+}
+
+func TestValidateContent(t *testing.T) {
+	valid := validContent
 	if err := ValidateContent(valid()); err != nil {
 		t.Fatalf("valid content rejected: %v", err)
 	}

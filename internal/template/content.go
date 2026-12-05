@@ -139,9 +139,13 @@ func parseEvent(node *document.Node, filename string) (EventTemplate, error) {
 // Call after all unit, encounter, and event templates are loaded.
 func ValidateContent(reg *Registry) error {
 	var errs []string
+	tiers := map[string]int{}
 	for _, enc := range sortedValues(reg.encounters) {
-		if _, ok := reg.GetUnit(enc.Command); !ok {
+		tiers[enc.Tier]++
+		if cmd, ok := reg.GetUnit(enc.Command); !ok {
 			errs = append(errs, fmt.Sprintf("encounter %q: unknown command template %q", enc.ID, enc.Command))
+		} else if !cmd.IsCommand() {
+			errs = append(errs, fmt.Sprintf("encounter %q: command template %q lacks the command tag", enc.ID, enc.Command))
 		}
 		width := 0
 		for _, tid := range enc.Units {
@@ -150,16 +154,31 @@ func ValidateContent(reg *Registry) error {
 				errs = append(errs, fmt.Sprintf("encounter %q: unknown unit template %q", enc.ID, tid))
 				continue
 			}
+			if u.IsCommand() {
+				errs = append(errs, fmt.Sprintf("encounter %q: board unit %q is a command unit", enc.ID, tid))
+			}
 			width += UnitWidth(u)
 		}
 		if width > BoardWidth {
 			errs = append(errs, fmt.Sprintf("encounter %q: board width %d exceeds %d", enc.ID, width, BoardWidth))
 		}
 	}
+	for _, tier := range []string{TierEasy, TierMedium, TierHard} {
+		if tiers[tier] == 0 {
+			errs = append(errs, fmt.Sprintf("no %s encounter (each tier needs at least one)", tier))
+		}
+	}
 	for _, ev := range sortedValues(reg.events) {
-		if ev.Effect.Kind == EffectRecruit {
-			if _, ok := reg.GetUnit(ev.Effect.Unit); !ok {
+		switch ev.Effect.Kind {
+		case EffectRecruit:
+			if u, ok := reg.GetUnit(ev.Effect.Unit); !ok {
 				errs = append(errs, fmt.Sprintf("event %q: unknown recruit unit template %q", ev.ID, ev.Effect.Unit))
+			} else if u.IsCommand() {
+				errs = append(errs, fmt.Sprintf("event %q: cannot recruit command unit %q", ev.ID, ev.Effect.Unit))
+			}
+		case EffectRepair, EffectUpgradeDie:
+			if ev.Effect.Amount <= 0 {
+				errs = append(errs, fmt.Sprintf("event %q: %s amount must be > 0", ev.ID, ev.Effect.Kind))
 			}
 		}
 	}
