@@ -45,36 +45,21 @@ Visual feedback (F-227, F-228, F-202): Execution phase delays to see damage as i
 ### Wave 8: Combat Edge Cases ✓
 Edge case handling (F-190–F-193, F-124): Dead target skip in enemy command phase, zero-dice unit handling, simultaneous death via HP snapshot, empty firing order for command-only combat, dead unit visual rendering with grey color and red X overlay.
 
----
+### Wave 9: Run Structure ✓
+Roguelike loop (F-215, F-216, F-243, F-245): tiered KDL encounters (one per tier offered, harder fights grant 1/2/3 event picks), KDL event options (repair, recruit, upgrade_die), endless run until enemy victory, mutual command kill revives the command at 1 HP. Spec: docs/superpowers/specs/A.md.
 
 ---
 
-## Completed: Wave 8
-
-**Goal:** Fix gameplay bugs and edge cases that break combat logic.
-
-| ID | Feature | Why Now |
-|----|---------|---------|
-| F-192 | Dead Target Skip | AI must retarget when target dies |
-| F-124 | Dead Unit Gap Handling | Board display when units die |
-| F-190 | Pure Command vs Command | Handle all-units-dead scenario |
-| F-191 | Zero-Dice Unit Handling | Units with no dice shouldn't break |
-| F-193 | Simultaneous Death Resolution | Multiple deaths in one frame |
-
-**Deliverable:** Combat handles all edge cases correctly. No crashes or undefined behavior.
-
----
-
-## Wave 9: Run Structure
+## Completed: Wave 9
 
 **Goal:** Complete the roguelike loop — actions between fights and content variety.
 
 | ID | Feature | Why Now |
 |----|---------|---------|
-| F-215 | Repair Action | Restore HP between fights |
+| F-215 | Repair Action ✓ | Restore HP between fights |
 | F-216 | Free Repositioning ✓ | Tactical depth between fights |
-| F-243 | MVP Fight Encounter Templates | Multiple enemy compositions |
-| F-245 | MVP Event Templates | Meaningful choice events |
+| F-243 | MVP Fight Encounter Templates ✓ | Multiple enemy compositions |
+| F-245 | MVP Event Templates ✓ | Meaningful choice events |
 
 **Deliverable:** Full run loop with repair, repositioning, varied encounters, and events.
 
@@ -109,19 +94,19 @@ Edge case handling (F-190–F-193, F-124): Dead target skip in enemy command pha
 | 6 | 4 | Dice UI (display, interact, shields, round) | ✓ |
 | 7 | 3 | Combat visualization (delays, lines) | ✓ |
 | 8 | 5 | Edge cases (dead targets, gaps, zero dice) | ✓ |
-| 9 | 4 | Run structure (repair, reposition, content) | |
+| 9 | 4 | Run structure (repair, reposition, content) | ✓ |
 | 10 | 8 | Polish & systems (size, tags, AI, templates) | |
-| **Total** | **60** | | **48 done** |
+| **Total** | **60** | | **52 done** |
 
 ---
 
 ## Dependencies to Watch
 
-- No critical blockers remaining for Wave 9
+- No critical blockers remaining for Wave 10
 
 ---
 
 ## Next Steps
 
-1. **Wave 9: Run Structure** — Repair action, repositioning, varied encounters
-2. Combat is complete — iterate on feedback
+1. **Wave 10: Polish & Systems** — size system, AI, templates, symmetric pool
+2. Playtest the run loop — late-run tension/scaling is open (spec A D6)

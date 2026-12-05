@@ -41,6 +41,15 @@ func New(seed int64) *App {
 	if err := template.LoadItemsFromDir("data/templates/items", reg); err != nil {
 		log.Fatalf("load item templates: %v", err)
 	}
+	if err := template.LoadEncountersFromDir("data/templates/encounters", reg); err != nil {
+		log.Fatalf("load encounter templates: %v", err)
+	}
+	if err := template.LoadEventsFromDir("data/templates/events", reg); err != nil {
+		log.Fatalf("load event templates: %v", err)
+	}
+	if err := template.ValidateContent(reg); err != nil {
+		log.Fatalf("validate templates: %v", err)
+	}
 
 	settings := loadSettings()
 
@@ -63,12 +72,8 @@ func New(seed int64) *App {
 		appliedSettings: settings,
 	}
 
-	// Build initial roster and store in model
-	a.model.PlayerRoster = a.buildInitialRoster()
-
-	// Build first combat from roster
-	combat := a.buildCombatFromRoster()
-	a.dispatch(model.CombatStarted{Combat: combat})
+	// Start the run: Update stores content + roster and starts an easy fight.
+	a.dispatch(model.RunStarted{Content: reg.Snapshot(), Roster: a.buildInitialRoster()})
 	return a
 }
 
@@ -331,21 +336,7 @@ func (a *App) pollInterCombatInput() {
 	// Keyboard: reward/fight selection (1/2/3)
 	for i, key := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3} {
 		if inpututil.IsKeyJustPressed(key) {
-			// Check if this is fight selection BEFORE dispatching
-			isFightSelection := a.model.ChoiceType == model.ChoiceFight
-
 			a.dispatch(model.ChoiceSelected{Index: i})
-
-			// If fight was selected, start combat (or end MVP game)
-			if isFightSelection {
-				// MVP: end game after fight 2
-				if a.model.FightNumber >= 2 {
-					a.dispatch(model.PlayerQuit{})
-				} else {
-					combat := a.buildCombatFromRoster()
-					a.dispatch(model.CombatStarted{Combat: combat})
-				}
-			}
 			return
 		}
 	}
@@ -679,57 +670,6 @@ func (a *App) buildInitialRoster() []entity.Unit {
 	}
 
 	return []entity.Unit{playerCmd, player1, player2}
-}
-
-// buildCombatFromRoster creates combat using persistent roster (deep copied).
-func (a *App) buildCombatFromRoster() model.CombatModel {
-	// Deep copy player roster (don't mutate originals during combat)
-	playerUnits := tea.DeepCopyUnits(a.model.PlayerRoster)
-
-	// Build fresh enemy units each fight
-	enemyCmd, err := template.InstantiateUnit(a.registry, "enemy_command", "enemy_cmd")
-	if err != nil {
-		log.Fatalf("instantiate enemy_cmd: %v", err)
-	}
-	enemyCmd.Position = -1
-
-	enemy1, err := template.InstantiateUnit(a.registry, "small_mech", "enemy_1")
-	if err != nil {
-		log.Fatalf("instantiate enemy_1: %v", err)
-	}
-	enemy1.Position = 0
-
-	enemy2, err := template.InstantiateUnit(a.registry, "medium_mech", "enemy_2")
-	if err != nil {
-		log.Fatalf("instantiate enemy_2: %v", err)
-	}
-	enemy2.Position = 1
-
-	// Equip enemy weapons
-	eLaser1, err := template.InstantiateItem(a.registry, "medium_laser", "e1_laser")
-	if err != nil {
-		log.Fatalf("instantiate e1_laser: %v", err)
-	}
-	enemy1, err = template.EquipItem(enemy1, "right_arm", 0, eLaser1)
-	if err != nil {
-		log.Fatalf("equip enemy_1: %v", err)
-	}
-
-	eLaser2, err := template.InstantiateItem(a.registry, "medium_laser", "e2_laser")
-	if err != nil {
-		log.Fatalf("instantiate e2_laser: %v", err)
-	}
-	enemy2, err = template.EquipItem(enemy2, "right_arm", 0, eLaser2)
-	if err != nil {
-		log.Fatalf("equip enemy_2: %v", err)
-	}
-
-	return model.CombatModel{
-		Phase:       model.CombatActive,
-		PlayerUnits: playerUnits,
-		EnemyUnits:  []entity.Unit{enemyCmd, enemy1, enemy2},
-		Log:         []string{"Combat started"},
-	}
 }
 
 func loadSettings() model.Settings {

@@ -10,7 +10,7 @@
     {
       "id": 1,
       "subject": "A1.2: MVP encounter and event content",
-      "status": "in_progress",
+      "status": "completed",
       "description": "**Goal:** Author the 6 encounters and 6 events (D10) and prove they load and validate.\n\n**Files:**\n- Create: `data/templates/encounters/easy.kdl`, `medium.kdl`, `hard.kdl`\n- Create: `data/templates/events/repair.kdl`, `recruit.kdl`, `upgrade.kdl`\n- Test: `internal/template/content_data_test.go`\n\n**Acceptance Criteria:**\n- [ ] Content matches the tables below exactly.\n- [ ] The test loads the real dirs (`../../data/templates/...`), and `ValidateContent` returns nil.\n\n**Verify:** `CGO_ENABLED=1 go test ./internal/template/ -run TestRealContent -v` \u2192 PASS\n\nAll encounters use `command template=\"enemy_command\"`.\n\n| id | name | tier | units (board order) | width |\n|----|------|------|---------------------|-------|\n| scout_pair | Scout Pair | easy | small_mech, small_mech | 2 |\n| lone_brawler | Lone Brawler | easy | medium_mech | 2 |\n| mixed_lance | Mixed Lance | medium | medium_mech, small_mech, small_mech | 4 |\n| brawler_pair | Brawler Pair | medium | medium_mech, medium_mech | 4 |\n| heavy_lance | Heavy Lance | hard | large_mech, medium_mech, medium_mech | 7 |\n| assault_wing | Assault Wing | hard | large_mech, large_mech, small_mech | 7 |\n\n| id | name | description | effect |\n|----|------|-------------|--------|\n| field_repairs | Field Repairs | Repair 3 HP to all units | repair 3 |\n| full_overhaul | Full Overhaul | Repair 6 HP to all units | repair 6 |\n| recruit_scout | Recruit Scout | Add a small mech | recruit small_mech |\n| recruit_brawler | Recruit Brawler | Add a medium mech | recruit medium_mech |\n| tune_actuators | Tune Actuators | +1 to a die face | upgrade_die 1 |\n| overcharge_cores | Overcharge Cores | +2 to a die face | upgrade_die 2 |\n\nFull steps: docs/superpowers/plans/A1.md (Task A1.2). Spec: docs/superpowers/specs/A.md.\n\n```json:metadata\n{\"files\": [\"data/templates/encounters/easy.kdl\", \"data/templates/encounters/medium.kdl\", \"data/templates/encounters/hard.kdl\", \"data/templates/events/repair.kdl\", \"data/templates/events/recruit.kdl\", \"data/templates/events/upgrade.kdl\", \"internal/template/content_data_test.go\"], \"verifyCommand\": \"CGO_ENABLED=1 go test ./internal/template/ -run TestRealContent -v\", \"acceptanceCriteria\": [\"Content matches the tables below exactly.\", \"The test loads the real dirs (`../../data/templates/...`), and `ValidateContent` returns nil.\"], \"modelTier\": \"mechanical\"}\n```",
       "blockedBy": [
         0
@@ -19,7 +19,7 @@
     {
       "id": 2,
       "subject": "A1.3: Run logic (eligibility, resolution, application, draws, labels)",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Pure run helpers plus the draw Cmds that turn `Content` + roster + seed into resolved options.\n\n**Files:**\n- Create: `internal/model/run.go` (option types, Msgs)\n- Create: `internal/tea/run.go`\n- Test: `internal/tea/run_test.go`\n\n**Acceptance Criteria:**\n- [ ] Eligibility, resolution, and application follow D7/D8/D11 and the Global Constraints.\n- [ ] Draws are deterministic for equal inputs, give distinct options, and offer at most 3 options.\n- [ ] Labels match D9 exactly.\n\n**Verify:** `CGO_ENABLED=1 go test ./internal/tea/ -run 'Run|Eligib|Apply|Draw|Label|Picks' -v` \u2192 PASS\n\nFull steps: docs/superpowers/plans/A1.md (Task A1.3). Spec: docs/superpowers/specs/A.md.\n\n```json:metadata\n{\"files\": [\"internal/model/run.go\", \"internal/tea/run.go\", \"internal/tea/run_test.go\"], \"verifyCommand\": \"CGO_ENABLED=1 go test ./internal/tea/ -run 'Run|Eligib|Apply|Draw|Label|Picks' -v\", \"acceptanceCriteria\": [\"Eligibility, resolution, and application follow D7/D8/D11 and the Global Constraints.\", \"Draws are deterministic for equal inputs, give distinct options, and offer at most 3 options.\", \"Labels match D9 exactly.\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         0
@@ -28,7 +28,7 @@
     {
       "id": 3,
       "subject": "A1.4: Wire the run flow into Update",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Replace the stub reward/fight strings with the real flow in `tea.Model.Update`, including D12 revive.\n\n**Files:**\n- Modify: `internal/tea/model.go` (Model fields, `Update` cases, `handleCombatEnded`, `handleChoiceSelected`, `CombatStarted` case, roster sync)\n- Modify: `internal/tea/model_test.go` (replace the stub-based tests at ~311\u2013470)\n\n**Acceptance Criteria:**\n- [ ] Model fields `Choices` and `RewardChoicesLeft` are removed. Added: `Content template.Content`, `EventOptions []model.EventOption`, `FightOptions []model.FightOption`, `PicksRemaining int`, `CurrentTier string`, `DrawCounter int`.\n- [ ] The flow matches spec \"Run flow\" steps 1\u20136, including empty-screen skip and command revive.\n- [ ] `json.Marshal` of a mid-run Model succeeds.\n\n**Verify:** `CGO_ENABLED=1 go test ./internal/... ` \u2192 all PASS\n\nFull steps: docs/superpowers/plans/A1.md (Task A1.4). Spec: docs/superpowers/specs/A.md.\n\n```json:metadata\n{\"files\": [\"internal/tea/model.go\", \"internal/tea/model_test.go\"], \"verifyCommand\": \"CGO_ENABLED=1 go test ./internal/... \", \"acceptanceCriteria\": [\"Model fields `Choices` and `RewardChoicesLeft` are removed. Added: `Content template.Content`, `EventOptions []model.EventOption`, `FightOptions []model.FightOption`, `PicksRemaining int`, `CurrentTier string`, `DrawCounter int`.\", \"The flow matches spec \\\"Run flow\\\" steps 1\\u20136, including empty-screen skip and command revive.\", \"`json.Marshal` of a mid-run Model succeeds.\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         1,
@@ -38,7 +38,7 @@
     {
       "id": 4,
       "subject": "A1.5: App wiring, sidebar labels, docs",
-      "status": "pending",
+      "status": "in_progress",
       "description": "**Goal:** Load the new content, start the run with `RunStarted`, remove the hardcoded enemies and the fight-2 quit, show option labels, and update the feature docs.\n\n**Files:**\n- Modify: `internal/app/app.go` (`New`, `pollInterCombatInput`, `syncUIState`; delete `buildCombatFromRoster`)\n- Modify: `FEATURES.md` (F-215, F-216, F-243, F-245 \u2192 Complete with one-line descriptions; Category 10/12 status rows)\n- Modify: `WAVES.md` (Wave 9 \u2192 Completed section; summary row \u2713; done count)\n\n**Acceptance Criteria:**\n- [ ] `New` loads units, items, encounters, and events, calls `template.ValidateContent` (fatal on error), and dispatches `model.RunStarted{Content: reg.Snapshot(), Roster: a.buildInitialRoster()}`.\n- [ ] Keys 1/2/3 only dispatch `ChoiceSelected{Index}`. No `PlayerQuit` or combat building in the app.\n- [ ] The sidebar lists `[n] <Label>` for the active option list and shows `Picks left: N` during event picks.\n- [ ] `CGO_ENABLED=1 go build ./... && CGO_ENABLED=1 go vet ./...` is clean, and all tests pass.\n\n**Verify:** `CGO_ENABLED=1 go build ./... && CGO_ENABLED=1 go vet ./... && CGO_ENABLED=1 go test ./...` \u2192 no errors, all PASS\n\nFull steps: docs/superpowers/plans/A1.md (Task A1.5). Spec: docs/superpowers/specs/A.md.\n\n```json:metadata\n{\"files\": [\"internal/app/app.go\", \"FEATURES.md\", \"WAVES.md\"], \"verifyCommand\": \"CGO_ENABLED=1 go build ./... && CGO_ENABLED=1 go vet ./... && CGO_ENABLED=1 go test ./...\", \"acceptanceCriteria\": [\"`New` loads units, items, encounters, and events, calls `template.ValidateContent` (fatal on error), and dispatches `model.RunStarted{Content: reg.Snapshot(), Roster: a.buildInitialRoster()}`.\", \"Keys 1/2/3 only dispatch `ChoiceSelected{Index}`. No `PlayerQuit` or combat building in the app.\", \"The sidebar lists `[n] <Label>` for the active option list and shows `Picks left: N` during event picks.\", \"`CGO_ENABLED=1 go build ./... && CGO_ENABLED=1 go vet ./...` is clean, and all tests pass.\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         1,
@@ -46,5 +46,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-05T09:39:17.031889"
+  "lastUpdated": "2026-12-05T09:43:11.900366"
 }

@@ -7,6 +7,7 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/template"
 )
 
 func interModel(choice model.ChoiceType, picks int) Model {
@@ -216,5 +217,53 @@ func TestModel_JSONMarshal(t *testing.T) {
 	m.EventOptions = DrawEventOptions(m.Content, 1, m.PlayerRoster, 1, 2)().(model.EventOptionsDrawn).Options
 	if _, err := json.Marshal(m); err != nil {
 		t.Errorf("json.Marshal(model): %v", err)
+	}
+}
+
+// TestRunLoop_RealContent drives the shipped templates through the Runtime
+// the way the app does: start → win easy → 1 pick → hard fight → win → 3 picks.
+func TestRunLoop_RealContent(t *testing.T) {
+	reg := template.NewRegistry()
+	for dir, load := range map[string]func(string, *template.Registry) error{
+		"units":      template.LoadUnitsFromDir,
+		"encounters": template.LoadEncountersFromDir,
+		"events":     template.LoadEventsFromDir,
+	} {
+		if err := load("../../data/templates/"+dir, reg); err != nil {
+			t.Fatalf("load %s: %v", dir, err)
+		}
+	}
+	roster := damagedRoster()
+
+	r := NewRuntime(21)
+	r.Dispatch(model.RunStarted{Content: reg.Snapshot(), Roster: roster})
+	if r.model.Phase != model.PhaseCombat || r.model.CurrentTier != "easy" || r.model.FightNumber != 1 {
+		t.Fatalf("first fight: phase=%d tier=%s fight=%d", r.model.Phase, r.model.CurrentTier, r.model.FightNumber)
+	}
+
+	r.Dispatch(model.CombatEnded{Victor: model.VictorPlayer})
+	if r.model.PicksRemaining != 1 || len(r.model.EventOptions) == 0 {
+		t.Fatalf("after easy win: picks=%d options=%d", r.model.PicksRemaining, len(r.model.EventOptions))
+	}
+	r.Dispatch(model.ChoiceSelected{Index: 0})
+	if r.model.ChoiceType != model.ChoiceFight || len(r.model.FightOptions) != 3 {
+		t.Fatalf("fight choice: type=%d options=%d", r.model.ChoiceType, len(r.model.FightOptions))
+	}
+	hardEnemies := len(r.model.FightOptions[2].EnemyUnits)
+
+	r.Dispatch(model.ChoiceSelected{Index: 2})
+	if r.model.Phase != model.PhaseCombat || r.model.CurrentTier != "hard" || r.model.FightNumber != 2 {
+		t.Fatalf("hard fight: phase=%d tier=%s fight=%d", r.model.Phase, r.model.CurrentTier, r.model.FightNumber)
+	}
+	if len(r.model.Combat.EnemyUnits) != hardEnemies {
+		t.Errorf("hard fight enemies: want %d, got %d", hardEnemies, len(r.model.Combat.EnemyUnits))
+	}
+
+	r.Dispatch(model.CombatEnded{Victor: model.VictorPlayer})
+	if r.model.PicksRemaining != 3 {
+		t.Errorf("after hard win want 3 picks, got %d", r.model.PicksRemaining)
+	}
+	if r.model.Phase == model.PhaseGameOver {
+		t.Error("run must continue past fight 2")
 	}
 }

@@ -403,16 +403,16 @@ _Reserved: F-204 – F-209_
 Meta-loop, fight sequencing, between-fight actions.
 
 ### F-215: Repair Action
-- **Status:** Not Started
+- **Status:** Complete
 - **Source:** DESIGN.md:327
 - **Depends:** None (F-150 complete)
-- **Description:** _deferred_
+- **Description:** Event option `repair amount=N`: heals N HP to every roster unit incl. command, capped at max (Wave 9, spec A D7)
 
 ### F-216: Free Repositioning (Between Fights)
-- **Status:** Not Started
+- **Status:** Complete
 - **Source:** DESIGN.md:187
 - **Depends:** None (F-121 complete)
-- **Description:** _deferred_
+- **Description:** Drag-and-drop roster reorder in inter-combat phase; board is packed roster order (Wave 9, spec A D11)
 
 _Reserved: F-217 – F-219_
 
@@ -479,10 +479,10 @@ KDL schema definitions and MVP content.
 - **Description:** _deferred_
 
 ### F-243: MVP Fight Encounter Templates
-- **Status:** Not Started
+- **Status:** Complete
 - **Source:** DESIGN.md:376
 - **Depends:** None (F-240 complete)
-- **Description:** _deferred_
+- **Description:** 6 tiered KDL encounters in data/templates/encounters; fight choice offers one per tier (Wave 9, spec A D4/D10)
 
 ### F-244: Symmetric Unit Pool
 - **Status:** Not Started
@@ -491,10 +491,10 @@ KDL schema definitions and MVP content.
 - **Description:** _deferred_
 
 ### F-245: MVP Event Templates
-- **Status:** Not Started
+- **Status:** Complete
 - **Source:** DESIGN.md:377
 - **Depends:** None (F-212 complete)
-- **Description:** _deferred_
+- **Description:** 6 KDL event options (repair/recruit/upgrade_die) in data/templates/events; up to 3 eligible per pick screen (Wave 9, spec A D3/D5)
 
 _Reserved: F-246 – F-249_
 
@@ -600,10 +600,10 @@ Explicitly out of MVP scope per DESIGN.md.
 | Victory Conditions | F-180 – F-189 | 0 | 4 |
 | Edge Cases | F-190 – F-199 | 0 | 4 |
 | Enemy AI | F-200 – F-209 | 4 | 0 |
-| Run Structure | F-210 – F-219 | 2 | 5 |
+| Run Structure | F-210 – F-219 | 0 | 7 |
 | UI / Display | F-220 – F-239 | 3 | 4 |
-| Templates / Content | F-240 – F-249 | 4 | 2 |
-| **MVP Total** | | **16** | **45** |
+| Templates / Content | F-240 – F-249 | 2 | 4 |
+| **MVP Total** | | **12** | **49** |
 | Deferred | F-D01 – F-D20 | 20 | — |
 
 ---
@@ -643,6 +643,6 @@ Explicitly out of MVP scope per DESIGN.md.
 | 7 | Combat Flow | F-170 – F-178 | **COMPLETE** |
 | 8 | Victory + Edge | F-180 – F-183, F-190 – F-193 | **COMPLETE** |
 | 9 | Enemy AI | F-200 – F-203 | Not Started |
-| 10 | Run Structure | F-210 – F-216 | Partial (F-215, F-216 remain) |
+| 10 | Run Structure | F-210 – F-216 | **COMPLETE** |
 | 11 | UI | F-220 – F-229 | Partial (F-227 – F-229 remain) |
-| 12 | Content | F-240 – F-245 | Partial (F-241, F-243 – F-245 remain) |
+| 12 | Content | F-240 – F-245 | Partial (F-241, F-244 remain) |
