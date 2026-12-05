@@ -220,6 +220,41 @@ func TestModel_JSONMarshal(t *testing.T) {
 	}
 }
 
+// Final review Important #1: each fight must roll differently for the same roster.
+func TestCombatStarted_RollsDifferPerFight(t *testing.T) {
+	c := testContent()
+	combat := newCombat(damagedRoster(), instantiateEncounter(encounterByID(c, "heavy_lance"), c))
+	rolls := func(fightNumber int) model.RoundStarted {
+		m := Model{Version: 1, Seed: 5, FightNumber: fightNumber}
+		_, cmd := m.Update(model.CombatStarted{Combat: combat, Tier: "hard"})
+		return cmd().(model.RoundStarted)
+	}
+	if reflect.DeepEqual(rolls(0).UnitRolls, rolls(1).UnitRolls) {
+		t.Error("fight 1 and fight 2 produced identical round-1 rolls")
+	}
+	if !reflect.DeepEqual(rolls(1).UnitRolls, rolls(1).UnitRolls) {
+		t.Error("same fight number must roll deterministically")
+	}
+}
+
+// Final review (declined item, ruled a finding): shields must not carry into the next fight.
+func TestCombatEnded_Win_ClearsShields(t *testing.T) {
+	m := interModel(model.ChoiceFight, 0)
+	m.Phase = model.PhaseCombat
+	m.CurrentTier = "easy"
+	r := damagedRoster()
+	sh := r[1].Attributes["shields"]
+	sh.Base = 3
+	m.Combat.PlayerUnits = []entity.Unit{r[0], withAttribute(r[1], "shields", sh), r[2]}
+
+	m, _ = m.Update(model.CombatEnded{Victor: model.VictorPlayer})
+	for _, u := range m.PlayerRoster {
+		if u.Attributes["shields"].Base != 0 {
+			t.Errorf("%s carried %d shields out of combat", u.ID, u.Attributes["shields"].Base)
+		}
+	}
+}
+
 // TestRunLoop_RealContent drives the shipped templates through the Runtime
 // the way the app does: start → win easy → 1 pick → hard fight → win → 3 picks.
 func TestRunLoop_RealContent(t *testing.T) {

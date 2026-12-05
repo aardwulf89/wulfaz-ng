@@ -461,7 +461,7 @@ func (a *App) pollCombatInput() {
 		// R key = reroll all unlocked player dice
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) && combat.RerollsRemaining > 0 {
 			if !tea.AllPlayerDiceLocked(combat) {
-				cmd := tea.RerollAllUnlockedDice(a.model.Seed+int64(combat.Round)*100, combat)
+				cmd := tea.RerollAllUnlockedDice(a.model.FightSeed()+int64(combat.Round)*100, combat)
 				a.dispatch(cmd())
 			}
 		}

@@ -63,7 +63,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		m.CurrentTier = msg.Tier
 		m.Combat = msg.Combat
 		// Trigger first round (Wave 3)
-		return m, StartNextRound(m.Seed, 1, getAllUnits(m.Combat))
+		return m, StartNextRound(m.FightSeed(), 1, getAllUnits(m.Combat))
 
 	case model.PlayerPaused:
 		if m.Phase != model.PhaseCombat {
@@ -632,7 +632,7 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 	m.Combat = combat
 
 	// Compute AI targets for enemy units
-	return m, ComputeAITargets(m.Combat, m.Seed+int64(msg.Round)*7919)
+	return m, ComputeAITargets(m.Combat, m.FightSeed()+int64(msg.Round)*7919)
 }
 
 func (m Model) handlePreviewDone(_ model.PreviewDone) (Model, model.Cmd) {
@@ -1214,7 +1214,7 @@ func (m Model) handleRoundEnded(_ model.RoundEnded) (Model, model.Cmd) {
 	// Increment round and start next round immediately
 	combat.Round++
 	m.Combat = combat
-	return m, StartNextRound(m.Seed, combat.Round, getAllUnits(m.Combat))
+	return m, StartNextRound(m.FightSeed(), combat.Round, getAllUnits(m.Combat))
 }
 
 func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
@@ -1543,8 +1543,16 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 // syncRosterAfterWin keeps surviving units and, per D12, restores the player
 // command unit to 1 HP if it died — whether it is still in the combat units
 // or was already removed at round end (then taken from the pre-fight roster).
+// Shields are combat-only: they are cleared so none carry into the next fight
+// (combat can end mid-execution, before round-end shield expiry runs).
 func syncRosterAfterWin(combatUnits, prevRoster []entity.Unit) []entity.Unit {
 	survivors := syncRosterFromCombat(combatUnits)
+	for i, u := range survivors {
+		if sh, ok := u.Attributes["shields"]; ok && sh.Base != 0 {
+			sh.Base = 0
+			survivors[i] = withAttribute(u, "shields", sh)
+		}
+	}
 	for _, u := range survivors {
 		if u.IsCommand() {
 			return survivors
@@ -1571,7 +1579,17 @@ func syncRosterAfterWin(combatUnits, prevRoster []entity.Unit) []entity.Unit {
 	hp := cmd.Attributes["health"]
 	hp.Base = 1
 	revived := withAttribute(entity.CopyUnit(*cmd, cmd.ID), "health", hp)
+	if sh, ok := revived.Attributes["shields"]; ok {
+		sh.Base = 0
+		revived.Attributes["shields"] = sh // revived.Attributes is already a fresh clone
+	}
 	return append([]entity.Unit{revived}, survivors...)
+}
+
+// FightSeed is the base seed for the current fight's dice and AI, so each
+// fight rolls differently while staying deterministic.
+func (m Model) FightSeed() int64 {
+	return m.Seed + int64(m.FightNumber)*1_000_003
 }
 
 // ===== Drag-and-Drop Handlers =====
