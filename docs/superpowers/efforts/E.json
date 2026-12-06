@@ -140,7 +140,7 @@
           "Combat input and layout follow the units as drawn, not the model: renderer.PresentedCombat(combat, now) keeps a unit killed by a hit that has not landed in its column. slotAction (internal/app/keys.go) counts number keys on it, and CombatLayout (ui/renderer/combatlayout.go) takes the death order from deathOrder (ui/renderer/place.go) so a dead unit's ghost rect stays where it died. Arrows use Layout.Panels only (arrowEnds, ui/renderer/ebiten.go); floating text uses Layout.Bounds, ghosts included.",
           "A dev screenshot hook checks the combat screen without a human: WULFAZ_SHOT=<path prefix> (optional WULFAZ_SHOT_SIZE=<W>x<H>) saves <prefix>-rolling.png and <prefix>-locked.png from the first fight and exits (internal/app/shot.go, cmd/wulfaz/main.go). The window manager can cap the window below the requested height (1920x1080 came out 1920x1011)."
         ],
-        "replan": null
+        "replan": []
       }
     }
   ]
