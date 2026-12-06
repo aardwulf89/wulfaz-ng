@@ -6,6 +6,7 @@ import (
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
+	"wulfaz/ui/renderer"
 )
 
 // commanderSlot is the slot of a side's command unit (the backquote key).
@@ -50,15 +51,17 @@ func unitForSlot(units []entity.Unit, slot int) (string, bool) {
 
 // slotAction returns the Msg a slot key press produces in the player-command
 // phase. shift is Left Shift held; now stamps DiceActivated. Target validity
-// is left to tea.Update, as for clicks.
+// is left to tea.Update, as for clicks. Slots count the units as drawn at now:
+// a unit dead in the model stays in the column until its hit lands.
 func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (model.Msg, bool) {
+	drawn := renderer.PresentedCombat(combat, now)
 	// The end-turn y/n prompt takes only Y/N.
 	if combat.EndTurnConfirmPending {
 		return nil, false
 	}
 	// Rolling: toggle the lock. Shift has no effect.
 	if !tea.AllPlayerDiceLocked(combat) {
-		id, ok := unitForSlot(combat.PlayerUnits, slot)
+		id, ok := unitForSlot(drawn.PlayerUnits, slot)
 		if !ok || combat.ActivatedDice[id] {
 			return nil, false
 		}
@@ -70,7 +73,7 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (mode
 		if shift {
 			return nil, false
 		}
-		id, ok := unitForSlot(combat.PlayerUnits, slot)
+		id, ok := unitForSlot(drawn.PlayerUnits, slot)
 		if !ok || combat.ActivatedDice[id] || !entity.HasNonBlankDie(combat.RolledDice[id]) {
 			return nil, false
 		}
@@ -83,9 +86,9 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (mode
 	if shift {
 		enemies = !enemies
 	}
-	side := combat.PlayerUnits
+	side := drawn.PlayerUnits
 	if enemies {
-		side = combat.EnemyUnits
+		side = drawn.EnemyUnits
 	}
 	// Commanders are never targets (spec E Q1), so ` aims at nothing.
 	if slot == commanderSlot {

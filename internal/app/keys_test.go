@@ -184,6 +184,18 @@ func TestSlotAction_BacktickHasNoTarget(t *testing.T) {
 	assertMsg(t, msg, ok, model.DieLockToggled{UnitID: "pcmd"})
 }
 
+// Keys count the units as drawn: a unit already dead in the model stays in
+// the column until its hit lands, so key 2 still names the unit drawn second.
+func TestSlotAction_CountsDrawnUnits(t *testing.T) {
+	c := keyCombat(false)
+	c.EnemyUnits = []entity.Unit{commander(alive("ecmd")), dead("e1"), alive("e2"), alive("e3")}
+	c.Schedule = []model.ScheduledAction{{Seq: 1, SourceUnitID: "a", PlayAt: testNow + 1e9,
+		Targets: []model.ActionTarget{{UnitID: "e1", HealthBefore: 5}}}}
+	c.SelectedUnitID = "a"
+	msg, ok := slotAction(c, 2, false, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "e2", Timestamp: testNow})
+}
+
 func TestSlotAction_OutOfRange(t *testing.T) {
 	c := keyCombat(false)
 	c.SelectedUnitID = "a"
