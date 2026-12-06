@@ -1,0 +1,21 @@
+{
+  "planPath": "docs/superpowers/plans/D1.md",
+  "tasks": [
+    {
+      "id": 0,
+      "subject": "D1.1: Pure key-to-Msg mapping",
+      "status": "pending",
+      "description": "**Goal:** `internal/app/keys.go` maps a slot press to the Msg the spec requires, with no Ebitengine input calls.\n\n**Files:**\n- Create: `internal/app/keys.go`\n- Create: `internal/app/keys_test.go`\n\n**Acceptance Criteria:**\n- [ ] `unitForSlot` returns the Nth living non-command unit for N in 1..5, the living command unit for 0, and `false` otherwise.\n- [ ] Rolling phase: a slot press returns `DieLockToggled` for that player unit, Shift ignored, activated units skipped.\n- [ ] Dice use, nothing selected: returns `DieSelected` for a non-activated unit with a non-blank die; Shift held returns nothing.\n- [ ] Dice use, die selected: returns `DiceActivated{SourceUnitID: selected, TargetUnitID: target, Timestamp: now}` on the default side (Q3), flipped by Shift.\n- [ ] `go test ./internal/app/` passes.\n\n**Verify:** `go test ./internal/app/ -run 'TestUnitForSlot|TestSlotAction' -v` \u2192 all PASS\n\n```json:metadata\n{\"files\": [\"internal/app/keys.go\", \"internal/app/keys_test.go\"], \"verifyCommand\": \"go test ./internal/app/ -run 'TestUnitForSlot|TestSlotAction' -v\", \"modelTier\": \"standard\"}\n```"
+    },
+    {
+      "id": 1,
+      "subject": "D1.2: Wire keys, Backspace cancel, and hints",
+      "status": "pending",
+      "blockedBy": [
+        0
+      ],
+      "description": "**Goal:** `pollCombatInput` dispatches `slotAction` results, Backspace cancels a selection first, and the hints name the new keys.\n\n**Files:**\n- Modify: `internal/app/keys.go` (add `backspaceAction`)\n- Modify: `internal/app/keys_test.go`\n- Modify: `internal/app/app.go` (`pollCombatInput` ~L476-505, `combatHint` rolling hint ~L233, `activationHint` ~L537)\n- Modify: `internal/app/click_test.go` (`TestActivationHintUndoShowsRollCounter` expected string)\n\n**Acceptance Criteria:**\n- [ ] `backspaceAction` returns `DieDeselected` when `SelectedUnitID != \"\"`. Otherwise: `UndoRequested` if all locked and `len(UndoStack) >= 2`, else `UnlockAllDiceRequested` if all locked and `RerollsRemaining > 0`, else nothing.\n- [ ] In `DicePhasePlayerCommand` with no confirm pending, a just-pressed slot key dispatches `slotAction(combat, slot, ebiten.IsKeyPressed(ebiten.KeyShiftLeft), time.Now().UnixNano())`. At most one slot key is handled per frame.\n- [ ] The rolling hint and activation-hint prefix are exactly these Go literals (see the block below). With a die selected, the Backspace line is `BKSP - Cancel`. Otherwise the existing undo/unlock lines are unchanged.\n\n```go\nrollingHint      = \"LClick die or 1-5/` to lock/unlock\\nR - Reroll unlocked (%d/%d)\\nENTER - Done Rolling\"\nactivationPrefix = \"LClick or 1-5/` to select\\nLClick or 1-5/` to target\\nLShift - Target other side\"\n```\n- [ ] `go test ./...` and `go vet ./...` pass.\n\n**Verify:** `go test ./... && go vet ./...` \u2192 ok, no output from vet\n\n```json:metadata\n{\"files\": [\"internal/app/keys.go\", \"internal/app/keys_test.go\", \"internal/app/app.go\", \"internal/app/click_test.go\"], \"verifyCommand\": \"go test ./... && go vet ./...\", \"modelTier\": \"standard\"}\n```"
+    }
+  ],
+  "lastUpdated": "2026-12-06T00:00:00Z"
+}
