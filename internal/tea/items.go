@@ -66,3 +66,83 @@ func setSlot(equipped map[string][2]string, loc model.ItemLoc, id string) {
 	s[loc.Slot] = id
 	equipped[loc.UnitID] = s
 }
+
+// validSlot reports whether loc is a slot of a unit that has slots.
+func validSlot(m Model, loc model.ItemLoc) bool {
+	_, ok := m.Equipped[loc.UnitID]
+	return ok && loc.Slot >= 0 && loc.Slot < 2
+}
+
+// validDragOrigin reports whether loc holds an item that can be picked up.
+func validDragOrigin(m Model, loc model.ItemLoc) bool {
+	switch loc.Kind {
+	case model.ItemLocBag:
+		return loc.BagIndex >= 0 && loc.BagIndex < len(m.Bag)
+	case model.ItemLocSlot:
+		return validSlot(m, loc) && m.Equipped[loc.UnitID][loc.Slot] != ""
+	}
+	return false
+}
+
+// validDropTarget reports whether an item can land at loc. A bag index out
+// of range is valid: moveItem clamps it.
+func validDropTarget(m Model, loc model.ItemLoc) bool {
+	switch loc.Kind {
+	case model.ItemLocSlot:
+		return validSlot(m, loc)
+	case model.ItemLocBag, model.ItemLocNone:
+		return true
+	}
+	return false
+}
+
+func (m Model) handleItemDragStarted(msg model.ItemDragStarted) (Model, model.Cmd) {
+	if m.Phase != model.PhaseInterCombat {
+		return m, nil
+	}
+	if m.ItemDrag.Active {
+		return m, nil
+	}
+	if !validDragOrigin(m, msg.From) {
+		return m, nil
+	}
+	m.ItemDrag = model.ItemDragState{Active: true, From: msg.From}
+	return m, nil
+}
+
+func (m Model) handleItemDragMoved(msg model.ItemDragMoved) (Model, model.Cmd) {
+	if m.Phase != model.PhaseInterCombat {
+		return m, nil
+	}
+	if !m.ItemDrag.Active {
+		return m, nil
+	}
+	m.ItemDrag.X, m.ItemDrag.Y = msg.X, msg.Y
+	return m, nil
+}
+
+func (m Model) handleItemDropped(msg model.ItemDropped) (Model, model.Cmd) {
+	if m.Phase != model.PhaseInterCombat {
+		return m, nil
+	}
+	if !m.ItemDrag.Active {
+		return m, nil
+	}
+	if !validDropTarget(m, msg.To) {
+		return m, nil
+	}
+	m.Bag, m.Equipped = moveItem(m.Bag, m.Equipped, m.ItemDrag.From, msg.To)
+	m.ItemDrag = model.ItemDragState{}
+	return m, nil
+}
+
+func (m Model) handleItemDragCancelled(model.ItemDragCancelled) (Model, model.Cmd) {
+	if m.Phase != model.PhaseInterCombat {
+		return m, nil
+	}
+	if !m.ItemDrag.Active {
+		return m, nil
+	}
+	m.ItemDrag = model.ItemDragState{}
+	return m, nil
+}

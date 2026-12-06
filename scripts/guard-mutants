@@ -23,6 +23,9 @@ allow=(
 	# DiceActivated with no rolled dice for the source: nil dice fail the
 	# unfired-die-type checks that follow for either target side.
 	'handleDiceActivated: if !exists { => return m, nil'
+	# ItemDragCancelled with no drag: every handler leaves an inactive ItemDrag
+	# as the zero value, so clearing it produces an equal Model.
+	'handleItemDragCancelled: if !m.ItemDrag.Active { => return m, nil'
 )
 
 root=$(git rev-parse --show-toplevel)

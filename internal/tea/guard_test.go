@@ -149,6 +149,11 @@ var (
 		m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "a_item", Label: "x"}}
 	}), model.ChoiceSelected{Index: 0}}
 
+	acDragStart  = accepted{itemModel, model.ItemDragStarted{From: bagAt(0)}}
+	acDragMove   = accepted{dragModel, model.ItemDragMoved{X: 5, Y: 7}}
+	acDrop       = accepted{dragModel, model.ItemDropped{To: slot("player_2", 0)}}
+	acDragCancel = accepted{dragModel, model.ItemDragCancelled{}}
+
 	acPauseNav     = accepted{pausedModel, model.PauseMenuNavigated{Delta: 1}}
 	acSettingCycle = accepted{pausedModel, model.SettingValueCycled{Delta: 1}}
 
@@ -157,6 +162,26 @@ var (
 	pendingEndModel   = func() Model { m, _ := scheduleTestModel().Update(killEnemiesMsg(1e9)); return m }
 	acPresentationEnd = accepted{pendingEndModel, model.PresentationFinished{Timestamp: 1 << 62}}
 )
+
+// itemModel is the shared valid fixture for item drags: a reward screen with
+// a bag of 2 and player_1 wearing c_item in slot 0. player_cmd has no slots.
+func itemModel() Model {
+	m := interModel(model.ChoiceReward, 1)
+	m.Bag = []string{"a_item", "b_item"}
+	m.Equipped = map[string][2]string{"player_1": {"c_item", ""}, "player_2": {"", ""}}
+	m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "d_item", Label: "x"}}
+	return m
+}
+
+// dragModel is itemModel mid-drag of bag cell 0.
+func dragModel() Model {
+	m := itemModel()
+	m.ItemDrag = model.ItemDragState{Active: true, From: bagAt(0)}
+	return m
+}
+
+func dragActive(m *Model) { m.ItemDrag.Active = true }
+func noDrag(m *Model)     { m.ItemDrag = model.ItemDragState{} }
 
 // guardCase pins one rejection guard: ac is accepted, and ac with only
 // breakModel applied (and brokenMsg sent, if set) is rejected.
@@ -263,6 +288,26 @@ var guardCases = []guardCase{
 	{"FightOptionsDrawn/reward choice", acFightsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceReward }, nil},
 
 	{"ChoiceSelected/not inter-combat", acChoice, inCombatPhase, nil},
+	{"ChoiceSelected/drag active", acChoice, dragActive, nil},
+
+	{"ItemDragStarted/not inter-combat", acDragStart, inCombatPhase, nil},
+	{"ItemDragStarted/drag active", acDragStart, dragActive, nil},
+	{"ItemDragStarted/none origin", acDragStart, noChange, model.ItemDragStarted{From: model.ItemLoc{Kind: model.ItemLocNone}}},
+	{"ItemDragStarted/unknown kind", acDragStart, noChange, model.ItemDragStarted{From: model.ItemLoc{Kind: "shelf"}}},
+	{"ItemDragStarted/bag index out of range", acDragStart, noChange, model.ItemDragStarted{From: bagAt(2)}},
+	{"ItemDragStarted/negative bag index", acDragStart, noChange, model.ItemDragStarted{From: bagAt(-1)}},
+	{"ItemDragStarted/unit without slots", acDragStart, noChange, model.ItemDragStarted{From: slot("player_cmd", 0)}},
+	{"ItemDragStarted/slot out of range", acDragStart, noChange, model.ItemDragStarted{From: slot("player_1", 2)}},
+	{"ItemDragStarted/empty slot", acDragStart, noChange, model.ItemDragStarted{From: slot("player_1", 1)}},
+	{"ItemDragMoved/not inter-combat", acDragMove, inCombatPhase, nil},
+	{"ItemDragMoved/no drag", acDragMove, noDrag, nil},
+	{"ItemDropped/not inter-combat", acDrop, inCombatPhase, nil},
+	{"ItemDropped/no drag", acDrop, noDrag, nil},
+	{"ItemDropped/unknown kind", acDrop, noChange, model.ItemDropped{To: model.ItemLoc{Kind: "shelf"}}},
+	{"ItemDropped/unit without slots", acDrop, noChange, model.ItemDropped{To: slot("player_cmd", 0)}},
+	{"ItemDropped/slot out of range", acDrop, noChange, model.ItemDropped{To: slot("player_2", -1)}},
+	{"ItemDragCancelled/not inter-combat", acDragCancel, inCombatPhase, nil},
+	{"ItemDragCancelled/no drag", acDragCancel, noDrag, nil},
 
 	{"PauseMenuNavigated/not paused", acPauseNav, func(m *Model) { m.Combat.Phase = model.CombatActive }, nil},
 	{"PauseMenuNavigated/not in combat", acPauseNav, notInCombat, nil},

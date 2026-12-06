@@ -15,3 +15,31 @@ const (
 	ItemLocBag  = "bag"
 	ItemLocNone = "none"
 )
+
+// ItemDragState is an item drag in progress (spec G Q12). The zero value is
+// no drag.
+type ItemDragState struct {
+	Active bool
+	From   ItemLoc // where the dragged item sits
+	X, Y   int     // the pointer, for drawing the dragged item
+}
+
+// ItemDragStarted: the player picked up the item at From.
+type ItemDragStarted struct{ From ItemLoc }
+
+func (ItemDragStarted) isMsg() {}
+
+// ItemDragMoved: the pointer moved to (X, Y) mid-drag.
+type ItemDragMoved struct{ X, Y int }
+
+func (ItemDragMoved) isMsg() {}
+
+// ItemDropped: the player released the dragged item over To.
+type ItemDropped struct{ To ItemLoc }
+
+func (ItemDropped) isMsg() {}
+
+// ItemDragCancelled: the drag ended with no move (Escape).
+type ItemDragCancelled struct{}
+
+func (ItemDragCancelled) isMsg() {}

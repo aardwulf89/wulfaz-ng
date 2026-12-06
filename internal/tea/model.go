@@ -36,6 +36,8 @@ type Model struct {
 	Bag []string
 	// G: unit ID → its 2 item slots (template IDs, "" = empty); regular units only
 	Equipped map[string][2]string
+	// G: the item drag in progress, if Active (Q12)
+	ItemDrag model.ItemDragState
 	// E: reward screens drawn this run; even → a level-up is due (Q8)
 	RewardScreens int
 	// Settings (resolution, fullscreen, vsync)
@@ -58,6 +60,14 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 
 	case model.ChoiceSelected:
 		return m.handleChoiceSelected(msg)
+	case model.ItemDragStarted:
+		return m.handleItemDragStarted(msg)
+	case model.ItemDragMoved:
+		return m.handleItemDragMoved(msg)
+	case model.ItemDropped:
+		return m.handleItemDropped(msg)
+	case model.ItemDragCancelled:
+		return m.handleItemDragCancelled(msg)
 
 	case model.RunStarted:
 		m.Content = msg.Content
@@ -1653,6 +1663,10 @@ func (m Model) handleFightOptionsDrawn(msg model.FightOptionsDrawn) (Model, mode
 func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd) {
 	// Phase guard - only process during inter-combat phase
 	if m.Phase != model.PhaseInterCombat {
+		return m, nil
+	}
+	// A choice waits for the item drag to end (spec G Q12).
+	if m.ItemDrag.Active {
 		return m, nil
 	}
 	switch m.ChoiceType {
