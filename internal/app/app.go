@@ -17,6 +17,7 @@ import (
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 	"wulfaz/internal/template"
+	"wulfaz/ui/audio"
 	"wulfaz/ui/layout"
 	"wulfaz/ui/renderer"
 )
@@ -30,6 +31,8 @@ type App struct {
 	hoveredUnitID   string                // Currently hovered unit for stats display
 	appliedSettings model.Settings        // Last-applied settings for change detection
 	diceTween       *renderer.DiceTweener // View-only dice lock tween state (spec B)
+	impact          *audio.Impact         // Impact sound; silent until the asset is embedded
+	impacts         impactTracker         // Counts newly passed action impacts
 }
 
 // New creates a new App with units loaded from templates
@@ -72,6 +75,7 @@ func New(seed int64) *App {
 		gameUI:          layout.NewGameUI(renderer.GetFace(), renderer.GetMonoFace(), w),
 		appliedSettings: settings,
 		diceTween:       renderer.NewDiceTweener(),
+		impact:          audio.NewImpact(),
 	}
 
 	// Start the run: Update stores content + roster and starts an easy fight.
@@ -95,6 +99,13 @@ func (a *App) Update() error {
 
 	a.pollInput()
 	a.reconcileSettings()
+
+	if a.model.Phase == model.PhaseCombat {
+		now := time.Now().UnixNano()
+		for range a.impacts.Due(a.model.FightNumber, a.model.Combat.Schedule, now) {
+			a.impact.Play()
+		}
+	}
 
 	if a.model.Phase == model.PhaseGameOver {
 		return ebiten.Termination
