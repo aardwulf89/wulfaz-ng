@@ -1,0 +1,54 @@
+{
+  "umbrella": "docs/superpowers/specs/G.md",
+  "base": "main",
+  "learned": [
+    "Run state (PlayerRoster, DiedLastFight, choice options, RewardScreens) lives on tea.Model in internal/tea/model.go; Msgs and run option types live in internal/model (run.go, msg.go). New item state goes on tea.Model, new Msgs in model.",
+    "applyModifications (internal/tea/model.go:432) and entity.CopyUnit (internal/entity/copy.go:180) rebuild entity.Unit field by field: a new Unit field is silently dropped unless added to both.",
+    "app.dispatch (internal/app/app.go:643) runs Update then the Cmd synchronously and recursively; tea.Runtime (internal/tea/runtime.go) mirrors it for tests.",
+    "Right-sidebar hover stats: internal/app/stats.go (updateHoveredUnit, hoverTarget, findUnit reads PlayerRoster between fights, getDiceFaces at :141 needs Dice[0] with >= 6 faces); layout.GameUI.SetDiceFaces swaps the sidebar dice-net image.",
+    "renderer.HitRegion (ui/renderer/ebiten.go:51) has only Rect, Type (die|unit), UnitID, DieIndex; slot, bag and card regions need new fields or types.",
+    "scripts/guard-mutants mutates every non-test internal/tea/*.go plus internal/app/keys.go; its allowlist holds only handleAllDiceLocked and handleDiceActivated entries. handleCombatEnded has no phase guard (predates E1).",
+    "No mouse-wheel or scroll input exists anywhere in internal/app or ui; Q13's bag scroll is the first. Verify ebiten wheel APIs in the module cache (ebiten/v2@v2.10.6).",
+    "Slice & Dice item facts came from the snd-oracle (3.3.14, standard run; oracle conversation 26c665ec-1ef4-414b-abc2-85cb30e99ba3). Ask the snd-oracle agent for further reference behavior; never read Slice & Dice code.",
+    "Ruled out: Ebitenui widget.DragAndDrop (ebitenui@v0.7.3/widget/dnd.go) needs Ebitenui widgets as drop targets, and nothing on the board is one (spec G Q9)."
+  ],
+  "phases": [
+    {
+      "id": "G1",
+      "title": "One die per unit",
+      "status": "known",
+      "depends_on": [],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/G.md",
+      "plan": null,
+      "closing": null
+    },
+    {
+      "id": "G2",
+      "title": "Item core",
+      "status": "known",
+      "depends_on": [
+        "G1"
+      ],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/G.md",
+      "plan": null,
+      "closing": null
+    },
+    {
+      "id": "G3",
+      "title": "Party view and choice cards",
+      "status": "known",
+      "depends_on": [
+        "G2"
+      ],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/G.md",
+      "plan": null,
+      "closing": null
+    }
+  ]
+}
