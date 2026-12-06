@@ -1,0 +1,9 @@
+{
+  "rulings": [
+    "G1: Ruling: the reviewer's Minor \"Each die is a separate attack\" lead-in was reworded to \"One die, one attack\" in the same fix commit, since it sat in the lines being fixed — cost if wrong: one heading of prose wording",
+    "G1: Final: Ruling: FEATURES.md:113 fixed in G1 though the reviewer set FEATURES.md aside as effort-wide Docs — it states the same stale 3-dice fact G1 makes false — cost if wrong: G2 docs pass finds one line already done",
+    "G1: parked — internal/tea/run.go:104 face-upgrade labels always read \"die 1\" — Ruling: stands; G1 changes no tea code (Global Constraints) and G2 deletes the face-upgrade reward and its labels",
+    "G1: parked — TestValidateContent_OneDie uses strings.Contains on the joined error — Ruling: stands; each expected string is unique, and it is the same pattern as TestValidateContent_RoleLines"
+  ],
+  "unfinished": []
+}
