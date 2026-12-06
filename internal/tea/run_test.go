@@ -546,3 +546,34 @@ func TestApplyRewardOption_LevelUpNoAliasing(t *testing.T) {
 		t.Error("the leveled unit shares state with the option's template")
 	}
 }
+
+// ===== NextFightUnit (spec G3) =====
+
+func TestNextFightUnit_FoldsAndSetsHP(t *testing.T) {
+	items := testContent().Items // a_item: max_hp +1
+	u := runUnit("p1", 1, 2, 6, false, dmgDie(1, 2, 2, 3, 0, 0))
+	got := NextFightUnit(u, [2]string{"a_item", ""}, items, false)
+	if got.Attributes["max_health"].Base != 7 || health(got) != 7 {
+		t.Fatalf("alive: max %d health %d, want 7/7", got.Attributes["max_health"].Base, health(got))
+	}
+	got = NextFightUnit(u, [2]string{"a_item", ""}, items, true)
+	if health(got) != 3 {
+		t.Fatalf("died: health %d, want 3", health(got))
+	}
+	if health(u) != 2 || u.Attributes["max_health"].Base != 6 {
+		t.Fatalf("input changed: %+v", u.Attributes)
+	}
+}
+
+func TestNextFightUnit_CommanderUnchanged(t *testing.T) {
+	items := testContent().Items // c_item: +1 to all sides
+	u := runUnit("cmd", 3, 0, 0, true, dmgDie(2, 3, 0, 0, 0, 0))
+	got := NextFightUnit(u, [2]string{"c_item", "c_item"}, items, true)
+	if !reflect.DeepEqual(got, u) {
+		t.Fatalf("commander changed:\n got %+v\nwant %+v", got, u)
+	}
+	got.Dice[0].Faces[0].Value = 99
+	if u.Dice[0].Faces[0].Value != 2 {
+		t.Fatal("result aliases the input's dice")
+	}
+}

@@ -7,7 +7,7 @@ import (
 	"wulfaz/internal/model"
 )
 
-// moveItem applies a drop (spec G Q12) and returns the new bag and slots;
+// MoveItem applies a drop (spec G Q12) and returns the new bag and slots;
 // neither input is modified. Precondition (the Update guards ensure it):
 // from holds an item and to is valid.
 //
@@ -15,7 +15,7 @@ import (
 // removes the item from from and puts it at to: an empty slot, a bag cell
 // (inserted at the index clamped to the bag after removal), or the end of the
 // bag for empty space.
-func moveItem(bag []string, equipped map[string][2]string, from, to model.ItemLoc) ([]string, map[string][2]string) {
+func MoveItem(bag []string, equipped map[string][2]string, from, to model.ItemLoc) ([]string, map[string][2]string) {
 	bag = slices.Clone(bag)
 	equipped = maps.Clone(equipped)
 	x := itemAt(bag, equipped, from)
@@ -85,7 +85,7 @@ func validDragOrigin(m Model, loc model.ItemLoc) bool {
 }
 
 // validDropTarget reports whether an item can land at loc. A bag index out
-// of range is valid: moveItem clamps it.
+// of range is valid: MoveItem clamps it.
 func validDropTarget(m Model, loc model.ItemLoc) bool {
 	switch loc.Kind {
 	case model.ItemLocSlot:
@@ -131,7 +131,7 @@ func (m Model) handleItemDropped(msg model.ItemDropped) (Model, model.Cmd) {
 	if !validDropTarget(m, msg.To) {
 		return m, nil
 	}
-	m.Bag, m.Equipped = moveItem(m.Bag, m.Equipped, m.ItemDrag.From, msg.To)
+	m.Bag, m.Equipped = MoveItem(m.Bag, m.Equipped, m.ItemDrag.From, msg.To)
 	m.ItemDrag = model.ItemDragState{}
 	return m, nil
 }

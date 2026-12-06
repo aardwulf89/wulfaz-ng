@@ -309,6 +309,20 @@ func DrawFirstFight(c template.Content, seed int64, roster []entity.Unit) model.
 	}
 }
 
+// NextFightUnit returns the unit a roster unit fights as next (spec G Q1):
+// a regular unit with slots' items folded in, at the starting HP of its
+// effective max (half if it died last fight); a commander copied unfolded.
+// It is pure and never aliases u. The party view shows this unit.
+func NextFightUnit(u entity.Unit, slots [2]string, items map[string]template.ItemTemplate, died bool) entity.Unit {
+	if u.IsCommand() {
+		return entity.CopyUnit(u, u.ID)
+	}
+	eff := template.EffectiveUnit(u, slots, items)
+	hp := eff.Attributes["health"]
+	hp.Base = startingHP(eff.Attributes["max_health"].Base, died)
+	return withAttribute(eff, "health", hp)
+}
+
 // newCombat builds a fight from the roster and the enemies. Each regular
 // player unit fights as its effective unit (spec G Q1): the roster unit with
 // its equipped items folded in, at the starting HP of its effective max.
@@ -316,14 +330,7 @@ func DrawFirstFight(c template.Content, seed int64, roster []entity.Unit) model.
 func newCombat(roster, enemies []entity.Unit, equipped map[string][2]string, items map[string]template.ItemTemplate, died map[string]bool) model.CombatModel {
 	players := make([]entity.Unit, len(roster))
 	for i, u := range roster {
-		if u.IsCommand() {
-			players[i] = entity.CopyUnit(u, u.ID)
-			continue
-		}
-		eff := template.EffectiveUnit(u, equipped[u.ID], items)
-		hp := eff.Attributes["health"]
-		hp.Base = startingHP(eff.Attributes["max_health"].Base, died[u.ID])
-		players[i] = withAttribute(eff, "health", hp)
+		players[i] = NextFightUnit(u, equipped[u.ID], items, died[u.ID])
 	}
 	return model.CombatModel{
 		Phase:       model.CombatActive,

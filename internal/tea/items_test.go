@@ -41,7 +41,7 @@ func TestMoveItem(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			bag, equipped := moveItem(tc.bag, tc.equipped, tc.from, tc.to)
+			bag, equipped := MoveItem(tc.bag, tc.equipped, tc.from, tc.to)
 			if len(bag) != len(tc.wantBag) || (len(bag) > 0 && !reflect.DeepEqual(bag, tc.wantBag)) {
 				t.Errorf("bag = %v, want %v", bag, tc.wantBag)
 			}
@@ -55,7 +55,7 @@ func TestMoveItem(t *testing.T) {
 func TestMoveItem_NoAliasing(t *testing.T) {
 	bag := []string{"a", "b"}
 	equipped := map[string][2]string{"p1": {"x", ""}}
-	moveItem(bag, equipped, bagAt(1), slot("p1", 0))
+	MoveItem(bag, equipped, bagAt(1), slot("p1", 0))
 	if !reflect.DeepEqual(bag, []string{"a", "b"}) {
 		t.Errorf("input bag = %v, want [a b]", bag)
 	}
