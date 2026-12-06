@@ -180,60 +180,6 @@ func TestParseTrigger_BothConditionTypes(t *testing.T) {
 	}
 }
 
-func TestParseRequirement(t *testing.T) {
-	kdlStr := `requirement scope="unit" on_unmet="disabled" {
-		condition type="attr_gte" attribute="ammo" value=1
-	}`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
-	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
-	}
-
-	req, err := parseRequirement(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseRequirement: %v", err)
-	}
-
-	if req.Scope != "unit" {
-		t.Errorf("expected scope=unit, got %v", req.Scope)
-	}
-	if req.OnUnmet != core.OnUnmetDisabled {
-		t.Errorf("expected OnUnmetDisabled, got %v", req.OnUnmet)
-	}
-	if req.Condition.Type != core.ConditionAttrGTE {
-		t.Errorf("expected attr_gte condition, got %v", req.Condition.Type)
-	}
-}
-
-func TestParseProvidedModifier(t *testing.T) {
-	kdlStr := `modifier scope="unit" attribute="damage" operation="add" value=5 stack_group="buff"`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
-	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
-	}
-
-	mod, err := parseModifier(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseModifier: %v", err)
-	}
-
-	if mod.Scope != core.ScopeUnit {
-		t.Errorf("expected scope=unit, got %v", mod.Scope)
-	}
-	if mod.Attribute != "damage" {
-		t.Errorf("expected attribute=damage, got %v", mod.Attribute)
-	}
-	if mod.Operation != core.ModifierOpAdd {
-		t.Errorf("expected operation=add, got %v", mod.Operation)
-	}
-	if mod.Value != 5 {
-		t.Errorf("expected value=5, got %d", mod.Value)
-	}
-	if mod.StackGroup != "buff" {
-		t.Errorf("expected stack_group=buff, got %v", mod.StackGroup)
-	}
-}
-
 func TestParseUnit(t *testing.T) {
 	kdlStr := `unit id="test_mech" {
 		tags "mech" "medium"

@@ -369,7 +369,7 @@ This enables: full replay, turn-level undo, time-travel debugging, deterministic
 | Fights | 2 (alternating in infinite loop) |
 | Shop/Event Phases | 1/2/3 reward screens per easy/medium/hard win, pick 1 per screen; alternating level-up (2 options) and item screen (3 item cards, pick 1 into the bag), level-up first |
 | Pilots/Crew | Out of scope |
-| Items/Mounts | Items implemented (spec G); mounts out of scope |
+| Items/Mounts | Items implemented (spec G; equipping UI: G3); mounts out of scope |
 | Unit Pools | Symmetric (player/enemy share same pool) |
 | Win Condition | None (loop until death or quit) |
 
@@ -515,7 +515,7 @@ Not used by items: items apply by the slot-order fold above (spec G Q10).
 |---------|--------------|----------|
 | Dice types per unit | All damage | Varied types, data-driven |
 | Lock/reroll | Command unit only | Potentially other sources |
-| Items/Mounts | Items implemented (spec G); mounts not implemented | Full customization system |
+| Items/Mounts | Items implemented (spec G; equipping UI: G3); mounts not implemented | Full customization system |
 | Pilots/Crew | Not implemented | Modifier items for units |
 | Condition logic | Leaf-only | AND/OR/NOT boolean trees |
 | ValueRef | Static int | Expressions, references |

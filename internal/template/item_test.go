@@ -2,6 +2,8 @@ package template
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -109,5 +111,20 @@ func TestSnapshot_Items(t *testing.T) {
 	snap := reg.Snapshot()
 	if _, ok := snap.Items["ok_item"]; !ok || len(snap.Items) != 1 {
 		t.Errorf("Snapshot().Items = %v, want only ok_item", snap.Items)
+	}
+}
+
+// A duplicate item ID across files would silently shrink the reward pool.
+func TestLoadItemsFromDir_DuplicateID(t *testing.T) {
+	dir := t.TempDir()
+	body := "item id=\"dup\" name=\"Dup\" {\n    effect kind=\"max_hp\" amount=1\n}\n"
+	for _, name := range []string{"a.kdl", "b.kdl"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err := LoadItemsFromDir(dir, NewRegistry())
+	if err == nil || !strings.Contains(err.Error(), `duplicate item id "dup"`) {
+		t.Errorf("err = %v, want a duplicate item id error", err)
 	}
 }

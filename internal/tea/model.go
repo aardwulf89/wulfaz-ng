@@ -89,6 +89,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		m.FightNumber++
 		m.CurrentTier = msg.Tier
 		m.Combat = msg.Combat
+		m.ItemDrag = model.ItemDragState{} // a drag never carries into a fight (Q12)
 		// Trigger first round (Wave 3)
 		return m, StartNextRound(m.FightSeed(), 1, getAllUnits(m.Combat))
 

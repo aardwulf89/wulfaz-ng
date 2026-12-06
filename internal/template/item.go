@@ -76,6 +76,9 @@ func LoadItemsFromDir(dir string, reg *Registry) error {
 		if err != nil {
 			return err
 		}
+		if _, dup := reg.GetItem(it.ID); dup {
+			return fmt.Errorf("duplicate item id %q", it.ID)
+		}
 		reg.RegisterItem(it)
 		return nil
 	})
