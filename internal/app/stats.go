@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"strings"
-	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -30,8 +29,9 @@ func (a *App) updateHoveredUnit() {
 	a.hoveredUnitID = ""
 }
 
-// syncStatsDisplay updates all stats text widgets based on hovered unit.
-func (a *App) syncStatsDisplay() {
+// syncStatsDisplay updates all stats text widgets based on hovered unit, as
+// presented at now.
+func (a *App) syncStatsDisplay(now int64) {
 	if a.hoveredUnitID == "" {
 		a.gameUI.SetNameText("")
 		a.gameUI.SetHPText("")
@@ -40,7 +40,7 @@ func (a *App) syncStatsDisplay() {
 		return
 	}
 
-	unit := a.findUnit(a.hoveredUnitID)
+	unit := a.findUnit(a.hoveredUnitID, now)
 	if unit == nil {
 		a.gameUI.SetNameText("")
 		a.gameUI.SetHPText("")
@@ -55,19 +55,18 @@ func (a *App) syncStatsDisplay() {
 	a.gameUI.SetDiceFaces(getDiceFaces(*unit))
 }
 
-// findUnit locates a unit by ID in the current phase's data.
-func (a *App) findUnit(unitID string) *entity.Unit {
+// findUnit locates a unit by ID in the current phase's data. In combat it
+// returns a copy of the unit as presented at now.
+func (a *App) findUnit(unitID string, now int64) *entity.Unit {
 	switch a.model.Phase {
 	case model.PhaseCombat:
-		combat := renderer.PresentedCombat(a.model.Combat, time.Now().UnixNano())
-		for i := range combat.PlayerUnits {
-			if combat.PlayerUnits[i].ID == unitID {
-				return &combat.PlayerUnits[i]
-			}
-		}
-		for i := range combat.EnemyUnits {
-			if combat.EnemyUnits[i].ID == unitID {
-				return &combat.EnemyUnits[i]
+		combat := a.model.Combat
+		for _, units := range [][]entity.Unit{combat.PlayerUnits, combat.EnemyUnits} {
+			for i := range units {
+				if units[i].ID == unitID {
+					u := renderer.PresentedUnit(units[i], combat.Schedule, now)
+					return &u
+				}
 			}
 		}
 	case model.PhaseInterCombat:

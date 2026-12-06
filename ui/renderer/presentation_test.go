@@ -96,6 +96,47 @@ func TestPresentedCombat_DeadUntilImpact(t *testing.T) {
 	}
 }
 
+func TestBumpedY_TowardEnemy(t *testing.T) {
+	if got := bumpedY(100, 8, true); got != 92 {
+		t.Errorf("player side = %v, want 92 (up)", got)
+	}
+	if got := bumpedY(100, 8, false); got != 108 {
+		t.Errorf("enemy side = %v, want 108 (down)", got)
+	}
+}
+
+func TestPresentedCombat_NoShieldsAttrAddedForZero(t *testing.T) {
+	c, s := presCombat(7, 10)
+	delete(c.EnemyUnits[0].Attributes, "shields")
+	c.Schedule[0].Targets[0].ShieldsBefore = 0
+	got := PresentedCombat(c, s[0].Impact()-1).EnemyUnits[0].Attributes
+	if _, ok := got["shields"]; ok {
+		t.Errorf("shields attr added: %+v", got["shields"])
+	}
+
+	c.Schedule[0].Targets[0].ShieldsBefore = 3
+	got = PresentedCombat(c, s[0].Impact()-1).EnemyUnits[0].Attributes
+	if sh := got["shields"]; sh.Name != "shields" || sh.Base != 3 {
+		t.Errorf("shields attr = %+v, want Name shields, Base 3", sh)
+	}
+}
+
+func TestPresentedCombat_NothingPendingSharesSlices(t *testing.T) {
+	c, s := presCombat(7, 10)
+	c.PlayerUnits = []entity.Unit{{ID: "p1"}}
+	got := PresentedCombat(c, s[0].Impact())
+	if &got.EnemyUnits[0] != &c.EnemyUnits[0] || &got.PlayerUnits[0] != &c.PlayerUnits[0] {
+		t.Error("unit slices copied with nothing pending")
+	}
+	got = PresentedCombat(c, s[0].Impact()-1)
+	if &got.EnemyUnits[0] == &c.EnemyUnits[0] {
+		t.Error("enemy slice not copied with a pending target")
+	}
+	if &got.PlayerUnits[0] != &c.PlayerUnits[0] {
+		t.Error("player slice copied with no pending player target")
+	}
+}
+
 func TestPresentedCombat_DoesNotMutateInput(t *testing.T) {
 	c, s := presCombat(7, 10)
 	_ = PresentedCombat(c, s[0].Impact()-1)

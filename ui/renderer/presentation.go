@@ -45,35 +45,59 @@ func BumpOffsets(schedule []model.ScheduledAction, now int64) map[string]float32
 
 // PresentedCombat returns a copy of c where units targeted by a not-yet-impacted
 // scheduled action show their pre-action health and shields. The first such entry
-// in schedule order wins. The input is not mutated.
+// in schedule order wins. The input is not mutated; a unit slice is copied only
+// when one of its units has a pending entry.
 func PresentedCombat(c model.CombatModel, now int64) model.CombatModel {
 	c.PlayerUnits = presentUnits(c.PlayerUnits, c.Schedule, now)
 	c.EnemyUnits = presentUnits(c.EnemyUnits, c.Schedule, now)
 	return c
 }
 
-func presentUnits(units []entity.Unit, schedule []model.ScheduledAction, now int64) []entity.Unit {
-	if units == nil {
-		return nil
+// PresentedUnit returns u as PresentedCombat would show it at now. It returns
+// u unchanged when no not-yet-impacted entry targets it. The input is not mutated.
+func PresentedUnit(u entity.Unit, schedule []model.ScheduledAction, now int64) entity.Unit {
+	before, ok := firstPendingTarget(u.ID, schedule, now)
+	if !ok {
+		return u
 	}
-	out := make([]entity.Unit, len(units))
-	copy(out, units)
-	for i := range out {
-		before, ok := firstPendingTarget(out[i].ID, schedule, now)
-		if !ok {
+	attrs := core.CopyAttributes(u.Attributes)
+	if attrs == nil {
+		attrs = make(map[string]core.Attribute)
+	}
+	setBase(attrs, "health", before.HealthBefore)
+	// Like the model, a unit without shields gets the attribute only when it
+	// has some to show.
+	if _, has := attrs["shields"]; has || before.ShieldsBefore > 0 {
+		setBase(attrs, "shields", before.ShieldsBefore)
+	}
+	u.Attributes = attrs
+	return u
+}
+
+// setBase sets attrs[name].Base, naming the attribute if it was absent.
+func setBase(attrs map[string]core.Attribute, name string, base int) {
+	a, ok := attrs[name]
+	if !ok {
+		a.Name = name
+	}
+	a.Base = base
+	attrs[name] = a
+}
+
+func presentUnits(units []entity.Unit, schedule []model.ScheduledAction, now int64) []entity.Unit {
+	var out []entity.Unit
+	for i := range units {
+		if _, ok := firstPendingTarget(units[i].ID, schedule, now); !ok {
 			continue
 		}
-		attrs := core.CopyAttributes(out[i].Attributes)
-		if attrs == nil {
-			attrs = make(map[string]core.Attribute)
+		if out == nil {
+			out = make([]entity.Unit, len(units))
+			copy(out, units)
 		}
-		h := attrs["health"]
-		h.Base = before.HealthBefore
-		attrs["health"] = h
-		s := attrs["shields"]
-		s.Base = before.ShieldsBefore
-		attrs["shields"] = s
-		out[i].Attributes = attrs
+		out[i] = PresentedUnit(units[i], schedule, now)
+	}
+	if out == nil {
+		return units
 	}
 	return out
 }

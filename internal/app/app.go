@@ -92,7 +92,7 @@ func (a *App) Update() error {
 	a.syncUIState()
 
 	// Update stats display based on hover
-	a.syncStatsDisplay()
+	a.syncStatsDisplay(time.Now().UnixNano())
 
 	// Update ebitenui
 	a.gameUI.Update()
