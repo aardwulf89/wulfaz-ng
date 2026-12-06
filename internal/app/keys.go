@@ -51,6 +51,10 @@ func unitForSlot(units []entity.Unit, slot int) (string, bool) {
 // phase. shift is Left Shift held; now stamps DiceActivated. Target validity
 // is left to tea.Update, as for clicks.
 func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (model.Msg, bool) {
+	// The end-turn y/n prompt takes only Y/N.
+	if combat.EndTurnConfirmPending {
+		return nil, false
+	}
 	// Rolling: toggle the lock. Shift has no effect.
 	if !tea.AllPlayerDiceLocked(combat) {
 		id, ok := unitForSlot(combat.PlayerUnits, slot)

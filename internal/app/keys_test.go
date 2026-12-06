@@ -180,6 +180,13 @@ func TestSlotAction_OutOfRange(t *testing.T) {
 	assertNoMsg(t, msg, ok)
 }
 
+func TestSlotAction_IgnoredWhileEndTurnConfirmPending(t *testing.T) {
+	c := keyCombat(false)
+	c.EndTurnConfirmPending = true
+	msg, ok := slotAction(c, 1, false, testNow)
+	assertNoMsg(t, msg, ok)
+}
+
 func TestBackspaceAction_DeselectsBeforeUndo(t *testing.T) {
 	c := keyCombat(false)
 	c.SelectedUnitID = "a"

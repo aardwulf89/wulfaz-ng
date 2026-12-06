@@ -68,7 +68,7 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 		UndoStack:        make([]model.UndoSnapshot, 4), // 3 assignments made
 	}
 	got := activationHint(combat)
-	want := "LClick or 1-5/` to select\nLClick or 1-5/` to target\nLShift - Target other side\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
+	want := "LClick or 1-5/` to select\nLClick or 1-5/` to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -83,6 +83,9 @@ func TestActivationHintSelectedShowsCancel(t *testing.T) {
 	got := activationHint(combat)
 	if !strings.Contains(got, "BKSP - Cancel") || strings.Contains(got, "Undo") {
 		t.Fatalf("got\n%s\nwant a BKSP - Cancel line and no Undo line", got)
+	}
+	if !strings.Contains(got, "LShift - Target other side") {
+		t.Fatalf("got\n%s\nwant an LShift line while a die is selected", got)
 	}
 }
 

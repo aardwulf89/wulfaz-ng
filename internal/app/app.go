@@ -545,7 +545,10 @@ func (a *App) pollCombatInput() {
 // activationHint builds the hint shown once all player dice are locked.
 func activationHint(combat model.CombatModel) string {
 	undoDepth := len(combat.UndoStack) - 1 // assignments made this round; never shown
-	lines := []string{"LClick or 1-5/` to select", "LClick or 1-5/` to target", "LShift - Target other side"}
+	lines := []string{"LClick or 1-5/` to select", "LClick or 1-5/` to target"}
+	if combat.SelectedUnitID != "" {
+		lines = append(lines, "LShift - Target other side")
+	}
 	if combat.RerollsRemaining > 0 {
 		lines = append(lines, "RClick die to unlock")
 	}
