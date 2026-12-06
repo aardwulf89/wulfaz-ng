@@ -19,14 +19,18 @@ func (a *App) updateHoveredUnit() {
 		a.hoveredUnitID = ""
 		return
 	}
-	pt := image.Point{mx, my}
-	for _, region := range a.hitRegions {
-		if region.Type == "unit" && pt.In(region.Rect) {
-			a.hoveredUnitID = region.UnitID
-			return
+	a.hoveredUnitID = hoverTarget(a.hitRegions, image.Point{mx, my})
+}
+
+// hoverTarget returns the unit whose panel or die contains pt, or "". Dice
+// count because an unlocked die sits outside its panel (spec E, E3).
+func hoverTarget(regions []renderer.HitRegion, pt image.Point) string {
+	for _, region := range regions {
+		if (region.Type == "unit" || region.Type == "die") && pt.In(region.Rect) {
+			return region.UnitID
 		}
 	}
-	a.hoveredUnitID = ""
+	return ""
 }
 
 // syncStatsDisplay updates all stats text widgets based on hovered unit, as
