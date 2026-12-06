@@ -23,8 +23,9 @@ const (
 	EffectUpgradeDie = "upgrade_die"
 )
 
-// BoardWidth is the number of board spaces per side.
-const BoardWidth = 10
+// ColumnHeight is the enemy column's height budget: the sum of the
+// encounter's combat_width values (spec E Q4).
+const ColumnHeight = 10
 
 // EncounterTemplate describes an enemy composition. Units are board units in
 // board order; Command is the off-board command unit template.
@@ -199,7 +200,7 @@ func ValidateContent(reg *Registry) error {
 		if len(enc.Units) == 0 {
 			errs = append(errs, fmt.Sprintf("encounter %q: no board units", enc.ID))
 		}
-		width := 0
+		height := 0
 		for _, tid := range enc.Units {
 			u, ok := reg.GetUnit(tid)
 			if !ok {
@@ -211,10 +212,10 @@ func ValidateContent(reg *Registry) error {
 			} else if attr := MissingHPAttribute(u); attr != "" {
 				errs = append(errs, fmt.Sprintf("encounter %q: board unit %q has no %s", enc.ID, tid, attr))
 			}
-			width += UnitWidth(u)
+			height += UnitWidth(u)
 		}
-		if width > BoardWidth {
-			errs = append(errs, fmt.Sprintf("encounter %q: board width %d exceeds %d", enc.ID, width, BoardWidth))
+		if height > ColumnHeight {
+			errs = append(errs, fmt.Sprintf("encounter %q: column height %d exceeds %d", enc.ID, height, ColumnHeight))
 		}
 	}
 	for _, tier := range []string{TierEasy, TierMedium, TierHard} {

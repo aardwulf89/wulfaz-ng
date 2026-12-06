@@ -172,8 +172,8 @@ func TestValidateContent(t *testing.T) {
 	tooWide := valid()
 	tooWide.RegisterEncounter(EncounterTemplate{ID: "wide", Name: "Wide", Tier: TierHard, Command: "enemy_command",
 		Units: []string{"large_mech", "large_mech", "large_mech", "large_mech"}}) // width 12
-	if err := ValidateContent(tooWide); err == nil {
-		t.Error("expected error for width > 10")
+	if err := ValidateContent(tooWide); err == nil || !strings.Contains(err.Error(), `encounter "wide": column height 12 exceeds 10`) {
+		t.Errorf("tooWide: got %v, want column height error", err)
 	}
 
 	ghostUnit := valid()
