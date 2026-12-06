@@ -8,7 +8,7 @@
     "Enemy AI (ComputeAITargets, internal/tea/cmd.go): regular enemies pick a random target after FilterDoomedTargets removes players already doomed by incoming damage; the enemy commander targets the lowest-HP player (SelectLowestHP); enemy shield/heal dice target the lowest-HP non-command ally.",
     "Reward flow: internal/tea/run.go holds PicksForTier, DrawRewardOptions (one reward screen: drawLevelUpOptions when a level-up is due, else drawFaceOptions; the other type when the due one yields nothing), drawFaceOptions (up to 3 face-upgrade options with distinct (unit, die) targets, via eventEligible and resolveEventOption), drawLevelUpOptions, applyRewardOption (applies either kind; records face upgrades in Model.FaceUpgrades) and DrawFightOptions. nextChoiceDraw (alternation via Model.RewardScreens), handleEventOptionsDrawn and handleChoiceSelected in internal/tea/model.go sequence the screens. model.EventOption (internal/model/run.go) carries the resolved option.",
     "The starting roster is tea.StartingRoster (internal/tea/run.go: player_cmd plus StartingRoles brawler, gunner, guardian, medic, vanguard as player_1..player_5, no equipment), called from App.buildInitialRoster (internal/app/app.go). Inter-combat choice text is built in App.syncUIState; inter-combat input is App.pollInterCombatInput (keys 1/2/3; drag removed).",
-    "Number keys: internal/app/keys.go unitForSlot counts living non-command units in slice order; the backquote slot maps to a side's living command unit.",
+    "Number keys: internal/app/keys.go slotAction counts slots on renderer.PresentedCombat(combat, now), the units as drawn; unitForSlot counts living non-command units top to bottom in slice order; the backquote slot selects a side's living command unit and aims at nothing.",
     "Slice & Dice research was done through the snd-oracle agent, oracle conversation da505fa6-66f5-41eb-aa7e-e198ae8db1c9 (party size, death and half HP, sizes, ordering, rewards, layout, level-up pools).",
     "Slice & Dice 3.3.14 (oracle): a fight is lost the moment no hero is alive, checked on each death, not at end of turn; dead heroes leave their column and survivors re-space after a short animation.",
     "Slice & Dice 3.3.14 (oracle): level-up candidates are drawn from the hero's colour pool one level higher, excluding types already in the party or already offered on that screen; designed hero HP rises about +2 to +3 per level (e.g. Fighter 5 HP -> Gladiator 7 -> Veteran 11).",
@@ -55,8 +55,6 @@
         ],
         "unfinished": [],
         "learned": [
-          "E3: commanders have no health attribute; drawUnit and drawCommandUnit (ui/renderer/ebiten.go) draw the \"HP:\" line only when a unit has health. Dead units leave Combat.PlayerUnits/EnemyUnits at round end (removeDeadUnits in handleRoundEnded, internal/tea/model.go); a unit killed by the fight's last action stays in the list at 0 HP until the fight ends.",
-          "E3: drag is gone. Inter-combat input is App.pollInterCombatInput (internal/app/app.go: keys 1/2/3 send ChoiceSelected, nothing else); renderInterCombat (ui/renderer/ebiten.go) draws the roster in one row with \"unit\" hit regions (hover stats use them). The backquote key still selects the commander's dice (commanderSlot, internal/app/keys.go); aiming through it reaches only a commander, which Update always rejects, and the activation hint's target line no longer offers it.",
           "golangci-lint does not run in this repo: the installed version rejects .golangci.yml (it has no version key, a v2 requirement). E1 used go vet in its place."
         ],
         "replan": []
@@ -99,8 +97,6 @@
         ],
         "unfinished": [],
         "learned": [
-          "E3: a level-up swaps a player unit's template mid-run, but every role template keeps the medium shape: <role>_2 and <role>_3 (data/templates/units/<role>.kdl) have combat_width 2, two 6-face dice and tags mech/medium; only HP grows (10 at level 2, 12 at level 3). TestRealContent_RoleLines (internal/template/content_data_test.go) pins it, so equal player rows hold after level-ups.",
-          "E3: an inter-combat reward screen holds 1 to 3 options (a level-up screen at most 2). App.syncUIState (internal/app/app.go) lists the labels and sets the key hint with interCombatKeysText(len(labels)). Level-up labels read \"Level up — <unit ID>: <old template ID> → <new template ID> (level <n>)\" (drawLevelUpOptions, internal/tea/run.go).",
           "A unit's role and level are not on entity.Unit: look them up as Content.Lines[u.TemplateID] (template.UnitLine, internal/template/content.go); Content.Pool(role, level) lists a pool's template IDs."
         ],
         "replan": []
