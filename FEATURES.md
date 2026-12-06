@@ -412,7 +412,7 @@ Meta-loop, fight sequencing, between-fight actions.
 - **Status:** Complete
 - **Source:** DESIGN.md:187
 - **Depends:** None (F-121 complete)
-- **Description:** Drag-and-drop roster reorder in inter-combat phase; board is packed roster order (Wave 9, spec A D11). **Removed:** spec E removed reordering.
+- **Description:** Drag-and-drop roster reorder in inter-combat phase; board is packed roster order (Wave 9, spec A D11). **Removed:** spec E removed reordering. Spec G's between-fight drag moves items, not units (see F-D02).
 
 _Reserved: F-217 – F-219_
 
@@ -509,9 +509,9 @@ Explicitly out of MVP scope per DESIGN.md.
 - **Source:** DESIGN.md:287-297, 378, 410, 505
 
 ### F-D02: Items
-- **Status:** Partial (spec G phase G2 complete)
-- **Source:** DESIGN.md "Items (spec G)"; docs/superpowers/specs/G.md
-- **Description:** KDL item templates (`set_side`, `add_pips`, `max_hp`) in data/templates/items; a party bag and 2 slots per regular unit; the slot-order fold onto each fight's units; item reward screens (3 cards, pick 1 into the bag) alternating with level-ups; item drags as guarded TEA Msgs. Remaining: the party-view equipping UI (spec G phase G3). Mounts stay deferred.
+- **Status:** Complete (spec G, phases G1–G3)
+- **Source:** DESIGN.md "Items (spec G)" and "Party view (spec G)"; docs/superpowers/specs/G.md
+- **Description:** KDL item templates (`set_side`, `add_pips`, `max_hp`) in data/templates/items; a party bag and 2 slots per regular unit; the slot-order fold onto each fight's units; item reward screens (3 cards, pick 1 into the bag) alternating with level-ups; item drags as guarded TEA Msgs. Between fights the party view shows clickable choice cards (keys 1/2/3 kept), unit tiles with effective die nets, slots and next-fight HP, and a wheel-scrolled bag; items are equipped by mouse drag with a live preview, and ESC cancels a drag. Mounts stay deferred.
 
 ### F-D03: Parts System
 - **Status:** Deferred

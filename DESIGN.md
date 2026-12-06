@@ -328,6 +328,19 @@ Fight → 1/2/3 reward screens (easy/medium/hard win) → pick next fight → ..
 
 Reward screens: pick 1 option per screen. Across the whole run the screens alternate, starting with a level-up: a level-up screen (2 options, each a different unit and the template it would become) then an item screen (3 item cards, pick 1 into the bag). If the due type has nothing eligible, the screen uses the other type. A level-up replaces a unit with a template from its role's next-level pool (levels 1–3), lowest level first; the unit keeps its ID, its died-last-fight penalty and its items. Then pick fight difficulty from 3 options (spec E).
 
+**Party view (spec G).** For the whole between-fight phase the board shows the party view:
+- **Choice cards** across the top, one per option, in fixed columns: an item card shows the item's name and description; a level-up card shows the unit, its new template, and both dice (current and candidate) with the unit's items applied; a fight card shows the tier, the picks it grants and the enemies. Click a card or press 1/2/3 to pick it.
+- **Unit tiles:** the command unit (read-only: name and die) and the 5 regular units. Each regular tile shows the unit's name, the HP it will start the next fight with, its effective die as a net (the template die with its items folded in), and its 2 item slots in the net's free left corners (slot 0 top, slot 1 bottom).
+- **The bag:** a 6-column grid of item names below the tiles. When it holds more rows than fit, the mouse wheel over it scrolls by whole rows, and a hint counts the hidden rows above and below.
+
+Items move by mouse drag only. Pick up an item from a slot or a bag cell and release it:
+- on a slot: an empty slot takes it; a filled slot swaps, and the displaced item goes back where the dragged one came from; its own slot is a no-op;
+- on a regular unit's tile outside the slot boxes: the upper half means slot 0, the lower half slot 1;
+- on a bag cell: it is inserted there (reordering the bag);
+- anywhere else (empty space, a card, the command unit): it goes to the end of the bag, so dragging a slot item away unequips it.
+
+While dragging, the item's name follows the pointer, empty slots are outlined, the slot the drop would land in is highlighted, and that unit's tile previews its die and HP with the item there. ESC cancels a drag; with no drag, ESC quits. Hovering an item (in a slot, the bag or a card) shows its name and description in the right sidebar; hovering a tile shows the unit's effective stats.
+
 ---
 
 ## Tech Stack
