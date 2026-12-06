@@ -58,6 +58,21 @@ func TestLockToggleTargetIgnoresActivated(t *testing.T) {
 	}
 }
 
+// The undo line shows the roll pool (rolls available / pool size), never
+// the number of assignments made.
+func TestActivationHintUndoShowsRollCounter(t *testing.T) {
+	combat := model.CombatModel{
+		RerollsRemaining: 0,
+		InitialRerolls:   2,
+		UndoStack:        make([]model.UndoSnapshot, 4), // 3 assignments made
+	}
+	got := activationHint(combat)
+	want := "LClick die to select\nLClick target to activate\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestLockToggleTargetMiss(t *testing.T) {
 	regions, combat := lockClickFixture()
 	if id, ok := lockToggleTarget(regions, image.Pt(150, 50), combat); ok {

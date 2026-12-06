@@ -199,19 +199,7 @@ func (a *App) syncUIState() {
 					hint = fmt.Sprintf("LClick die to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
 						combat.RerollsRemaining, combat.InitialRerolls)
 				} else {
-					// Build hint based on available actions
-					undoDepth := len(combat.UndoStack) - 1
-					lines := []string{"LClick die to select", "LClick target to activate"}
-					if combat.RerollsRemaining > 0 {
-						lines = append(lines, "RClick die to unlock")
-					}
-					if undoDepth > 0 {
-						lines = append(lines, fmt.Sprintf("BKSP - Undo (%d/%d rolls)", undoDepth, combat.InitialRerolls))
-					} else if len(combat.UndoStack) >= 1 && combat.RerollsRemaining > 0 {
-						lines = append(lines, "BKSP - Unlock all")
-					}
-					lines = append(lines, "ENTER - End turn")
-					hint = strings.Join(lines, "\n")
+					hint = activationHint(combat)
 				}
 			}
 		case model.DicePhaseRoundEnd:
@@ -506,6 +494,22 @@ func (a *App) pollCombatInput() {
 			}
 		}
 	}
+}
+
+// activationHint builds the hint shown once all player dice are locked.
+func activationHint(combat model.CombatModel) string {
+	undoDepth := len(combat.UndoStack) - 1 // assignments made this round; never shown
+	lines := []string{"LClick die to select", "LClick target to activate"}
+	if combat.RerollsRemaining > 0 {
+		lines = append(lines, "RClick die to unlock")
+	}
+	if undoDepth > 0 {
+		lines = append(lines, fmt.Sprintf("BKSP - Undo (%d/%d rolls)", combat.RerollsRemaining, combat.InitialRerolls))
+	} else if len(combat.UndoStack) >= 1 && combat.RerollsRemaining > 0 {
+		lines = append(lines, "BKSP - Unlock all")
+	}
+	lines = append(lines, "ENTER - End turn")
+	return strings.Join(lines, "\n")
 }
 
 // lockToggleTarget returns the player unit whose lock a lock-phase click at pt toggles.
