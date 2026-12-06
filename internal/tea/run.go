@@ -151,6 +151,47 @@ func applyEventOption(roster []entity.Unit, opt model.EventOption) []entity.Unit
 	return out
 }
 
+// startingHP is a unit's HP at the start of the next fight: full, or half
+// (floor, minimum 1) if it died in the fight just won (spec E Q2).
+func startingHP(maxHP int, died bool) int {
+	if !died {
+		return maxHP
+	}
+	return max(1, maxHP/2)
+}
+
+// rosterAfterWin rebuilds the roster from the pre-fight roster, in its order:
+// no unit is lost (spec E: no permadeath). A non-command unit died if it is
+// missing from combatUnits (removed at round end) or present and not alive.
+// Each such unit gets startingHP and zero shields; commanders are copied
+// unchanged. In-fight changes other than HP are dropped, since HP resets
+// every fight. Returns the new roster and the died flag per non-command unit.
+func rosterAfterWin(prevRoster, combatUnits []entity.Unit) ([]entity.Unit, map[string]bool) {
+	alive := make(map[string]bool, len(combatUnits))
+	for _, u := range combatUnits {
+		alive[u.ID] = u.IsAlive()
+	}
+	roster := make([]entity.Unit, 0, len(prevRoster))
+	died := make(map[string]bool, len(prevRoster))
+	for _, u := range prevRoster {
+		u = entity.CopyUnit(u, u.ID)
+		if u.IsCommand() {
+			roster = append(roster, u)
+			continue
+		}
+		died[u.ID] = !alive[u.ID]
+		hp := u.Attributes["health"]
+		hp.Base = startingHP(u.Attributes["max_health"].Base, died[u.ID])
+		u = withAttribute(u, "health", hp)
+		if sh, ok := u.Attributes["shields"]; ok {
+			sh.Base = 0
+			u = withAttribute(u, "shields", sh)
+		}
+		roster = append(roster, u)
+	}
+	return roster, died
+}
+
 func withAttribute(u entity.Unit, name string, attr core.Attribute) entity.Unit {
 	attrs := maps.Clone(u.Attributes)
 	attrs[name] = attr

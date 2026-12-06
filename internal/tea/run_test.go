@@ -30,15 +30,16 @@ func runUnit(id string, width, hp, maxHP int, command bool, dice ...entity.Die) 
 		ID: id, TemplateID: id,
 		Attributes: map[string]core.Attribute{
 			"combat_width": {Name: "combat_width", Base: width},
-			"health":       {Name: "health", Base: hp, Min: 0},
-			"max_health":   {Name: "max_health", Base: maxHP},
-			"shields":      {Name: "shields", Base: 0, Min: 0},
 		},
 		Dice: dice,
 	}
 	if command {
-		u.Tags = []core.Tag{"command"}
+		u.Tags = []core.Tag{"command"} // spec E Q1: commanders have no HP (hp, maxHP ignored)
+		return u
 	}
+	u.Attributes["health"] = core.Attribute{Name: "health", Base: hp, Min: 0}
+	u.Attributes["max_health"] = core.Attribute{Name: "max_health", Base: maxHP}
+	u.Attributes["shields"] = core.Attribute{Name: "shields", Base: 0, Min: 0}
 	return u
 }
 
@@ -156,16 +157,13 @@ func TestEligible_UpgradeNeedsNonBlank(t *testing.T) {
 func TestApplyRepair_CapsAtMax(t *testing.T) {
 	roster := damagedRoster()
 	out := applyEventOption(roster, model.EventOption{Kind: "repair", Amount: 3})
-	if health(out[0]) != 12 { // 10 + 3 capped at 12
-		t.Errorf("command: want 12, got %d", health(out[0]))
-	}
 	if health(out[1]) != 8 { // 6 + 3 capped at 8
 		t.Errorf("player_1: want 8, got %d", health(out[1]))
 	}
 	if health(out[2]) != 4 {
 		t.Errorf("player_2: want 4, got %d", health(out[2]))
 	}
-	if health(roster[0]) != 10 || health(roster[1]) != 6 {
+	if health(roster[1]) != 6 {
 		t.Error("original roster was mutated")
 	}
 }
@@ -316,5 +314,70 @@ func TestDrawFirstFight_Easy(t *testing.T) {
 	}
 	if msg.Combat.Phase != model.CombatActive {
 		t.Error("combat must be active")
+	}
+}
+
+func TestStartingHP(t *testing.T) {
+	cases := []struct {
+		maxHP int
+		died  bool
+		want  int
+	}{{8, false, 8}, {8, true, 4}, {7, true, 3}, {1, true, 1}, {10, true, 5}}
+	for _, c := range cases {
+		if got := startingHP(c.maxHP, c.died); got != c.want {
+			t.Errorf("startingHP(%d, %v) = %d, want %d", c.maxHP, c.died, got, c.want)
+		}
+	}
+}
+
+func TestRosterAfterWin(t *testing.T) {
+	prev := func() []entity.Unit {
+		return []entity.Unit{
+			runUnit("player_cmd", 3, 0, 0, true, dmgDie(2, 3, 0, 0, 0, 0)),
+			runUnit("p1", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0)),
+			runUnit("p2", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0)),
+			runUnit("p3", 2, 7, 7, false, dmgDie(1, 2, 2, 3, 0, 0)),
+			runUnit("p4", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0)),
+		}
+	}
+	combat := func() []entity.Unit {
+		p := prev()
+		p1 := setHealth(p[1], 2)
+		sh := p1.Attributes["shields"]
+		sh.Base = 3
+		p1 = withAttribute(p1, "shields", sh)
+		return []entity.Unit{p[0], p1, setHealth(p[2], 0)} // p3, p4 removed at round end
+	}
+	prevIn, combatIn := prev(), combat()
+
+	roster, died := rosterAfterWin(prevIn, combatIn)
+
+	var ids []string
+	for _, u := range roster {
+		ids = append(ids, u.ID)
+	}
+	if want := []string{"player_cmd", "p1", "p2", "p3", "p4"}; !reflect.DeepEqual(ids, want) {
+		t.Fatalf("ids = %v, want %v", ids, want)
+	}
+	for id, want := range map[string]int{"p1": 8, "p2": 4, "p3": 3, "p4": 4} {
+		for _, u := range roster {
+			if u.ID == id && health(u) != want {
+				t.Errorf("%s HP = %d, want %d", id, health(u), want)
+			}
+		}
+	}
+	for _, u := range roster[1:] {
+		if u.Attributes["shields"].Base != 0 {
+			t.Errorf("%s shields = %d, want 0", u.ID, u.Attributes["shields"].Base)
+		}
+	}
+	if want := map[string]bool{"p1": false, "p2": true, "p3": true, "p4": true}; !reflect.DeepEqual(died, want) {
+		t.Errorf("died = %v, want %v", died, want)
+	}
+	if !reflect.DeepEqual(roster[0], prev()[0]) {
+		t.Errorf("commander changed: %+v", roster[0])
+	}
+	if !reflect.DeepEqual(prevIn, prev()) || !reflect.DeepEqual(combatIn, combat()) {
+		t.Error("rosterAfterWin mutated its inputs")
 	}
 }

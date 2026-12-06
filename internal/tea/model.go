@@ -30,6 +30,8 @@ type Model struct {
 	DrawCounter int    // increments per draw Cmd (seeds draws deterministically)
 	// F-155/F-156: Persistent player roster (survives between fights)
 	PlayerRoster []entity.Unit
+	// E: unit ID → died in the last won fight (sets next-fight HP; read by E2 level-ups)
+	DiedLastFight map[string]bool
 	// Drag-and-drop state for inter-combat repositioning
 	DragState model.DragState
 	// Settings (resolution, fullscreen, vsync)
@@ -432,13 +434,6 @@ func pruneDeadTargets(targets map[string]string, sources, dests []entity.Unit) m
 		}
 	}
 	return pruned
-}
-
-// syncRosterFromCombat returns deep copies of surviving combat units as new roster.
-// Filters dead units here (combat may end mid-execution before handleRoundEnded).
-func syncRosterFromCombat(combatUnits []entity.Unit) []entity.Unit {
-	alive := removeDeadUnits(combatUnits)
-	return DeepCopyUnits(alive)
 }
 
 // applyModifications applies serialized modifications to a unit
@@ -1612,8 +1607,8 @@ func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
 		m.Phase = model.PhaseGameOver
 		return m, nil
 	}
-	// F-155/F-156: Persist surviving units; D12: a won tie revives the command.
-	m.PlayerRoster = syncRosterAfterWin(m.Combat.PlayerUnits, m.PlayerRoster)
+	// Spec E Q2: every unit returns; HP resets, half for units that died.
+	m.PlayerRoster, m.DiedLastFight = rosterAfterWin(m.PlayerRoster, m.Combat.PlayerUnits)
 	m.Phase = model.PhaseInterCombat
 	m.DragState = model.DragState{} // Clear any existing drag state
 	m.ChoiceType = model.ChoiceReward
@@ -1680,52 +1675,6 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 		return m, func() model.Msg { return model.CombatStarted{Combat: combat, Tier: opt.Tier} }
 	}
 	return m, nil
-}
-
-// syncRosterAfterWin keeps surviving units and, per D12, restores the player
-// command unit to 1 HP if it died — whether it is still in the combat units
-// or was already removed at round end (then taken from the pre-fight roster).
-// Shields are combat-only: they are cleared so none carry into the next fight
-// (combat can end mid-execution, before round-end shield expiry runs).
-func syncRosterAfterWin(combatUnits, prevRoster []entity.Unit) []entity.Unit {
-	survivors := syncRosterFromCombat(combatUnits)
-	for i, u := range survivors {
-		if sh, ok := u.Attributes["shields"]; ok && sh.Base != 0 {
-			sh.Base = 0
-			survivors[i] = withAttribute(u, "shields", sh)
-		}
-	}
-	for _, u := range survivors {
-		if u.IsCommand() {
-			return survivors
-		}
-	}
-	var cmd *entity.Unit
-	for i := range combatUnits {
-		if combatUnits[i].IsCommand() {
-			cmd = &combatUnits[i]
-			break
-		}
-	}
-	if cmd == nil {
-		for i := range prevRoster {
-			if prevRoster[i].IsCommand() {
-				cmd = &prevRoster[i]
-				break
-			}
-		}
-	}
-	if cmd == nil {
-		return survivors
-	}
-	hp := cmd.Attributes["health"]
-	hp.Base = 1
-	revived := withAttribute(entity.CopyUnit(*cmd, cmd.ID), "health", hp)
-	if sh, ok := revived.Attributes["shields"]; ok {
-		sh.Base = 0
-		revived.Attributes["shields"] = sh // revived.Attributes is already a fresh clone
-	}
-	return append([]entity.Unit{revived}, survivors...)
 }
 
 // FightSeed is the base seed for the current fight's dice and AI, so each

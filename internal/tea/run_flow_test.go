@@ -65,46 +65,37 @@ func TestCombatEnded_Win_PicksByTier(t *testing.T) {
 	}
 }
 
-func TestCombatEnded_ReviveCommand_Dead(t *testing.T) {
+func TestCombatEnded_Win_RestoresAllUnits(t *testing.T) {
 	m := interModel(model.ChoiceFight, 0)
 	m.Phase = model.PhaseCombat
 	m.CurrentTier = "easy"
 	r := damagedRoster()
-	m.Combat.PlayerUnits = []entity.Unit{setHealth(r[0], 0), setHealth(r[1], 0), r[2]}
+	m.Combat.PlayerUnits = []entity.Unit{r[0], setHealth(r[1], 0), setHealth(r[2], 1)}
 
 	m, _ = m.Update(model.CombatEnded{Victor: model.VictorPlayer})
-	if len(m.PlayerRoster) != 2 {
-		t.Fatalf("want command + player_2, got %d units", len(m.PlayerRoster))
+	if len(m.PlayerRoster) != 3 || m.PlayerRoster[1].ID != "player_1" || m.PlayerRoster[2].ID != "player_2" {
+		t.Fatalf("roster = %+v, want player_cmd, player_1, player_2", m.PlayerRoster)
 	}
-	if !m.PlayerRoster[0].IsCommand() || health(m.PlayerRoster[0]) != 1 {
-		t.Errorf("command must be first at 1 HP, got %+v", m.PlayerRoster[0].Attributes["health"])
+	if got := health(m.PlayerRoster[1]); got != 4 {
+		t.Errorf("player_1 (died, max 8) HP = %d, want 4", got)
 	}
-	if m.PlayerRoster[1].ID != "player_2" {
-		t.Errorf("dead player_1 must be removed, got %s", m.PlayerRoster[1].ID)
+	if got := health(m.PlayerRoster[2]); got != 4 {
+		t.Errorf("player_2 (survived, max 4) HP = %d, want 4", got)
 	}
-}
-
-func TestCombatEnded_ReviveCommand_Missing(t *testing.T) {
-	m := interModel(model.ChoiceFight, 0)
-	m.Phase = model.PhaseCombat
-	m.CurrentTier = "easy"
-	r := damagedRoster()
-	m.PlayerRoster = []entity.Unit{setHealth(r[0], 7), r[2]}
-	m.Combat.PlayerUnits = []entity.Unit{r[2]} // command already removed at round end
-
-	m, _ = m.Update(model.CombatEnded{Victor: model.VictorPlayer})
-	if len(m.PlayerRoster) != 2 || m.PlayerRoster[0].ID != "player_cmd" || health(m.PlayerRoster[0]) != 1 {
-		t.Errorf("command must be restored first at 1 HP, got %+v", m.PlayerRoster)
+	if want := map[string]bool{"player_1": true, "player_2": false}; !reflect.DeepEqual(m.DiedLastFight, want) {
+		t.Errorf("DiedLastFight = %v, want %v", m.DiedLastFight, want)
 	}
 }
 
 func TestChoiceSelected_AppliesEventAndRedraws(t *testing.T) {
 	m := interModel(model.ChoiceReward, 2)
-	m.EventOptions = []model.EventOption{{EventID: "field_repairs", Kind: "repair", Amount: 3}}
+	m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1,
+		TargetUnitID: "player_1", DieIndex: 0, FaceIndex: 0}}
+	before := m.PlayerRoster[1].Dice[0].Faces[0].Value
 
 	m, cmd := m.Update(model.ChoiceSelected{Index: 0})
-	if health(m.PlayerRoster[1]) != 8 || health(m.PlayerRoster[0]) != 12 {
-		t.Errorf("repair not applied: cmd=%d p1=%d", health(m.PlayerRoster[0]), health(m.PlayerRoster[1]))
+	if got := m.PlayerRoster[1].Dice[0].Faces[0].Value; got != before+1 {
+		t.Errorf("upgrade not applied: player_1 die 0 face 0 = %d, want %d", got, before+1)
 	}
 	if m.PicksRemaining != 1 || m.EventOptions != nil {
 		t.Errorf("want picks=1 and cleared options, got %d / %v", m.PicksRemaining, m.EventOptions)
