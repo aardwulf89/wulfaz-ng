@@ -307,7 +307,7 @@ var guardCases = []guardCase{
 	{"ItemDropped/unit without slots", acDrop, noChange, model.ItemDropped{To: slot("player_cmd", 0)}},
 	{"ItemDropped/slot out of range", acDrop, noChange, model.ItemDropped{To: slot("player_2", -1)}},
 	{"ItemDragCancelled/not inter-combat", acDragCancel, inCombatPhase, nil},
-	{"ItemDragCancelled/no drag", acDragCancel, noDrag, nil},
+	{"ItemDragCancelled/no drag", acDragCancel, func(m *Model) { m.ItemDrag.Active = false }, nil},
 
 	{"PauseMenuNavigated/not paused", acPauseNav, func(m *Model) { m.Combat.Phase = model.CombatActive }, nil},
 	{"PauseMenuNavigated/not in combat", acPauseNav, notInCombat, nil},

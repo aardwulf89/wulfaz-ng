@@ -108,12 +108,12 @@ func TestLevelUp_KeepsEquippedItems(t *testing.T) {
 	m := interModel(model.ChoiceReward, 1)
 	m.Content = c
 	m.PlayerRoster = lineRoster(c, "alpha")
-	m.Equipped = map[string][2]string{"player_1": {"shield4", ""}}
+	m.Equipped = map[string][2]string{"player_1": {"shield4", "vest"}}
 	m.RewardOptions = []model.RewardOption{levelUpOption(c, "player_1", "alpha_2")}
 
 	m, cmd := m.Update(model.ChoiceSelected{Index: 0})
 	m, started := startPickedFight(t, m, cmd)
-	if !reflect.DeepEqual(m.Equipped, map[string][2]string{"player_1": {"shield4", ""}}) {
+	if !reflect.DeepEqual(m.Equipped, map[string][2]string{"player_1": {"shield4", "vest"}}) {
 		t.Errorf("Equipped = %v, want player_1 kept", m.Equipped)
 	}
 	u := unitByID(started.Combat.PlayerUnits, "player_1")
@@ -122,8 +122,9 @@ func TestLevelUp_KeepsEquippedItems(t *testing.T) {
 	if u.TemplateID != "alpha_2" || !reflect.DeepEqual(u.Dice, want) {
 		t.Errorf("combat unit %s dice %+v, want alpha_2 with shield 4 on face 1: %+v", u.TemplateID, u.Dice, want)
 	}
-	if health(u) != maxHealth(c.Units["alpha_2"]) {
-		t.Errorf("health = %d, want alpha_2's max %d", health(u), maxHealth(c.Units["alpha_2"]))
+	// vest: the next fight's HP is the new effective max, alpha_2's 10 + 1.
+	if health(u) != 11 || maxHealth(u) != 11 {
+		t.Errorf("HP %d/%d, want 11/11 (alpha_2's max + vest)", health(u), maxHealth(u))
 	}
 }
 

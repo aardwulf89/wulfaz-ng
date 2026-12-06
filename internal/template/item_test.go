@@ -63,6 +63,11 @@ func TestValidateContent_Items(t *testing.T) {
 		"negative value":    {[]ItemEffect{{Kind: "set_side", Side: "top", Type: "shield", Value: -1}}, `item "x": effect 1: set_side value -1 < 0`},
 		"zero add_pips":     {[]ItemEffect{{Kind: "add_pips", Side: "all", Amount: 0}}, `item "x": effect 1: add_pips amount must not be 0`},
 		"zero max_hp":       {[]ItemEffect{{Kind: "max_hp", Amount: 0}}, `item "x": effect 1: max_hp amount must not be 0`},
+		"set_side amount":   {[]ItemEffect{{Kind: "set_side", Side: "left", Type: "shield", Amount: 4}}, `item "x": effect 1: set_side takes no amount`},
+		"add_pips type":     {[]ItemEffect{{Kind: "add_pips", Side: "all", Type: "heal", Amount: 1}}, `item "x": effect 1: add_pips takes no type or value`},
+		"add_pips value":    {[]ItemEffect{{Kind: "add_pips", Side: "all", Value: 2, Amount: 1}}, `item "x": effect 1: add_pips takes no type or value`},
+		"max_hp type":       {[]ItemEffect{{Kind: "max_hp", Type: "heal", Amount: 1}}, `item "x": effect 1: max_hp takes no type or value`},
+		"max_hp value":      {[]ItemEffect{{Kind: "max_hp", Value: 3, Amount: 1}}, `item "x": effect 1: max_hp takes no type or value`},
 		"second effect bad": {[]ItemEffect{{Kind: "max_hp", Amount: 1}, {Kind: "explode"}}, `item "x": effect 2: unknown kind "explode"`},
 	}
 	for name, tc := range cases {
@@ -77,6 +82,16 @@ func TestValidateContent_Items(t *testing.T) {
 				t.Errorf("err = %v, want it to contain %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// An empty ID collides with the empty-slot sentinel "" (G2 final review).
+func TestValidateContent_EmptyItemID(t *testing.T) {
+	reg := validContent()
+	reg.RegisterItem(ItemTemplate{ID: "", Name: "Blank", Effects: []ItemEffect{{Kind: ItemMaxHP, Amount: 1}}})
+	err := ValidateContent(reg)
+	if err == nil || !strings.Contains(err.Error(), "item with an empty id") {
+		t.Errorf("err = %v, want it to reject the empty id", err)
 	}
 }
 

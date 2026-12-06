@@ -97,6 +97,9 @@ func validateItems(reg *Registry) []string {
 	}
 	var errs []string
 	for _, it := range sortedValues(reg.items) {
+		if it.ID == "" {
+			errs = append(errs, `item with an empty id ("" means an empty slot)`)
+		}
 		if len(it.Effects) == 0 {
 			errs = append(errs, fmt.Sprintf("item %q: no effects", it.ID))
 		}
@@ -128,6 +131,13 @@ func effectError(e ItemEffect) string {
 		}
 	default:
 		return fmt.Sprintf("unknown kind %q", e.Kind)
+	}
+	// Stray parameters are typos (amount= for value=), not no-ops.
+	if e.Kind == ItemSetSide && e.Amount != 0 {
+		return "set_side takes no amount"
+	}
+	if e.Kind != ItemSetSide && (e.Type != "" || e.Value != 0) {
+		return e.Kind + " takes no type or value"
 	}
 	if e.Kind == ItemSetSide {
 		if !validFaceType(e.Type) {

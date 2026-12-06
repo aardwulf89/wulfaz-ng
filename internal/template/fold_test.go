@@ -108,6 +108,14 @@ func TestEffectiveUnit_NoAliasing(t *testing.T) {
 	}
 }
 
+// An empty slot never matches an item, even one registered under "".
+func TestEffectiveUnit_EmptySlotIgnoresEmptyID(t *testing.T) {
+	items := map[string]ItemTemplate{"": item("", ItemEffect{Kind: ItemMaxHP, Amount: 5})}
+	if got := EffectiveUnit(foldUnit(), [2]string{}, items); got.Attributes["max_health"].Base != 8 {
+		t.Errorf("max_health = %d, want 8 (empty slots apply nothing)", got.Attributes["max_health"].Base)
+	}
+}
+
 func TestEffectiveUnit_NoDice(t *testing.T) {
 	items := map[string]ItemTemplate{
 		"big_shield": item("big_shield", ItemEffect{Kind: ItemSetSide, Side: "left", Type: "shield", Value: 4}),

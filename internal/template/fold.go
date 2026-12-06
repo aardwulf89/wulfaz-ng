@@ -8,14 +8,15 @@ import (
 
 // EffectiveUnit returns u with its equipped items applied (spec G Q1, Q10):
 // slot 0's item effects in order, then slot 1's, on Dice[0] and max_health.
-// It is pure and returns a deep copy. An unknown item ID is skipped. Face
+// It is pure and returns a deep copy. An empty slot ("") or an unknown item
+// ID is skipped. Face
 // values are clamped at 0 after each effect, and max_health at 1; health is
 // left alone (combat sets it from the effective max).
 func EffectiveUnit(u entity.Unit, slots [2]string, items map[string]ItemTemplate) entity.Unit {
 	out := entity.CopyUnit(u, u.ID)
 	for _, id := range slots {
 		it, ok := items[id]
-		if !ok {
+		if id == "" || !ok {
 			continue
 		}
 		for _, e := range it.Effects {
