@@ -76,8 +76,22 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/E.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/E2.md",
+      "closing": {
+        "rulings": [
+          "Execution Handoff answered by the standing approval of chaining-plans: Native (this session).",
+          "Role and level are KDL props on the unit node (role=\"brawler\" level=2), kept in template.Content.Lines (template ID -> UnitLine); pools are derived by Content.Pool, so entity.Unit is unchanged.",
+          "Recorded face upgrades live in Model.FaceUpgrades (unit ID -> []model.FaceUpgrade, in order); records keep the original (die, face) and are re-applied from scratch onto the fresh template at each level-up, never rewritten.",
+          "The alternation counter is Model.RewardScreens (screens drawn this run; even = level-up due); it counts screens drawn, not the type shown, so after a fallback the next screen is the alternation's next type.",
+          "A level-up option carries its candidate template (EventOption.LevelUpTemplate), resolved at draw time; model.KindLevelUp is a reward option kind, not an event template kind, so validEffectKind is unchanged and applying adds no Update guard.",
+          "New template IDs are <role>_2 and <role>_3, in the role's existing KDL file; level-2's added face is the die's first blank slot.",
+          "ValidateContent checks every role-line template for health/max_health, rejects a line on a command unit and a gap in a role's levels; StartingRoster requires each starting role to be a level-1 line template.",
+          "No departure from the Proposed lines of E2."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "E3",
