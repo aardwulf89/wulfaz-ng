@@ -842,6 +842,11 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 		if !entity.HasUnfiredDieOfType(rolledDice, entity.DieShield) && !entity.HasUnfiredDieOfType(rolledDice, entity.DieHeal) {
 			return m, nil
 		}
+		// Dead friendly units can't be healed or shielded (enemies get this via CanTargetUnit).
+		targetUnit := findUnitByID(m.Combat, msg.TargetUnitID)
+		if targetUnit != nil && !targetUnit.IsAlive() {
+			return m, nil
+		}
 	}
 
 	combat := m.Combat

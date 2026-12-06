@@ -129,6 +129,53 @@ func TestHandleDiceActivated_TargetValidation(t *testing.T) {
 	}
 }
 
+// A heal/shield die must not be spent on a dead friendly unit, matching the
+// liveness rule enemy targets already get from CanTargetUnit.
+func TestHandleDiceActivated_RejectsDeadFriendlyTarget(t *testing.T) {
+	healer := entity.Unit{
+		ID:   "healer",
+		Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieHeal, Value: 3}}}},
+	}
+	deadAlly := entity.Unit{
+		ID:         "ally",
+		Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 0}},
+	}
+	m := Model{
+		Version: 1,
+		Phase:   model.PhaseCombat,
+		Combat: model.CombatModel{
+			Phase:          model.CombatActive,
+			PlayerUnits:    []entity.Unit{healer, deadAlly},
+			EnemyUnits:     []entity.Unit{{ID: "enemy"}},
+			DicePhase:      model.DicePhasePlayerCommand,
+			SelectedUnitID: "healer",
+			RolledDice: map[string][]entity.RolledDie{
+				"healer": {{Faces: []entity.DieFace{{Type: entity.DieHeal, Value: 3}}, FaceIndex: 0}},
+			},
+			ActivatedDice: map[string]bool{"healer": false},
+			PlayerTargets: map[string]string{},
+		},
+	}
+
+	// Control: the same heal on a living ally fires, so the rejection below
+	// is about liveness, not some other precondition.
+	live := m
+	live.Combat.PlayerUnits = []entity.Unit{healer, {ID: "ally"}}
+	liveM, _ := live.Update(model.DiceActivated{SourceUnitID: "healer", TargetUnitID: "ally"})
+	if !liveM.Combat.RolledDice["healer"][0].Fired {
+		t.Fatal("control: heal die should fire on a living friendly target")
+	}
+
+	newM, cmd := m.Update(model.DiceActivated{SourceUnitID: "healer", TargetUnitID: "ally"})
+
+	if newM.Combat.RolledDice["healer"][0].Fired || newM.Combat.ActivatedDice["healer"] {
+		t.Error("heal die should not fire on a dead friendly target")
+	}
+	if cmd != nil {
+		t.Error("should not return effect cmd for a dead friendly target")
+	}
+}
+
 func TestHandleDieLockToggled(t *testing.T) {
 	playerCmd := entity.Unit{
 		ID:   "player_cmd",
