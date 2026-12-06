@@ -504,6 +504,161 @@ func TestReapplyFaceUpgrades_InOrder(t *testing.T) {
 	}
 }
 
+// ===== Level-ups (spec E Q7) =====
+
+// lineContent is testContent plus role lines: alpha levels 1-3 (8/10/12 HP,
+// dice dmgDie(1,2,0) x2, +1 per level) and beta levels 1-2 (8/10 HP, dice
+// dmgDie(2,0) x2, +1 per level).
+func lineContent() template.Content {
+	c := testContent()
+	units := maps.Clone(c.Units)
+	c.Lines = map[string]template.UnitLine{}
+	add := func(id, role string, level int, faces ...int) {
+		d := dmgDie(faces...)
+		units[id] = runUnit(id, 2, 6+2*level, 6+2*level, false, d, dmgDie(faces...))
+		c.Lines[id] = template.UnitLine{Role: role, Level: level}
+	}
+	add("alpha", "alpha", 1, 1, 2, 0)
+	add("alpha_2", "alpha", 2, 2, 3, 0)
+	add("alpha_3", "alpha", 3, 3, 4, 0)
+	add("beta", "beta", 1, 2, 0)
+	add("beta_2", "beta", 2, 3, 0)
+	c.Units = units
+	return c
+}
+
+// lineRoster is player_cmd plus player_1.. instantiated from templateIDs, at
+// positions 0, 2, 4, ...
+func lineRoster(c template.Content, templateIDs ...string) []entity.Unit {
+	cmd := runUnit("player_cmd", 3, 0, 0, true, dmgDie(2, 3, 0))
+	cmd.Position = -1
+	r := []entity.Unit{cmd}
+	for i, tid := range templateIDs {
+		u := instantiate(c, tid, fmt.Sprintf("player_%d", i+1))
+		u.Position = 2 * i
+		r = append(r, u)
+	}
+	return r
+}
+
+func unitIDs(us []entity.Unit) []string {
+	ids := []string{}
+	for _, u := range us {
+		ids = append(ids, u.ID)
+	}
+	return ids
+}
+
+func levelUpOption(c template.Content, unitID, tid string) model.EventOption {
+	return model.EventOption{Kind: model.KindLevelUp, TargetUnitID: unitID, LevelUpTemplate: instantiate(c, tid, tid)}
+}
+
+func TestLevelUpEligible_LowestLevelFirst(t *testing.T) {
+	c := lineContent()
+	cases := []struct {
+		roster []string
+		want   []string
+	}{
+		{[]string{"alpha", "alpha_2", "beta"}, []string{"player_1", "player_3"}},
+		{[]string{"alpha_2", "beta_2", "alpha_3"}, []string{"player_1"}}, // beta_2 tops its line
+		{[]string{"alpha_3", "beta_2"}, []string{}},
+	}
+	for _, tc := range cases {
+		if got := unitIDs(levelUpEligible(c, lineRoster(c, tc.roster...))); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("roster %v: eligible = %v, want %v", tc.roster, got, tc.want)
+		}
+	}
+}
+
+func TestDrawLevelUp_TwoDistinctUnits(t *testing.T) {
+	c := lineContent()
+	roster := lineRoster(c, "alpha", "alpha", "beta")
+	next := map[string]string{"player_1": "alpha_2", "player_2": "alpha_2", "player_3": "beta_2"}
+	for seed := int64(1); seed <= 20; seed++ {
+		opts := drawLevelUpOptions(c, roster, newRand(seed))
+		if len(opts) != 2 || opts[0].TargetUnitID == opts[1].TargetUnitID {
+			t.Fatalf("seed %d: want 2 options on distinct units, got %+v", seed, opts)
+		}
+		for _, o := range opts {
+			if o.Kind != model.KindLevelUp || o.LevelUpTemplate.TemplateID != next[o.TargetUnitID] {
+				t.Errorf("seed %d: option %s → %s (kind %s), want → %s", seed, o.TargetUnitID, o.LevelUpTemplate.TemplateID, o.Kind, next[o.TargetUnitID])
+			}
+		}
+	}
+}
+
+func TestDrawLevelUp_LowestLevelOnly(t *testing.T) {
+	c := lineContent()
+	opts := drawLevelUpOptions(c, lineRoster(c, "alpha_2", "beta", "alpha_2"), newRand(1))
+	if len(opts) != 1 || opts[0].TargetUnitID != "player_2" || opts[0].LevelUpTemplate.TemplateID != "beta_2" {
+		t.Errorf("want one option player_2 → beta_2, got %+v", opts)
+	}
+	if opts := drawLevelUpOptions(c, lineRoster(c, "alpha_3", "beta_2"), newRand(1)); len(opts) != 0 {
+		t.Errorf("all units at the top of their lines: want no option, got %+v", opts)
+	}
+}
+
+func TestLevelUpLabel(t *testing.T) {
+	c := lineContent()
+	opts := drawLevelUpOptions(c, lineRoster(c, "alpha"), newRand(1))
+	if len(opts) != 1 || opts[0].Label != "Level up — player_1: alpha → alpha_2 (level 2)" {
+		t.Errorf("got %+v", opts)
+	}
+}
+
+func TestApplyLevelUp_KeepsIdentity(t *testing.T) {
+	c := lineContent()
+	roster := lineRoster(c, "alpha", "beta")
+	out, _ := applyRewardOption(roster, nil, nil, levelUpOption(c, "player_1", "alpha_2"))
+	u := out[1]
+	if u.ID != "player_1" || u.Position != 0 || u.TemplateID != "alpha_2" {
+		t.Errorf("got (%s, %d, %s), want (player_1, 0, alpha_2)", u.ID, u.Position, u.TemplateID)
+	}
+	if health(u) != 10 || u.Attributes["max_health"].Base != 10 || u.Attributes["shields"].Base != 0 {
+		t.Errorf("HP %d/%d shields %d, want 10/10 and 0", health(u), u.Attributes["max_health"].Base, u.Attributes["shields"].Base)
+	}
+	if !reflect.DeepEqual(u.Dice, c.Units["alpha_2"].Dice) {
+		t.Errorf("dice = %+v, want alpha_2's", u.Dice)
+	}
+	if !reflect.DeepEqual(out[0], roster[0]) || !reflect.DeepEqual(out[2], roster[2]) {
+		t.Error("other units changed")
+	}
+}
+
+// Spec E Proposed: the died-last-fight flag survives a level-up, so the next
+// fight starts at floor(new max / 2).
+func TestApplyLevelUp_DiedUsesNewMaxHalf(t *testing.T) {
+	c := lineContent()
+	out, _ := applyRewardOption(lineRoster(c, "alpha"), nil, map[string]bool{"player_1": true}, levelUpOption(c, "player_1", "alpha_2"))
+	if got := health(out[1]); got != 5 {
+		t.Errorf("HP = %d, want 5 (floor(10/2))", got)
+	}
+}
+
+func TestApplyLevelUp_ReappliesUpgrades(t *testing.T) {
+	c := lineContent()
+	ups := map[string][]model.FaceUpgrade{"player_1": {{Die: 0, Face: 0, Amount: 2}}}
+	out, ups2 := applyRewardOption(lineRoster(c, "alpha"), ups, nil, levelUpOption(c, "player_1", "alpha_2"))
+	if got := out[1].Dice[0].Faces[0].Value; got != 4 {
+		t.Errorf("die 0 face 0 = %d, want 4 (alpha_2's 2 + 2)", got)
+	}
+	if !reflect.DeepEqual(ups2, ups) {
+		t.Errorf("records = %v, want them kept: %v", ups2, ups)
+	}
+}
+
+func TestApplyRewardOption_LevelUpNoAliasing(t *testing.T) {
+	c := lineContent()
+	roster := lineRoster(c, "alpha", "beta")
+	ups := map[string][]model.FaceUpgrade{"player_1": {{Die: 0, Face: 0, Amount: 1}}}
+	rosterBefore, upsBefore := DeepCopyUnits(roster), map[string][]model.FaceUpgrade{"player_1": {{Die: 0, Face: 0, Amount: 1}}}
+	out, _ := applyRewardOption(roster, ups, nil, levelUpOption(c, "player_1", "alpha_2"))
+	out[1].Dice[0].Faces[0].Value = 99 // the new unit must not share the option's dice
+	if !reflect.DeepEqual(roster, rosterBefore) || !reflect.DeepEqual(ups, upsBefore) {
+		t.Error("applyRewardOption modified its inputs")
+	}
+}
+
 // An event of any other kind (e.g. a later spec's level-up, or forged content)
 // is never drawn as a face upgrade.
 func TestEligible_OnlyUpgradeKind(t *testing.T) {

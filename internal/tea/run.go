@@ -140,8 +140,81 @@ func applyRewardOption(roster []entity.Unit, ups map[string][]model.FaceUpgrade,
 		rec := model.FaceUpgrade{Die: opt.DieIndex, Face: opt.FaceIndex, Amount: opt.Amount}
 		out[opt.TargetUnitID] = append(slices.Clone(ups[opt.TargetUnitID]), rec)
 		return applyEventOption(roster, opt), out
+	case model.KindLevelUp:
+		out := slices.Clone(roster)
+		for i, u := range out {
+			if u.ID == opt.TargetUnitID {
+				out[i] = levelUpUnit(u, opt.LevelUpTemplate, died[u.ID], ups[u.ID])
+			}
+		}
+		return out, ups
 	}
 	return slices.Clone(roster), ups
+}
+
+// levelUpUnit replaces old with a copy of the next-level template tmpl. It
+// keeps old's ID and Position; HP is the next fight's starting HP from the
+// new max (the died flag survives the level-up); shields are 0; recorded face
+// upgrades are re-applied (spec E Q9).
+func levelUpUnit(old, tmpl entity.Unit, died bool, ups []model.FaceUpgrade) entity.Unit {
+	u := entity.CopyUnit(tmpl, old.ID)
+	u.Position = old.Position
+	hp := u.Attributes["health"]
+	hp.Base = startingHP(u.Attributes["max_health"].Base, died)
+	u = withAttribute(u, "health", hp)
+	if sh, ok := u.Attributes["shields"]; ok {
+		sh.Base = 0
+		u = withAttribute(u, "shields", sh)
+	}
+	u.Dice = reapplyFaceUpgrades(u.Dice, ups)
+	return u
+}
+
+// levelUpEligible returns the roster's regular units that can level (their
+// template has a role line with a non-empty next-level pool), keeping only
+// those at the lowest level among them (spec E Q7), in roster order.
+func levelUpEligible(c template.Content, roster []entity.Unit) []entity.Unit {
+	var can []entity.Unit
+	low := 0
+	for _, u := range roster {
+		line, ok := c.Lines[u.TemplateID]
+		if u.IsCommand() || !ok || len(c.Pool(line.Role, line.Level+1)) == 0 {
+			continue
+		}
+		can = append(can, u)
+		if low == 0 || line.Level < low {
+			low = line.Level
+		}
+	}
+	var out []entity.Unit
+	for _, u := range can {
+		if c.Lines[u.TemplateID].Level == low {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// drawLevelUpOptions offers up to 2 eligible units, each with a candidate
+// drawn from its role's next-level pool (spec E Q8). RNG order: one Perm over
+// the eligible units, then one Intn per offered unit's pool.
+func drawLevelUpOptions(c template.Content, roster []entity.Unit, rng *rand.Rand) []model.EventOption {
+	eligible := levelUpEligible(c, roster)
+	perm := rng.Perm(len(eligible))
+	var opts []model.EventOption
+	for _, i := range perm[:min(2, len(perm))] {
+		u := eligible[i]
+		line := c.Lines[u.TemplateID]
+		pool := c.Pool(line.Role, line.Level+1)
+		tid := pool[rng.Intn(len(pool))]
+		opts = append(opts, model.EventOption{
+			Label:           fmt.Sprintf("Level up — %s: %s → %s (level %d)", u.ID, u.TemplateID, tid, line.Level+1),
+			Kind:            model.KindLevelUp,
+			TargetUnitID:    u.ID,
+			LevelUpTemplate: instantiate(c, tid, tid),
+		})
+	}
+	return opts
 }
 
 // weakestFace returns the index of the die's lowest non-blank face (first on
