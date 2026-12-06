@@ -21,14 +21,15 @@ Templates in `data/templates/` as KDL 1.0 *NOT* 2.0.
 
 ## Reference Docs
 
-UI widgets, layouts, and visual components use Ebitenui. `docs/ref/` is the source of truth for both. Do not rely on training data.
+UI widgets, layouts, and visual components use Ebitenui. The Go module cache source, at the versions pinned in `go.mod`, is the source of truth for both. Do not rely on training data.
 
-Before writing or modifying UI code, glob `docs/ref/` for the relevant widget/layout/API source and read it.
+Before writing or modifying UI code, glob the module source for the relevant widget/layout/API and read it. `$MOD` is `$(go env GOMODCACHE)`.
 
-- Widget/layout source: `docs/ref/ebitenui/widget/`; check `<Widget>Options` for opts
-- Widget/layout docs: `docs/ref/ebitenui.github.io/content/`
-- Working examples: `docs/ref/ebitenui/_examples/widget_demos/`
-- Ebitengine source + examples: `docs/ref/ebiten/`
+- Widget/layout source: `$MOD/github.com/ebitenui/ebitenui@v0.7.2/widget/`; check `<Widget>Options` for opts
+- Working examples: `$MOD/github.com/ebitenui/ebitenui@v0.7.2/_examples/widget_demos/`
+- Ebitengine source (incl. `audio/`) + examples: `$MOD/github.com/hajimehoshi/ebiten/v2@v2.9.8/`
+
+When `go.mod` bumps a version, use the new version's path.
 
 If no ref exists, ask before proceeding.
 
@@ -123,4 +124,4 @@ Not chained in Cmd — breaks testability, visibility, replay.
 - [ ] Sequential effects: Task Pattern
 - [ ] `json.Marshal(model)` works
 - [ ] Imports: every `internal/` import targets a lower layer or permitted same-layer edge (see Project Structure)
-- [ ] Ebitengine/Ebitenui calls verified against `docs/ref/` source
+- [ ] Ebitengine/Ebitenui calls verified against module cache source (see Reference Docs)
