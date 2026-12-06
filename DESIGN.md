@@ -260,18 +260,18 @@ No hit locations, armor/structure layers, critical hits, or complex death states
 - Same rules apply to enemy AI
 
 **Damage:**
-- Target: any enemy unit OR enemy command unit
+- Target: any living enemy unit, never a command unit (spec E Q1)
 - Effect: deal damage to target
 
 **Shield:**
-- Target: any friendly unit OR command unit (any position)
+- Target: any living friendly unit (any position), never a command unit (spec E Q1)
 - Effect: grant shields that absorb damage
 - Can shield preemptively (full HP units)
 - No stack limit within a round
 - Shields expire at end of round
 
 **Heal:**
-- Target: any friendly unit OR command unit (any position)
+- Target: any living friendly unit (any position), never a command unit (spec E Q1)
 - Effect: restore HP, capped at max HP
 
 ### Lock/Reroll (Player Command Unit Only)
@@ -551,13 +551,13 @@ unit id="medium_mech" {
 
 ### Command Unit Template
 
+Command units are dice-only: no `health`, `max_health` or `shields` (spec E Q1).
+
 ```kdl
 unit id="player_command" {
     tags "command" "large"
     attributes {
         attribute name="spaces" base=3
-        attribute name="health" base=100 min=0
-        attribute name="max_health" base=100
     }
     dice {
         die type="damage" faces="5,5,8,12,0,0"
