@@ -109,8 +109,12 @@ func (a *App) Draw(screen *ebiten.Image) {
 	a.gameUI.Draw(screen)
 
 	// Then render game content in center area
-	diceOut := a.diceTween.Frame(a.model.FightNumber, a.model.Combat, time.Now().UnixNano())
-	a.hitRegions = renderer.RenderEbiten(screen, a.model, a.gameUI.CenterRect, diceOut)
+	now := time.Now().UnixNano()
+	diceOut := a.diceTween.Frame(a.model.FightNumber, a.model.Combat, now)
+	m := a.model
+	m.Combat = renderer.PresentedCombat(a.model.Combat, now)
+	bump := renderer.BumpOffsets(a.model.Combat.Schedule, now)
+	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump)
 }
 
 // Layout returns the game's logical resolution (implements ebiten.Game).

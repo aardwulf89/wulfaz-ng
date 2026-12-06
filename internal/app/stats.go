@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"image"
 	"strings"
+	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/ui/renderer"
 )
 
 // updateHoveredUnit polls mouse position and updates hoveredUnitID.
@@ -57,14 +59,15 @@ func (a *App) syncStatsDisplay() {
 func (a *App) findUnit(unitID string) *entity.Unit {
 	switch a.model.Phase {
 	case model.PhaseCombat:
-		for i := range a.model.Combat.PlayerUnits {
-			if a.model.Combat.PlayerUnits[i].ID == unitID {
-				return &a.model.Combat.PlayerUnits[i]
+		combat := renderer.PresentedCombat(a.model.Combat, time.Now().UnixNano())
+		for i := range combat.PlayerUnits {
+			if combat.PlayerUnits[i].ID == unitID {
+				return &combat.PlayerUnits[i]
 			}
 		}
-		for i := range a.model.Combat.EnemyUnits {
-			if a.model.Combat.EnemyUnits[i].ID == unitID {
-				return &a.model.Combat.EnemyUnits[i]
+		for i := range combat.EnemyUnits {
+			if combat.EnemyUnits[i].ID == unitID {
+				return &combat.EnemyUnits[i]
 			}
 		}
 	case model.PhaseInterCombat:

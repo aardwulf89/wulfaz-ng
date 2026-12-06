@@ -420,14 +420,15 @@ func drawBoardFrame(screen *ebiten.Image, x, y float32) {
 }
 
 // drawUnitsOnBoard renders units left-aligned within the board and returns hit regions.
-func drawUnitsOnBoard(screen *ebiten.Image, units []entity.Unit, boardX, boardY float32, c color.RGBA, combat model.CombatModel, isPlayerSide bool, diceOut map[string]float32) []HitRegion {
+func drawUnitsOnBoard(screen *ebiten.Image, units []entity.Unit, boardX, boardY float32, c color.RGBA, combat model.CombatModel, isPlayerSide bool, diceOut map[string]float32, bump map[string]float32) []HitRegion {
 	var regions []HitRegion
 	currentX := boardX + float32(BoardMargin)
-	unitY := boardY + float32(BoardMargin)
+	restY := boardY + float32(BoardMargin)
 
 	for _, unit := range units {
 		cw := GetCombatWidth(unit)
 		w := CalcUnitWidth(cw)
+		unitY := bumpedY(restY, bump[unit.ID], isPlayerSide)
 
 		// Draw unit card
 		drawUnit(screen, unit, c, currentX, unitY, w)
@@ -444,10 +445,19 @@ func drawUnitsOnBoard(screen *ebiten.Image, units []entity.Unit, boardX, boardY 
 	return regions
 }
 
+// bumpedY offsets restY toward the enemy: up for the player side, down for the enemy side.
+func bumpedY(restY, offset float32, isPlayerSide bool) float32 {
+	if isPlayerSide {
+		return restY - offset
+	}
+	return restY + offset
+}
+
 // RenderEbiten renders the Model to an Ebitengine screen and returns hit regions.
 // centerRect is the area where game content should be rendered (between UI sidebars).
 // diceOut is per-player-unit dice lock tween position from DiceTweener.Frame.
-func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut map[string]float32) []HitRegion {
+// bump is per-unit action bump magnitude from BumpOffsets.
+func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut map[string]float32, bump map[string]float32) []HitRegion {
 	// Skip rendering if center rect not yet laid out (first frame)
 	if centerRect.Dx() == 0 || centerRect.Dy() == 0 {
 		return nil
@@ -476,7 +486,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 		renderMenu(screen)
 		return nil
 	case model.PhaseCombat:
-		return renderCombat(screen, m.Combat, m.Settings, diceOut)
+		return renderCombat(screen, m.Combat, m.Settings, diceOut, bump)
 	case model.PhaseInterCombat:
 		return renderInterCombat(screen, m)
 	case model.PhaseGameOver:
@@ -504,7 +514,7 @@ func renderGameOver(screen *ebiten.Image) {
 	DrawTextCentered(screen, "Press ESC to quit", cx, cy+20)
 }
 
-func renderCombat(screen *ebiten.Image, combat model.CombatModel, settings model.Settings, diceOut map[string]float32) []HitRegion {
+func renderCombat(screen *ebiten.Image, combat model.CombatModel, settings model.Settings, diceOut map[string]float32, bump map[string]float32) []HitRegion {
 	var regions []HitRegion
 	boardX := offsetX(CalcBoardX(centerWidth))
 
@@ -515,7 +525,7 @@ func renderCombat(screen *ebiten.Image, combat model.CombatModel, settings model
 	// Enemy command unit ABOVE enemy board
 	if enemyCmd != nil {
 		cmdX := boardX + (BoardWidth+2*BoardMargin-CommandUnitWidth)/2
-		cmdY := offsetY(float32(enemyBoardY-CommandGap-CommandUnitHeight) + boardShiftY)
+		cmdY := bumpedY(offsetY(float32(enemyBoardY-CommandGap-CommandUnitHeight)+boardShiftY), bump[enemyCmd.ID], false)
 		rect := drawCommandUnit(screen, *enemyCmd, colorEnemy, cmdX, cmdY)
 		regions = append(regions, HitRegion{Rect: rect, Type: "unit", UnitID: enemyCmd.ID, DieIndex: -1})
 		diceRegions := drawUnitDice(screen, *enemyCmd, cmdX, cmdY, CommandUnitWidth, CommandUnitHeight, combat, false, 0)
@@ -524,18 +534,18 @@ func renderCombat(screen *ebiten.Image, combat model.CombatModel, settings model
 
 	// Enemy board
 	drawBoardFrame(screen, boardX, offsetY(float32(enemyBoardY)+boardShiftY))
-	boardRegions := drawUnitsOnBoard(screen, enemyBoard, boardX, offsetY(float32(enemyBoardY)+boardShiftY), colorEnemy, combat, false, nil)
+	boardRegions := drawUnitsOnBoard(screen, enemyBoard, boardX, offsetY(float32(enemyBoardY)+boardShiftY), colorEnemy, combat, false, nil, bump)
 	regions = append(regions, boardRegions...)
 
 	// Player board
 	drawBoardFrame(screen, boardX, offsetY(float32(playerBoardY)+boardShiftY))
-	boardRegions = drawUnitsOnBoard(screen, playerBoard, boardX, offsetY(float32(playerBoardY)+boardShiftY), colorPlayer, combat, true, diceOut)
+	boardRegions = drawUnitsOnBoard(screen, playerBoard, boardX, offsetY(float32(playerBoardY)+boardShiftY), colorPlayer, combat, true, diceOut, bump)
 	regions = append(regions, boardRegions...)
 
 	// Player command unit BELOW player board
 	if playerCmd != nil {
 		cmdX := boardX + (BoardWidth+2*BoardMargin-CommandUnitWidth)/2
-		cmdY := offsetY(float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap) + boardShiftY)
+		cmdY := bumpedY(offsetY(float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap)+boardShiftY), bump[playerCmd.ID], true)
 		rect := drawCommandUnit(screen, *playerCmd, colorPlayer, cmdX, cmdY)
 		regions = append(regions, HitRegion{Rect: rect, Type: "unit", UnitID: playerCmd.ID, DieIndex: -1})
 		diceRegions := drawUnitDice(screen, *playerCmd, cmdX, cmdY, CommandUnitWidth, CommandUnitHeight, combat, true, diceOut[playerCmd.ID])
