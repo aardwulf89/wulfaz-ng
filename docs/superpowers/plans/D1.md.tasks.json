@@ -4,13 +4,13 @@
     {
       "id": 0,
       "subject": "D1.1: Pure key-to-Msg mapping",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** `internal/app/keys.go` maps a slot press to the Msg the spec requires, with no Ebitengine input calls.\n\n**Files:**\n- Create: `internal/app/keys.go`\n- Create: `internal/app/keys_test.go`\n\n**Acceptance Criteria:**\n- [ ] `unitForSlot` returns the Nth living non-command unit for N in 1..5, the living command unit for 0, and `false` otherwise.\n- [ ] Rolling phase: a slot press returns `DieLockToggled` for that player unit, Shift ignored, activated units skipped.\n- [ ] Dice use, nothing selected: returns `DieSelected` for a non-activated unit with a non-blank die; Shift held returns nothing.\n- [ ] Dice use, die selected: returns `DiceActivated{SourceUnitID: selected, TargetUnitID: target, Timestamp: now}` on the default side (Q3), flipped by Shift.\n- [ ] `go test ./internal/app/` passes.\n\n**Verify:** `go test ./internal/app/ -run 'TestUnitForSlot|TestSlotAction' -v` \u2192 all PASS\n\n```json:metadata\n{\"files\": [\"internal/app/keys.go\", \"internal/app/keys_test.go\"], \"verifyCommand\": \"go test ./internal/app/ -run 'TestUnitForSlot|TestSlotAction' -v\", \"modelTier\": \"standard\"}\n```"
     },
     {
       "id": 1,
       "subject": "D1.2: Wire keys, Backspace cancel, and hints",
-      "status": "pending",
+      "status": "completed",
       "blockedBy": [
         0
       ],
