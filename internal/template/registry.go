@@ -8,7 +8,6 @@ import (
 
 type Registry struct {
 	units      map[string]entity.Unit
-	items      map[string]entity.Item
 	encounters map[string]EncounterTemplate
 	events     map[string]EventTemplate
 	lines      map[string]UnitLine
@@ -17,7 +16,6 @@ type Registry struct {
 func NewRegistry() *Registry {
 	return &Registry{
 		units:      make(map[string]entity.Unit),
-		items:      make(map[string]entity.Item),
 		encounters: make(map[string]EncounterTemplate),
 		events:     make(map[string]EventTemplate),
 		lines:      make(map[string]UnitLine),
@@ -41,15 +39,6 @@ func (r *Registry) RegisterUnit(id string, unit entity.Unit) {
 func (r *Registry) GetUnit(id string) (entity.Unit, bool) {
 	u, ok := r.units[id]
 	return u, ok
-}
-
-func (r *Registry) RegisterItem(id string, item entity.Item) {
-	r.items[id] = item
-}
-
-func (r *Registry) GetItem(id string) (entity.Item, bool) {
-	i, ok := r.items[id]
-	return i, ok
 }
 
 func (r *Registry) RegisterEncounter(enc EncounterTemplate) {

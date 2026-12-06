@@ -353,13 +353,6 @@ func TestStartingRoster(t *testing.T) {
 		if u.ID != wantIDs[i] || u.TemplateID != wantTmpl[i] || u.Position != wantPos[i] {
 			t.Errorf("unit %d = (%s, %s, %d), want (%s, %s, %d)", i, u.ID, u.TemplateID, u.Position, wantIDs[i], wantTmpl[i], wantPos[i])
 		}
-		for _, p := range u.Parts {
-			for _, mt := range p.Mounts {
-				if len(mt.Contents) != 0 {
-					t.Errorf("%s: mount %s holds %d items, want none", u.ID, mt.ID, len(mt.Contents))
-				}
-			}
-		}
 	}
 	if !roster[0].IsCommand() {
 		t.Error("player_cmd must be the command unit")

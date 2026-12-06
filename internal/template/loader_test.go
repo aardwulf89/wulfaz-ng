@@ -284,51 +284,6 @@ func TestParseUnit(t *testing.T) {
 	}
 }
 
-func TestParseItem(t *testing.T) {
-	kdlStr := `item id="test_weapon" {
-		tags "weapon" "energy"
-		attributes {
-			attribute name="damage" base=10
-			attribute name="size" base=1
-		}
-		triggers {
-			trigger event="on_activate" effect_name="deal_damage" {
-				params damage=10
-			}
-		}
-		requirements {
-			requirement scope="unit" on_unmet="disabled" {
-				condition type="attr_gte" attribute="ammo" value=1
-			}
-		}
-	}`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
-	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
-	}
-
-	item, err := parseItem(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseItem: %v", err)
-	}
-
-	if item.ID != "test_weapon" {
-		t.Errorf("expected id=test_weapon, got %v", item.ID)
-	}
-	if len(item.Tags) != 2 {
-		t.Errorf("expected 2 tags, got %d", len(item.Tags))
-	}
-	if len(item.Attributes) != 2 {
-		t.Errorf("expected 2 attributes, got %d", len(item.Attributes))
-	}
-	if len(item.Triggers) != 1 {
-		t.Errorf("expected 1 trigger, got %d", len(item.Triggers))
-	}
-	if len(item.Requirements) != 1 {
-		t.Errorf("expected 1 requirement, got %d", len(item.Requirements))
-	}
-}
-
 // Enum validation tests
 
 func TestParseEventType_Valid(t *testing.T) {
@@ -603,60 +558,6 @@ func TestLoadUnitsFromDir(t *testing.T) {
 		}
 		if len(large.Parts) != 7 {
 			t.Errorf("large_mech parts: got %d, want 7", len(large.Parts))
-		}
-	}
-}
-
-func TestLoadItemsFromDir(t *testing.T) {
-	reg := NewRegistry()
-	dir := filepath.Join("..", "..", "data", "templates", "items")
-	err := LoadItemsFromDir(dir, reg)
-	if err != nil {
-		t.Fatalf("LoadItemsFromDir: %v", err)
-	}
-
-	// Check medium_laser loaded
-	laser, laserOK := reg.GetItem("medium_laser")
-	if !laserOK {
-		t.Error("medium_laser not registered")
-	} else {
-		if laser.ID != "medium_laser" {
-			t.Errorf("medium_laser ID: got %q, want %q", laser.ID, "medium_laser")
-		}
-		if dmg, dmgOK := laser.Attributes["damage"]; !dmgOK || dmg.Base != 5 {
-			t.Errorf("medium_laser damage: got %+v", laser.Attributes["damage"])
-		}
-	}
-
-	// Check autocannon loaded
-	ac, acOK := reg.GetItem("autocannon")
-	if !acOK {
-		t.Error("autocannon not registered")
-	} else {
-		if ac.ID != "autocannon" {
-			t.Errorf("autocannon ID: got %q, want %q", ac.ID, "autocannon")
-		}
-		if dmg, dmgOK := ac.Attributes["damage"]; !dmgOK || dmg.Base != 8 {
-			t.Errorf("autocannon damage: got %+v", ac.Attributes["damage"])
-		}
-		if len(ac.Triggers) != 2 {
-			t.Errorf("autocannon triggers: got %d, want 2", len(ac.Triggers))
-		}
-		if len(ac.Requirements) != 1 {
-			t.Errorf("autocannon requirements: got %d, want 1", len(ac.Requirements))
-		}
-	}
-
-	// Check lrm_rack loaded
-	lrm, ok := reg.GetItem("lrm_rack")
-	if !ok {
-		t.Error("lrm_rack not registered")
-	} else {
-		if lrm.ID != "lrm_rack" {
-			t.Errorf("lrm_rack ID: got %q, want %q", lrm.ID, "lrm_rack")
-		}
-		if splash, ok := lrm.Attributes["splash"]; !ok || splash.Base != 2 {
-			t.Errorf("lrm_rack splash: got %+v", lrm.Attributes["splash"])
 		}
 	}
 }

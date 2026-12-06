@@ -25,8 +25,6 @@ func Handle(effectName string, params map[string]any, ctx EffectContext) EffectR
 	switch effectName {
 	case "deal_damage":
 		return handleDealDamage(params, ctx)
-	case "consume_ammo":
-		return handleConsumeAmmo(params, ctx)
 	case "deal_splash_damage":
 		// MVP: same as deal_damage (radius used post-MVP)
 		return handleDealDamage(params, ctx)
@@ -103,106 +101,6 @@ func handleDealDamage(params map[string]any, ctx EffectContext) EffectResult {
 	}
 
 	return result
-}
-
-// handleConsumeAmmo reduces owning item's ammo attribute
-func handleConsumeAmmo(params map[string]any, ctx EffectContext) EffectResult {
-	amount, ok := core.GetParamInt(params, "amount")
-	if !ok {
-		amount = 1 // default to consuming 1 ammo
-	}
-
-	// Find the item that owns this trigger
-	if ctx.Owner.ItemID == "" {
-		return EffectResult{
-			LogEntries: []string{"consume_ammo: not triggered by an item"},
-		}
-	}
-
-	// Navigate to the item
-	part, ok := ctx.SourceUnit.Parts[ctx.Owner.PartID]
-	if !ok {
-		return EffectResult{
-			LogEntries: []string{fmt.Sprintf("consume_ammo: part %s not found", ctx.Owner.PartID)},
-		}
-	}
-
-	var mountIndex int
-	var mountFound bool
-	for i := range part.Mounts {
-		if part.Mounts[i].ID == ctx.Owner.MountID {
-			mountIndex = i
-			mountFound = true
-			break
-		}
-	}
-	if !mountFound {
-		return EffectResult{
-			LogEntries: []string{fmt.Sprintf("consume_ammo: mount %s not found", ctx.Owner.MountID)},
-		}
-	}
-	mount := part.Mounts[mountIndex]
-
-	var itemIndex int
-	var itemFound bool
-	for i := range mount.Contents {
-		if mount.Contents[i].ID == ctx.Owner.ItemID {
-			itemIndex = i
-			itemFound = true
-			break
-		}
-	}
-	if !itemFound {
-		return EffectResult{
-			LogEntries: []string{fmt.Sprintf("consume_ammo: item %s not found", ctx.Owner.ItemID)},
-		}
-	}
-	item := mount.Contents[itemIndex]
-
-	// Check ammo attribute
-	ammoAttr, hasAmmo := item.Attributes["ammo"]
-	if !hasAmmo {
-		return EffectResult{
-			LogEntries: []string{fmt.Sprintf("consume_ammo: item %s has no ammo attribute", item.ID)},
-		}
-	}
-
-	// Calculate new ammo
-	newAmmo := max(0, ammoAttr.Base-amount)
-
-	// Create modified unit (deep copy with updated item)
-	modifiedUnit := copyUnit(ctx.SourceUnit)
-	modifiedPart := modifiedUnit.Parts[ctx.Owner.PartID]
-
-	// Copy mounts slice
-	modifiedMounts := make([]entity.Mount, len(modifiedPart.Mounts))
-	copy(modifiedMounts, modifiedPart.Mounts)
-	modifiedPart.Mounts = modifiedMounts
-
-	// Copy contents slice
-	modifiedContents := make([]entity.Item, len(modifiedMounts[mountIndex].Contents))
-	copy(modifiedContents, modifiedMounts[mountIndex].Contents)
-	modifiedMounts[mountIndex].Contents = modifiedContents
-
-	// Update the item's ammo
-	modifiedItem := modifiedContents[itemIndex]
-	modifiedItemAttrs := make(map[string]core.Attribute, len(modifiedItem.Attributes))
-	maps.Copy(modifiedItemAttrs, modifiedItem.Attributes)
-	modifiedAmmoAttr := ammoAttr
-	modifiedAmmoAttr.Base = newAmmo
-	modifiedItemAttrs["ammo"] = modifiedAmmoAttr
-	modifiedItem.Attributes = modifiedItemAttrs
-	modifiedContents[itemIndex] = modifiedItem
-
-	modifiedUnit.Parts[ctx.Owner.PartID] = modifiedPart
-
-	return EffectResult{
-		ModifiedUnits: map[string]entity.Unit{
-			ctx.SourceUnit.ID: modifiedUnit,
-		},
-		LogEntries: []string{fmt.Sprintf("%s consumed %d ammo (ammo: %d -> %d)",
-			item.ID, amount, ammoAttr.Base, newAmmo)},
-	}
 }
 
 // resolveTarget determines which unit is the effect target

@@ -152,7 +152,6 @@ type TriggerOwner struct {
 	UnitID  string
 	PartID  string
 	MountID string
-	ItemID  string
 }
 
 // EffectsResolved is sent after executing all effects from collected triggers

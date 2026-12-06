@@ -16,5 +16,4 @@ type Mount struct {
 	CapacityAttribute string // default "size"
 	MaxItems          int    // -1 = unlimited
 	Locked            bool
-	Contents          []Item // VALUE type
 }

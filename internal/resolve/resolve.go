@@ -125,7 +125,6 @@ func toEventTriggerOwner(to model.TriggerOwner) event.TriggerOwner {
 		UnitID:  to.UnitID,
 		PartID:  to.PartID,
 		MountID: to.MountID,
-		ItemID:  to.ItemID,
 	}
 }
 
@@ -138,7 +137,6 @@ func toModelCollectedTrigger(ct event.CollectedTrigger) model.CollectedTrigger {
 			UnitID:  ct.Owner.UnitID,
 			PartID:  ct.Owner.PartID,
 			MountID: ct.Owner.MountID,
-			ItemID:  ct.Owner.ItemID,
 		},
 		Conditions:       ct.Trigger.Conditions,
 		TargetConditions: ct.Trigger.TargetConditions,

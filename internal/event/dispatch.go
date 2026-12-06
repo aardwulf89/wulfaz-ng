@@ -42,26 +42,6 @@ func Dispatch(ctx TriggerContext) []CollectedTrigger {
 				})
 			}
 		}
-
-		// Traverse mounts
-		for _, mount := range part.Mounts {
-			// Traverse items in mount
-			for _, item := range mount.Contents {
-				for _, trigger := range item.Triggers {
-					if trigger.Event == ctx.Event && core.EvaluateConditions(trigger.Conditions, ctx.SourceUnit.Tags, ctx.SourceUnit.Attributes) {
-						collected = append(collected, CollectedTrigger{
-							Trigger: trigger,
-							Owner: TriggerOwner{
-								UnitID:  ctx.SourceUnit.ID,
-								PartID:  partID,
-								MountID: mount.ID,
-								ItemID:  item.ID,
-							},
-						})
-					}
-				}
-			}
-		}
 	}
 
 	// Sort by priority (lower first), then by owner path for determinism
@@ -78,7 +58,7 @@ func Dispatch(ctx TriggerContext) []CollectedTrigger {
 
 // OwnerPath creates a deterministic path string from owner components
 func OwnerPath(o TriggerOwner) string {
-	return o.UnitID + "/" + o.PartID + "/" + o.MountID + "/" + o.ItemID
+	return o.UnitID + "/" + o.PartID + "/" + o.MountID
 }
 
 // sortedPartIDs returns part IDs in sorted order for deterministic iteration

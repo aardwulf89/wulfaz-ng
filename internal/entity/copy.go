@@ -11,32 +11,9 @@ func CopyMountCriteria(mc MountCriteria) MountCriteria {
 	}
 }
 
-// CopyItem creates a deep copy with a new ID.
-// Copies: Tags, Attributes, Triggers, Abilities, ProvidedModifiers, Requirements.
-func CopyItem(item Item, newID string) Item {
-	return Item{
-		ID:                newID,
-		TemplateID:        item.TemplateID,
-		Tags:              core.CopyTags(item.Tags),
-		Attributes:        core.CopyAttributes(item.Attributes),
-		Triggers:          core.CopyTriggers(item.Triggers),
-		Abilities:         core.CopyAbilities(item.Abilities),
-		ProvidedModifiers: core.CopyProvidedModifiers(item.ProvidedModifiers),
-		Requirements:      core.CopyRequirements(item.Requirements),
-	}
-}
-
 // CopyMount creates a deep copy.
-// Copies: Tags, Accepts (MountCriteria), Contents (each Item deep copied).
+// Copies: Tags, Accepts (MountCriteria).
 func CopyMount(m Mount) Mount {
-	var contents []Item
-	if m.Contents != nil {
-		contents = make([]Item, len(m.Contents))
-		for i, item := range m.Contents {
-			contents[i] = CopyItem(item, item.ID)
-		}
-	}
-
 	return Mount{
 		ID:                m.ID,
 		Tags:              core.CopyTags(m.Tags),
@@ -45,7 +22,6 @@ func CopyMount(m Mount) Mount {
 		CapacityAttribute: m.CapacityAttribute,
 		MaxItems:          m.MaxItems,
 		Locked:            m.Locked,
-		Contents:          contents,
 	}
 }
 

@@ -43,9 +43,6 @@ func New(seed int64) *App {
 	if err := template.LoadUnitsFromDir("data/templates/units", reg); err != nil {
 		log.Fatalf("load unit templates: %v", err)
 	}
-	if err := template.LoadItemsFromDir("data/templates/items", reg); err != nil {
-		log.Fatalf("load item templates: %v", err)
-	}
 	if err := template.LoadEncountersFromDir("data/templates/encounters", reg); err != nil {
 		log.Fatalf("load encounter templates: %v", err)
 	}

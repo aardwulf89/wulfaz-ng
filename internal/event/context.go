@@ -10,7 +10,6 @@ type TriggerOwner struct {
 	UnitID  string
 	PartID  string // empty if unit-level
 	MountID string // empty if part-level
-	ItemID  string // empty if not item-level
 }
 
 // TriggerContext provides state for trigger evaluation

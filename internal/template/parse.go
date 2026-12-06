@@ -506,19 +506,6 @@ func parseRequirement(node *document.Node, filename string) (core.Requirement, e
 	}, nil
 }
 
-// parseRequirements parses a "requirements" node.
-func parseRequirements(node *document.Node, filename string) ([]core.Requirement, error) {
-	var reqs []core.Requirement
-	for _, reqNode := range findChildren(node, "requirement") {
-		req, err := parseRequirement(reqNode, filename)
-		if err != nil {
-			return nil, err
-		}
-		reqs = append(reqs, req)
-	}
-	return reqs, nil
-}
-
 // parseModifier parses a "modifier" node into a ProvidedModifier.
 func parseModifier(node *document.Node, filename string) (core.ProvidedModifier, error) {
 	scopeStr := getOptStringProp(node, "scope", "self")
@@ -578,19 +565,6 @@ func parseModifier(node *document.Node, filename string) (core.ProvidedModifier,
 		StackGroup:  stackGroup,
 		Conditions:  conditions,
 	}, nil
-}
-
-// parseProvidedModifiers parses a "modifiers" node.
-func parseProvidedModifiers(node *document.Node, filename string) ([]core.ProvidedModifier, error) {
-	var mods []core.ProvidedModifier
-	for _, modNode := range findChildren(node, "modifier") {
-		mod, err := parseModifier(modNode, filename)
-		if err != nil {
-			return nil, err
-		}
-		mods = append(mods, mod)
-	}
-	return mods, nil
 }
 
 // parseMountCriteria parses an "accepts" node into MountCriteria.
@@ -765,60 +739,4 @@ func parseUnit(node *document.Node, filename string) (entity.Unit, error) {
 	}
 
 	return unit, nil
-}
-
-// parseItem parses an "item" node into an entity.Item.
-func parseItem(node *document.Node, filename string) (entity.Item, error) {
-	id, err := getStringProp(node, "id")
-	if err != nil {
-		return entity.Item{}, &ParseError{File: filename, Node: "item", Field: "id", Message: err.Error()}
-	}
-
-	item := entity.Item{
-		ID:         id,
-		TemplateID: id,
-	}
-
-	// Parse tags
-	if tagsNode := findChild(node, "tags"); tagsNode != nil {
-		item.Tags = parseTags(tagsNode)
-	}
-
-	// Parse attributes
-	if attrsNode := findChild(node, "attributes"); attrsNode != nil {
-		attrs, err := parseAttributes(attrsNode, filename)
-		if err != nil {
-			return entity.Item{}, err
-		}
-		item.Attributes = attrs
-	}
-
-	// Parse triggers
-	if triggersNode := findChild(node, "triggers"); triggersNode != nil {
-		triggers, err := parseTriggers(triggersNode, filename)
-		if err != nil {
-			return entity.Item{}, err
-		}
-		item.Triggers = triggers
-	}
-
-	// Parse requirements
-	if reqsNode := findChild(node, "requirements"); reqsNode != nil {
-		reqs, err := parseRequirements(reqsNode, filename)
-		if err != nil {
-			return entity.Item{}, err
-		}
-		item.Requirements = reqs
-	}
-
-	// Parse modifiers
-	if modsNode := findChild(node, "modifiers"); modsNode != nil {
-		mods, err := parseProvidedModifiers(modsNode, filename)
-		if err != nil {
-			return entity.Item{}, err
-		}
-		item.ProvidedModifiers = mods
-	}
-
-	return item, nil
 }

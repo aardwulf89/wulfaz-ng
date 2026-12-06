@@ -218,50 +218,6 @@ func TestDispatch_PartLevelTrigger(t *testing.T) {
 	}
 }
 
-func TestDispatch_ItemLevelTrigger(t *testing.T) {
-	unit := entity.Unit{
-		ID: "unit1",
-		Parts: map[string]entity.Part{
-			"torso": {
-				ID: "torso",
-				Mounts: []entity.Mount{
-					{
-						ID: "weapon_mount",
-						Contents: []entity.Item{
-							{
-								ID: "laser",
-								Triggers: []core.Trigger{
-									{Event: core.EventOnDamaged, EffectName: "fire_laser"},
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-	}
-
-	ctx := TriggerContext{
-		Event:      core.EventOnDamaged,
-		SourceUnit: unit,
-	}
-
-	collected := Dispatch(ctx)
-
-	if len(collected) != 1 {
-		t.Fatalf("expected 1 trigger, got %d", len(collected))
-	}
-	if collected[0].Owner.PartID != "torso" {
-		t.Errorf("expected part ID 'torso', got %s", collected[0].Owner.PartID)
-	}
-	if collected[0].Owner.MountID != "weapon_mount" {
-		t.Errorf("expected mount ID 'weapon_mount', got %s", collected[0].Owner.MountID)
-	}
-	if collected[0].Owner.ItemID != "laser" {
-		t.Errorf("expected item ID 'laser', got %s", collected[0].Owner.ItemID)
-	}
-}
-
 func TestDispatch_AttrConditions(t *testing.T) {
 	unit := entity.Unit{
 		ID: "unit1",
