@@ -103,7 +103,7 @@
           "E3: an inter-combat reward screen holds 1 to 3 options (a level-up screen at most 2). App.syncUIState (internal/app/app.go) lists the labels and sets the key hint with interCombatKeysText(len(labels)). Level-up labels read \"Level up — <unit ID>: <old template ID> → <new template ID> (level <n>)\" (drawLevelUpOptions, internal/tea/run.go).",
           "A unit's role and level are not on entity.Unit: look them up as Content.Lines[u.TemplateID] (template.UnitLine, internal/template/content.go); Content.Pool(role, level) lists a pool's template IDs."
         ],
-        "replan": null
+        "replan": []
       }
     },
     {
