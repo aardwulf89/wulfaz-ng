@@ -253,7 +253,7 @@ func combatHint(combat model.CombatModel) string {
 			hint = fmt.Sprintf("End turn and skip %d %s? (y/n)",
 				combat.UsableDiceRemaining, diceWord)
 		} else if !tea.AllPlayerDiceLocked(combat) {
-			hint = fmt.Sprintf("LClick die or 1-5/` to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
+			hint = fmt.Sprintf("LClick unit or 1-5/` to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
 				combat.RerollsRemaining, combat.InitialRerolls)
 		} else {
 			hint = activationHint(combat)
@@ -470,12 +470,12 @@ func (a *App) pollCombatInput() {
 // activationHint builds the hint shown once all player dice are locked.
 func activationHint(combat model.CombatModel) string {
 	undoDepth := len(combat.UndoStack) - 1 // assignments made this round; never shown
-	lines := []string{"LClick or 1-5/` to select", "LClick or 1-5 to target"}
+	lines := []string{"LClick unit or 1-5/` to select", "LClick unit or 1-5 to target"}
 	if combat.SelectedUnitID != "" {
 		lines = append(lines, "LShift - Target other side")
 	}
 	if combat.RerollsRemaining > 0 {
-		lines = append(lines, "RClick die to unlock")
+		lines = append(lines, "RClick unit to unlock")
 	}
 	if combat.SelectedUnitID != "" {
 		lines = append(lines, "BKSP - Cancel")

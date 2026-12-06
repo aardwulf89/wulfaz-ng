@@ -69,9 +69,20 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 		UndoStack:        make([]model.UndoSnapshot, 4), // 3 assignments made
 	}
 	got := activationHint(combat)
-	want := "LClick or 1-5/` to select\nLClick or 1-5 to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
+	want := "LClick unit or 1-5/` to select\nLClick unit or 1-5 to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestActivationHintRerollsShowUnlock(t *testing.T) {
+	combat := model.CombatModel{
+		RerollsRemaining: 1,
+		InitialRerolls:   2,
+		UndoStack:        make([]model.UndoSnapshot, 1),
+	}
+	if got := activationHint(combat); !strings.Contains(got, "RClick unit to unlock") {
+		t.Fatalf("got\n%s\nwant an RClick unit to unlock line", got)
 	}
 }
 
@@ -96,7 +107,7 @@ func TestCombatHint_RollingNamesKeys(t *testing.T) {
 	combat.RerollsRemaining = 1
 	combat.InitialRerolls = 2
 	got := combatHint(combat)
-	want := "LClick die or 1-5/` to lock/unlock\nR - Reroll unlocked (1/2)\nENTER - Done Rolling"
+	want := "LClick unit or 1-5/` to lock/unlock\nR - Reroll unlocked (1/2)\nENTER - Done Rolling"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
