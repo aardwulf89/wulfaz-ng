@@ -400,21 +400,11 @@ func TestComputeAITargets_NeverTargetsCommand(t *testing.T) {
 	}
 }
 
-func TestHandleDiceEffectApplied_KillsEnemyCommand_EndsCombat(t *testing.T) {
-	enemyCmd := entity.Unit{
-		ID:   "enemy_cmd",
-		Tags: []core.Tag{"command"},
-		Attributes: map[string]core.Attribute{
-			"health": {Name: "health", Base: 10},
-		},
+func TestHandleDiceEffectApplied_KillsLastEnemy_EndsCombat(t *testing.T) {
+	regular := func(id string, hp int) entity.Unit {
+		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: hp}}}
 	}
-	playerCmd := entity.Unit{
-		ID:   "player_cmd",
-		Tags: []core.Tag{"command"},
-		Attributes: map[string]core.Attribute{
-			"health": {Name: "health", Base: 50},
-		},
-	}
+	command := func(id string) entity.Unit { return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}} }
 
 	m := Model{
 		Version: 1,
@@ -422,16 +412,16 @@ func TestHandleDiceEffectApplied_KillsEnemyCommand_EndsCombat(t *testing.T) {
 		Combat: model.CombatModel{
 			Phase:       model.CombatActive,
 			DicePhase:   model.DicePhasePlayerCommand,
-			PlayerUnits: []entity.Unit{playerCmd},
-			EnemyUnits:  []entity.Unit{enemyCmd},
+			PlayerUnits: []entity.Unit{command("player_cmd"), regular("p1", 8)},
+			EnemyUnits:  []entity.Unit{regular("enemy1", 10), command("enemy_cmd")},
 		},
 	}
 
-	// Dice effect kills enemy command (health -> 0)
+	// Dice effect kills the last enemy regular (health -> 0); the commander lives on.
 	msg := model.UnitDiceEffectsApplied{
-		SourceUnitID: "player_cmd",
+		SourceUnitID: "p1",
 		Results: []model.DiceEffectResult{{
-			TargetUnitID: "enemy_cmd",
+			TargetUnitID: "enemy1",
 			Effect:       entity.DieDamage,
 			Value:        10,
 			NewHealth:    0,
@@ -786,6 +776,8 @@ func TestUndo_RestoresEnemyHealth(t *testing.T) {
 
 func TestUndo_RevivedEnemyKeepsTargets(t *testing.T) {
 	m := undoTestModel()
+	// E: a second enemy regular keeps the fight going after e1 dies.
+	m.Combat.EnemyUnits = append(m.Combat.EnemyUnits, entity.CopyUnit(m.Combat.EnemyUnits[0], "e2"))
 	m.Combat.EnemyUnits[0].Attributes["health"] = core.Attribute{Name: "health", Base: 3}
 	m.Combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(m.Combat)}
 	m = undoActivate(t, m, "A", "e1")

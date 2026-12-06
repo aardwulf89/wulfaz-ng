@@ -147,6 +147,9 @@ func ValidateContent(reg *Registry) error {
 		} else if !cmd.IsCommand() {
 			errs = append(errs, fmt.Sprintf("encounter %q: command template %q lacks the command tag", enc.ID, enc.Command))
 		}
+		if len(enc.Units) == 0 {
+			errs = append(errs, fmt.Sprintf("encounter %q: no board units", enc.ID))
+		}
 		width := 0
 		for _, tid := range enc.Units {
 			u, ok := reg.GetUnit(tid)

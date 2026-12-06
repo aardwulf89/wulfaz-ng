@@ -49,6 +49,7 @@ func TestRoundEnded_ShieldExpiration(t *testing.T) {
 						"shields": {Base: 20}, // Should expire
 					},
 				},
+				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}}, // E: a living regular keeps the fight going
 			},
 		},
 	}
@@ -128,69 +129,32 @@ func TestCombatStarted_TriggersFirstRound(t *testing.T) {
 	}
 }
 
-func TestCheckCombatEnd_CommandUnitBased(t *testing.T) {
-	tests := []struct {
-		name           string
-		playerCmdAlive bool
-		enemyCmdAlive  bool
-		expected       model.Victor
-	}{
-		{"both alive", true, true, model.VictorNone},
-		{"enemy cmd dead", true, false, model.VictorPlayer},
-		{"player cmd dead", false, true, model.VictorEnemy},
-		{"both dead - player wins tie", false, false, model.VictorPlayer},
+func TestCheckCombatEnd_RegularUnits(t *testing.T) {
+	cmd := func(id string) entity.Unit { return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}} }
+	reg := func(id string, hp int) entity.Unit {
+		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{"health": {Base: hp}}}
 	}
-
+	tests := []struct {
+		name    string
+		player  []entity.Unit
+		enemy   []entity.Unit
+		victory model.Victor
+	}{
+		{"both alive", []entity.Unit{cmd("pc"), reg("p1", 5)}, []entity.Unit{reg("e1", 5), cmd("ec")}, model.VictorNone},
+		{"enemy wiped", []entity.Unit{cmd("pc"), reg("p1", 5)}, []entity.Unit{reg("e1", 0), cmd("ec")}, model.VictorPlayer},
+		{"enemy list has only commander", []entity.Unit{cmd("pc"), reg("p1", 5)}, []entity.Unit{cmd("ec")}, model.VictorPlayer},
+		{"player wiped", []entity.Unit{cmd("pc"), reg("p1", 0)}, []entity.Unit{reg("e1", 5), cmd("ec")}, model.VictorEnemy},
+		{"mutual wipe - player wins", []entity.Unit{cmd("pc"), reg("p1", 0)}, []entity.Unit{reg("e1", 0), cmd("ec")}, model.VictorPlayer},
+	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			playerHP := 100
-			if !tt.playerCmdAlive {
-				playerHP = 0
-			}
-			enemyHP := 100
-			if !tt.enemyCmdAlive {
-				enemyHP = 0
-			}
-
-			m := Model{
-				Combat: model.CombatModel{
-					Phase: model.CombatActive,
-					PlayerUnits: []entity.Unit{
-						{
-							ID:   "player_cmd",
-							Tags: []core.Tag{"command"},
-							Attributes: map[string]core.Attribute{
-								"health": {Base: playerHP},
-							},
-						},
-						{
-							ID: "player1", // Non-command, should be ignored
-							Attributes: map[string]core.Attribute{
-								"health": {Base: 50},
-							},
-						},
-					},
-					EnemyUnits: []entity.Unit{
-						{
-							ID:   "enemy_cmd",
-							Tags: []core.Tag{"command"},
-							Attributes: map[string]core.Attribute{
-								"health": {Base: enemyHP},
-							},
-						},
-					},
-				},
-			}
-
-			result := m.checkCombatEnd()
-			if result != tt.expected {
-				t.Errorf("checkCombatEnd() = %v, want %v", result, tt.expected)
+			m := Model{Combat: model.CombatModel{Phase: model.CombatActive, PlayerUnits: tt.player, EnemyUnits: tt.enemy}}
+			if got := m.checkCombatEnd(); got != tt.victory {
+				t.Errorf("checkCombatEnd() = %v, want %v", got, tt.victory)
 			}
 		})
 	}
 }
-
-// ===== Enemy Execution Tests (Per-Unit via UnitDiceEffectsApplied) =====
 
 func TestEnemyExecution_AppliesDamage(t *testing.T) {
 	m := Model{
@@ -262,34 +226,15 @@ func TestEnemyExecution_VictoryCheck(t *testing.T) {
 		Combat: model.CombatModel{
 			Phase:               model.CombatActive,
 			DicePhase:           model.DicePhaseExecution,
-			EnemyTargets:        map[string]string{"enemy1": "enemy_cmd"},
+			EnemyTargets:        map[string]string{"enemy1": "player1"},
 			EnemyDefenseTargets: map[string]string{},
 			PlayerUnits: []entity.Unit{
-				{
-					ID:       "player_cmd",
-					Position: -1,
-					Tags:     []core.Tag{"command"},
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 100},
-					},
-				},
+				{ID: "player_cmd", Position: -1, Tags: []core.Tag{"command"}},
+				{ID: "player1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 3}}}, // last player unit
 			},
 			EnemyUnits: []entity.Unit{
-				{
-					ID:       "enemy_cmd",
-					Position: -1,
-					Tags:     []core.Tag{"command"},
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 10}, // Low HP, will die
-					},
-				},
-				{
-					ID:       "enemy1",
-					Position: 0,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 50},
-					},
-				},
+				{ID: "enemy_cmd", Position: -1, Tags: []core.Tag{"command"}},
+				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
 			},
 		},
 	}
@@ -297,34 +242,25 @@ func TestEnemyExecution_VictoryCheck(t *testing.T) {
 	msg := model.UnitDiceEffectsApplied{
 		SourceUnitID: "enemy1",
 		Results: []model.DiceEffectResult{
-			{
-				TargetUnitID: "enemy_cmd",
-				Effect:       entity.DieDamage,
-				Value:        10,
-				NewHealth:    0,
-				NewShields:   0,
-			},
+			{TargetUnitID: "player1", Effect: entity.DieDamage, Value: 3, NewHealth: 0},
 		},
 		Timestamp: 0, // unscheduled; presented kills are gated (see presentation_test.go)
 	}
 
 	newM, cmd := m.Update(msg)
 
-	// Victory detected immediately during execution (not deferred)
+	// Defeat detected immediately during execution (not deferred)
 	if newM.Combat.Phase != model.CombatResolved {
 		t.Errorf("Combat.Phase = %v, want CombatResolved", newM.Combat.Phase)
 	}
-	if newM.Combat.Victor != "player" {
-		t.Errorf("Victor = %s, want player", newM.Combat.Victor)
+	if newM.Combat.Victor != "enemy" {
+		t.Errorf("Victor = %s, want enemy", newM.Combat.Victor)
 	}
-
-	// Should return CombatEnded cmd
 	if cmd == nil {
 		t.Fatal("expected CombatEnded cmd, got nil")
 	}
-	result := cmd()
-	if ended, ok := result.(model.CombatEnded); !ok || ended.Victor != model.VictorPlayer {
-		t.Errorf("expected CombatEnded{VictorPlayer}, got %T", result)
+	if ended, ok := cmd().(model.CombatEnded); !ok || ended.Victor != model.VictorEnemy {
+		t.Errorf("expected CombatEnded{VictorEnemy}, got %T", cmd())
 	}
 }
 
@@ -348,6 +284,7 @@ func TestExecutionComplete_TransitionsToRoundEnd(t *testing.T) {
 						"health": {Base: 100},
 					},
 				},
+				{ID: "player1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}}, // E: a living regular keeps the fight going
 			},
 			EnemyUnits: []entity.Unit{
 				{
@@ -358,6 +295,7 @@ func TestExecutionComplete_TransitionsToRoundEnd(t *testing.T) {
 						"health": {Base: 100},
 					},
 				},
+				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}}, // E: a living regular keeps the fight going
 			},
 		},
 	}
@@ -809,6 +747,7 @@ func TestEnemyExecution_SkipsDeadTarget_ChainKill(t *testing.T) {
 						"health": {Base: 10}, // Will die from enemy1's attack
 					},
 				},
+				{ID: "player2", Position: 2, Attributes: map[string]core.Attribute{"health": {Base: 50}}}, // E: survivor keeps the fight going
 			},
 			EnemyUnits: []entity.Unit{
 				{

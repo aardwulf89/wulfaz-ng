@@ -250,29 +250,14 @@ func (m Model) handleEffectsResolved(msg model.EffectsResolved) (Model, model.Cm
 }
 
 // checkCombatEnd returns the victor if combat has ended, or VictorNone if ongoing.
-// Combat ends when a command unit dies.
+// A fight ends when one side has no living non-command unit; commanders have
+// no HP and never decide it (spec E Q1). The player wins a mutual wipe
+// (DESIGN.md: player wins ties).
 func (m Model) checkCombatEnd() model.Victor {
-	var playerCmdAlive, enemyCmdAlive bool
-
-	for _, u := range m.Combat.PlayerUnits {
-		if u.IsCommand() && u.IsAlive() {
-			playerCmdAlive = true
-			break
-		}
-	}
-	for _, u := range m.Combat.EnemyUnits {
-		if u.IsCommand() && u.IsAlive() {
-			enemyCmdAlive = true
-			break
-		}
-	}
-
 	switch {
-	case !playerCmdAlive && !enemyCmdAlive:
-		return model.VictorPlayer // Player wins ties per DESIGN.md
-	case !enemyCmdAlive:
+	case !AnyAliveUnits(m.Combat.EnemyUnits):
 		return model.VictorPlayer
-	case !playerCmdAlive:
+	case !AnyAliveUnits(m.Combat.PlayerUnits):
 		return model.VictorEnemy
 	default:
 		return model.VictorNone

@@ -25,7 +25,7 @@ func scheduleTestModel() Model {
 		return entity.Unit{ID: id, Position: pos, Attributes: attrs}
 	}
 	cmdUnit := func(id string) entity.Unit {
-		return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 50}}}
+		return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}} // spec E Q1: no HP
 	}
 	m := Model{
 		Version: 1,
@@ -312,16 +312,15 @@ func TestSchedule_JSONMarshal(t *testing.T) {
 	}
 }
 
-// killEnemyCommandMsg is a killing blow from A on the enemy command unit.
-func killEnemyCommandMsg(ts int64) model.UnitDiceEffectsApplied {
+// killEnemiesMsg is a killing blow from A on both enemy regulars (e1, e2),
+// which ends the fight (spec E Q1: commanders never die).
+func killEnemiesMsg(ts int64) model.UnitDiceEffectsApplied {
 	return model.UnitDiceEffectsApplied{
 		SourceUnitID: "A",
-		Results: []model.DiceEffectResult{{
-			TargetUnitID: "ecmd",
-			Effect:       entity.DieDamage,
-			Value:        50,
-			NewHealth:    0,
-		}},
+		Results: []model.DiceEffectResult{
+			{TargetUnitID: "e1", Effect: entity.DieDamage, Value: 12, ShieldAbsorbed: 2, NewHealth: 0},
+			{TargetUnitID: "e2", Effect: entity.DieDamage, Value: 10, NewHealth: 0},
+		},
 		Timestamp: ts,
 	}
 }
@@ -330,7 +329,7 @@ func killEnemyCommandMsg(ts int64) model.UnitDiceEffectsApplied {
 // left combat end pending behind one schedule entry.
 func pendingCombatEndModel(t *testing.T) Model {
 	t.Helper()
-	m, _ := scheduleTestModel().Update(killEnemyCommandMsg(1e9))
+	m, _ := scheduleTestModel().Update(killEnemiesMsg(1e9))
 	if !m.Combat.CombatEndPending || len(m.Combat.Schedule) != 1 {
 		t.Fatalf("setup: CombatEndPending = %v, len(Schedule) = %d, want true, 1",
 			m.Combat.CombatEndPending, len(m.Combat.Schedule))
@@ -339,7 +338,7 @@ func pendingCombatEndModel(t *testing.T) Model {
 }
 
 func TestCombatEnd_HeldUntilPresentationFinished(t *testing.T) {
-	m, cmd := scheduleTestModel().Update(killEnemyCommandMsg(1e9))
+	m, cmd := scheduleTestModel().Update(killEnemiesMsg(1e9))
 	if m.Combat.Phase != model.CombatActive {
 		t.Errorf("Phase = %v, want CombatActive", m.Combat.Phase)
 	}
@@ -416,12 +415,11 @@ func TestCombatEndPending_DuringExecutionChainsNothing(t *testing.T) {
 	}
 	m, cmd := m.Update(model.UnitDiceEffectsApplied{
 		SourceUnitID: "e2",
-		Results: []model.DiceEffectResult{{
-			TargetUnitID: "pcmd",
-			Effect:       entity.DieDamage,
-			Value:        50,
-			NewHealth:    0,
-		}},
+		Results: []model.DiceEffectResult{ // wipes the player regulars (spec E)
+			{TargetUnitID: "A", Effect: entity.DieDamage, Value: 50, NewHealth: 0},
+			{TargetUnitID: "B", Effect: entity.DieDamage, Value: 50, NewHealth: 0},
+			{TargetUnitID: "C", Effect: entity.DieDamage, Value: 50, NewHealth: 0},
+		},
 		Timestamp: 1e9,
 	})
 	if cmd != nil {
@@ -485,8 +483,8 @@ func TestRoundEndClick_IgnoredWhileScheduled(t *testing.T) {
 	}
 }
 
-func TestKillsEnemyCommand_ZeroTimestampStillImmediate(t *testing.T) {
-	m, cmd := scheduleTestModel().Update(killEnemyCommandMsg(0))
+func TestKillsLastEnemy_ZeroTimestampStillImmediate(t *testing.T) {
+	m, cmd := scheduleTestModel().Update(killEnemiesMsg(0))
 	if m.Combat.CombatEndPending {
 		t.Error("CombatEndPending = true, want false with Timestamp 0")
 	}

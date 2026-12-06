@@ -40,9 +40,7 @@ func commandModel() Model {
 		}
 	}
 	cmd := func(id string) entity.Unit {
-		u := unit(id, -1, 50, "command")
-		u.Dice = nil
-		return u
+		return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}} // spec E Q1: no HP
 	}
 	m := Model{
 		Version: 1,
@@ -158,9 +156,9 @@ var (
 	acPauseNav     = accepted{pausedModel, model.PauseMenuNavigated{Delta: 1}}
 	acSettingCycle = accepted{pausedModel, model.SettingValueCycled{Delta: 1}}
 
-	// pendingEndModel has a killing blow on ecmd still presenting, so combat
+	// pendingEndModel has a killing blow on the last enemy regulars still presenting, so combat
 	// end waits for PresentationFinished.
-	pendingEndModel   = func() Model { m, _ := scheduleTestModel().Update(killEnemyCommandMsg(1e9)); return m }
+	pendingEndModel   = func() Model { m, _ := scheduleTestModel().Update(killEnemiesMsg(1e9)); return m }
 	acPresentationEnd = accepted{pendingEndModel, model.PresentationFinished{Timestamp: 1 << 62}}
 )
 
@@ -337,13 +335,13 @@ func assertGuard(t *testing.T, ac accepted, broken func() Model, msg model.Msg) 
 func TestApplyCombatEnd_NoVictorIsNoop(t *testing.T) {
 	m := commandModel()
 	if _, cmd := with(commandModel, func(m *Model) {
-		m.Combat.EnemyUnits[1] = setHealth(m.Combat.EnemyUnits[1], 0)
+		m.Combat.EnemyUnits[0] = setHealth(m.Combat.EnemyUnits[0], 0) // e1, the only enemy regular
 	})().applyCombatEnd(); cmd == nil {
-		t.Fatal("control: dead enemy command did not end combat")
+		t.Fatal("control: dead last enemy regular did not end combat")
 	}
 	got, cmd := m.applyCombatEnd()
 	if cmd != nil || !reflect.DeepEqual(got, commandModel()) {
-		t.Error("applyCombatEnd with both commands alive changed the Model or returned a Cmd")
+		t.Error("applyCombatEnd with regulars alive on both sides changed the Model or returned a Cmd")
 	}
 }
 

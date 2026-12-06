@@ -216,3 +216,14 @@ func TestSnapshot_SortedAndMarshals(t *testing.T) {
 		t.Errorf("json.Marshal: %v", err)
 	}
 }
+
+// An encounter with no board units could never be fought to a normal end
+// (spec E: a fight is won when all enemy regulars die).
+func TestValidateContent_EncounterWithoutBoardUnits(t *testing.T) {
+	reg := validContent()
+	reg.RegisterEncounter(EncounterTemplate{ID: "empty", Name: "Empty", Tier: TierEasy, Command: "enemy_command"})
+	err := ValidateContent(reg)
+	if err == nil || !strings.Contains(err.Error(), `encounter "empty": no board units`) {
+		t.Errorf("got %v, want an error naming encounter \"empty\": no board units", err)
+	}
+}
