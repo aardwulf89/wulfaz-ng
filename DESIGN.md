@@ -56,13 +56,15 @@ All combat is dice-based. Every unit (including command units) rolls dice each r
 - **Positioning:** Vertical columns: 5 player rows facing an enemy column of height 10
 - **Control:** Hands-off during execution — strategic decisions happen in dice phase
 
-### Size = Dice
+### Size = Spaces
 
-| Size | Spaces | Dice |
-|------|--------|------|
-| Small | 1 | 1d6 |
-| Medium | 2 | 2d6 |
-| Large | 3 | 3d6 |
+Every unit has one 6-face die whatever its size (spec G).
+
+| Size | Spaces |
+|------|--------|
+| Small | 1 |
+| Medium | 2 |
+| Large | 3 |
 
 ### Round Flow
 
@@ -120,7 +122,7 @@ All combat is dice-based. Every unit (including command units) rolls dice each r
 
 **Target selection:** Among overlapping enemies, target lowest HP first. Ties go left-to-right.
 
-**Each die is a separate attack:** a unit's die resolves as one attack against its targets.
+**One die, one attack:** a unit's die resolves as one attack against its targets.
 
 **Overflow (MTG-style):** Damage kills lowest HP unit first, excess carries to next unit overlapping the same spaces. Overflow does NOT hit command unit — if no other unit overlaps, excess is wasted.
 
@@ -236,7 +238,7 @@ No hit locations, armor/structure layers, critical hits, or complex death states
 
 ### Command Unit Dice (MVP)
 
-- 3 dice: 1 Damage, 1 Shield, 1 Heal (fixed for MVP)
+- 1 die mixing Damage, Shield and Heal faces
 - Face distribution: `[5, 5, 8, 12, 0, 0]` (same for all types)
 - Lock/reroll mechanics (player only)
 - Rerolls: 2 per round (global pool)
@@ -375,7 +377,7 @@ This enables: full replay, turn-level undo, time-travel debugging, deterministic
 
 | Element | MVP Value |
 |---------|-----------|
-| Player command unit | Large (3 dice: Damage/Shield/Heal) |
+| Player command unit | Large (1 die: Damage/Shield/Heal faces) |
 | Enemy command unit | Mirror (same as player) |
 | Unit dice | All damage, distribution `[2, 2, 3, 4, 0, 0]` |
 | Command dice distribution | `[5, 5, 8, 12, 0, 0]` (all types) |

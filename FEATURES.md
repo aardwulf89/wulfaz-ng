@@ -110,7 +110,7 @@ Die entities, face distributions, rolling, lock/reroll mechanics.
 - **Status:** Complete
 - **Source:** DESIGN.md:246-252
 - **Depends:** F-130, F-114
-- **Description:** Command unit rolls 3 dice (damage/shield/heal) at round start (Wave 2)
+- **Description:** Command unit rolls its die (damage/shield/heal faces) at round start (Wave 2; one die since spec G)
 
 ### F-134: Lock/Unlock Mechanic
 - **Status:** Complete
