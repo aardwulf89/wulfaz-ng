@@ -100,7 +100,9 @@ func TestHandleDiceActivated_TargetValidation(t *testing.T) {
 
 	m := Model{
 		Version: 1,
+		Phase:   model.PhaseCombat,
 		Combat: model.CombatModel{
+			Phase:          model.CombatActive,
 			PlayerUnits:    []entity.Unit{playerCmd},
 			EnemyUnits:     []entity.Unit{{ID: "enemy"}},
 			DicePhase:      model.DicePhasePlayerCommand,
@@ -109,7 +111,15 @@ func TestHandleDiceActivated_TargetValidation(t *testing.T) {
 				"player_cmd": {{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}, FaceIndex: 0}},
 			},
 			ActivatedDice: map[string]bool{"player_cmd": false},
+			PlayerTargets: map[string]string{},
 		},
+	}
+
+	// Control: the same die on the enemy fires, so the rejection below is
+	// about target type, not some other precondition.
+	enemyM, _ := m.Update(model.DiceActivated{SourceUnitID: "player_cmd", TargetUnitID: "enemy"})
+	if !enemyM.Combat.RolledDice["player_cmd"][0].Fired {
+		t.Fatal("control: damage die should fire on an enemy target")
 	}
 
 	// Damage die targeting friendly = invalid, should be no-op
