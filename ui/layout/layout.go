@@ -47,6 +47,7 @@ type GameUI struct {
 	nameText    *widget.Text
 	hpText      *widget.Text
 	shieldText  *widget.Text
+	descText    *widget.Text // item description (spec G3 hover)
 	diceGraphic *widget.Graphic
 	diceFont    *text.Face // Cached for dice net rendering
 
@@ -147,6 +148,10 @@ func NewGameUI(face, monoFace *text.Face, windowWidth int) *GameUI {
 		widget.TextOpts.Text("", monoFace, shieldColor),
 		widget.TextOpts.MaxWidth(float64(sidebarW-20)),
 	)
+	g.descText = widget.NewText(
+		widget.TextOpts.Text("", face, textColor),
+		widget.TextOpts.MaxWidth(float64(sidebarW-20)),
+	)
 	g.diceFont = monoFace
 	g.diceGraphic = widget.NewGraphic(
 		widget.GraphicOpts.Image(CreateEmptyDiceNet()),
@@ -155,6 +160,7 @@ func NewGameUI(face, monoFace *text.Face, windowWidth int) *GameUI {
 	g.statsContainer.AddChild(g.nameText)
 	g.statsContainer.AddChild(g.hpText)
 	g.statsContainer.AddChild(g.shieldText)
+	g.statsContainer.AddChild(g.descText)
 	g.statsContainer.AddChild(g.diceGraphic)
 
 	// Log container (bottom) - anchor layout with log at bottom
@@ -242,6 +248,7 @@ func (g *GameUI) ResizeSidebars(windowWidth int) {
 	g.nameText.MaxWidth = maxText
 	g.hpText.MaxWidth = maxText
 	g.shieldText.MaxWidth = maxText
+	g.descText.MaxWidth = maxText
 	g.logText.MaxWidth = maxText
 	g.lastSidebarWidth = sw
 }
@@ -285,6 +292,12 @@ func (g *GameUI) IsMouseInGameArea(x, y int) bool {
 // GetCenterOffset returns the top-left offset for game board rendering
 func (g *GameUI) GetCenterOffset() image.Point {
 	return g.CenterRect.Min
+}
+
+// SetDescText updates the item description display.
+func (g *GameUI) SetDescText(s string) {
+	g.descText.Label = s
+	g.rightSidebar.RequestRelayout()
 }
 
 // SetNameText updates the unit name display

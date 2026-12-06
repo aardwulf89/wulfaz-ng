@@ -1,0 +1,91 @@
+package app
+
+import (
+	"image"
+	"strings"
+	"testing"
+
+	"wulfaz/internal/core"
+	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
+	"wulfaz/internal/tea"
+	"wulfaz/internal/template"
+)
+
+func TestInterCombatHint(t *testing.T) {
+	m := tea.Model{Phase: model.PhaseInterCombat, ChoiceType: model.ChoiceReward, PicksRemaining: 2,
+		RewardOptions: []model.RewardOption{{Label: "x"}, {Label: "y"}}}
+	if got, want := interCombatHint(m), "Picks left: 2\nDrag items between slots and bag"; got != want {
+		t.Errorf("reward hint = %q, want %q", got, want)
+	}
+	m.ChoiceType = model.ChoiceFight
+	m.FightOptions = []model.FightOption{{Label: "f"}}
+	if got, want := interCombatHint(m), "Drag items between slots and bag"; got != want {
+		t.Errorf("fight hint = %q, want %q", got, want)
+	}
+	for _, line := range strings.Split(interCombatHint(m), "\n") {
+		if strings.HasPrefix(line, "[") {
+			t.Errorf("choice line %q in hint", line)
+		}
+	}
+}
+
+func TestHoverInfo(t *testing.T) {
+	regions, m := partyFixture() // card 0, p1 slots (0 filled), bag cells (0 filled), p1 tile
+	m.ChoiceType = model.ChoiceReward
+	m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "d_item"}}
+	type hv struct{ unit, item string }
+	for _, tc := range []struct {
+		name string
+		pt   image.Point
+		want hv
+	}{
+		{"filled slot", image.Pt(20, 120), hv{"", "c_item"}},
+		{"empty slot", image.Pt(20, 180), hv{"p1", ""}},
+		{"filled bag cell", image.Pt(30, 230), hv{"", "a_item"}},
+		{"empty bag cell", image.Pt(100, 230), hv{"", ""}},
+		{"item card", image.Pt(50, 40), hv{"", "d_item"}},
+		{"tile", image.Pt(70, 150), hv{"p1", ""}},
+		{"nothing", image.Pt(500, 500), hv{"", ""}},
+	} {
+		u, it := hoverInfo(regions, tc.pt, m)
+		if (hv{u, it}) != tc.want {
+			t.Errorf("%s: hoverInfo = %q, %q; want %+v", tc.name, u, it, tc.want)
+		}
+	}
+	m.RewardOptions = []model.RewardOption{{Kind: model.KindLevelUp, TargetUnitID: "p1"}}
+	if u, it := hoverInfo(regions, image.Pt(50, 40), m); u != "" || it != "" {
+		t.Errorf("level-up card: %q, %q; want nothing", u, it)
+	}
+	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
+	if u, it := hoverInfo(regions, image.Pt(70, 150), m); u != "" || it != "a_item" {
+		t.Errorf("dragging over a tile: %q, %q; want the dragged a_item", u, it)
+	}
+}
+
+func TestFindUnit_InterCombatEffective(t *testing.T) {
+	u := entity.Unit{ID: "p1", TemplateID: "brawler", Attributes: map[string]core.Attribute{
+		"health":     {Name: "health", Base: 3},
+		"max_health": {Name: "max_health", Base: 6},
+	}}
+	m := tea.Model{
+		Phase:         model.PhaseInterCombat,
+		PlayerRoster:  []entity.Unit{u},
+		Equipped:      map[string][2]string{"p1": {"vest", ""}},
+		DiedLastFight: map[string]bool{"p1": true},
+		Content: template.Content{Items: map[string]template.ItemTemplate{
+			"vest": {ID: "vest", Name: "Vest", Effects: []template.ItemEffect{{Kind: template.ItemMaxHP, Amount: 1}}},
+		}},
+	}
+	a := &App{model: m}
+	got := a.findUnit("p1", 0)
+	if got == nil {
+		t.Fatal("findUnit = nil")
+	}
+	if got.Attributes["max_health"].Base != 7 || got.Attributes["health"].Base != 3 {
+		t.Errorf("max %d health %d, want 7/3", got.Attributes["max_health"].Base, got.Attributes["health"].Base)
+	}
+	if a.model.PlayerRoster[0].Attributes["max_health"].Base != 6 {
+		t.Error("findUnit changed the roster")
+	}
+}

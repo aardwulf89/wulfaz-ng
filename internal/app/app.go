@@ -29,6 +29,7 @@ type App struct {
 	hitRegions      []renderer.HitRegion  // Updated each frame for input handling
 	gameUI          *layout.GameUI        // 3-column UI layout
 	hoveredUnitID   string                // Currently hovered unit for stats display
+	hoveredItemID   string                // Hovered or dragged item between fights (wins over the unit)
 	appliedSettings model.Settings        // Last-applied settings for change detection
 	diceTween       *renderer.DiceTweener // View-only dice lock tween state (spec B)
 	impact          *audio.Impact         // Impact sound; silent until the asset is embedded
@@ -166,6 +167,16 @@ func interCombatKeysText(n int) string {
 	return strings.Join(keys, "/") + "=Select  ESC=Quit"
 }
 
+// interCombatHint is the left sidebar hint between fights: picks left on a
+// reward screen, and how to equip. The choices themselves are cards.
+func interCombatHint(m tea.Model) string {
+	hint := ""
+	if m.ChoiceType == model.ChoiceReward {
+		hint = fmt.Sprintf("Picks left: %d\n", m.PicksRemaining)
+	}
+	return hint + "Drag items between slots and bag"
+}
+
 // syncUIState updates the sidebar UI widgets from the current model state
 func (a *App) syncUIState() {
 	switch a.model.Phase {
@@ -178,29 +189,13 @@ func (a *App) syncUIState() {
 	case model.PhaseInterCombat:
 		a.gameUI.SetRoundText(fmt.Sprintf("Fight %d Complete", a.model.FightNumber))
 
-		// Inter-combat instructions with choice display
-		var labels []string
-		if a.model.ChoiceType == model.ChoiceReward {
-			for _, o := range a.model.RewardOptions {
-				labels = append(labels, o.Label)
-			}
-		} else {
-			for _, o := range a.model.FightOptions {
-				labels = append(labels, o.Label)
-			}
+		// The choices are cards in the party view (spec G Q8).
+		n := len(a.model.RewardOptions)
+		if a.model.ChoiceType == model.ChoiceFight {
+			n = len(a.model.FightOptions)
 		}
-		a.gameUI.SetKeysText(interCombatKeysText(len(labels)))
-		hint := ""
-		for i, label := range labels {
-			hint += fmt.Sprintf("[%d] %s\n", i+1, label)
-		}
-		if len(labels) > 0 {
-			hint += "\n"
-		}
-		if a.model.ChoiceType == model.ChoiceReward {
-			hint += fmt.Sprintf("Picks left: %d\n", a.model.PicksRemaining)
-		}
-		a.gameUI.SetHintText(hint)
+		a.gameUI.SetKeysText(interCombatKeysText(n))
+		a.gameUI.SetHintText(interCombatHint(a.model))
 		a.gameUI.SetLogText("")
 
 	case model.PhaseGameOver:
