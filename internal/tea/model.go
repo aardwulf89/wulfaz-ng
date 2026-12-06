@@ -788,12 +788,10 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 		return m, nil
 	}
 
-	// Determine target type
+	// Determine target type (an unknown target is rejected below with the
+	// dead/command check: findUnitByID finds nothing)
 	targetIsEnemy := m.Combat.IsEnemyUnit(msg.TargetUnitID)
 	targetIsPlayer := m.Combat.IsPlayerUnit(msg.TargetUnitID)
-	if !targetIsEnemy && !targetIsPlayer {
-		return m, nil
-	}
 
 	// Validate compatible unfired dice exist
 	if targetIsEnemy && !entity.HasUnfiredDieOfType(rolledDice, entity.DieDamage) {
@@ -802,7 +800,7 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 	if targetIsPlayer && !entity.HasUnfiredDieOfType(rolledDice, entity.DieShield) && !entity.HasUnfiredDieOfType(rolledDice, entity.DieHeal) {
 		return m, nil
 	}
-	// Spec E Q1: dead units and commanders (either side) are never targets.
+	// Spec E Q1: unknown units, dead units and commanders (either side) are never targets.
 	if targetUnit := findUnitByID(m.Combat, msg.TargetUnitID); targetUnit == nil || !CanTargetUnit(*targetUnit) {
 		return m, nil
 	}

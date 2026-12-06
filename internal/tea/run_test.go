@@ -411,3 +411,12 @@ func TestEventLabel(t *testing.T) {
 		t.Errorf("got %q (ok=%v)", up.Label, ok)
 	}
 }
+
+// An event of any other kind (e.g. a later spec's level-up, or forged content)
+// is never drawn as a face upgrade.
+func TestEligible_OnlyUpgradeKind(t *testing.T) {
+	other := template.EventTemplate{ID: "x", Name: "X", Effect: template.EventEffect{Kind: "level_up", Amount: 1}}
+	if eventEligible(other, damagedRoster()) {
+		t.Error("a non-upgrade_die event must not be eligible as a face upgrade")
+	}
+}

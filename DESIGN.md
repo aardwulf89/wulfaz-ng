@@ -8,7 +8,7 @@
 
 - **Genre Hybrid:** Traditional roguelike + Autobattler + Deckbuilder elements
 - **Turn-based:** Yes (dice-based, simultaneous resolution per position)
-- **Permadeath:** Yes
+- **Permadeath:** No (units return after a won fight; the run ends when all 5 die in one fight)
 - **Complex systems:** Yes (BTA-level depth)
 - **Primary Hook:** Deep build customization IS the game
 - **Run Length:** 45-60 minutes target
@@ -124,27 +124,29 @@ All combat is dice-based. Every unit (including command units) rolls dice each r
 
 **Overflow (MTG-style):** Damage kills lowest HP unit first, excess carries to next unit overlapping the same spaces. Overflow does NOT hit command unit — if no other unit overlaps, excess is wasted.
 
-**Gaps:** If no enemy unit overlaps your spaces, damage hits enemy command unit.
+**Gaps:** If no enemy unit overlaps your spaces, the damage is wasted (command units cannot be targeted).
 
-**Units only target units:** Command unit only targetable when all enemy units are dead.
+**Units only target units:** Command units are never targetable, by enemy dice or by friendly heal/shield (spec E Q1).
 
-**Command unit targeting:** Command unit dice can target anything (any enemy unit, enemy command unit) regardless of position.
+**Command unit targeting:** Command unit dice can target any unit (never a command unit) regardless of position.
 
 ### Win Condition
 
-**Destroy the enemy command unit.** Units don't determine victory — losing all units doesn't end combat.
+**Destroy every enemy unit.** The fight is won when all enemy (non-command) units are dead, and lost when all 5 player units are dead. A loss ends the run.
 
-**Combat ends immediately** when a command unit hits 0 HP.
+Commanders have no HP and cannot be targeted (spec E Q1).
 
-**Player wins ties:** If both command units die simultaneously, player wins.
+**Combat ends immediately** when one side's last unit dies.
+
+**Player wins ties:** If both sides' last units die in the same step, the player wins.
 
 **No victory/defeat screen for MVP** — returns directly to run loop.
 
-**Damage persists:** Units and command unit carry damage into next fight (roguelike attrition).
+**HP resets each fight:** Every unit starts each fight at full HP. A unit that died in the previous fight starts at half its max HP (rounded down, minimum 1), for that one fight (spec E Q2). Units are never lost.
 
 ### Edge Cases
 
-**Pure command vs command:** If all units on both sides die, combat continues as command unit vs command unit (dice phases only, no execution).
+**Pure command vs command:** Cannot happen: combat ends when either side has no units left; commanders alone never fight.
 
 **0-dice units:** Valid state — unit does nothing during execution. Nothing breaks.
 
@@ -184,7 +186,7 @@ ENEMY TEAM (facing down)
 - One unit per space (a Medium at position 0 occupies spaces 0-1)
 - Position determines which enemy you hit (overlapping spaces)
 - Command units are off-board, not part of the 10 spaces
-- Position set between fights; free repositioning between fights
+- Fixed order; no repositioning
 - Dead units leave gaps (positions stay fixed mid-combat)
 
 ---
@@ -203,11 +205,11 @@ ENEMY TEAM (facing down)
 
 The command unit is a unit with special properties:
 
-- **Size:** Large (3 spaces, 3 dice) for MVP
+- **Dice-only:** No HP and never a target (spec E Q1); it contributes dice only
 - **Lock/Reroll:** Only the player's command unit has this mechanic
 - **Dice Types:** Fixed Damage/Shield/Heal for MVP
-- **Targeting:** Can target any enemy unit or enemy command unit
-- **Off-board:** Not part of the 10 spaces, can always be targeted by command dice
+- **Targeting:** Its dice can target any unit, never a command unit
+- **Off-board:** Not part of the 10 spaces
 
 ---
 
@@ -391,9 +393,9 @@ This enables: full replay, turn-level undo, time-travel debugging, deterministic
 | Rerolls per round | 2 |
 | Unit targeting | Positional (overlapping spaces) |
 | Overflow | MTG-style (lowest HP first, same spaces only) |
-| Gaps | Hit command unit |
-| Damage persistence | Carries forward between fights |
-| Destroyed units | Gone forever (permadeath) |
+| Gaps | Wasted (command units are untargetable) |
+| Damage persistence | None: full HP each fight; half (floor, min 1) after dying |
+| Destroyed units | Return after a won fight (no permadeath) |
 | Simultaneous resolution | Yes (per position) |
 | Starting loadout | Placeholder (units start at full HP) |
 | Starting positions | Placeholder |
@@ -586,7 +588,7 @@ item id="targeting_computer" {
 
 ### Always Visible
 
-- Command unit HP and shields
+- Command unit dice (command units have no HP)
 - All unit HP bars
 - Current round number
 
