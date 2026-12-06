@@ -34,6 +34,8 @@ type Model struct {
 	DiedLastFight map[string]bool
 	// E: unit ID → face upgrades received, in order; re-applied after a level-up (Q9)
 	FaceUpgrades map[string][]model.FaceUpgrade
+	// E: reward screens drawn this run; even → a level-up is due (Q8)
+	RewardScreens int
 	// Settings (resolution, fullscreen, vsync)
 	Settings model.Settings
 }
@@ -1611,7 +1613,9 @@ func (m Model) nextChoiceDraw() (Model, model.Cmd) {
 	m.DrawCounter++
 	if m.PicksRemaining > 0 {
 		m.ChoiceType = model.ChoiceReward
-		return m, DrawEventOptions(m.Content, m.Seed, m.PlayerRoster, m.FightNumber, m.DrawCounter)
+		levelUpDue := m.RewardScreens%2 == 0 // spec E Q8: alternate, level-up first
+		m.RewardScreens++
+		return m, DrawRewardOptions(m.Content, m.Seed, m.PlayerRoster, levelUpDue, m.FightNumber, m.DrawCounter)
 	}
 	m.ChoiceType = model.ChoiceFight
 	return m, DrawFightOptions(m.Content, m.Seed, m.FightNumber, m.DrawCounter)

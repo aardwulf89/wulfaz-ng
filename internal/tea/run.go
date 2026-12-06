@@ -372,28 +372,43 @@ func encountersOfTier(c template.Content, tier string) []template.EncounterTempl
 	return out
 }
 
-// DrawEventOptions draws up to 3 face-upgrade options with distinct (unit, die)
+// drawFaceOptions draws up to 3 face-upgrade options with distinct (unit, die)
 // targets (spec E). Each option picks its event uniformly from the eligible
 // events, so an event may repeat with another target. RNG order per option:
 // event, unit, die.
-func DrawEventOptions(c template.Content, seed int64, roster []entity.Unit, fight, draw int) model.Cmd {
+func drawFaceOptions(c template.Content, roster []entity.Unit, rng *rand.Rand) []model.EventOption {
+	var eligible []template.EventTemplate
+	for _, ev := range c.Events {
+		if eventEligible(ev, roster) {
+			eligible = append(eligible, ev)
+		}
+	}
+	used := map[dieSlot]bool{}
+	var opts []model.EventOption
+	for len(eligible) > 0 && len(opts) < 3 {
+		opt, ok := resolveEventOption(eligible[rng.Intn(len(eligible))], roster, used, rng)
+		if !ok {
+			break
+		}
+		used[dieSlot{opt.TargetUnitID, opt.DieIndex}] = true
+		opts = append(opts, opt)
+	}
+	return opts
+}
+
+// DrawRewardOptions draws one reward screen (spec E Q8): level-up options when
+// levelUpDue, else face upgrades; if the due type yields no option, the other
+// type, from the same RNG. Empty Options means neither was eligible (D10 skip).
+func DrawRewardOptions(c template.Content, seed int64, roster []entity.Unit, levelUpDue bool, fight, draw int) model.Cmd {
 	return func() model.Msg {
 		rng := newRand(drawSeed(seed, fight, draw))
-		var eligible []template.EventTemplate
-		for _, ev := range c.Events {
-			if eventEligible(ev, roster) {
-				eligible = append(eligible, ev)
-			}
+		first, second := drawFaceOptions, drawLevelUpOptions
+		if levelUpDue {
+			first, second = drawLevelUpOptions, drawFaceOptions
 		}
-		used := map[dieSlot]bool{}
-		var opts []model.EventOption
-		for len(eligible) > 0 && len(opts) < 3 {
-			opt, ok := resolveEventOption(eligible[rng.Intn(len(eligible))], roster, used, rng)
-			if !ok {
-				break
-			}
-			used[dieSlot{opt.TargetUnitID, opt.DieIndex}] = true
-			opts = append(opts, opt)
+		opts := first(c, roster, rng)
+		if len(opts) == 0 {
+			opts = second(c, roster, rng)
 		}
 		return model.EventOptionsDrawn{Options: opts}
 	}

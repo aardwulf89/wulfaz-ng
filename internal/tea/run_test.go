@@ -141,19 +141,76 @@ func TestResolveUpgrade_LowestFaceTieFirstIndex(t *testing.T) {
 func TestDrawEventOptions_Deterministic(t *testing.T) {
 	c := testContent()
 	roster := damagedRoster()
-	a := DrawEventOptions(c, 42, roster, 1, 3)()
-	b := DrawEventOptions(c, 42, roster, 1, 3)()
+	a := DrawRewardOptions(c, 42, roster, false, 1, 3)()
+	b := DrawRewardOptions(c, 42, roster, false, 1, 3)()
 	if !reflect.DeepEqual(a, b) {
 		t.Fatal("same inputs produced different options")
 	}
 	differs := false
 	for draw := 4; draw < 9; draw++ {
-		if !reflect.DeepEqual(a, DrawEventOptions(c, 42, roster, 1, draw)()) {
+		if !reflect.DeepEqual(a, DrawRewardOptions(c, 42, roster, false, 1, draw)()) {
 			differs = true
 		}
 	}
 	if !differs {
 		t.Error("draw counter never changed the options")
+	}
+	lc := lineContent()
+	lr := lineRoster(lc, "alpha", "alpha", "beta")
+	if !reflect.DeepEqual(DrawRewardOptions(lc, 42, lr, true, 1, 3)(), DrawRewardOptions(lc, 42, lr, true, 1, 3)()) {
+		t.Error("same inputs produced different level-up options")
+	}
+}
+
+func optionKinds(msg model.Msg) []string {
+	kinds := []string{}
+	for _, o := range msg.(model.EventOptionsDrawn).Options {
+		kinds = append(kinds, o.Kind)
+	}
+	return kinds
+}
+
+// blankLineContent adds a role line "gamma" (levels 1-2) whose dice are all
+// blank, and a roster of two gammas with a blank-die commander: nothing to
+// face-upgrade.
+func blankLineContent() (template.Content, []entity.Unit) {
+	c := lineContent()
+	units := maps.Clone(c.Units)
+	lines := maps.Clone(c.Lines)
+	units["gamma"] = runUnit("gamma", 2, 8, 8, false, dmgDie(0, 0))
+	units["gamma_2"] = runUnit("gamma_2", 2, 10, 10, false, dmgDie(0, 0))
+	lines["gamma"] = template.UnitLine{Role: "gamma", Level: 1}
+	lines["gamma_2"] = template.UnitLine{Role: "gamma", Level: 2}
+	c.Units, c.Lines = units, lines
+	roster := lineRoster(c, "gamma", "gamma")
+	roster[0].Dice = []entity.Die{dmgDie(0, 0)}
+	return c, roster
+}
+
+func TestRewardDraw_LevelUpDueFallsBackToFace(t *testing.T) {
+	c := lineContent()
+	got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha_3", "beta_2"), true, 1, 1)())
+	if want := []string{"upgrade_die", "upgrade_die", "upgrade_die"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("kinds = %v, want %v", got, want)
+	}
+}
+
+func TestRewardDraw_FaceDueFallsBackToLevelUp(t *testing.T) {
+	c, roster := blankLineContent()
+	got := optionKinds(DrawRewardOptions(c, 1, roster, false, 1, 1)())
+	if want := []string{model.KindLevelUp, model.KindLevelUp}; !reflect.DeepEqual(got, want) {
+		t.Errorf("kinds = %v, want %v", got, want)
+	}
+}
+
+func TestRewardDraw_NeitherEligible(t *testing.T) {
+	c, _ := blankLineContent()
+	roster := lineRoster(c, "gamma_2")
+	roster[0].Dice = []entity.Die{dmgDie(0, 0)}
+	for _, due := range []bool{true, false} {
+		if got := optionKinds(DrawRewardOptions(c, 1, roster, due, 1, 1)()); len(got) != 0 {
+			t.Errorf("levelUpDue=%v: kinds = %v, want none", due, got)
+		}
 	}
 }
 
@@ -382,7 +439,7 @@ func TestDrawEventOptions_ThreeDistinctTargets(t *testing.T) {
 		units[u.ID] = u
 	}
 	for seed := int64(1); seed <= 50; seed++ {
-		opts := DrawEventOptions(c, seed, roster, 1, 1)().(model.EventOptionsDrawn).Options
+		opts := DrawRewardOptions(c, seed, roster, false, 1, 1)().(model.EventOptionsDrawn).Options
 		if len(opts) != 3 {
 			t.Fatalf("seed %d: %d options, want 3", seed, len(opts))
 		}
@@ -403,7 +460,7 @@ func TestDrawEventOptions_ThreeDistinctTargets(t *testing.T) {
 func TestDrawEventOptions_EventsMayRepeat(t *testing.T) {
 	c := testContent()
 	for seed := int64(1); seed <= 50; seed++ {
-		opts := DrawEventOptions(c, seed, partyRoster(), 1, 1)().(model.EventOptionsDrawn).Options
+		opts := DrawRewardOptions(c, seed, partyRoster(), false, 1, 1)().(model.EventOptionsDrawn).Options
 		ids := map[string]int{}
 		for _, o := range opts {
 			ids[o.EventID]++
@@ -421,7 +478,7 @@ func TestDrawEventOptions_FewTargets(t *testing.T) {
 		runUnit("player_cmd", 3, 0, 0, true, dmgDie(0, 0)),
 		runUnit("player_1", 2, 8, 8, false, dmgDie(0, 0), dmgDie(0, 2, 0)),
 	}
-	opts := DrawEventOptions(c, 7, one, 1, 1)().(model.EventOptionsDrawn).Options
+	opts := DrawRewardOptions(c, 7, one, false, 1, 1)().(model.EventOptionsDrawn).Options
 	if len(opts) != 1 || opts[0].TargetUnitID != "player_1" || opts[0].DieIndex != 1 || opts[0].FaceIndex != 1 {
 		t.Errorf("got %+v, want one option on player_1 die 1 face 1", opts)
 	}
@@ -433,7 +490,7 @@ func TestDrawEventOptions_NoTargets(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		none = append(none, runUnit(fmt.Sprintf("m%d", i), 2, 8, 8, false, dmgDie(0)))
 	}
-	if n := len(DrawEventOptions(c, 1, none, 1, 1)().(model.EventOptionsDrawn).Options); n != 0 {
+	if n := len(DrawRewardOptions(c, 1, none, false, 1, 1)().(model.EventOptionsDrawn).Options); n != 0 {
 		t.Errorf("want 0 options, got %d", n)
 	}
 }
