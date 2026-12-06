@@ -34,6 +34,8 @@ type App struct {
 	impact          *audio.Impact         // Impact sound; silent until the asset is embedded
 	impacts         impactTracker         // Counts newly passed action impacts
 	shots           *shooter              // Dev screenshot sequence; nil unless WULFAZ_SHOT is set
+	bagScroll       int                   // Party view bag scroll, in rows (spec G Q13: view state, not Model)
+	wheelAcc        float64               // Wheel offset not yet scrolled (touchpads send fractions)
 }
 
 // New creates a new App with units loaded from templates
@@ -139,7 +141,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	m := a.model
 	m.Combat = renderer.PresentedCombat(a.model.Combat, now)
 	bump := renderer.BumpOffsets(a.model.Combat.Schedule, now)
-	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: 0})
+	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll})
 	if a.shots != nil {
 		a.shots.take(screen)
 	}
@@ -319,8 +321,8 @@ func (a *App) pollInput() {
 			}
 			return
 		}
-		// All other phases: quit
-		a.dispatch(model.PlayerQuit{})
+		// All other phases: cancel an item drag, else quit
+		a.dispatch(escapeAction(a.model))
 		return
 	}
 
@@ -365,15 +367,45 @@ func (a *App) pollPauseMenuInput() {
 	}
 }
 
-// pollInterCombatInput handles inter-combat phase input: 1/2/3 pick a reward
-// or the next fight (spec E: no reordering).
+// pollInterCombatInput handles inter-combat phase input (spec G Q8, Q12-Q14):
+// keys 1/2/3 and card clicks pick a reward or the next fight; the mouse drags
+// items through ItemDrag* Msgs; the wheel scrolls the bag over its area.
 func (a *App) pollInterCombatInput() {
+	party := renderer.PartyLayout(a.gameUI.CenterRect, a.model.PlayerRoster)
+	a.bagScroll = renderer.ClampBagScroll(a.bagScroll, len(a.model.Bag), party.BagRows)
+
 	for i, key := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3} {
 		if inpututil.IsKeyJustPressed(key) {
 			a.dispatch(model.ChoiceSelected{Index: i})
 			return
 		}
 	}
+
+	mx, my := ebiten.CursorPosition()
+	pt := image.Pt(mx, my)
+	pressed := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && a.gameUI.IsMouseInGameArea(mx, my) {
+		for _, msg := range pressAction(a.hitRegions, pt, a.model) {
+			a.dispatch(msg)
+		}
+	}
+	if pressed {
+		if msg, ok := moveAction(pt, a.model); ok {
+			a.dispatch(msg)
+		}
+	}
+	if msg, ok := releaseAction(a.hitRegions, pt, a.model, pressed); ok {
+		a.dispatch(msg)
+	}
+
+	if !pt.In(party.BagArea) {
+		a.wheelAcc = 0
+		return
+	}
+	_, yoff := ebiten.Wheel()
+	var rows int
+	rows, a.wheelAcc = wheelRows(a.wheelAcc, yoff)
+	a.bagScroll = renderer.ClampBagScroll(a.bagScroll-rows, len(a.model.Bag), party.BagRows)
 }
 
 // pollCombatInput handles dice phase interactions
