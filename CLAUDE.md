@@ -25,9 +25,9 @@ UI widgets, layouts, and visual components use Ebitenui. The Go module cache sou
 
 Before writing or modifying UI code, glob the module source for the relevant widget/layout/API and read it. `$MOD` is `$(go env GOMODCACHE)`.
 
-- Widget/layout source: `$MOD/github.com/ebitenui/ebitenui@v0.7.2/widget/`; check `<Widget>Options` for opts
-- Working examples: `$MOD/github.com/ebitenui/ebitenui@v0.7.2/_examples/widget_demos/`
-- Ebitengine source (incl. `audio/`) + examples: `$MOD/github.com/hajimehoshi/ebiten/v2@v2.9.8/`
+- Widget/layout source: `$MOD/github.com/ebitenui/ebitenui@v0.7.3/widget/`; check `<Widget>Options` for opts
+- Working examples: `$MOD/github.com/ebitenui/ebitenui@v0.7.3/_examples/widget_demos/`
+- Ebitengine source (incl. `audio/`) + examples: `$MOD/github.com/hajimehoshi/ebiten/v2@v2.10.6/`
 
 When `go.mod` bumps a version, use the new version's path.
 
