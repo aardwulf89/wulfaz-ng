@@ -126,6 +126,22 @@ func TestCombatRegions_UnitThenDice(t *testing.T) {
 	}
 }
 
+// A commander's full lunge toward the enemy must not slide its panel under
+// the unit column beside it.
+func TestPlaceCombat_CommanderLungeClearsUnits(t *testing.T) {
+	l, c := placeFixture()
+	c.EnemyUnits = append([]entity.Unit{cmdUnit("ecmd", 1)}, c.EnemyUnits...)
+	l = CombatLayout(minCenter, c.PlayerUnits, c.EnemyUnits)
+	bump := map[string]float32{"pcmd": model.BumpDistance, "ecmd": model.BumpDistance}
+	ps := placeCombat(l, c, nil, bump)
+	if p := findPlacement(t, ps, "pcmd"); p.Panel.Overlaps(l.Panels["p1"]) {
+		t.Errorf("lunging player commander %v overlaps p1 %v", p.Panel, l.Panels["p1"])
+	}
+	if p := findPlacement(t, ps, "ecmd"); p.Panel.Overlaps(l.Panels["e1"]) {
+		t.Errorf("lunging enemy commander %v overlaps e1 %v", p.Panel, l.Panels["e1"])
+	}
+}
+
 // A unit dies at the last scheduled hit that found it with health; deaths
 // come out in that order.
 func TestDeathOrder_ByLastHit(t *testing.T) {

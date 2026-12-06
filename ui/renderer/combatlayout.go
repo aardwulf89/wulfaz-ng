@@ -16,7 +16,7 @@ const (
 
 	boardMargin     = 10  // center edge to the columns
 	rowGap          = 8   // between player rows; even, so a half pitch is whole
-	colGap          = 8   // between a commander column and its unit column
+	colGap          = 12  // between a commander column and its unit column; > model.BumpDistance
 	maxRowHeight    = 144 // row height cap for tall windows
 	diceColumnWidth = 2*DieBoxSize + 3*DieGap
 
