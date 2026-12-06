@@ -275,6 +275,39 @@ func TestActivationClick_EmptySpaceKeepsUnfiredSelection(t *testing.T) {
 	assertNoMsg(t, msg, ok)
 }
 
+// An all-blank unit has nothing to use; Update's DieSelected doesn't check, so
+// this guard is the only one.
+func TestActivationClick_NothingSelectedIgnoresAllBlank(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.RolledDice["a"] = rolled(true, entity.DieBlank)
+	msg, ok := activationClick(regions, panelPt(1), combat, testNow)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestActivationClick_ShieldTargetsFriendly(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.RolledDice["b"] = rolled(true, entity.DieShield)
+	combat.SelectedUnitID = "b"
+	msg, ok := activationClick(regions, panelPt(1), combat, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "b", TargetUnitID: "a", Timestamp: testNow})
+}
+
+// A heal-only selection can't reach an enemy; the click is empty space.
+func TestActivationClick_HealSelectedEnemyIgnored(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "b"
+	msg, ok := activationClick(regions, enemyPt(1), combat, testNow)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestActivationClick_EmptySpaceDeselectsDicelessSelection(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "a"
+	delete(combat.RolledDice, "a")
+	msg, ok := activationClick(regions, image.Pt(150, 50), combat, testNow)
+	assertMsg(t, msg, ok, model.DieDeselected{})
+}
+
 // unlockFixture: activationFixture with a reroll left.
 func unlockFixture() ([]renderer.HitRegion, model.CombatModel) {
 	regions, combat := activationFixture()
