@@ -8,7 +8,6 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
-	"wulfaz/internal/template"
 )
 
 func interModel(choice model.ChoiceType, picks int) Model {
@@ -56,13 +55,13 @@ func TestCombatEnded_Win_PicksByTier(t *testing.T) {
 	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceReward || m.PicksRemaining != 2 {
 		t.Fatalf("got phase=%d choice=%d picks=%d", m.Phase, m.ChoiceType, m.PicksRemaining)
 	}
-	drawn, ok := cmd().(model.EventOptionsDrawn)
+	drawn, ok := cmd().(model.RewardOptionsDrawn)
 	if !ok {
-		t.Fatalf("expected EventOptionsDrawn, got %T", cmd())
+		t.Fatalf("expected RewardOptionsDrawn, got %T", cmd())
 	}
 	m, _ = m.Update(drawn)
-	if len(m.EventOptions) != 3 {
-		t.Errorf("want 3 event options, got %d", len(m.EventOptions))
+	if len(m.RewardOptions) != 3 {
+		t.Errorf("want 3 item options, got %d", len(m.RewardOptions))
 	}
 }
 
@@ -104,10 +103,10 @@ func TestRewardScreens_Alternate(t *testing.T) {
 	m, cmd := m.Update(model.CombatEnded{Victor: model.VictorPlayer})
 	for m.ChoiceType == model.ChoiceReward {
 		m, _ = m.Update(cmd())
-		if len(m.EventOptions) == 0 {
+		if len(m.RewardOptions) == 0 {
 			t.Fatalf("screen %d: no options", len(kinds)+1)
 		}
-		kinds = append(kinds, m.EventOptions[0].Kind)
+		kinds = append(kinds, m.RewardOptions[0].Kind)
 		m, cmd = m.Update(model.ChoiceSelected{Index: 0})
 	}
 	m, _ = m.Update(cmd())                            // FightOptionsDrawn
@@ -115,59 +114,44 @@ func TestRewardScreens_Alternate(t *testing.T) {
 	m, _ = m.Update(cmd())                            // CombatStarted
 	m, cmd = m.Update(model.CombatEnded{Victor: model.VictorPlayer})
 	m, _ = m.Update(cmd())
-	if len(m.EventOptions) == 0 {
+	if len(m.RewardOptions) == 0 {
 		t.Fatal("screen after the easy win: no options")
 	}
-	kinds = append(kinds, m.EventOptions[0].Kind)
+	kinds = append(kinds, m.RewardOptions[0].Kind)
 
-	want := []string{model.KindLevelUp, template.EffectUpgradeDie, model.KindLevelUp, template.EffectUpgradeDie}
+	want := []string{model.KindLevelUp, model.KindItem, model.KindLevelUp, model.KindItem}
 	if !reflect.DeepEqual(kinds, want) || m.RewardScreens != 4 {
 		t.Errorf("screen kinds = %v (RewardScreens %d), want %v (4)", kinds, m.RewardScreens, want)
 	}
 }
 
-// Spec E Q9: each face upgrade is recorded on its unit, in order.
-func TestChoiceSelected_RecordsFaceUpgrade(t *testing.T) {
+func TestChoiceSelected_ItemPickAppendsToBag(t *testing.T) {
 	m := interModel(model.ChoiceReward, 2)
-	m.FaceUpgrades = map[string][]model.FaceUpgrade{"player_1": {{Die: 1, Face: 2, Amount: 2}}}
-	m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1,
-		TargetUnitID: "player_1", DieIndex: 0, FaceIndex: 0}}
-	before := m.PlayerRoster[1].Dice[0].Faces[0].Value
+	m.Bag = []string{"a_item"}
+	m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "b_item", Label: "B"}}
+	roster := DeepCopyUnits(m.PlayerRoster)
 
-	m2, _ := m.Update(model.ChoiceSelected{Index: 0})
-	want := []model.FaceUpgrade{{Die: 1, Face: 2, Amount: 2}, {Die: 0, Face: 0, Amount: 1}}
-	if got := m2.FaceUpgrades["player_1"]; !reflect.DeepEqual(got, want) {
-		t.Errorf("FaceUpgrades[player_1] = %v, want %v", got, want)
+	m2, cmd := m.Update(model.ChoiceSelected{Index: 0})
+	if !reflect.DeepEqual(m2.Bag, []string{"a_item", "b_item"}) {
+		t.Errorf("Bag = %v, want [a_item b_item]", m2.Bag)
 	}
-	if got := m2.PlayerRoster[1].Dice[0].Faces[0].Value; got != before+1 {
-		t.Errorf("upgrade not applied: face = %d, want %d", got, before+1)
+	if !reflect.DeepEqual(m.Bag, []string{"a_item"}) {
+		t.Errorf("previous model's Bag = %v, want [a_item]", m.Bag)
 	}
-	if got := m.FaceUpgrades["player_1"]; len(got) != 1 {
-		t.Errorf("previous model's FaceUpgrades changed: %v", got)
+	if !reflect.DeepEqual(m2.PlayerRoster, roster) {
+		t.Error("an item pick changed the roster")
 	}
-}
-
-func TestChoiceSelected_AppliesEventAndRedraws(t *testing.T) {
-	m := interModel(model.ChoiceReward, 2)
-	m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1,
-		TargetUnitID: "player_1", DieIndex: 0, FaceIndex: 0}}
-	before := m.PlayerRoster[1].Dice[0].Faces[0].Value
-
-	m, cmd := m.Update(model.ChoiceSelected{Index: 0})
-	if got := m.PlayerRoster[1].Dice[0].Faces[0].Value; got != before+1 {
-		t.Errorf("upgrade not applied: player_1 die 0 face 0 = %d, want %d", got, before+1)
+	if m2.PicksRemaining != 1 || m2.RewardOptions != nil {
+		t.Errorf("want picks=1 and cleared options, got %d / %v", m2.PicksRemaining, m2.RewardOptions)
 	}
-	if m.PicksRemaining != 1 || m.EventOptions != nil {
-		t.Errorf("want picks=1 and cleared options, got %d / %v", m.PicksRemaining, m.EventOptions)
-	}
-	if _, ok := cmd().(model.EventOptionsDrawn); !ok {
-		t.Errorf("expected EventOptionsDrawn, got %T", cmd())
+	if _, ok := cmd().(model.RewardOptionsDrawn); !ok {
+		t.Errorf("expected RewardOptionsDrawn, got %T", cmd())
 	}
 }
 
 func TestChoiceSelected_LastPickDrawsFights(t *testing.T) {
 	m := interModel(model.ChoiceReward, 1)
-	m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1, TargetUnitID: "player_1"}}
+	m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "a_item", Label: "A Item — +1 max HP"}}
 
 	m, cmd := m.Update(model.ChoiceSelected{Index: 0})
 	if m.ChoiceType != model.ChoiceFight || m.PicksRemaining != 0 {
@@ -183,17 +167,17 @@ func TestChoiceSelected_LastPickDrawsFights(t *testing.T) {
 	}
 }
 
-func TestEventOptionsDrawn_EmptySkips(t *testing.T) {
+func TestRewardOptionsDrawn_EmptySkips(t *testing.T) {
 	m := interModel(model.ChoiceReward, 2)
-	m, cmd := m.Update(model.EventOptionsDrawn{})
+	m, cmd := m.Update(model.RewardOptionsDrawn{})
 	if m.PicksRemaining != 1 {
 		t.Fatalf("empty screen must consume a pick, got %d", m.PicksRemaining)
 	}
-	if _, ok := cmd().(model.EventOptionsDrawn); !ok {
-		t.Fatalf("with picks left expected another event draw, got %T", cmd())
+	if _, ok := cmd().(model.RewardOptionsDrawn); !ok {
+		t.Fatalf("with picks left expected another reward draw, got %T", cmd())
 	}
 
-	m, cmd = m.Update(model.EventOptionsDrawn{})
+	m, cmd = m.Update(model.RewardOptionsDrawn{})
 	if m.PicksRemaining != 0 || m.ChoiceType != model.ChoiceFight {
 		t.Fatalf("got picks=%d choice=%d", m.PicksRemaining, m.ChoiceType)
 	}
@@ -202,15 +186,16 @@ func TestEventOptionsDrawn_EmptySkips(t *testing.T) {
 	}
 }
 
-func TestEventOptionsDrawn_NothingEligibleReachesFight(t *testing.T) {
+func TestRewardOptionsDrawn_NothingEligibleReachesFight(t *testing.T) {
 	m := interModel(model.ChoiceReward, 3)
+	m.Content.Items = nil
 	none := []entity.Unit{runUnit("cmd", 3, 12, 12, true, dmgDie(0))}
 	for i := 0; i < 5; i++ {
 		none = append(none, runUnit("m", 2, 8, 8, false, dmgDie(0)))
 	}
 	m.PlayerRoster = none
 	r := &Runtime{model: m}
-	r.Dispatch(model.EventOptionsDrawn{})
+	r.Dispatch(model.RewardOptionsDrawn{})
 	if r.model.ChoiceType != model.ChoiceFight || len(r.model.FightOptions) != 3 {
 		t.Errorf("flow must reach fight choice, got choice=%d fights=%d", r.model.ChoiceType, len(r.model.FightOptions))
 	}
@@ -240,7 +225,7 @@ func TestChoiceSelected_FightStartsCombat(t *testing.T) {
 
 func TestChoiceSelected_IndexOutOfRange(t *testing.T) {
 	m := interModel(model.ChoiceReward, 2)
-	m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1, TargetUnitID: "player_1"}}
+	m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "a_item", Label: "A Item — +1 max HP"}}
 	for _, idx := range []int{2, 1, -1} {
 		got, cmd := m.Update(model.ChoiceSelected{Index: idx})
 		if !reflect.DeepEqual(got, m) || cmd != nil {
@@ -256,7 +241,7 @@ func TestChoiceSelected_IndexOutOfRange(t *testing.T) {
 func TestModel_JSONMarshal(t *testing.T) {
 	m := interModel(model.ChoiceFight, 0)
 	m.FightOptions = DrawFightOptions(m.Content, 1, 1, 1)().(model.FightOptionsDrawn).Options
-	m.EventOptions = DrawRewardOptions(m.Content, 1, m.PlayerRoster, false, 1, 2)().(model.EventOptionsDrawn).Options
+	m.RewardOptions = DrawRewardOptions(m.Content, 1, m.PlayerRoster, false, 1, 2)().(model.RewardOptionsDrawn).Options
 	if _, err := json.Marshal(m); err != nil {
 		t.Errorf("json.Marshal(model): %v", err)
 	}
@@ -313,15 +298,15 @@ func TestRunLoop_RealContent(t *testing.T) {
 	}
 
 	r.Dispatch(model.CombatEnded{Victor: model.VictorPlayer})
-	if r.model.PicksRemaining != 1 || len(r.model.EventOptions) != 2 {
-		t.Fatalf("after easy win: picks=%d options=%d, want 1 pick of 2 level-ups", r.model.PicksRemaining, len(r.model.EventOptions))
+	if r.model.PicksRemaining != 1 || len(r.model.RewardOptions) != 2 {
+		t.Fatalf("after easy win: picks=%d options=%d, want 1 pick of 2 level-ups", r.model.PicksRemaining, len(r.model.RewardOptions))
 	}
-	for _, o := range r.model.EventOptions {
+	for _, o := range r.model.RewardOptions {
 		if o.Kind != model.KindLevelUp {
 			t.Fatalf("run's first screen: option kind %q, want %q (spec E Q8)", o.Kind, model.KindLevelUp)
 		}
 	}
-	leveled := r.model.EventOptions[0].TargetUnitID
+	leveled := r.model.RewardOptions[0].TargetUnitID
 	r.Dispatch(model.ChoiceSelected{Index: 0})
 	for _, u := range r.model.PlayerRoster {
 		if u.ID == leveled && !strings.HasSuffix(u.TemplateID, "_2") {
@@ -348,12 +333,13 @@ func TestRunLoop_RealContent(t *testing.T) {
 	if r.model.Phase == model.PhaseGameOver {
 		t.Error("run must continue past fight 2")
 	}
-	if len(r.model.EventOptions) == 0 || r.model.EventOptions[0].Kind != template.EffectUpgradeDie {
-		t.Fatalf("second screen: options %+v, want face upgrades", r.model.EventOptions)
+	if len(r.model.RewardOptions) != 3 || r.model.RewardOptions[0].Kind != model.KindItem {
+		t.Fatalf("second screen: options %+v, want 3 items", r.model.RewardOptions)
 	}
+	picked := r.model.RewardOptions[0].ItemID
 	r.Dispatch(model.ChoiceSelected{Index: 0})
-	if len(r.model.FaceUpgrades) != 1 || len(r.model.EventOptions) != 2 {
-		t.Errorf("after a face upgrade: records %v, next screen %d options (want 1 record, 2 level-ups)", r.model.FaceUpgrades, len(r.model.EventOptions))
+	if !reflect.DeepEqual(r.model.Bag, []string{picked}) || len(r.model.RewardOptions) != 2 || r.model.RewardOptions[0].Kind != model.KindLevelUp {
+		t.Errorf("after an item pick: bag %v, next screen %+v (want [%s], 2 level-ups)", r.model.Bag, r.model.RewardOptions, picked)
 	}
 	if _, err := json.Marshal(r.model); err != nil {
 		t.Errorf("json.Marshal(model with real content): %v", err)

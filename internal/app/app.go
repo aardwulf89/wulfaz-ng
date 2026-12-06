@@ -49,9 +49,6 @@ func New(seed int64) *App {
 	if err := template.LoadEncountersFromDir("data/templates/encounters", reg); err != nil {
 		log.Fatalf("load encounter templates: %v", err)
 	}
-	if err := template.LoadEventsFromDir("data/templates/events", reg); err != nil {
-		log.Fatalf("load event templates: %v", err)
-	}
 	if err := template.ValidateContent(reg); err != nil {
 		log.Fatalf("validate templates: %v", err)
 	}
@@ -182,7 +179,7 @@ func (a *App) syncUIState() {
 		// Inter-combat instructions with choice display
 		var labels []string
 		if a.model.ChoiceType == model.ChoiceReward {
-			for _, o := range a.model.EventOptions {
+			for _, o := range a.model.RewardOptions {
 				labels = append(labels, o.Label)
 			}
 		} else {

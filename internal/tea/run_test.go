@@ -63,9 +63,11 @@ func testContent() template.Content {
 			{ID: "mixed_lance", Name: "Mixed Lance", Tier: "medium", Command: "enemy_command", Units: []string{"medium_mech", "small_mech", "small_mech"}},
 			{ID: "scout_pair", Name: "Scout Pair", Tier: "easy", Command: "enemy_command", Units: []string{"small_mech", "small_mech"}},
 		},
-		Events: []template.EventTemplate{
-			{ID: "overcharge_cores", Name: "Overcharge Cores", Description: "+2 to a die face", Effect: template.EventEffect{Kind: "upgrade_die", Amount: 2}},
-			{ID: "tune_actuators", Name: "Tune Actuators", Description: "+1 to a die face", Effect: template.EventEffect{Kind: "upgrade_die", Amount: 1}},
+		Items: map[string]template.ItemTemplate{
+			"a_item": {ID: "a_item", Name: "A Item", Description: "+1 max HP", Effects: []template.ItemEffect{{Kind: template.ItemMaxHP, Amount: 1}}},
+			"b_item": {ID: "b_item", Name: "B Item", Description: "Left side becomes Shield 4", Effects: []template.ItemEffect{{Kind: template.ItemSetSide, Side: "left", Type: "shield", Value: 4}}},
+			"c_item": {ID: "c_item", Name: "C Item", Description: "+1 to all sides", Effects: []template.ItemEffect{{Kind: template.ItemAddPips, Side: "all", Amount: 1}}},
+			"d_item": {ID: "d_item", Name: "D Item", Description: "Blank sides become Heal 1", Effects: []template.ItemEffect{{Kind: template.ItemSetSide, Match: "blank", Type: "heal", Value: 1}}},
 		},
 	}
 }
@@ -77,15 +79,6 @@ func damagedRoster() []entity.Unit {
 		runUnit("player_1", 2, 6, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
 		runUnit("player_2", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
 	}
-}
-
-func eventByID(c template.Content, id string) template.EventTemplate {
-	for _, e := range c.Events {
-		if e.ID == id {
-			return e
-		}
-	}
-	panic("no event " + id)
 }
 
 func encounterByID(c template.Content, id string) template.EncounterTemplate {
@@ -105,40 +98,7 @@ func TestPicksForTier(t *testing.T) {
 	}
 }
 
-func TestEligible_UpgradeNeedsNonBlank(t *testing.T) {
-	c := testContent()
-	upgrade := eventByID(c, "tune_actuators")
-	blank := []entity.Unit{runUnit("cmd", 3, 12, 12, true, dmgDie(0, 0)), runUnit("a", 2, 8, 8, false, dmgDie(0, 0, 0))}
-	if eventEligible(upgrade, blank) {
-		t.Error("upgrade must be ineligible when all faces are blank")
-	}
-	if !eventEligible(upgrade, damagedRoster()) {
-		t.Error("upgrade must be eligible with non-blank faces")
-	}
-}
-
-func TestResolveUpgrade_LowestFaceTieFirstIndex(t *testing.T) {
-	c := testContent()
-	unit := runUnit("only", 1, 4, 4, false, dmgDie(2, 1, 1, 0))
-	roster := []entity.Unit{unit}
-	opt, ok := resolveEventOption(eventByID(c, "overcharge_cores"), roster, map[dieSlot]bool{}, newRand(1))
-	if !ok {
-		t.Fatal("no option resolved")
-	}
-	if opt.TargetUnitID != "only" || opt.DieIndex != 0 || opt.FaceIndex != 1 {
-		t.Fatalf("want only/0/1, got %s/%d/%d", opt.TargetUnitID, opt.DieIndex, opt.FaceIndex)
-	}
-	out := applyEventOption(roster, opt)
-	faces := out[0].Dice[0].Faces
-	if faces[1].Value != 3 || faces[0].Value != 2 || faces[2].Value != 1 || faces[3].Type != entity.DieBlank {
-		t.Errorf("unexpected faces after upgrade: %+v", faces)
-	}
-	if roster[0].Dice[0].Faces[1].Value != 1 {
-		t.Error("original die was mutated")
-	}
-}
-
-func TestDrawEventOptions_Deterministic(t *testing.T) {
+func TestDrawRewardOptions_Deterministic(t *testing.T) {
 	c := testContent()
 	roster := damagedRoster()
 	a := DrawRewardOptions(c, 42, roster, false, 1, 3)()
@@ -162,56 +122,61 @@ func TestDrawEventOptions_Deterministic(t *testing.T) {
 	}
 }
 
+// ===== Item reward screens (spec G Q4) =====
+
+func TestDrawItemOptions_ThreeDistinct(t *testing.T) {
+	c := testContent()
+	for seed := int64(1); seed <= 20; seed++ {
+		opts := drawItemOptions(c, nil, newRand(seed))
+		if len(opts) != 3 {
+			t.Fatalf("seed %d: %d options, want 3", seed, len(opts))
+		}
+		seen := map[string]bool{}
+		for _, o := range opts {
+			it, ok := c.Items[o.ItemID]
+			if o.Kind != model.KindItem || !ok || seen[o.ItemID] {
+				t.Errorf("seed %d: option %+v, want a distinct item from Content.Items", seed, o)
+			}
+			seen[o.ItemID] = true
+			if want := it.Name + " — " + it.Description; o.Label != want {
+				t.Errorf("seed %d: label %q, want %q", seed, o.Label, want)
+			}
+		}
+	}
+}
+
+func TestDrawItemOptions_Deterministic(t *testing.T) {
+	c := testContent()
+	a := drawItemOptions(c, nil, newRand(0))
+	if !reflect.DeepEqual(a, drawItemOptions(c, nil, newRand(0))) {
+		t.Fatal("same seed produced different item options")
+	}
+	for seed := int64(1); seed <= 20; seed++ {
+		if drawItemOptions(c, nil, newRand(seed))[0].ItemID != a[0].ItemID {
+			return
+		}
+	}
+	t.Error("seeds 1..20 all gave seed 0's first item")
+}
+
+func TestDrawItemOptions_FewItems(t *testing.T) {
+	c := testContent()
+	c.Items = map[string]template.ItemTemplate{"a_item": c.Items["a_item"], "b_item": c.Items["b_item"]}
+	if opts := drawItemOptions(c, nil, newRand(1)); len(opts) != 2 {
+		t.Errorf("2 items: %d options, want 2", len(opts))
+	}
+	c.Items = nil
+	if opts := drawItemOptions(c, nil, newRand(1)); opts != nil {
+		t.Errorf("no items: options %+v, want nil", opts)
+	}
+}
+
 func optionKinds(msg model.Msg) []string {
 	kinds := []string{}
-	for _, o := range msg.(model.EventOptionsDrawn).Options {
+	for _, o := range msg.(model.RewardOptionsDrawn).Options {
 		kinds = append(kinds, o.Kind)
 	}
 	return kinds
-}
-
-// blankLineContent adds a role line "gamma" (levels 1-2) whose dice are all
-// blank, and a roster of two gammas with a blank-die commander: nothing to
-// face-upgrade.
-func blankLineContent() (template.Content, []entity.Unit) {
-	c := lineContent()
-	units := maps.Clone(c.Units)
-	lines := maps.Clone(c.Lines)
-	units["gamma"] = runUnit("gamma", 2, 8, 8, false, dmgDie(0, 0))
-	units["gamma_2"] = runUnit("gamma_2", 2, 10, 10, false, dmgDie(0, 0))
-	lines["gamma"] = template.UnitLine{Role: "gamma", Level: 1}
-	lines["gamma_2"] = template.UnitLine{Role: "gamma", Level: 2}
-	c.Units, c.Lines = units, lines
-	roster := lineRoster(c, "gamma", "gamma")
-	roster[0].Dice = []entity.Die{dmgDie(0, 0)}
-	return c, roster
-}
-
-func TestRewardDraw_LevelUpDueFallsBackToFace(t *testing.T) {
-	c := lineContent()
-	got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha_3", "beta_2"), true, 1, 1)())
-	if want := []string{"upgrade_die", "upgrade_die", "upgrade_die"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("kinds = %v, want %v", got, want)
-	}
-}
-
-func TestRewardDraw_FaceDueFallsBackToLevelUp(t *testing.T) {
-	c, roster := blankLineContent()
-	got := optionKinds(DrawRewardOptions(c, 1, roster, false, 1, 1)())
-	if want := []string{model.KindLevelUp, model.KindLevelUp}; !reflect.DeepEqual(got, want) {
-		t.Errorf("kinds = %v, want %v", got, want)
-	}
-}
-
-func TestRewardDraw_NeitherEligible(t *testing.T) {
-	c, _ := blankLineContent()
-	roster := lineRoster(c, "gamma_2")
-	roster[0].Dice = []entity.Die{dmgDie(0, 0)}
-	for _, due := range []bool{true, false} {
-		if got := optionKinds(DrawRewardOptions(c, 1, roster, due, 1, 1)()); len(got) != 0 {
-			t.Errorf("levelUpDue=%v: kinds = %v, want none", due, got)
-		}
-	}
 }
 
 func TestDrawFightOptions_OnePerTier(t *testing.T) {
@@ -329,7 +294,6 @@ func realContent(t *testing.T) template.Content {
 	for dir, load := range map[string]func(string, *template.Registry) error{
 		"units":      template.LoadUnitsFromDir,
 		"encounters": template.LoadEncountersFromDir,
-		"events":     template.LoadEventsFromDir,
 		"items":      template.LoadItemsFromDir,
 	} {
 		if err := load("../../data/templates/"+dir, reg); err != nil {
@@ -405,181 +369,6 @@ func TestStartingRoster_NotLevelOne(t *testing.T) {
 	}
 }
 
-// partyRoster has the starting-roster shape: a commander with 1 die and five
-// units with 2 dice each (11 upgradeable dice).
-func partyRoster() []entity.Unit {
-	r := []entity.Unit{runUnit("player_cmd", 3, 0, 0, true, dmgDie(2, 3, 0, 0, 0, 0))}
-	for i := 1; i <= 5; i++ {
-		r = append(r, runUnit(fmt.Sprintf("player_%d", i), 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(2, 1, 3, 0, 0, 0)))
-	}
-	return r
-}
-
-func lowestNonBlank(d entity.Die) int {
-	idx := -1
-	for i, f := range d.Faces {
-		if f.Type != entity.DieBlank && (idx < 0 || f.Value < d.Faces[idx].Value) {
-			idx = i
-		}
-	}
-	return idx
-}
-
-func TestDrawEventOptions_ThreeDistinctTargets(t *testing.T) {
-	c := testContent()
-	roster := partyRoster()
-	units := map[string]entity.Unit{}
-	for _, u := range roster {
-		units[u.ID] = u
-	}
-	for seed := int64(1); seed <= 50; seed++ {
-		opts := DrawRewardOptions(c, seed, roster, false, 1, 1)().(model.EventOptionsDrawn).Options
-		if len(opts) != 3 {
-			t.Fatalf("seed %d: %d options, want 3", seed, len(opts))
-		}
-		seen := map[dieSlot]bool{}
-		for _, o := range opts {
-			slot := dieSlot{o.TargetUnitID, o.DieIndex}
-			if seen[slot] {
-				t.Errorf("seed %d: duplicate target %v", seed, slot)
-			}
-			seen[slot] = true
-			if want := lowestNonBlank(units[o.TargetUnitID].Dice[o.DieIndex]); o.FaceIndex != want {
-				t.Errorf("seed %d: %v face %d, want lowest non-blank %d", seed, slot, o.FaceIndex, want)
-			}
-		}
-	}
-}
-
-// A face-upgrade screen on the real starting roster targets die 0 only
-// (spec G, G1: every unit has one die).
-func TestDrawRewardOptions_RealRosterDieZero(t *testing.T) {
-	c := realContent(t)
-	roster, err := StartingRoster(c)
-	if err != nil {
-		t.Fatalf("StartingRoster: %v", err)
-	}
-	units := map[string]entity.Unit{}
-	for _, u := range roster {
-		units[u.ID] = u
-	}
-	for seed := int64(1); seed <= 50; seed++ {
-		opts := DrawRewardOptions(c, seed, roster, false, 1, 1)().(model.EventOptionsDrawn).Options
-		if len(opts) != 3 {
-			t.Fatalf("seed %d: %d options, want 3", seed, len(opts))
-		}
-		for _, o := range opts {
-			if o.DieIndex != 0 || o.DieIndex >= len(units[o.TargetUnitID].Dice) {
-				t.Errorf("seed %d: %s die %d, want die 0 of a one-die unit", seed, o.TargetUnitID, o.DieIndex)
-			}
-		}
-	}
-}
-
-func TestDrawEventOptions_EventsMayRepeat(t *testing.T) {
-	c := testContent()
-	for seed := int64(1); seed <= 50; seed++ {
-		opts := DrawRewardOptions(c, seed, partyRoster(), false, 1, 1)().(model.EventOptionsDrawn).Options
-		ids := map[string]int{}
-		for _, o := range opts {
-			ids[o.EventID]++
-			if ids[o.EventID] == 2 {
-				return
-			}
-		}
-	}
-	t.Error("no seed in 1..50 offered the same event twice; with 2 events and 3 options it must")
-}
-
-func TestDrawEventOptions_FewTargets(t *testing.T) {
-	c := testContent()
-	one := []entity.Unit{
-		runUnit("player_cmd", 3, 0, 0, true, dmgDie(0, 0)),
-		runUnit("player_1", 2, 8, 8, false, dmgDie(0, 0), dmgDie(0, 2, 0)),
-	}
-	opts := DrawRewardOptions(c, 7, one, false, 1, 1)().(model.EventOptionsDrawn).Options
-	if len(opts) != 1 || opts[0].TargetUnitID != "player_1" || opts[0].DieIndex != 1 || opts[0].FaceIndex != 1 {
-		t.Errorf("got %+v, want one option on player_1 die 1 face 1", opts)
-	}
-}
-
-func TestDrawEventOptions_NoTargets(t *testing.T) {
-	c := testContent()
-	none := []entity.Unit{runUnit("player_cmd", 3, 0, 0, true, dmgDie(0))}
-	for i := 0; i < 5; i++ {
-		none = append(none, runUnit(fmt.Sprintf("m%d", i), 2, 8, 8, false, dmgDie(0)))
-	}
-	if n := len(DrawRewardOptions(c, 1, none, false, 1, 1)().(model.EventOptionsDrawn).Options); n != 0 {
-		t.Errorf("want 0 options, got %d", n)
-	}
-}
-
-func TestEventLabel(t *testing.T) {
-	c := testContent()
-	only := []entity.Unit{runUnit("player_1", 2, 8, 8, false, dmgDie(0, 0), dmgDie(1, 2))}
-	up, ok := resolveEventOption(eventByID(c, "tune_actuators"), only, map[dieSlot]bool{}, newRand(1))
-	if !ok || up.Label != "Tune Actuators — +1 to a die face (player_1, die 2)" {
-		t.Errorf("got %q (ok=%v)", up.Label, ok)
-	}
-}
-
-// ===== Face-upgrade re-application (spec E Q9) =====
-
-func faceValues(d entity.Die) []int {
-	v := make([]int, len(d.Faces))
-	for i, f := range d.Faces {
-		v[i] = f.Value
-	}
-	return v
-}
-
-// reapplyCase runs reapplyFaceUpgrades and checks that the input is untouched.
-func reapplyCase(t *testing.T, dice []entity.Die, ups []model.FaceUpgrade) []entity.Die {
-	t.Helper()
-	before := entity.CopyDiceSlice(dice)
-	out := reapplyFaceUpgrades(dice, ups)
-	if !reflect.DeepEqual(dice, before) {
-		t.Error("reapplyFaceUpgrades mutated its input dice")
-	}
-	return out
-}
-
-func TestReapplyFaceUpgrades_SameSlot(t *testing.T) {
-	out := reapplyCase(t, []entity.Die{dmgDie(2, 3, 0)}, []model.FaceUpgrade{{Die: 0, Face: 1, Amount: 2}})
-	if got := faceValues(out[0]); !reflect.DeepEqual(got, []int{2, 5, 0}) || out[0].Faces[2].Type != entity.DieBlank {
-		t.Errorf("faces = %v, want [2 5 blank]", got)
-	}
-}
-
-func TestReapplyFaceUpgrades_BlankSlotFallsToWeakest(t *testing.T) {
-	out := reapplyCase(t, []entity.Die{dmgDie(3, 2, 2, 0)}, []model.FaceUpgrade{{Die: 0, Face: 3, Amount: 1}})
-	if got := faceValues(out[0]); !reflect.DeepEqual(got, []int{3, 3, 2, 0}) {
-		t.Errorf("faces = %v, want [3 3 2 0] (first of the tied 2s upgraded)", got)
-	}
-}
-
-func TestReapplyFaceUpgrades_MissingFaceFallsToWeakest(t *testing.T) {
-	out := reapplyCase(t, []entity.Die{dmgDie(4, 1)}, []model.FaceUpgrade{{Die: 0, Face: 9, Amount: 2}})
-	if got := faceValues(out[0]); !reflect.DeepEqual(got, []int{4, 3}) {
-		t.Errorf("faces = %v, want [4 3]", got)
-	}
-}
-
-func TestReapplyFaceUpgrades_NoEffect(t *testing.T) {
-	dice := []entity.Die{dmgDie(1, 2), dmgDie(0, 0)}
-	out := reapplyCase(t, dice, []model.FaceUpgrade{{Die: 5, Face: 0, Amount: 1}, {Die: 1, Face: 0, Amount: 1}})
-	if !reflect.DeepEqual(out, dice) {
-		t.Errorf("dice = %+v, want unchanged %+v", out, dice)
-	}
-}
-
-func TestReapplyFaceUpgrades_InOrder(t *testing.T) {
-	out := reapplyCase(t, []entity.Die{dmgDie(1, 2, 0)}, []model.FaceUpgrade{{Die: 0, Face: 2, Amount: 2}, {Die: 0, Face: 2, Amount: 1}})
-	if got := faceValues(out[0]); !reflect.DeepEqual(got, []int{3, 3, 0}) {
-		t.Errorf("faces = %v, want [3 3 0]", got)
-	}
-}
-
 // ===== Level-ups (spec E Q7) =====
 
 // lineContent is testContent plus role lines: alpha levels 1-3 (8/10/12 HP,
@@ -625,8 +414,35 @@ func unitIDs(us []entity.Unit) []string {
 	return ids
 }
 
-func levelUpOption(c template.Content, unitID, tid string) model.EventOption {
-	return model.EventOption{Kind: model.KindLevelUp, TargetUnitID: unitID, LevelUpTemplate: instantiate(c, tid, tid)}
+func levelUpOption(c template.Content, unitID, tid string) model.RewardOption {
+	return model.RewardOption{Kind: model.KindLevelUp, TargetUnitID: unitID, LevelUpTemplate: instantiate(c, tid, tid)}
+}
+
+func TestRewardDraw_LevelUpDueFallsBackToItem(t *testing.T) {
+	c := lineContent()
+	got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha_3", "beta_2"), true, 1, 1)())
+	if want := []string{model.KindItem, model.KindItem, model.KindItem}; !reflect.DeepEqual(got, want) {
+		t.Errorf("kinds = %v, want %v", got, want)
+	}
+}
+
+func TestRewardDraw_ItemDueFallsBackToLevelUp(t *testing.T) {
+	c := lineContent()
+	c.Items = nil
+	got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha", "beta"), false, 1, 1)())
+	if want := []string{model.KindLevelUp, model.KindLevelUp}; !reflect.DeepEqual(got, want) {
+		t.Errorf("kinds = %v, want %v", got, want)
+	}
+}
+
+func TestRewardDraw_NeitherEligible(t *testing.T) {
+	c := lineContent()
+	c.Items = nil
+	for _, due := range []bool{true, false} {
+		if got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha_3", "beta_2"), due, 1, 1)()); len(got) != 0 {
+			t.Errorf("levelUpDue=%v: kinds = %v, want none", due, got)
+		}
+	}
 }
 
 func TestLevelUpEligible_LowestLevelFirst(t *testing.T) {
@@ -711,43 +527,22 @@ func TestApplyLevelUp_DiedUsesNewMaxHalf(t *testing.T) {
 	}
 }
 
-func TestApplyLevelUp_ReappliesUpgrades(t *testing.T) {
-	c := lineContent()
-	ups := map[string][]model.FaceUpgrade{"player_1": {{Die: 0, Face: 0, Amount: 2}}}
-	out, ups2 := applyRewardOption(lineRoster(c, "alpha"), ups, nil, levelUpOption(c, "player_1", "alpha_2"))
-	if got := out[1].Dice[0].Faces[0].Value; got != 4 {
-		t.Errorf("die 0 face 0 = %d, want 4 (alpha_2's 2 + 2)", got)
-	}
-	if !reflect.DeepEqual(ups2, ups) {
-		t.Errorf("records = %v, want them kept: %v", ups2, ups)
-	}
-}
-
 func TestApplyRewardOption_LevelUpNoAliasing(t *testing.T) {
 	c := lineContent()
 	roster := lineRoster(c, "alpha", "beta")
-	ups := map[string][]model.FaceUpgrade{"player_1": {{Die: 0, Face: 0, Amount: 1}}}
-	rosterBefore, upsBefore := DeepCopyUnits(roster), map[string][]model.FaceUpgrade{"player_1": {{Die: 0, Face: 0, Amount: 1}}}
+	bag := []string{"a_item"}
+	rosterBefore := DeepCopyUnits(roster)
 	opt := levelUpOption(c, "player_1", "alpha_2")
 	optBefore := entity.CopyUnit(opt.LevelUpTemplate, opt.LevelUpTemplate.ID)
-	out, _ := applyRewardOption(roster, ups, nil, opt)
-	// The option stays in the previous Model's EventOptions: the new unit must
+	out, _ := applyRewardOption(roster, bag, nil, opt)
+	// The option stays in the previous Model's RewardOptions: the new unit must
 	// share neither its dice nor its attributes.
 	out[1].Dice[0].Faces[0].Value = 99
 	out[1].Attributes["max_health"] = core.Attribute{Name: "max_health", Base: 99}
-	if !reflect.DeepEqual(roster, rosterBefore) || !reflect.DeepEqual(ups, upsBefore) {
+	if !reflect.DeepEqual(roster, rosterBefore) || !reflect.DeepEqual(bag, []string{"a_item"}) {
 		t.Error("applyRewardOption modified its inputs")
 	}
 	if !reflect.DeepEqual(opt.LevelUpTemplate, optBefore) {
 		t.Error("the leveled unit shares state with the option's template")
-	}
-}
-
-// An event of any other kind (e.g. a later spec's level-up, or forged content)
-// is never drawn as a face upgrade.
-func TestEligible_OnlyUpgradeKind(t *testing.T) {
-	other := template.EventTemplate{ID: "x", Name: "X", Effect: template.EventEffect{Kind: "level_up", Amount: 1}}
-	if eventEligible(other, damagedRoster()) {
-		t.Error("a non-upgrade_die event must not be eligible as a face upgrade")
 	}
 }

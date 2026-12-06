@@ -83,18 +83,6 @@ func LoadEncountersFromDir(dir string, reg *Registry) error {
 	})
 }
 
-// LoadEventsFromDir loads all .kdl files from dir and registers event templates.
-func LoadEventsFromDir(dir string, reg *Registry) error {
-	return loadNodesFromDir(dir, "event", func(node *document.Node, filename string) error {
-		ev, err := parseEvent(node, filename)
-		if err != nil {
-			return err
-		}
-		reg.RegisterEvent(ev)
-		return nil
-	})
-}
-
 // loadNodesFromDir calls handle for every top-level node named name in each
 // .kdl file of dir.
 func loadNodesFromDir(dir, name string, handle func(*document.Node, string) error) error {

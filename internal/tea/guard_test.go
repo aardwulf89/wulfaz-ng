@@ -142,11 +142,11 @@ var (
 	acPaused        = accepted{commandModel, model.PlayerPaused{}}
 	acResumed       = accepted{with(commandModel, func(m *Model) { m.Combat.Phase = model.CombatPaused }), model.PlayerResumed{}}
 
-	interReward   = func() Model { return interModel(model.ChoiceReward, 1) }
-	acEventsDrawn = accepted{interReward, model.EventOptionsDrawn{Options: []model.EventOption{{}}}}
-	acFightsDrawn = accepted{func() Model { return interModel(model.ChoiceFight, 0) }, model.FightOptionsDrawn{Options: []model.FightOption{{}}}}
-	acChoice      = accepted{with(interReward, func(m *Model) {
-		m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1, TargetUnitID: "player_1"}}
+	interReward    = func() Model { return interModel(model.ChoiceReward, 1) }
+	acRewardsDrawn = accepted{interReward, model.RewardOptionsDrawn{Options: []model.RewardOption{{}}}}
+	acFightsDrawn  = accepted{func() Model { return interModel(model.ChoiceFight, 0) }, model.FightOptionsDrawn{Options: []model.FightOption{{}}}}
+	acChoice       = accepted{with(interReward, func(m *Model) {
+		m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "a_item", Label: "x"}}
 	}), model.ChoiceSelected{Index: 0}}
 
 	acPauseNav     = accepted{pausedModel, model.PauseMenuNavigated{Delta: 1}}
@@ -257,8 +257,8 @@ var guardCases = []guardCase{
 	{"PlayerPaused/not in combat", acPaused, notInCombat, nil},
 	{"PlayerResumed/not in combat", acResumed, notInCombat, nil},
 
-	{"EventOptionsDrawn/not inter-combat", acEventsDrawn, inCombatPhase, nil},
-	{"EventOptionsDrawn/fight choice", acEventsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceFight }, nil},
+	{"RewardOptionsDrawn/not inter-combat", acRewardsDrawn, inCombatPhase, nil},
+	{"RewardOptionsDrawn/fight choice", acRewardsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceFight }, nil},
 	{"FightOptionsDrawn/not inter-combat", acFightsDrawn, inCombatPhase, nil},
 	{"FightOptionsDrawn/reward choice", acFightsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceReward }, nil},
 

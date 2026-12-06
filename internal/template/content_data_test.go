@@ -19,9 +19,6 @@ func loadRealContent(t *testing.T) *Registry {
 	if err := LoadEncountersFromDir("../../data/templates/encounters", reg); err != nil {
 		t.Fatalf("encounters: %v", err)
 	}
-	if err := LoadEventsFromDir("../../data/templates/events", reg); err != nil {
-		t.Fatalf("events: %v", err)
-	}
 	if err := LoadItemsFromDir("../../data/templates/items", reg); err != nil {
 		t.Fatalf("items: %v", err)
 	}
@@ -43,17 +40,6 @@ func TestRealContent(t *testing.T) {
 		if tiers[tier] != 2 {
 			t.Errorf("tier %s: want 2 encounters, got %d", tier, tiers[tier])
 		}
-	}
-
-	if len(snap.Events) != 2 {
-		t.Errorf("want 2 events, got %d", len(snap.Events))
-	}
-	kinds := map[string]int{}
-	for _, e := range snap.Events {
-		kinds[e.Effect.Kind]++
-	}
-	if !reflect.DeepEqual(kinds, map[string]int{EffectUpgradeDie: 2}) {
-		t.Errorf("kinds = %v, want only %s ×2 (spec E Q6)", kinds, EffectUpgradeDie)
 	}
 
 	wantItems := map[string][]ItemEffect{
@@ -78,10 +64,6 @@ func TestRealContent(t *testing.T) {
 	if !ok || heavy.Name != "Heavy Lance" || heavy.Tier != TierHard ||
 		len(heavy.Units) != 3 || heavy.Units[0] != "large_mech" || heavy.Command != "enemy_command" {
 		t.Errorf("heavy_lance mismatch: %+v", heavy)
-	}
-	tune, ok := reg.GetEvent("tune_actuators")
-	if !ok || tune.Description != "+1 to a die face" || tune.Effect.Amount != 1 {
-		t.Errorf("tune_actuators mismatch: %+v", tune)
 	}
 
 	for _, id := range []string{"player_command", "enemy_command"} {

@@ -18,11 +18,6 @@ const (
 	TierHard   = "hard"
 )
 
-// Event effect kinds (closed set). Repair and recruit were removed in spec E (Q6).
-const (
-	EffectUpgradeDie = "upgrade_die"
-)
-
 // ColumnHeight is the enemy column's height budget: the sum of the
 // encounter's combat_width values (spec E Q4).
 const ColumnHeight = 10
@@ -38,20 +33,6 @@ type EncounterTemplate struct {
 	Units   []string
 }
 
-// EventEffect is the single effect an event option applies.
-type EventEffect struct {
-	Kind   string
-	Amount int
-}
-
-// EventTemplate is one between-fight option.
-type EventTemplate struct {
-	ID          string
-	Name        string
-	Description string
-	Effect      EventEffect
-}
-
 // UnitLine places a player role template in its level-up line (spec E Q7).
 type UnitLine struct {
 	Role  string
@@ -63,7 +44,6 @@ type Content struct {
 	Units      map[string]entity.Unit
 	Items      map[string]ItemTemplate // item ID → template (spec G Q10)
 	Encounters []EncounterTemplate     // sorted by ID
-	Events     []EventTemplate         // sorted by ID
 	Lines      map[string]UnitLine     // template ID → role line; role templates only
 }
 
@@ -122,10 +102,6 @@ func validTier(s string) bool {
 	return s == TierEasy || s == TierMedium || s == TierHard
 }
 
-func validEffectKind(s string) bool {
-	return s == EffectUpgradeDie
-}
-
 func parseEncounter(node *document.Node, filename string) (EncounterTemplate, error) {
 	perr := func(field, msg string) error {
 		return &ParseError{File: filename, Node: "encounter", Field: field, Message: msg}
@@ -157,34 +133,6 @@ func parseEncounter(node *document.Node, filename string) (EncounterTemplate, er
 		enc.Units = append(enc.Units, tid)
 	}
 	return enc, nil
-}
-
-func parseEvent(node *document.Node, filename string) (EventTemplate, error) {
-	perr := func(field, msg string) error {
-		return &ParseError{File: filename, Node: "event", Field: field, Message: msg}
-	}
-	id, err := getStringProp(node, "id")
-	if err != nil {
-		return EventTemplate{}, perr("id", err.Error())
-	}
-	ev := EventTemplate{ID: id, Name: getOptStringProp(node, "name", id)}
-	if d := findChild(node, "description"); d != nil {
-		if args := getStringArgs(d); len(args) > 0 {
-			ev.Description = args[0]
-		}
-	}
-	eff := findChild(node, "effect")
-	if eff == nil {
-		return EventTemplate{}, perr("effect", "missing effect node")
-	}
-	ev.Effect = EventEffect{
-		Kind:   getOptStringProp(eff, "kind", ""),
-		Amount: getOptIntProp(eff, "amount", 0),
-	}
-	if !validEffectKind(ev.Effect.Kind) {
-		return EventTemplate{}, perr("effect", fmt.Sprintf("unknown effect kind %q", ev.Effect.Kind))
-	}
-	return ev, nil
 }
 
 // ValidateContent checks cross-template references, board-width limits, that
@@ -224,11 +172,6 @@ func ValidateContent(reg *Registry) error {
 	for _, tier := range []string{TierEasy, TierMedium, TierHard} {
 		if tiers[tier] == 0 {
 			errs = append(errs, fmt.Sprintf("no %s encounter (each tier needs at least one)", tier))
-		}
-	}
-	for _, ev := range sortedValues(reg.events) {
-		if ev.Effect.Kind == EffectUpgradeDie && ev.Effect.Amount <= 0 {
-			errs = append(errs, fmt.Sprintf("event %q: %s amount must be > 0", ev.ID, ev.Effect.Kind))
 		}
 	}
 	for _, u := range sortedValues(reg.units) {

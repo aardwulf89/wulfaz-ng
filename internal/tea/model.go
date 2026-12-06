@@ -21,9 +21,9 @@ type Model struct {
 	Content template.Content
 	// Choice phase state
 	ChoiceType     model.ChoiceType
-	EventOptions   []model.EventOption // active event pick screen (ChoiceReward)
-	FightOptions   []model.FightOption // active fight choice (ChoiceFight)
-	PicksRemaining int                 // event pick screens left before the fight choice
+	RewardOptions  []model.RewardOption // active reward screen (ChoiceReward)
+	FightOptions   []model.FightOption  // active fight choice (ChoiceFight)
+	PicksRemaining int                  // reward screens left before the fight choice
 	// Run progression
 	FightNumber int
 	CurrentTier string // tier of the current/last fight
@@ -32,8 +32,8 @@ type Model struct {
 	PlayerRoster []entity.Unit
 	// E: unit ID → died in the last won fight (sets next-fight HP; read by E2 level-ups)
 	DiedLastFight map[string]bool
-	// E: unit ID → face upgrades received, in order; re-applied after a level-up (Q9)
-	FaceUpgrades map[string][]model.FaceUpgrade
+	// G: the party's item bag (template IDs, display order; new items at the end)
+	Bag []string
 	// E: reward screens drawn this run; even → a level-up is due (Q8)
 	RewardScreens int
 	// Settings (resolution, fullscreen, vsync)
@@ -61,8 +61,8 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		m.Content = msg.Content
 		m.PlayerRoster = DeepCopyUnits(msg.Roster)
 		return m, DrawFirstFight(m.Content, m.Seed, m.PlayerRoster)
-	case model.EventOptionsDrawn:
-		return m.handleEventOptionsDrawn(msg)
+	case model.RewardOptionsDrawn:
+		return m.handleRewardOptionsDrawn(msg)
 	case model.FightOptionsDrawn:
 		return m.handleFightOptionsDrawn(msg)
 
@@ -1601,13 +1601,13 @@ func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
 	m.PlayerRoster, m.DiedLastFight = rosterAfterWin(m.PlayerRoster, m.Combat.PlayerUnits)
 	m.Phase = model.PhaseInterCombat
 	m.ChoiceType = model.ChoiceReward
-	m.EventOptions = nil
+	m.RewardOptions = nil
 	m.FightOptions = nil
 	m.PicksRemaining = PicksForTier(m.CurrentTier)
 	return m.nextChoiceDraw()
 }
 
-// nextChoiceDraw requests the next event pick screen, or the fight choice
+// nextChoiceDraw requests the next reward screen, or the fight choice
 // once no picks remain.
 func (m Model) nextChoiceDraw() (Model, model.Cmd) {
 	m.DrawCounter++
@@ -1621,7 +1621,7 @@ func (m Model) nextChoiceDraw() (Model, model.Cmd) {
 	return m, DrawFightOptions(m.Content, m.Seed, m.FightNumber, m.DrawCounter)
 }
 
-func (m Model) handleEventOptionsDrawn(msg model.EventOptionsDrawn) (Model, model.Cmd) {
+func (m Model) handleRewardOptionsDrawn(msg model.RewardOptionsDrawn) (Model, model.Cmd) {
 	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceReward {
 		return m, nil
 	}
@@ -1630,7 +1630,7 @@ func (m Model) handleEventOptionsDrawn(msg model.EventOptionsDrawn) (Model, mode
 		m.PicksRemaining = max(0, m.PicksRemaining-1)
 		return m.nextChoiceDraw()
 	}
-	m.EventOptions = slices.Clone(msg.Options)
+	m.RewardOptions = slices.Clone(msg.Options)
 	return m, nil
 }
 
@@ -1649,11 +1649,11 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 	}
 	switch m.ChoiceType {
 	case model.ChoiceReward:
-		if msg.Index < 0 || msg.Index >= len(m.EventOptions) {
+		if msg.Index < 0 || msg.Index >= len(m.RewardOptions) {
 			return m, nil
 		}
-		m.PlayerRoster, m.FaceUpgrades = applyRewardOption(m.PlayerRoster, m.FaceUpgrades, m.DiedLastFight, m.EventOptions[msg.Index])
-		m.EventOptions = nil
+		m.PlayerRoster, m.Bag = applyRewardOption(m.PlayerRoster, m.Bag, m.DiedLastFight, m.RewardOptions[msg.Index])
+		m.RewardOptions = nil
 		m.PicksRemaining = max(0, m.PicksRemaining-1)
 		return m.nextChoiceDraw()
 	case model.ChoiceFight:

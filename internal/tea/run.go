@@ -13,12 +13,12 @@ import (
 	"wulfaz/internal/template"
 )
 
-// Run structure (Wave 9): event options between fights and tiered fight choice.
+// Run structure (Wave 9): reward screens between fights and tiered fight choice.
 // Everything random happens in the Draw* Cmds; applying a drawn option is pure.
 
 var tierOrder = []string{template.TierEasy, template.TierMedium, template.TierHard}
 
-// PicksForTier returns how many event pick screens follow a win at tier.
+// PicksForTier returns how many reward screens follow a win at tier.
 func PicksForTier(tier string) int {
 	switch tier {
 	case template.TierEasy:
@@ -37,131 +37,32 @@ func drawSeed(seed int64, fight, draw int) int64 {
 
 func newRand(seed int64) *rand.Rand { return rand.New(rand.NewSource(seed)) }
 
-// upgradeableDice returns indices of dice that have at least one non-blank face.
-func upgradeableDice(u entity.Unit) []int {
-	var idx []int
-	for i, d := range u.Dice {
-		for _, f := range d.Faces {
-			if f.Type != entity.DieBlank {
-				idx = append(idx, i)
-				break
-			}
-		}
-	}
-	return idx
-}
-
-func eventEligible(ev template.EventTemplate, roster []entity.Unit) bool {
-	if ev.Effect.Kind != template.EffectUpgradeDie {
-		return false
-	}
-	for _, u := range roster {
-		if len(upgradeableDice(u)) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
-// dieSlot names one die of one unit: a face-upgrade target, used at most once
-// per reward screen.
-type dieSlot struct {
-	UnitID string
-	Die    int
-}
-
-// resolveEventOption picks an upgrade target as spec A did (a random unit, then
-// a random die, then that die's lowest non-blank face, first index on ties),
-// among dice not yet used on this screen. It reports false when no unit has an
-// unused upgradeable die. It does not write into used.
-func resolveEventOption(ev template.EventTemplate, roster []entity.Unit, used map[dieSlot]bool, rng *rand.Rand) (model.EventOption, bool) {
-	free := func(u entity.Unit) []int {
-		var idx []int
-		for _, i := range upgradeableDice(u) {
-			if !used[dieSlot{u.ID, i}] {
-				idx = append(idx, i)
-			}
-		}
-		return idx
-	}
-	var candidates []entity.Unit
-	for _, u := range roster {
-		if len(free(u)) > 0 {
-			candidates = append(candidates, u)
-		}
-	}
-	if len(candidates) == 0 {
-		return model.EventOption{}, false
-	}
-	target := candidates[rng.Intn(len(candidates))]
-	dice := free(target)
-	dieIdx := dice[rng.Intn(len(dice))]
-	faceIdx := weakestFace(target.Dice[dieIdx])
-	return model.EventOption{
-		EventID:      ev.ID,
-		Label:        fmt.Sprintf("%s — %s (%s, die %d)", ev.Name, ev.Description, target.ID, dieIdx+1),
-		Kind:         ev.Effect.Kind,
-		Amount:       ev.Effect.Amount,
-		TargetUnitID: target.ID,
-		DieIndex:     dieIdx,
-		FaceIndex:    faceIdx,
-	}, true
-}
-
-// applyEventOption returns a new roster with the option's face upgrade applied.
-func applyEventOption(roster []entity.Unit, opt model.EventOption) []entity.Unit {
-	out := make([]entity.Unit, len(roster))
-	copy(out, roster)
-	if opt.Kind != template.EffectUpgradeDie {
-		return out
-	}
-	for i, u := range out {
-		if u.ID != opt.TargetUnitID {
-			continue
-		}
-		dice := entity.CopyDiceSlice(u.Dice)
-		dice[opt.DieIndex].Faces[opt.FaceIndex].Value += opt.Amount
-		u.Dice = dice
-		out[i] = u
-	}
-	return out
-}
-
 // applyRewardOption applies a picked reward option. It returns the new roster
-// and the new face-upgrade records; neither input is modified. An upgrade_die
-// option raises its face and appends its record to the target's (spec E Q9).
-func applyRewardOption(roster []entity.Unit, ups map[string][]model.FaceUpgrade, died map[string]bool, opt model.EventOption) ([]entity.Unit, map[string][]model.FaceUpgrade) {
+// and the new bag; neither input is modified. An item option appends its item
+// to the end of the bag (spec G Q4); a level-up replaces its target unit.
+func applyRewardOption(roster []entity.Unit, bag []string, died map[string]bool, opt model.RewardOption) ([]entity.Unit, []string) {
+	out := slices.Clone(roster)
 	switch opt.Kind {
-	case template.EffectUpgradeDie:
-		out := maps.Clone(ups)
-		if out == nil {
-			out = map[string][]model.FaceUpgrade{}
-		}
-		rec := model.FaceUpgrade{Die: opt.DieIndex, Face: opt.FaceIndex, Amount: opt.Amount}
-		out[opt.TargetUnitID] = append(slices.Clone(ups[opt.TargetUnitID]), rec)
-		return applyEventOption(roster, opt), out
+	case model.KindItem:
+		return out, append(slices.Clone(bag), opt.ItemID)
 	case model.KindLevelUp:
-		out := slices.Clone(roster)
 		for i, u := range out {
 			if u.ID == opt.TargetUnitID {
-				out[i] = levelUpUnit(u, opt.LevelUpTemplate, died[u.ID], ups[u.ID])
+				out[i] = levelUpUnit(u, opt.LevelUpTemplate, died[u.ID])
 			}
 		}
-		return out, ups
 	}
-	return slices.Clone(roster), ups
+	return out, bag
 }
 
 // levelUpUnit replaces old with a copy of the next-level template tmpl. It
 // keeps old's ID and Position; HP is the next fight's starting HP from the
-// new max (the died flag survives the level-up); shields are 0; recorded face
-// upgrades are re-applied (spec E Q9).
-func levelUpUnit(old, tmpl entity.Unit, died bool, ups []model.FaceUpgrade) entity.Unit {
+// new max (the died flag survives the level-up); shields are 0. Equipped
+// items are keyed by unit ID, so they stay (spec G Q1).
+func levelUpUnit(old, tmpl entity.Unit, died bool) entity.Unit {
 	u := entity.CopyUnit(tmpl, old.ID)
 	u.Position = old.Position
-	u = nextFightVitals(u, died)
-	u.Dice = reapplyFaceUpgrades(u.Dice, ups)
-	return u
+	return nextFightVitals(u, died)
 }
 
 // levelUpEligible returns the roster's regular units that can level (their
@@ -192,16 +93,16 @@ func levelUpEligible(c template.Content, roster []entity.Unit) []entity.Unit {
 // drawLevelUpOptions offers up to 2 eligible units, each with a candidate
 // drawn from its role's next-level pool (spec E Q8). RNG order: one Perm over
 // the eligible units, then one Intn per offered unit's pool.
-func drawLevelUpOptions(c template.Content, roster []entity.Unit, rng *rand.Rand) []model.EventOption {
+func drawLevelUpOptions(c template.Content, roster []entity.Unit, rng *rand.Rand) []model.RewardOption {
 	eligible := levelUpEligible(c, roster)
 	perm := rng.Perm(len(eligible))
-	var opts []model.EventOption
+	var opts []model.RewardOption
 	for _, i := range perm[:min(2, len(perm))] {
 		u := eligible[i]
 		line := c.Lines[u.TemplateID]
 		pool := c.Pool(line.Role, line.Level+1)
 		tid := pool[rng.Intn(len(pool))]
-		opts = append(opts, model.EventOption{
+		opts = append(opts, model.RewardOption{
 			Label:           fmt.Sprintf("Level up — %s: %s → %s (level %d)", u.ID, u.TemplateID, tid, line.Level+1),
 			Kind:            model.KindLevelUp,
 			TargetUnitID:    u.ID,
@@ -209,41 +110,6 @@ func drawLevelUpOptions(c template.Content, roster []entity.Unit, rng *rand.Rand
 		})
 	}
 	return opts
-}
-
-// weakestFace returns the index of the die's lowest non-blank face (first on
-// ties), or -1 if every face is blank.
-func weakestFace(d entity.Die) int {
-	idx := -1
-	for i, f := range d.Faces {
-		if f.Type != entity.DieBlank && (idx < 0 || f.Value < d.Faces[idx].Value) {
-			idx = i
-		}
-	}
-	return idx
-}
-
-// reapplyFaceUpgrades returns a copy of dice with each recorded upgrade
-// applied in order (spec E Q9): to the recorded face if it exists and is not
-// blank, else to that die's weakest non-blank face; a missing die or an
-// all-blank die takes no effect.
-func reapplyFaceUpgrades(dice []entity.Die, ups []model.FaceUpgrade) []entity.Die {
-	out := entity.CopyDiceSlice(dice)
-	for _, up := range ups {
-		if up.Die < 0 || up.Die >= len(out) {
-			continue
-		}
-		faces := out[up.Die].Faces
-		face := up.Face
-		if face < 0 || face >= len(faces) || faces[face].Type == entity.DieBlank {
-			face = weakestFace(out[up.Die])
-		}
-		if face < 0 {
-			continue
-		}
-		faces[face].Value += up.Amount
-	}
-	return out
 }
 
 // startingHP is a unit's HP at the start of the next fight: full, or half
@@ -372,45 +238,40 @@ func encountersOfTier(c template.Content, tier string) []template.EncounterTempl
 	return out
 }
 
-// drawFaceOptions draws up to 3 face-upgrade options with distinct (unit, die)
-// targets (spec E). Each option picks its event uniformly from the eligible
-// events, so an event may repeat with another target. RNG order per option:
-// event, unit, die.
-func drawFaceOptions(c template.Content, roster []entity.Unit, rng *rand.Rand) []model.EventOption {
-	var eligible []template.EventTemplate
-	for _, ev := range c.Events {
-		if eventEligible(ev, roster) {
-			eligible = append(eligible, ev)
-		}
-	}
-	used := map[dieSlot]bool{}
-	var opts []model.EventOption
-	for len(eligible) > 0 && len(opts) < 3 {
-		opt, ok := resolveEventOption(eligible[rng.Intn(len(eligible))], roster, used, rng)
-		if !ok {
-			break
-		}
-		used[dieSlot{opt.TargetUnitID, opt.DieIndex}] = true
-		opts = append(opts, opt)
+// drawItemOptions offers up to 3 distinct item templates, uniformly, from all
+// items (spec G Q4). RNG order: one Perm over the sorted item IDs. roster is
+// unused; it keeps the shape of drawLevelUpOptions.
+func drawItemOptions(c template.Content, _ []entity.Unit, rng *rand.Rand) []model.RewardOption {
+	ids := slices.Sorted(maps.Keys(c.Items))
+	perm := rng.Perm(len(ids))
+	var opts []model.RewardOption
+	for _, i := range perm[:min(3, len(perm))] {
+		it := c.Items[ids[i]]
+		opts = append(opts, model.RewardOption{
+			Kind:   model.KindItem,
+			Label:  it.Name + " — " + it.Description,
+			ItemID: it.ID,
+		})
 	}
 	return opts
 }
 
-// DrawRewardOptions draws one reward screen (spec E Q8): level-up options when
-// levelUpDue, else face upgrades; if the due type yields no option, the other
-// type, from the same RNG. Empty Options means neither was eligible (D10 skip).
+// DrawRewardOptions draws one reward screen (spec E Q8, spec G Q4): level-up
+// options when levelUpDue, else items; if the due type yields no option, the
+// other type, from the same RNG. Empty Options means neither was eligible
+// (D10 skip).
 func DrawRewardOptions(c template.Content, seed int64, roster []entity.Unit, levelUpDue bool, fight, draw int) model.Cmd {
 	return func() model.Msg {
 		rng := newRand(drawSeed(seed, fight, draw))
-		first, second := drawFaceOptions, drawLevelUpOptions
+		first, second := drawItemOptions, drawLevelUpOptions
 		if levelUpDue {
-			first, second = drawLevelUpOptions, drawFaceOptions
+			first, second = drawLevelUpOptions, drawItemOptions
 		}
 		opts := first(c, roster, rng)
 		if len(opts) == 0 {
 			opts = second(c, roster, rng)
 		}
-		return model.EventOptionsDrawn{Options: opts}
+		return model.RewardOptionsDrawn{Options: opts}
 	}
 }
 

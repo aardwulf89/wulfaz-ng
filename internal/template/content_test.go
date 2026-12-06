@@ -62,42 +62,6 @@ func TestParseEncounter_MissingCommand(t *testing.T) {
 	}
 }
 
-func TestParseEvent(t *testing.T) {
-	cases := []struct {
-		src  string
-		want EventTemplate
-	}{
-		{`event id="tune_actuators" name="Tune Actuators" {
-			description "+1 to a die face"
-			effect kind="upgrade_die" amount=1
-		}`, EventTemplate{ID: "tune_actuators", Name: "Tune Actuators", Description: "+1 to a die face",
-			Effect: EventEffect{Kind: "upgrade_die", Amount: 1}}},
-	}
-	for _, c := range cases {
-		got, err := parseEvent(parseFirstNode(t, c.src), "test.kdl")
-		if err != nil {
-			t.Fatalf("parseEvent(%s): %v", c.want.ID, err)
-		}
-		if !reflect.DeepEqual(got, c.want) {
-			t.Errorf("got %+v, want %+v", got, c.want)
-		}
-	}
-}
-
-func TestParseEvent_BadKind(t *testing.T) {
-	// repair and recruit were deleted in spec E (Q6): they are unknown kinds now.
-	for _, kind := range []string{"teleport", "repair", "recruit"} {
-		node := parseFirstNode(t, `event id="x" name="X" {
-		effect kind="`+kind+`" amount=1
-	}`)
-		_, err := parseEvent(node, "test.kdl")
-		var pe *ParseError
-		if !errors.As(err, &pe) || !strings.Contains(err.Error(), "unknown effect kind") {
-			t.Errorf("kind %q: expected unknown effect kind *ParseError, got %v", kind, err)
-		}
-	}
-}
-
 func widthUnit(id string, width int) entity.Unit {
 	return entity.Unit{ID: id, TemplateID: id, Attributes: map[string]core.Attribute{
 		"combat_width": {Name: "combat_width", Base: width},
@@ -169,7 +133,6 @@ func validContent() *Registry {
 		Units: []string{"large_mech", "large_mech", "large_mech", "small_mech"}}) // width 10
 	reg.RegisterEncounter(EncounterTemplate{ID: "med", Name: "Med", Tier: TierMedium, Command: "enemy_command", Units: []string{"small_mech"}})
 	reg.RegisterEncounter(EncounterTemplate{ID: "hard", Name: "Hard", Tier: TierHard, Command: "enemy_command", Units: []string{"large_mech"}})
-	reg.RegisterEvent(EventTemplate{ID: "up", Name: "Up", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 1}})
 	reg.RegisterItem(ItemTemplate{ID: "ok_item", Name: "Ok", Effects: []ItemEffect{{Kind: ItemMaxHP, Amount: 1}}})
 	return reg
 }
@@ -195,9 +158,6 @@ func TestValidateContent_Rules(t *testing.T) {
 			delete(u.Attributes, "max_health")
 			r.RegisterUnit("ghost_max", u)
 			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Tier: TierEasy, Command: "enemy_command", Units: []string{"ghost_max"}})
-		},
-		"upgrade_die amount 0": func(r *Registry) {
-			r.RegisterEvent(EventTemplate{ID: "u0", Name: "U0", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 0}})
 		},
 	}
 	for name, breakIt := range cases {
@@ -241,15 +201,14 @@ func TestSnapshot_SortedAndMarshals(t *testing.T) {
 	reg := validationRegistry()
 	reg.RegisterEncounter(EncounterTemplate{ID: "b", Tier: TierEasy, Command: "enemy_command"})
 	reg.RegisterEncounter(EncounterTemplate{ID: "a", Tier: TierEasy, Command: "enemy_command"})
-	reg.RegisterEvent(EventTemplate{ID: "z", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 1}})
-	reg.RegisterEvent(EventTemplate{ID: "y", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 1}})
+	reg.RegisterItem(ItemTemplate{ID: "z", Effects: []ItemEffect{{Kind: ItemMaxHP, Amount: 1}}})
 
 	snap := reg.Snapshot()
 	if snap.Encounters[0].ID != "a" || snap.Encounters[1].ID != "b" {
 		t.Errorf("encounters not sorted: %+v", snap.Encounters)
 	}
-	if snap.Events[0].ID != "y" || snap.Events[1].ID != "z" {
-		t.Errorf("events not sorted: %+v", snap.Events)
+	if _, ok := snap.Items["z"]; !ok {
+		t.Error("snapshot missing item templates")
 	}
 	if _, ok := snap.Units["small_mech"]; !ok {
 		t.Error("snapshot missing unit templates")
