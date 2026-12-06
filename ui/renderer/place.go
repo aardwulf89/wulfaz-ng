@@ -3,6 +3,7 @@ package renderer
 import (
 	"image"
 	"math"
+	"sort"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
@@ -56,6 +57,32 @@ func placeCombat(l Layout, combat model.CombatModel, diceOut, bump map[string]fl
 		}
 	}
 	return ps
+}
+
+// deathOrder lists the units hit with health on the schedule, by their last
+// such hit, earliest first. For a unit that is dead now, that last hit is the
+// one that killed it, so this is the order CombatLayout's deaths takes.
+// Survivors in the list are ignored there.
+func deathOrder(schedule []model.ScheduledAction) []string {
+	last := make(map[string]int)
+	for i, a := range schedule {
+		for _, t := range a.Targets {
+			if t.HealthBefore > 0 {
+				last[t.UnitID] = i
+			}
+		}
+	}
+	ids := make([]string, 0, len(last))
+	for id := range last {
+		ids = append(ids, id)
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		if last[ids[i]] != last[ids[j]] {
+			return last[ids[i]] < last[ids[j]]
+		}
+		return ids[i] < ids[j]
+	})
+	return ids
 }
 
 // combatRegions returns the hit regions of the placements: per unit, its

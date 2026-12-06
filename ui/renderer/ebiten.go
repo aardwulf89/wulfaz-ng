@@ -328,7 +328,7 @@ func renderGameOver(screen *ebiten.Image, center image.Rectangle) {
 // renderCombat draws the vertical columns (spec E, E3). Dead units are not
 // drawn: they leave the column at once and the survivors close up.
 func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, settings model.Settings, diceOut map[string]float32, bump map[string]float32) []HitRegion {
-	l := CombatLayout(center, combat.PlayerUnits, combat.EnemyUnits)
+	l := CombatLayout(center, combat.PlayerUnits, combat.EnemyUnits, deathOrder(combat.Schedule)...)
 	ps := placeCombat(l, combat, diceOut, bump)
 
 	for _, p := range ps {

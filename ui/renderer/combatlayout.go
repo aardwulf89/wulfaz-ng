@@ -87,21 +87,28 @@ func measure(center image.Rectangle) columns {
 
 // CombatLayout computes the rest geometry for the given sides. Living
 // non-command units are packed top to bottom in slice order: one row per
-// player unit, and combat_width half-row pitches per enemy unit.
-func CombatLayout(center image.Rectangle, players, enemies []entity.Unit) Layout {
+// player unit, and combat_width half-row pitches per enemy unit. deaths lists
+// unit IDs in the order they died (earliest first; see deathOrder), so a
+// dead unit's ghost is the rect it held when it died.
+func CombatLayout(center image.Rectangle, players, enemies []entity.Unit, deaths ...string) Layout {
 	c := measure(center)
 	l := Layout{
 		Panels: make(map[string]image.Rectangle),
 		Dice:   make(map[string]DiceAnchor),
 		Ghosts: make(map[string]image.Rectangle),
 	}
-	c.place(l, players, true)
-	c.place(l, enemies, false)
+	rank := make(map[string]int, len(deaths))
+	for i, id := range deaths {
+		rank[id] = i + 1
+	}
+	c.place(l, players, true, rank)
+	c.place(l, enemies, false, rank)
 	return l
 }
 
-// place lays out one side into l.
-func (c columns) place(l Layout, units []entity.Unit, player bool) {
+// place lays out one side into l. rank orders deaths: a higher rank died
+// later; 0 means unknown (died before every ranked unit).
+func (c columns) place(l Layout, units []entity.Unit, player bool, rank map[string]int) {
 	var cmd *entity.Unit
 	var living []entity.Unit
 	for i := range units {
@@ -136,14 +143,18 @@ func (c columns) place(l Layout, units []entity.Unit, player bool) {
 		}
 	}
 
-	// A dead unit's ghost is where it stood with only it added back.
+	// A dead unit's ghost is where it stood when it died: packed with the
+	// living units and every unit that died after it.
 	for i, u := range units {
 		if u.IsCommand() || u.IsAlive() {
 			continue
 		}
 		var withIt []entity.Unit
 		for j, v := range units {
-			if j == i || (!v.IsCommand() && v.IsAlive()) {
+			if v.IsCommand() {
+				continue
+			}
+			if j == i || v.IsAlive() || rank[v.ID] > rank[u.ID] {
 				withIt = append(withIt, v)
 			}
 		}

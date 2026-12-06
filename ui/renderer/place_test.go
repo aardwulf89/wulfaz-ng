@@ -126,6 +126,19 @@ func TestCombatRegions_UnitThenDice(t *testing.T) {
 	}
 }
 
+// A unit dies at the last scheduled hit that found it with health; deaths
+// come out in that order.
+func TestDeathOrder_ByLastHit(t *testing.T) {
+	hit := func(id string, hp int) model.ScheduledAction {
+		return model.ScheduledAction{Targets: []model.ActionTarget{{UnitID: id, HealthBefore: hp}}}
+	}
+	got := deathOrder([]model.ScheduledAction{hit("e3", 5), hit("e1", 2), hit("e3", 3), hit("e2", 0)})
+	want := []string{"e1", "e3"}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("deathOrder = %v, want %v", got, want)
+	}
+}
+
 // An arrow lives until the next round, so an arrow to a unit that has died
 // must not end on the ghost rect, which a survivor has closed up into.
 func TestArrowEnds_DeadEndpointHidden(t *testing.T) {

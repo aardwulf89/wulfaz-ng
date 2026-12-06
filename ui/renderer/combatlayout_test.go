@@ -150,6 +150,21 @@ func TestCombatLayout_GhostOfDeadUnit(t *testing.T) {
 	}
 }
 
+// Two kills in one round, the lower unit first: c's ghost stays where c
+// stood when it died (row 2, with a still above it), not where it would be
+// once a's death closed the column further.
+func TestCombatLayout_GhostStaysWhereItDied(t *testing.T) {
+	players := []entity.Unit{unit("a", 2, 2, false), unit("b", 2, 2, true), unit("c", 2, 2, false)}
+	l := CombatLayout(minCenter, players, nil, "c", "a")
+	full := CombatLayout(minCenter, fivePlayers(), nil)
+	if got, want := l.Ghosts["c"], full.Panels["p3"]; got != want {
+		t.Errorf("ghost c = %v, want row 2 %v", got, want)
+	}
+	if got, want := l.Ghosts["a"], full.Panels["p1"]; got != want {
+		t.Errorf("ghost a = %v, want row 0 %v", got, want)
+	}
+}
+
 func TestCombatLayout_Commanders(t *testing.T) {
 	l := CombatLayout(minCenter, fivePlayers(), fullEnemies())
 	row0 := rows(l)[0]
