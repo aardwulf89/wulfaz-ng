@@ -21,7 +21,8 @@ settings.kdl
 .zshrc
 
 # Claude
-.claude/
+.claude/*
+!.claude/agents/
 
 # Generated images
 *.png
