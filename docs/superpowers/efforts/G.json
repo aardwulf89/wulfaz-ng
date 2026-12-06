@@ -75,8 +75,24 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/G.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/G2.md",
+      "closing": {
+        "rulings": [
+          "Execution Handoff answered by the standing approval of chaining-plans: Native (this session).",
+          "The user asked during G2's Plan stage to update the lint config and anything it makes necessary: the v1 .golangci.yml does not load under golangci-lint 2.15.0. Added as Task G2.1 (migrate and fix its 11 findings); from G2.1 on, golangci-lint run is a gate. The other tasks were renumbered before the plan was committed.",
+          "Departure: ValidateContent's one-die rule is not G2 work (G1 built it); G2 adds only the item checks and the at-least-1-item rule.",
+          "Departure: G2's doc pass skips the 'two dice' / '3 command dice' text (G1 fixed it).",
+          "Departure: the validator also requires at least 1 effect per item and no selector on max_hp, both from Q10's grammar.",
+          "Departure: the drag state type is model.ItemDragState, held in tea.Model.ItemDrag; ItemDrag alone reads like a Msg name.",
+          "Departure: parseRequirements and parseProvidedModifiers are deleted with the legacy parseItem (no other caller).",
+          "Departure: Mount.MaxItems stays; only Mount.Contents goes (mounts stay as they are apart from their contents).",
+          "Content.Items is a map[string]ItemTemplate; the fold lives in internal/template/fold.go; moveItem and the drag handlers live in internal/tea/items.go; the first item set is one file, data/templates/items/starter.kdl.",
+          "ESC cancelling a drag and every UI view of the bag, slots and effective dice are left to G3; between fights the sidebar hover keeps showing template values until G3."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "G3",
