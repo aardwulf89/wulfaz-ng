@@ -73,6 +73,21 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 	}
 }
 
+func TestCombatHint_EmptyWhileCombatEndPending(t *testing.T) {
+	if got := combatHint(model.CombatModel{DicePhase: model.DicePhaseExecution}); got == "" {
+		t.Error("execution hint empty without CombatEndPending")
+	}
+	for _, dp := range []model.DicePhase{
+		model.DicePhaseExecution, model.DicePhasePreview,
+		model.DicePhasePlayerCommand, model.DicePhaseRoundEnd,
+	} {
+		combat := model.CombatModel{DicePhase: dp, CombatEndPending: true}
+		if got := combatHint(combat); got != "" {
+			t.Errorf("DicePhase %v: hint = %q, want empty", dp, got)
+		}
+	}
+}
+
 func TestLockToggleTargetMiss(t *testing.T) {
 	regions, combat := lockClickFixture()
 	if id, ok := lockToggleTarget(regions, image.Pt(150, 50), combat); ok {

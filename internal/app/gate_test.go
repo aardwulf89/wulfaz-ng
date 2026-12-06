@@ -7,7 +7,7 @@ import (
 	"wulfaz/internal/tea"
 )
 
-func TestShouldFinishPresentation(t *testing.T) {
+func TestPresentationDoneGate(t *testing.T) {
 	entry := model.ScheduledAction{Seq: 1, SourceUnitID: "A", PlayAt: 1e9}
 	gated := func(phase model.CombatPhase, schedule []model.ScheduledAction) tea.Model {
 		return tea.Model{
@@ -32,8 +32,8 @@ func TestShouldFinishPresentation(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := shouldFinishPresentation(tt.m, tt.now); got != tt.want {
-				t.Errorf("shouldFinishPresentation = %v, want %v", got, tt.want)
+			if got := tea.PresentationDone(tt.m, tt.now); got != tt.want {
+				t.Errorf("PresentationDone = %v, want %v", got, tt.want)
 			}
 		})
 	}

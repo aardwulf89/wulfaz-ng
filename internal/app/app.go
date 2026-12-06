@@ -98,33 +98,23 @@ func (a *App) Update() error {
 	a.gameUI.Update()
 
 	a.pollInput()
-	if now := time.Now().UnixNano(); shouldFinishPresentation(a.model, now) {
-		a.dispatch(model.PresentationFinished{Timestamp: now})
-	}
-	a.reconcileSettings()
-
+	now := time.Now().UnixNano()
+	// Impacts first: PresentationFinished may clear the schedule.
 	if a.model.Phase == model.PhaseCombat {
-		now := time.Now().UnixNano()
 		for range a.impacts.Due(a.model.FightNumber, a.model.Combat.Schedule, now) {
 			a.impact.Play()
 		}
 	}
+	if tea.PresentationDone(a.model, now) {
+		a.dispatch(model.PresentationFinished{Timestamp: now})
+	}
+	a.reconcileSettings()
 
 	if a.model.Phase == model.PhaseGameOver {
 		return ebiten.Termination
 	}
 
 	return nil
-}
-
-// shouldFinishPresentation reports whether the action schedule has played out
-// at now, so PresentationFinished is due. False while paused or idle.
-func shouldFinishPresentation(m tea.Model, now int64) bool {
-	s := m.Combat.Schedule
-	return m.Phase == model.PhaseCombat &&
-		m.Combat.Phase == model.CombatActive &&
-		len(s) > 0 &&
-		now >= s[len(s)-1].End()
 }
 
 // Draw renders the game state (implements ebiten.Game)
@@ -207,37 +197,7 @@ func (a *App) syncUIState() {
 		}
 
 		// Phase-specific hints
-		hint := ""
-		switch combat.DicePhase {
-		case model.DicePhaseExecution:
-			hint = "Click to continue..."
-		case model.DicePhasePreview:
-			hint = "Click to continue..."
-		case model.DicePhasePlayerCommand:
-			if combat.EndTurnConfirmPending {
-				diceWord := "dice"
-				if combat.UsableDiceRemaining == 1 {
-					diceWord = "die"
-				}
-				hint = fmt.Sprintf("End turn and skip %d %s? (y/n)",
-					combat.UsableDiceRemaining, diceWord)
-			} else {
-				allLocked := tea.AllPlayerDiceLocked(combat)
-				if !allLocked {
-					hint = fmt.Sprintf("LClick die to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
-						combat.RerollsRemaining, combat.InitialRerolls)
-				} else {
-					hint = activationHint(combat)
-				}
-			}
-		case model.DicePhaseRoundEnd:
-			if len(combat.Schedule) == 0 {
-				hint = "Click to continue..."
-			}
-		case model.DicePhaseNone:
-			// No hint
-		}
-		a.gameUI.SetHintText(hint)
+		a.gameUI.SetHintText(combatHint(combat))
 
 		// Combat log - show last N lines that fit
 		logLines := visibleLogLines(combat.Log, time.Now().UnixNano())
@@ -247,6 +207,42 @@ func (a *App) syncUIState() {
 		}
 		a.gameUI.SetLogText("Combat Log:\n" + strings.Join(logLines, "\n"))
 	}
+}
+
+// combatHint chooses the sidebar hint for the combat phase. Empty while combat
+// end is pending, since all game input is frozen then.
+func combatHint(combat model.CombatModel) string {
+	if combat.CombatEndPending {
+		return ""
+	}
+	hint := ""
+	switch combat.DicePhase {
+	case model.DicePhaseExecution:
+		hint = "Click to continue..."
+	case model.DicePhasePreview:
+		hint = "Click to continue..."
+	case model.DicePhasePlayerCommand:
+		if combat.EndTurnConfirmPending {
+			diceWord := "dice"
+			if combat.UsableDiceRemaining == 1 {
+				diceWord = "die"
+			}
+			hint = fmt.Sprintf("End turn and skip %d %s? (y/n)",
+				combat.UsableDiceRemaining, diceWord)
+		} else if !tea.AllPlayerDiceLocked(combat) {
+			hint = fmt.Sprintf("LClick die to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
+				combat.RerollsRemaining, combat.InitialRerolls)
+		} else {
+			hint = activationHint(combat)
+		}
+	case model.DicePhaseRoundEnd:
+		if len(combat.Schedule) == 0 {
+			hint = "Click to continue..."
+		}
+	case model.DicePhaseNone:
+		// No hint
+	}
+	return hint
 }
 
 // visibleLogLines returns the text of lines whose ShowAt has passed, in order.

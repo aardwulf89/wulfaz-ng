@@ -337,6 +337,15 @@ func appendLogEntry(log []model.LogLine, entry string) []model.LogLine {
 	return appendLogEntryAt(log, entry, 0)
 }
 
+// logShowAt is the ShowAt for a non-action line: after queued action lines
+// while a schedule is pending, else immediate.
+func logShowAt(combat model.CombatModel) int64 {
+	if len(combat.Schedule) > 0 {
+		return combat.ScheduleTail
+	}
+	return 0
+}
+
 // appendLogEntryAt adds an entry shown from showAt, pruning oldest if over
 // MaxLogEntries. Returns new slice (TEA immutability).
 func appendLogEntryAt(log []model.LogLine, entry string, showAt int64) []model.LogLine {
@@ -675,7 +684,7 @@ func (m Model) handlePreviewDone(_ model.PreviewDone) (Model, model.Cmd) {
 	combat.ActiveArrows = nil // Clear preview arrows (Wave 7)
 
 	// Announce new round in combat log
-	combat.Log = appendLogEntry(combat.Log, fmt.Sprintf("--- Round %d ---", combat.Round))
+	combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("--- Round %d ---", combat.Round), logShowAt(combat))
 
 	// Initialize undo system for this round
 	combat.InitialRerolls = combat.RerollsRemaining
@@ -1166,7 +1175,7 @@ func (m Model) handleEndTurnRequested(msg model.EndTurnRequested) (Model, model.
 	// Edge case: 0 usable dice - skip confirmation
 	if msg.UsableDiceCount == 0 {
 		combat := m.Combat
-		combat.Log = appendLogEntry(combat.Log, "ended turn early (no usable dice)")
+		combat.Log = appendLogEntryAt(combat.Log, "ended turn early (no usable dice)", logShowAt(combat))
 		m.Combat = combat
 		return m, func() model.Msg { return model.PlayerCommandDone{} }
 	}
@@ -1190,8 +1199,9 @@ func (m Model) handleEndTurnConfirmed(_ model.EndTurnConfirmed) (Model, model.Cm
 	if combat.UsableDiceRemaining == 1 {
 		diceWord = "die"
 	}
-	combat.Log = appendLogEntry(combat.Log,
-		fmt.Sprintf("ended turn early (%d %s skipped)", combat.UsableDiceRemaining, diceWord))
+	combat.Log = appendLogEntryAt(combat.Log,
+		fmt.Sprintf("ended turn early (%d %s skipped)", combat.UsableDiceRemaining, diceWord),
+		logShowAt(combat))
 	combat.UsableDiceRemaining = 0
 	m.Combat = combat
 
@@ -1205,7 +1215,7 @@ func (m Model) handleEndTurnCanceled(_ model.EndTurnCanceled) (Model, model.Cmd)
 
 	combat := m.Combat
 	combat.EndTurnConfirmPending = false
-	combat.Log = appendLogEntry(combat.Log, "canceled end turn")
+	combat.Log = appendLogEntryAt(combat.Log, "canceled end turn", logShowAt(combat))
 	combat.UsableDiceRemaining = 0
 	m.Combat = combat
 	return m, nil
@@ -1459,7 +1469,7 @@ func (m Model) handleRoundEndClicked(_ model.RoundEndClicked) (Model, model.Cmd)
 // handlePresentationFinished clears a fully played schedule and completes a
 // pending combat end. Ignored while paused or before the last entry's End.
 func (m Model) handlePresentationFinished(msg model.PresentationFinished) (Model, model.Cmd) {
-	if !presentationDone(m, msg.Timestamp) {
+	if !PresentationDone(m, msg.Timestamp) {
 		return m, nil
 	}
 	combat := m.Combat
@@ -1473,9 +1483,9 @@ func (m Model) handlePresentationFinished(msg model.PresentationFinished) (Model
 	return m, nil
 }
 
-// presentationDone reports whether the schedule of an active combat has
+// PresentationDone reports whether the schedule of an active combat has
 // fully played out at now.
-func presentationDone(m Model, now int64) bool {
+func PresentationDone(m Model, now int64) bool {
 	s := m.Combat.Schedule
 	return m.Phase == model.PhaseCombat &&
 		m.Combat.Phase == model.CombatActive &&

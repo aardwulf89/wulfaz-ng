@@ -361,6 +361,83 @@ func TestCombatEndPending_FreezesInputs(t *testing.T) {
 	}
 }
 
+func TestIsFrozenInput(t *testing.T) {
+	frozen := []model.Msg{
+		model.PreviewDone{},
+		model.DieLockToggled{},
+		model.RerollRequested{},
+		model.DieSelected{},
+		model.DieDeselected{},
+		model.DiceActivated{},
+		model.UnitDiceEffectsApplied{},
+		model.PlayerCommandDone{},
+		model.UndoRequested{},
+		model.DieUnlocked{},
+		model.UnlockAllDiceRequested{},
+		model.AllDiceLocked{},
+		model.EndTurnRequested{},
+		model.EndTurnConfirmed{},
+		model.EndTurnCanceled{},
+		model.ExecutionAdvanceClicked{},
+		model.RoundEndClicked{},
+	}
+	for _, msg := range frozen {
+		if !isFrozenInput(msg) {
+			t.Errorf("isFrozenInput(%T) = false, want true", msg)
+		}
+	}
+	for _, msg := range []model.Msg{model.PlayerPaused{}, model.PresentationFinished{}, model.CombatEnded{}} {
+		if isFrozenInput(msg) {
+			t.Errorf("isFrozenInput(%T) = true, want false", msg)
+		}
+	}
+}
+
+func TestCombatEndPending_DuringExecutionChainsNothing(t *testing.T) {
+	m := scheduleTestModel()
+	m.Combat.DicePhase = model.DicePhaseExecution
+	m, _ = m.Update(scheduleDamageMsg("e1", "A", 1e9))
+	if len(m.Combat.Schedule) != 1 {
+		t.Fatalf("setup: len(Schedule) = %d, want 1", len(m.Combat.Schedule))
+	}
+	m, cmd := m.Update(model.UnitDiceEffectsApplied{
+		SourceUnitID: "e2",
+		Results: []model.DiceEffectResult{{
+			TargetUnitID: "pcmd",
+			Effect:       entity.DieDamage,
+			Value:        50,
+			NewHealth:    0,
+		}},
+		Timestamp: 1e9,
+	})
+	if cmd != nil {
+		t.Errorf("cmd = %T, want nil", cmd())
+	}
+	if !m.Combat.CombatEndPending {
+		t.Error("CombatEndPending = false, want true")
+	}
+	if m.Combat.DicePhase != model.DicePhaseExecution {
+		t.Errorf("DicePhase = %v, want DicePhaseExecution", m.Combat.DicePhase)
+	}
+	if len(m.Combat.Schedule) != 2 {
+		t.Errorf("len(Schedule) = %d, want 2", len(m.Combat.Schedule))
+	}
+}
+
+func TestLogShowAt_NonActionLinesQueueBehindSchedule(t *testing.T) {
+	m := scheduleTestModel()
+	m, _ = m.Update(scheduleDamageMsg("A", "e1", 1e9))
+	m.Combat.EndTurnConfirmPending = true
+	m, _ = m.Update(model.EndTurnCanceled{})
+	last := m.Combat.Log[len(m.Combat.Log)-1]
+	if last.Text != "canceled end turn" || last.ShowAt != m.Combat.ScheduleTail {
+		t.Errorf("last log = %+v, want canceled end turn at ShowAt %d", last, m.Combat.ScheduleTail)
+	}
+	if got := logShowAt(model.CombatModel{}); got != 0 {
+		t.Errorf("logShowAt(empty) = %d, want 0", got)
+	}
+}
+
 func TestRoundEndClick_IgnoredWhileScheduled(t *testing.T) {
 	m := scheduleTestModel()
 	m, _ = m.Update(scheduleDamageMsg("A", "e1", 1e9))
