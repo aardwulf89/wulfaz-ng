@@ -106,7 +106,7 @@ func TestChoiceSelected_AppliesEventAndRedraws(t *testing.T) {
 
 func TestChoiceSelected_LastPickDrawsFights(t *testing.T) {
 	m := interModel(model.ChoiceReward, 1)
-	m.EventOptions = []model.EventOption{{EventID: "field_repairs", Kind: "repair", Amount: 3}}
+	m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1, TargetUnitID: "player_1"}}
 
 	m, cmd := m.Update(model.ChoiceSelected{Index: 0})
 	if m.ChoiceType != model.ChoiceFight || m.PicksRemaining != 0 {
@@ -179,7 +179,7 @@ func TestChoiceSelected_FightStartsCombat(t *testing.T) {
 
 func TestChoiceSelected_IndexOutOfRange(t *testing.T) {
 	m := interModel(model.ChoiceReward, 2)
-	m.EventOptions = []model.EventOption{{EventID: "field_repairs", Kind: "repair", Amount: 3}}
+	m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1, TargetUnitID: "player_1"}}
 	for _, idx := range []int{2, 1, -1} {
 		got, cmd := m.Update(model.ChoiceSelected{Index: idx})
 		if !reflect.DeepEqual(got, m) || cmd != nil {

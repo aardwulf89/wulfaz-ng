@@ -5,17 +5,16 @@ import (
 	"wulfaz/internal/template"
 )
 
-// EventOption is a fully resolved between-fight option. Random targets and
-// recruited units are decided when the option is drawn, so applying it is pure.
+// EventOption is a fully resolved between-fight option. Random targets are
+// decided when the option is drawn, so applying it is pure.
 type EventOption struct {
 	EventID      string
 	Label        string
 	Kind         string // template.Effect* kind
 	Amount       int
-	TargetUnitID string      // upgrade_die
-	DieIndex     int         // upgrade_die
-	FaceIndex    int         // upgrade_die
-	Recruit      entity.Unit // recruit (fully instantiated, ID set)
+	TargetUnitID string // upgrade_die
+	DieIndex     int    // upgrade_die
+	FaceIndex    int    // upgrade_die
 }
 
 // FightOption is one offered encounter with its enemies already instantiated.

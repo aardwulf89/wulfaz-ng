@@ -36,22 +36,6 @@ func drawSeed(seed int64, fight, draw int) int64 {
 
 func newRand(seed int64) *rand.Rand { return rand.New(rand.NewSource(seed)) }
 
-// boardWidth sums combat_width over non-command units (packed board, D11).
-func boardWidth(roster []entity.Unit) int {
-	w := 0
-	for _, u := range roster {
-		if !u.IsCommand() {
-			w += template.UnitWidth(u)
-		}
-	}
-	return w
-}
-
-func isDamaged(u entity.Unit) bool {
-	maxHP, ok := u.Attributes["max_health"]
-	return ok && u.Attributes["health"].Base < maxHP.Base
-}
-
 // upgradeableDice returns indices of dice that have at least one non-blank face.
 func upgradeableDice(u entity.Unit) []int {
 	var idx []int
@@ -66,87 +50,83 @@ func upgradeableDice(u entity.Unit) []int {
 	return idx
 }
 
-func eventEligible(ev template.EventTemplate, roster []entity.Unit, c template.Content) bool {
-	switch ev.Effect.Kind {
-	case template.EffectRepair:
-		for _, u := range roster {
-			if isDamaged(u) {
-				return true
-			}
-		}
-	case template.EffectRecruit:
-		tmpl, ok := c.Units[ev.Effect.Unit]
-		return ok && boardWidth(roster)+template.UnitWidth(tmpl) <= template.BoardWidth
-	case template.EffectUpgradeDie:
-		for _, u := range roster {
-			if len(upgradeableDice(u)) > 0 {
-				return true
-			}
+func eventEligible(ev template.EventTemplate, roster []entity.Unit) bool {
+	if ev.Effect.Kind != template.EffectUpgradeDie {
+		return false
+	}
+	for _, u := range roster {
+		if len(upgradeableDice(u)) > 0 {
+			return true
 		}
 	}
 	return false
 }
 
-// resolveEventOption decides an eligible event's random parts and label.
-func resolveEventOption(ev template.EventTemplate, roster []entity.Unit, c template.Content, rng *rand.Rand, recruitID string) model.EventOption {
-	opt := model.EventOption{
-		EventID: ev.ID,
-		Label:   ev.Name + " — " + ev.Description,
-		Kind:    ev.Effect.Kind,
-		Amount:  ev.Effect.Amount,
-	}
-	switch ev.Effect.Kind {
-	case template.EffectRecruit:
-		opt.Recruit = instantiate(c, ev.Effect.Unit, recruitID)
-	case template.EffectUpgradeDie:
-		var candidates []entity.Unit
-		for _, u := range roster {
-			if len(upgradeableDice(u)) > 0 {
-				candidates = append(candidates, u)
-			}
-		}
-		target := candidates[rng.Intn(len(candidates))]
-		dice := upgradeableDice(target)
-		dieIdx := dice[rng.Intn(len(dice))]
-		faceIdx := -1
-		for i, f := range target.Dice[dieIdx].Faces {
-			if f.Type != entity.DieBlank && (faceIdx < 0 || f.Value < target.Dice[dieIdx].Faces[faceIdx].Value) {
-				faceIdx = i
-			}
-		}
-		opt.TargetUnitID, opt.DieIndex, opt.FaceIndex = target.ID, dieIdx, faceIdx
-		opt.Label += " (" + target.ID + ")"
-	}
-	return opt
+// dieSlot names one die of one unit: a face-upgrade target, used at most once
+// per reward screen.
+type dieSlot struct {
+	UnitID string
+	Die    int
 }
 
-// applyEventOption returns a new roster with the option's effect applied.
+// resolveEventOption picks an upgrade target as spec A did (a random unit, then
+// a random die, then that die's lowest non-blank face, first index on ties),
+// among dice not yet used on this screen. It reports false when no unit has an
+// unused upgradeable die. It does not write into used.
+func resolveEventOption(ev template.EventTemplate, roster []entity.Unit, used map[dieSlot]bool, rng *rand.Rand) (model.EventOption, bool) {
+	free := func(u entity.Unit) []int {
+		var idx []int
+		for _, i := range upgradeableDice(u) {
+			if !used[dieSlot{u.ID, i}] {
+				idx = append(idx, i)
+			}
+		}
+		return idx
+	}
+	var candidates []entity.Unit
+	for _, u := range roster {
+		if len(free(u)) > 0 {
+			candidates = append(candidates, u)
+		}
+	}
+	if len(candidates) == 0 {
+		return model.EventOption{}, false
+	}
+	target := candidates[rng.Intn(len(candidates))]
+	dice := free(target)
+	dieIdx := dice[rng.Intn(len(dice))]
+	faceIdx := -1
+	for i, f := range target.Dice[dieIdx].Faces {
+		if f.Type != entity.DieBlank && (faceIdx < 0 || f.Value < target.Dice[dieIdx].Faces[faceIdx].Value) {
+			faceIdx = i
+		}
+	}
+	return model.EventOption{
+		EventID:      ev.ID,
+		Label:        fmt.Sprintf("%s — %s (%s, die %d)", ev.Name, ev.Description, target.ID, dieIdx+1),
+		Kind:         ev.Effect.Kind,
+		Amount:       ev.Effect.Amount,
+		TargetUnitID: target.ID,
+		DieIndex:     dieIdx,
+		FaceIndex:    faceIdx,
+	}, true
+}
+
+// applyEventOption returns a new roster with the option's face upgrade applied.
 func applyEventOption(roster []entity.Unit, opt model.EventOption) []entity.Unit {
-	out := make([]entity.Unit, len(roster), len(roster)+1)
+	out := make([]entity.Unit, len(roster))
 	copy(out, roster)
-	switch opt.Kind {
-	case template.EffectRepair:
-		for i, u := range out {
-			maxHP, ok := u.Attributes["max_health"]
-			if !ok {
-				continue
-			}
-			hp := u.Attributes["health"]
-			hp.Base = min(hp.Base+opt.Amount, maxHP.Base)
-			out[i] = withAttribute(u, "health", hp)
+	if opt.Kind != template.EffectUpgradeDie {
+		return out
+	}
+	for i, u := range out {
+		if u.ID != opt.TargetUnitID {
+			continue
 		}
-	case template.EffectRecruit:
-		out = append(out, entity.CopyUnit(opt.Recruit, opt.Recruit.ID))
-	case template.EffectUpgradeDie:
-		for i, u := range out {
-			if u.ID != opt.TargetUnitID {
-				continue
-			}
-			dice := entity.CopyDiceSlice(u.Dice)
-			dice[opt.DieIndex].Faces[opt.FaceIndex].Value += opt.Amount
-			u.Dice = dice
-			out[i] = u
-		}
+		dice := entity.CopyDiceSlice(u.Dice)
+		dice[opt.DieIndex].Faces[opt.FaceIndex].Value += opt.Amount
+		u.Dice = dice
+		out[i] = u
 	}
 	return out
 }
@@ -264,22 +244,28 @@ func encountersOfTier(c template.Content, tier string) []template.EncounterTempl
 	return out
 }
 
-// DrawEventOptions draws up to 3 distinct eligible event options.
+// DrawEventOptions draws up to 3 face-upgrade options with distinct (unit, die)
+// targets (spec E). Each option picks its event uniformly from the eligible
+// events, so an event may repeat with another target. RNG order per option:
+// event, unit, die.
 func DrawEventOptions(c template.Content, seed int64, roster []entity.Unit, fight, draw int) model.Cmd {
 	return func() model.Msg {
 		rng := newRand(drawSeed(seed, fight, draw))
 		var eligible []template.EventTemplate
 		for _, ev := range c.Events {
-			if eventEligible(ev, roster, c) {
+			if eventEligible(ev, roster) {
 				eligible = append(eligible, ev)
 			}
 		}
-		perm := rng.Perm(len(eligible))
-		n := min(3, len(eligible))
-		opts := make([]model.EventOption, 0, n)
-		for i := 0; i < n; i++ {
-			id := fmt.Sprintf("recruit_f%d_d%d_o%d", fight, draw, i)
-			opts = append(opts, resolveEventOption(eligible[perm[i]], roster, c, rng, id))
+		used := map[dieSlot]bool{}
+		var opts []model.EventOption
+		for len(eligible) > 0 && len(opts) < 3 {
+			opt, ok := resolveEventOption(eligible[rng.Intn(len(eligible))], roster, used, rng)
+			if !ok {
+				break
+			}
+			used[dieSlot{opt.TargetUnitID, opt.DieIndex}] = true
+			opts = append(opts, opt)
 		}
 		return model.EventOptionsDrawn{Options: opts}
 	}

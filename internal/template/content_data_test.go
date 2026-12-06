@@ -1,6 +1,7 @@
 package template
 
 import (
+	"reflect"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -40,17 +41,15 @@ func TestRealContent(t *testing.T) {
 		}
 	}
 
-	if len(snap.Events) != 6 {
-		t.Errorf("want 6 events, got %d", len(snap.Events))
+	if len(snap.Events) != 2 {
+		t.Errorf("want 2 events, got %d", len(snap.Events))
 	}
 	kinds := map[string]int{}
 	for _, e := range snap.Events {
 		kinds[e.Effect.Kind]++
 	}
-	for _, k := range []string{EffectRepair, EffectRecruit, EffectUpgradeDie} {
-		if kinds[k] != 2 {
-			t.Errorf("kind %s: want 2 events, got %d", k, kinds[k])
-		}
+	if !reflect.DeepEqual(kinds, map[string]int{EffectUpgradeDie: 2}) {
+		t.Errorf("kinds = %v, want only %s ×2 (spec E Q6)", kinds, EffectUpgradeDie)
 	}
 
 	heavy, ok := reg.GetEncounter("heavy_lance")

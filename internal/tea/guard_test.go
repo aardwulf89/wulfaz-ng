@@ -150,7 +150,7 @@ var (
 	acDragMoved   = accepted{dragging, model.UnitDragMoved{CurrentX: 9, CurrentY: 9}}
 	acDragEnded   = accepted{dragging, model.UnitDragEnded{InsertionIndex: -1}}
 	acChoice      = accepted{with(interReward, func(m *Model) {
-		m.EventOptions = []model.EventOption{{EventID: "field_repairs", Kind: "repair", Amount: 3}}
+		m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1, TargetUnitID: "player_1"}}
 	}), model.ChoiceSelected{Index: 0}}
 
 	acPauseNav     = accepted{pausedModel, model.PauseMenuNavigated{Delta: 1}}

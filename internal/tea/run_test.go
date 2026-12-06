@@ -1,6 +1,7 @@
 package tea
 
 import (
+	"fmt"
 	"maps"
 	"reflect"
 	"strings"
@@ -63,11 +64,7 @@ func testContent() template.Content {
 			{ID: "scout_pair", Name: "Scout Pair", Tier: "easy", Command: "enemy_command", Units: []string{"small_mech", "small_mech"}},
 		},
 		Events: []template.EventTemplate{
-			{ID: "field_repairs", Name: "Field Repairs", Description: "Repair 3 HP to all units", Effect: template.EventEffect{Kind: "repair", Amount: 3}},
-			{ID: "full_overhaul", Name: "Full Overhaul", Description: "Repair 6 HP to all units", Effect: template.EventEffect{Kind: "repair", Amount: 6}},
 			{ID: "overcharge_cores", Name: "Overcharge Cores", Description: "+2 to a die face", Effect: template.EventEffect{Kind: "upgrade_die", Amount: 2}},
-			{ID: "recruit_brawler", Name: "Recruit Brawler", Description: "Add a medium mech", Effect: template.EventEffect{Kind: "recruit", Unit: "medium_mech"}},
-			{ID: "recruit_scout", Name: "Recruit Scout", Description: "Add a small mech", Effect: template.EventEffect{Kind: "recruit", Unit: "small_mech"}},
 			{ID: "tune_actuators", Name: "Tune Actuators", Description: "+1 to a die face", Effect: template.EventEffect{Kind: "upgrade_die", Amount: 1}},
 		},
 	}
@@ -108,64 +105,15 @@ func TestPicksForTier(t *testing.T) {
 	}
 }
 
-func TestBoardWidth_ExcludesCommand(t *testing.T) {
-	if w := boardWidth(damagedRoster()); w != 3 {
-		t.Errorf("want 3, got %d", w)
-	}
-}
-
-func TestEligible_RecruitBoardFull(t *testing.T) {
-	c := testContent()
-	recruit := eventByID(c, "recruit_scout")
-	full := []entity.Unit{runUnit("cmd", 3, 12, 12, true)}
-	for i := 0; i < 5; i++ {
-		full = append(full, runUnit("m", 2, 8, 8, false)) // 5 × 2 = 10
-	}
-	if eventEligible(recruit, full, c) {
-		t.Error("recruit must be ineligible when board width is 10")
-	}
-	nine := append([]entity.Unit{runUnit("cmd", 3, 12, 12, true)}, full[1:5]...)
-	nine = append(nine, runUnit("s", 1, 4, 4, false)) // 8 + 1 = 9
-	if !eventEligible(recruit, nine, c) {
-		t.Error("recruit small must be eligible at width 9")
-	}
-}
-
-func TestEligible_RepairNeedsDamage(t *testing.T) {
-	c := testContent()
-	repair := eventByID(c, "field_repairs")
-	healthy := []entity.Unit{runUnit("cmd", 3, 12, 12, true), runUnit("a", 2, 8, 8, false)}
-	if eventEligible(repair, healthy, c) {
-		t.Error("repair must be ineligible when all units are at max")
-	}
-	if !eventEligible(repair, damagedRoster(), c) {
-		t.Error("repair must be eligible when a unit is damaged")
-	}
-}
-
 func TestEligible_UpgradeNeedsNonBlank(t *testing.T) {
 	c := testContent()
 	upgrade := eventByID(c, "tune_actuators")
 	blank := []entity.Unit{runUnit("cmd", 3, 12, 12, true, dmgDie(0, 0)), runUnit("a", 2, 8, 8, false, dmgDie(0, 0, 0))}
-	if eventEligible(upgrade, blank, c) {
+	if eventEligible(upgrade, blank) {
 		t.Error("upgrade must be ineligible when all faces are blank")
 	}
-	if !eventEligible(upgrade, damagedRoster(), c) {
+	if !eventEligible(upgrade, damagedRoster()) {
 		t.Error("upgrade must be eligible with non-blank faces")
-	}
-}
-
-func TestApplyRepair_CapsAtMax(t *testing.T) {
-	roster := damagedRoster()
-	out := applyEventOption(roster, model.EventOption{Kind: "repair", Amount: 3})
-	if health(out[1]) != 8 { // 6 + 3 capped at 8
-		t.Errorf("player_1: want 8, got %d", health(out[1]))
-	}
-	if health(out[2]) != 4 {
-		t.Errorf("player_2: want 4, got %d", health(out[2]))
-	}
-	if health(roster[1]) != 6 {
-		t.Error("original roster was mutated")
 	}
 }
 
@@ -173,7 +121,10 @@ func TestResolveUpgrade_LowestFaceTieFirstIndex(t *testing.T) {
 	c := testContent()
 	unit := runUnit("only", 1, 4, 4, false, dmgDie(2, 1, 1, 0))
 	roster := []entity.Unit{unit}
-	opt := resolveEventOption(eventByID(c, "overcharge_cores"), roster, c, newRand(1), "unused")
+	opt, ok := resolveEventOption(eventByID(c, "overcharge_cores"), roster, map[dieSlot]bool{}, newRand(1))
+	if !ok {
+		t.Fatal("no option resolved")
+	}
 	if opt.TargetUnitID != "only" || opt.DieIndex != 0 || opt.FaceIndex != 1 {
 		t.Fatalf("want only/0/1, got %s/%d/%d", opt.TargetUnitID, opt.DieIndex, opt.FaceIndex)
 	}
@@ -184,27 +135,6 @@ func TestResolveUpgrade_LowestFaceTieFirstIndex(t *testing.T) {
 	}
 	if roster[0].Dice[0].Faces[1].Value != 1 {
 		t.Error("original die was mutated")
-	}
-}
-
-func TestApplyRecruit_Appends(t *testing.T) {
-	c := testContent()
-	roster := damagedRoster()
-	msg := DrawEventOptions(template.Content{Units: c.Units, Events: []template.EventTemplate{eventByID(c, "recruit_scout")}},
-		7, roster, 2, 5)().(model.EventOptionsDrawn)
-	if len(msg.Options) != 1 {
-		t.Fatalf("want 1 option, got %d", len(msg.Options))
-	}
-	opt := msg.Options[0]
-	if opt.Recruit.ID != "recruit_f2_d5_o0" || opt.Recruit.TemplateID != "small_mech" {
-		t.Errorf("unexpected recruit: id=%s template=%s", opt.Recruit.ID, opt.Recruit.TemplateID)
-	}
-	out := applyEventOption(roster, opt)
-	if len(out) != 4 || out[3].ID != "recruit_f2_d5_o0" {
-		t.Errorf("recruit not appended: %d units", len(out))
-	}
-	if len(roster) != 3 {
-		t.Error("original roster was mutated")
 	}
 }
 
@@ -224,39 +154,6 @@ func TestDrawEventOptions_Deterministic(t *testing.T) {
 	}
 	if !differs {
 		t.Error("draw counter never changed the options")
-	}
-}
-
-func TestDrawEventOptions_DistinctMaxThree(t *testing.T) {
-	c := testContent()
-	msg := DrawEventOptions(c, 1, damagedRoster(), 1, 1)().(model.EventOptionsDrawn)
-	if len(msg.Options) != 3 {
-		t.Fatalf("want 3 options, got %d", len(msg.Options))
-	}
-	seen := map[string]bool{}
-	for _, o := range msg.Options {
-		if seen[o.EventID] {
-			t.Errorf("duplicate option %s", o.EventID)
-		}
-		seen[o.EventID] = true
-	}
-
-	// Healthy, full-board roster: only the 2 upgrade events are eligible.
-	full := []entity.Unit{runUnit("cmd", 3, 12, 12, true, dmgDie(2))}
-	for i := 0; i < 5; i++ {
-		full = append(full, runUnit("m", 2, 8, 8, false, dmgDie(1)))
-	}
-	if n := len(DrawEventOptions(c, 1, full, 1, 1)().(model.EventOptionsDrawn).Options); n != 2 {
-		t.Errorf("want 2 options, got %d", n)
-	}
-
-	// Nothing eligible: healthy, full, all blank.
-	none := []entity.Unit{runUnit("cmd", 3, 12, 12, true, dmgDie(0))}
-	for i := 0; i < 5; i++ {
-		none = append(none, runUnit("m", 2, 8, 8, false, dmgDie(0)))
-	}
-	if n := len(DrawEventOptions(c, 1, none, 1, 1)().(model.EventOptionsDrawn).Options); n != 0 {
-		t.Errorf("want 0 options, got %d", n)
 	}
 }
 
@@ -288,20 +185,6 @@ func TestFightLabel(t *testing.T) {
 	}
 	if got := fightLabel(encounterByID(c, "lone_brawler"), 1); !strings.HasSuffix(got, "→ 1 pick") {
 		t.Errorf("got %q", got)
-	}
-}
-
-func TestEventLabel(t *testing.T) {
-	c := testContent()
-	roster := damagedRoster()
-	repair := resolveEventOption(eventByID(c, "field_repairs"), roster, c, newRand(1), "x")
-	if repair.Label != "Field Repairs — Repair 3 HP to all units" {
-		t.Errorf("got %q", repair.Label)
-	}
-	only := []entity.Unit{runUnit("player_1", 2, 8, 8, false, dmgDie(1, 2))}
-	up := resolveEventOption(eventByID(c, "tune_actuators"), only, c, newRand(1), "x")
-	if up.Label != "Tune Actuators — +1 to a die face (player_1)" {
-		t.Errorf("got %q", up.Label)
 	}
 }
 
@@ -433,5 +316,98 @@ func TestStartingRoster_MissingTemplate(t *testing.T) {
 	c.Units = units
 	if _, err := StartingRoster(c); err == nil || !strings.Contains(err.Error(), "vanguard") {
 		t.Errorf("err = %v, want an error naming vanguard", err)
+	}
+}
+
+// partyRoster has the starting-roster shape: a commander with 1 die and five
+// units with 2 dice each (11 upgradeable dice).
+func partyRoster() []entity.Unit {
+	r := []entity.Unit{runUnit("player_cmd", 3, 0, 0, true, dmgDie(2, 3, 0, 0, 0, 0))}
+	for i := 1; i <= 5; i++ {
+		r = append(r, runUnit(fmt.Sprintf("player_%d", i), 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(2, 1, 3, 0, 0, 0)))
+	}
+	return r
+}
+
+func lowestNonBlank(d entity.Die) int {
+	idx := -1
+	for i, f := range d.Faces {
+		if f.Type != entity.DieBlank && (idx < 0 || f.Value < d.Faces[idx].Value) {
+			idx = i
+		}
+	}
+	return idx
+}
+
+func TestDrawEventOptions_ThreeDistinctTargets(t *testing.T) {
+	c := testContent()
+	roster := partyRoster()
+	units := map[string]entity.Unit{}
+	for _, u := range roster {
+		units[u.ID] = u
+	}
+	for seed := int64(1); seed <= 50; seed++ {
+		opts := DrawEventOptions(c, seed, roster, 1, 1)().(model.EventOptionsDrawn).Options
+		if len(opts) != 3 {
+			t.Fatalf("seed %d: %d options, want 3", seed, len(opts))
+		}
+		seen := map[dieSlot]bool{}
+		for _, o := range opts {
+			slot := dieSlot{o.TargetUnitID, o.DieIndex}
+			if seen[slot] {
+				t.Errorf("seed %d: duplicate target %v", seed, slot)
+			}
+			seen[slot] = true
+			if want := lowestNonBlank(units[o.TargetUnitID].Dice[o.DieIndex]); o.FaceIndex != want {
+				t.Errorf("seed %d: %v face %d, want lowest non-blank %d", seed, slot, o.FaceIndex, want)
+			}
+		}
+	}
+}
+
+func TestDrawEventOptions_EventsMayRepeat(t *testing.T) {
+	c := testContent()
+	for seed := int64(1); seed <= 50; seed++ {
+		opts := DrawEventOptions(c, seed, partyRoster(), 1, 1)().(model.EventOptionsDrawn).Options
+		ids := map[string]int{}
+		for _, o := range opts {
+			ids[o.EventID]++
+			if ids[o.EventID] == 2 {
+				return
+			}
+		}
+	}
+	t.Error("no seed in 1..50 offered the same event twice; with 2 events and 3 options it must")
+}
+
+func TestDrawEventOptions_FewTargets(t *testing.T) {
+	c := testContent()
+	one := []entity.Unit{
+		runUnit("player_cmd", 3, 0, 0, true, dmgDie(0, 0)),
+		runUnit("player_1", 2, 8, 8, false, dmgDie(0, 0), dmgDie(0, 2, 0)),
+	}
+	opts := DrawEventOptions(c, 7, one, 1, 1)().(model.EventOptionsDrawn).Options
+	if len(opts) != 1 || opts[0].TargetUnitID != "player_1" || opts[0].DieIndex != 1 || opts[0].FaceIndex != 1 {
+		t.Errorf("got %+v, want one option on player_1 die 1 face 1", opts)
+	}
+}
+
+func TestDrawEventOptions_NoTargets(t *testing.T) {
+	c := testContent()
+	none := []entity.Unit{runUnit("player_cmd", 3, 0, 0, true, dmgDie(0))}
+	for i := 0; i < 5; i++ {
+		none = append(none, runUnit(fmt.Sprintf("m%d", i), 2, 8, 8, false, dmgDie(0)))
+	}
+	if n := len(DrawEventOptions(c, 1, none, 1, 1)().(model.EventOptionsDrawn).Options); n != 0 {
+		t.Errorf("want 0 options, got %d", n)
+	}
+}
+
+func TestEventLabel(t *testing.T) {
+	c := testContent()
+	only := []entity.Unit{runUnit("player_1", 2, 8, 8, false, dmgDie(0, 0), dmgDie(1, 2))}
+	up, ok := resolveEventOption(eventByID(c, "tune_actuators"), only, map[dieSlot]bool{}, newRand(1))
+	if !ok || up.Label != "Tune Actuators — +1 to a die face (player_1, die 2)" {
+		t.Errorf("got %q (ok=%v)", up.Label, ok)
 	}
 }

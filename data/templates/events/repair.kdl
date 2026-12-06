@@ -1,9 +1,0 @@
-event id="field_repairs" name="Field Repairs" {
-    description "Repair 3 HP to all units"
-    effect kind="repair" amount=3
-}
-
-event id="full_overhaul" name="Full Overhaul" {
-    description "Repair 6 HP to all units"
-    effect kind="repair" amount=6
-}

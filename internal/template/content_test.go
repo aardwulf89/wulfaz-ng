@@ -67,16 +67,6 @@ func TestParseEvent(t *testing.T) {
 		src  string
 		want EventTemplate
 	}{
-		{`event id="field_repairs" name="Field Repairs" {
-			description "Repair 3 HP to all units"
-			effect kind="repair" amount=3
-		}`, EventTemplate{ID: "field_repairs", Name: "Field Repairs", Description: "Repair 3 HP to all units",
-			Effect: EventEffect{Kind: "repair", Amount: 3}}},
-		{`event id="recruit_scout" name="Recruit Scout" {
-			description "Add a small mech"
-			effect kind="recruit" unit="small_mech"
-		}`, EventTemplate{ID: "recruit_scout", Name: "Recruit Scout", Description: "Add a small mech",
-			Effect: EventEffect{Kind: "recruit", Unit: "small_mech"}}},
 		{`event id="tune_actuators" name="Tune Actuators" {
 			description "+1 to a die face"
 			effect kind="upgrade_die" amount=1
@@ -95,13 +85,16 @@ func TestParseEvent(t *testing.T) {
 }
 
 func TestParseEvent_BadKind(t *testing.T) {
-	node := parseFirstNode(t, `event id="x" name="X" {
-		effect kind="teleport"
+	// repair and recruit were deleted in spec E (Q6): they are unknown kinds now.
+	for _, kind := range []string{"teleport", "repair", "recruit"} {
+		node := parseFirstNode(t, `event id="x" name="X" {
+		effect kind="`+kind+`" amount=1
 	}`)
-	_, err := parseEvent(node, "test.kdl")
-	var pe *ParseError
-	if !errors.As(err, &pe) {
-		t.Fatalf("expected *ParseError, got %v", err)
+		_, err := parseEvent(node, "test.kdl")
+		var pe *ParseError
+		if !errors.As(err, &pe) || !strings.Contains(err.Error(), "unknown effect kind") {
+			t.Errorf("kind %q: expected unknown effect kind *ParseError, got %v", kind, err)
+		}
 	}
 }
 
@@ -122,15 +115,14 @@ func validationRegistry() *Registry {
 }
 
 // validContent is a minimal registry that passes ValidateContent:
-// one encounter per tier, a recruit event, positive amounts.
+// one encounter per tier, an upgrade event, positive amounts.
 func validContent() *Registry {
 	reg := validationRegistry()
 	reg.RegisterEncounter(EncounterTemplate{ID: "ok", Name: "Ok", Tier: TierEasy, Command: "enemy_command",
 		Units: []string{"large_mech", "large_mech", "large_mech", "small_mech"}}) // width 10
 	reg.RegisterEncounter(EncounterTemplate{ID: "med", Name: "Med", Tier: TierMedium, Command: "enemy_command", Units: []string{"small_mech"}})
 	reg.RegisterEncounter(EncounterTemplate{ID: "hard", Name: "Hard", Tier: TierHard, Command: "enemy_command", Units: []string{"large_mech"}})
-	reg.RegisterEvent(EventTemplate{ID: "r", Name: "R", Effect: EventEffect{Kind: EffectRecruit, Unit: "small_mech"}})
-	reg.RegisterEvent(EventTemplate{ID: "rep", Name: "Rep", Effect: EventEffect{Kind: EffectRepair, Amount: 2}})
+	reg.RegisterEvent(EventTemplate{ID: "up", Name: "Up", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 1}})
 	return reg
 }
 
@@ -142,12 +134,6 @@ func TestValidateContent_Rules(t *testing.T) {
 		},
 		"command unit on the board": func(r *Registry) {
 			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Tier: TierEasy, Command: "enemy_command", Units: []string{"enemy_command"}})
-		},
-		"recruit of a command unit": func(r *Registry) {
-			r.RegisterEvent(EventTemplate{ID: "rc", Name: "RC", Effect: EventEffect{Kind: EffectRecruit, Unit: "enemy_command"}})
-		},
-		"repair amount 0": func(r *Registry) {
-			r.RegisterEvent(EventTemplate{ID: "r0", Name: "R0", Effect: EventEffect{Kind: EffectRepair, Amount: 0}})
 		},
 		"upgrade_die amount 0": func(r *Registry) {
 			r.RegisterEvent(EventTemplate{ID: "u0", Name: "U0", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 0}})
@@ -188,19 +174,14 @@ func TestValidateContent(t *testing.T) {
 		t.Error("expected error for unknown command template")
 	}
 
-	ghostRecruit := valid()
-	ghostRecruit.RegisterEvent(EventTemplate{ID: "gr", Name: "GR", Effect: EventEffect{Kind: EffectRecruit, Unit: "ghost_mech"}})
-	if err := ValidateContent(ghostRecruit); err == nil {
-		t.Error("expected error for recruit of unknown unit")
-	}
 }
 
 func TestSnapshot_SortedAndMarshals(t *testing.T) {
 	reg := validationRegistry()
 	reg.RegisterEncounter(EncounterTemplate{ID: "b", Tier: TierEasy, Command: "enemy_command"})
 	reg.RegisterEncounter(EncounterTemplate{ID: "a", Tier: TierEasy, Command: "enemy_command"})
-	reg.RegisterEvent(EventTemplate{ID: "z", Effect: EventEffect{Kind: EffectRepair, Amount: 1}})
-	reg.RegisterEvent(EventTemplate{ID: "y", Effect: EventEffect{Kind: EffectRepair, Amount: 1}})
+	reg.RegisterEvent(EventTemplate{ID: "z", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 1}})
+	reg.RegisterEvent(EventTemplate{ID: "y", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 1}})
 
 	snap := reg.Snapshot()
 	if snap.Encounters[0].ID != "a" || snap.Encounters[1].ID != "b" {

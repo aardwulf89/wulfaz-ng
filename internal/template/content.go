@@ -18,10 +18,8 @@ const (
 	TierHard   = "hard"
 )
 
-// Event effect kinds (closed set).
+// Event effect kinds (closed set). Repair and recruit were removed in spec E (Q6).
 const (
-	EffectRepair     = "repair"
-	EffectRecruit    = "recruit"
 	EffectUpgradeDie = "upgrade_die"
 )
 
@@ -42,7 +40,6 @@ type EncounterTemplate struct {
 type EventEffect struct {
 	Kind   string
 	Amount int
-	Unit   string
 }
 
 // EventTemplate is one between-fight option.
@@ -70,7 +67,7 @@ func validTier(s string) bool {
 }
 
 func validEffectKind(s string) bool {
-	return s == EffectRepair || s == EffectRecruit || s == EffectUpgradeDie
+	return s == EffectUpgradeDie
 }
 
 func parseEncounter(node *document.Node, filename string) (EncounterTemplate, error) {
@@ -127,7 +124,6 @@ func parseEvent(node *document.Node, filename string) (EventTemplate, error) {
 	ev.Effect = EventEffect{
 		Kind:   getOptStringProp(eff, "kind", ""),
 		Amount: getOptIntProp(eff, "amount", 0),
-		Unit:   getOptStringProp(eff, "unit", ""),
 	}
 	if !validEffectKind(ev.Effect.Kind) {
 		return EventTemplate{}, perr("effect", fmt.Sprintf("unknown effect kind %q", ev.Effect.Kind))
@@ -172,17 +168,8 @@ func ValidateContent(reg *Registry) error {
 		}
 	}
 	for _, ev := range sortedValues(reg.events) {
-		switch ev.Effect.Kind {
-		case EffectRecruit:
-			if u, ok := reg.GetUnit(ev.Effect.Unit); !ok {
-				errs = append(errs, fmt.Sprintf("event %q: unknown recruit unit template %q", ev.ID, ev.Effect.Unit))
-			} else if u.IsCommand() {
-				errs = append(errs, fmt.Sprintf("event %q: cannot recruit command unit %q", ev.ID, ev.Effect.Unit))
-			}
-		case EffectRepair, EffectUpgradeDie:
-			if ev.Effect.Amount <= 0 {
-				errs = append(errs, fmt.Sprintf("event %q: %s amount must be > 0", ev.ID, ev.Effect.Kind))
-			}
+		if ev.Effect.Kind == EffectUpgradeDie && ev.Effect.Amount <= 0 {
+			errs = append(errs, fmt.Sprintf("event %q: %s amount must be > 0", ev.ID, ev.Effect.Kind))
 		}
 	}
 	if len(errs) > 0 {

@@ -1,9 +1,0 @@
-event id="recruit_scout" name="Recruit Scout" {
-    description "Add a small mech"
-    effect kind="recruit" unit="small_mech"
-}
-
-event id="recruit_brawler" name="Recruit Brawler" {
-    description "Add a medium mech"
-    effect kind="recruit" unit="medium_mech"
-}
