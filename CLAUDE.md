@@ -96,6 +96,11 @@ func (m Model) Subscriptions() []Sub
 - Thunk `func() Msg`, executed only by runtime
 - No ordering when batched
 
+### Rejection tests
+- A test that Update ignores a Msg is a row in `internal/tea/guard_test.go`: an `accepted` fixture plus one break. `assertGuard` checks that the fixture is accepted first, so the test can't pass because an earlier guard fired.
+- Build combat fixtures from `commandModel()` (and `lockedModel`, `selectedModel`). Don't hand-build a Model for a rejection test.
+- After adding or changing a guard, run `scripts/guard-mutants`. It deletes each guard in turn and must report 0 survived. Fix a survivor with a test. Allowlist it only if the deletion can't change behavior, and give the reason.
+
 ---
 
 ## Task Pattern
@@ -123,5 +128,6 @@ Not chained in Cmd — breaks testability, visibility, replay.
 - [ ] Update: pure, exhaustive switch, copies collections
 - [ ] Sequential effects: Task Pattern
 - [ ] `json.Marshal(model)` works
+- [ ] Guards added or changed: `scripts/guard-mutants` reports 0 survived
 - [ ] Imports: every `internal/` import targets a lower layer or permitted same-layer edge (see Project Structure)
 - [ ] Ebitengine/Ebitenui calls verified against module cache source (see Reference Docs)

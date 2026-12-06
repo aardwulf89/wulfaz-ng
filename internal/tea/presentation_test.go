@@ -2,7 +2,6 @@ package tea
 
 import (
 	"encoding/json"
-	"fmt"
 	"reflect"
 	"testing"
 
@@ -373,63 +372,6 @@ func TestCombatEnd_HeldUntilPresentationFinished(t *testing.T) {
 	}
 	if _, ok := cmd().(model.CombatEnded); !ok {
 		t.Errorf("cmd() = %T, want model.CombatEnded", cmd())
-	}
-}
-
-func TestPresentationFinished_EarlyIgnored(t *testing.T) {
-	m := pendingCombatEndModel(t)
-	got, cmd := m.Update(model.PresentationFinished{Timestamp: m.Combat.Schedule[0].End() - 1})
-	if !reflect.DeepEqual(got, m) {
-		t.Errorf("model changed on early PresentationFinished")
-	}
-	if cmd != nil {
-		t.Errorf("cmd = %T, want nil", cmd())
-	}
-}
-
-func TestPresentationFinished_IgnoredWhilePaused(t *testing.T) {
-	m := pendingCombatEndModel(t)
-	m.Combat.Phase = model.CombatPaused
-	got, cmd := m.Update(model.PresentationFinished{Timestamp: m.Combat.Schedule[0].End()})
-	if !reflect.DeepEqual(got, m) {
-		t.Errorf("model changed on PresentationFinished while paused")
-	}
-	if cmd != nil {
-		t.Errorf("cmd = %T, want nil", cmd())
-	}
-}
-
-func TestCombatEndPending_FreezesInputs(t *testing.T) {
-	frozen := []model.Msg{
-		model.PreviewDone{},
-		model.DieLockToggled{UnitID: "B"},
-		model.RerollRequested{Results: map[string][]int{"B": {0}}},
-		model.DieSelected{UnitID: "B"},
-		model.DieDeselected{},
-		model.DiceActivated{SourceUnitID: "B", TargetUnitID: "e1", Timestamp: 2e9},
-		scheduleDamageMsg("B", "e1", 2e9),
-		model.PlayerCommandDone{},
-		model.UndoRequested{},
-		model.DieUnlocked{UnitID: "B"},
-		model.UnlockAllDiceRequested{},
-		model.AllDiceLocked{},
-		model.EndTurnRequested{UsableDiceCount: 2},
-		model.EndTurnConfirmed{},
-		model.EndTurnCanceled{},
-		model.ExecutionAdvanceClicked{Timestamp: 2e9},
-		model.RoundEndClicked{},
-	}
-	for _, msg := range frozen {
-		t.Run(fmt.Sprintf("%T", msg), func(t *testing.T) {
-			m := pendingCombatEndModel(t)
-			got, cmd := m.Update(msg)
-			if !reflect.DeepEqual(got, m) {
-				t.Errorf("model changed while CombatEndPending")
-			}
-			if cmd != nil {
-				t.Errorf("cmd = %T, want nil", cmd())
-			}
-		})
 	}
 }
 

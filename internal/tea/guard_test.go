@@ -1,0 +1,359 @@
+package tea
+
+import (
+	"reflect"
+	"testing"
+
+	"wulfaz/internal/core"
+	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
+)
+
+// ===== Guard tests =====
+//
+// A rejection test is only as good as its fixture: if the fixture already
+// fails an earlier guard, the test passes no matter what the guard under test
+// does. Every rejection test in this package is therefore one row of
+// guardCases below: an accepting fixture plus one break. assertGuard first
+// proves the fixture is accepted, then that the break alone makes Update
+// reject the Msg. scripts/guard-mutants checks that every guard has a row.
+
+// commandModel is the shared valid fixture for player-command input: a live
+// combat in DicePhasePlayerCommand that every guard on that path accepts.
+//
+//	player: A (unlocked damage die), H (unlocked heal die), pcmd (command, no dice)
+//	enemy:  e1 (regular, targets A), ecmd (command)
+//
+// Rerolls 2, one base undo snapshot, and every map non-nil.
+func commandModel() Model {
+	die := func(t entity.DieType) []entity.RolledDie {
+		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: t, Value: 3}}}}
+	}
+	unit := func(id string, pos int, hp int, tags ...core.Tag) entity.Unit {
+		return entity.Unit{
+			ID: id, Position: pos, Tags: tags,
+			Attributes: map[string]core.Attribute{
+				"health":     {Name: "health", Base: hp, Min: 0},
+				"max_health": {Name: "max_health", Base: hp},
+			},
+			Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}}},
+		}
+	}
+	cmd := func(id string) entity.Unit {
+		u := unit(id, -1, 50, "command")
+		u.Dice = nil
+		return u
+	}
+	m := Model{
+		Version: 1,
+		Phase:   model.PhaseCombat,
+		Combat: model.CombatModel{
+			Phase:               model.CombatActive,
+			DicePhase:           model.DicePhasePlayerCommand,
+			RerollsRemaining:    2,
+			PlayerUnits:         []entity.Unit{unit("A", 0, 10), unit("H", 1, 10), cmd("pcmd")},
+			EnemyUnits:          []entity.Unit{unit("e1", 0, 10), cmd("ecmd")},
+			EnemyTargets:        map[string]string{"e1": "A"},
+			EnemyDefenseTargets: map[string]string{},
+			RolledDice:          map[string][]entity.RolledDie{"A": die(entity.DieDamage), "H": die(entity.DieHeal)},
+			ActivatedDice:       map[string]bool{},
+			PlayerTargets:       map[string]string{},
+		},
+	}
+	m.Combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(m.Combat)}
+	return m
+}
+
+// lockedModel is commandModel at the dice-use step: every player die locked.
+func lockedModel() Model {
+	m := commandModel()
+	setLocked(&m, "A", true)
+	setLocked(&m, "H", true)
+	return m
+}
+
+// selectedModel is lockedModel with unitID's die selected.
+func selectedModel(unitID string) Model {
+	m := lockedModel()
+	m.Combat.SelectedUnitID = unitID
+	return m
+}
+
+// setLocked sets the lock on unitID's rolled dice without aliasing the fixture's map.
+func setLocked(m *Model, unitID string, locked bool) {
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	for i := range m.Combat.RolledDice[unitID] {
+		m.Combat.RolledDice[unitID][i].Locked = locked
+	}
+}
+
+// setDieType replaces the face type of unitID's rolled dice.
+func setDieType(m *Model, unitID string, t entity.DieType) {
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	for i := range m.Combat.RolledDice[unitID] {
+		m.Combat.RolledDice[unitID][i].Faces = []entity.DieFace{{Type: t, Value: 3}}
+	}
+}
+
+// accepted is a Model and a Msg that Update acts on: it changes the Model or
+// returns a Cmd. Build returns a fresh Model each call, so no two Updates share maps.
+type accepted struct {
+	build func() Model
+	msg   model.Msg
+}
+
+// with returns a builder that runs build, then edit on its fresh Model.
+func with(build func() Model, edit func(*Model)) func() Model {
+	return func() Model {
+		m := build()
+		edit(&m)
+		return m
+	}
+}
+
+var (
+	acPreviewDone = accepted{with(commandModel, func(m *Model) { m.Combat.DicePhase = model.DicePhasePreview }), model.PreviewDone{}}
+	acLockToggled = accepted{commandModel, model.DieLockToggled{UnitID: "A"}}
+	acReroll      = accepted{commandModel, model.RerollRequested{Results: map[string][]int{"A": {0}}}}
+	acSelected    = accepted{lockedModel, model.DieSelected{UnitID: "A"}}
+	acDeselected  = accepted{func() Model { return selectedModel("A") }, model.DieDeselected{}}
+	acAttack      = accepted{func() Model { return selectedModel("A") }, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1}}
+	acHeal        = accepted{func() Model { return selectedModel("H") }, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "A", Timestamp: 1}}
+	acEffects     = accepted{lockedModel, model.UnitDiceEffectsApplied{SourceUnitID: "A", Timestamp: 1,
+		Results: []model.DiceEffectResult{{TargetUnitID: "e1", Effect: entity.DieDamage, Value: 3, NewHealth: 7}}}}
+	acCommandDone = accepted{lockedModel, model.PlayerCommandDone{}}
+	acUndo        = accepted{with(lockedModel, func(m *Model) {
+		m.Combat.UndoStack = append(m.Combat.UndoStack, createUndoSnapshot(commandModel().Combat))
+	}), model.UndoRequested{}}
+	acUnlocked     = accepted{lockedModel, model.DieUnlocked{UnitID: "A"}}
+	acUnlockAll    = accepted{lockedModel, model.UnlockAllDiceRequested{}}
+	acAllLocked    = accepted{commandModel, model.AllDiceLocked{}}
+	acEndTurn      = accepted{lockedModel, model.EndTurnRequested{UsableDiceCount: 1}}
+	confirmPending = with(lockedModel, func(m *Model) {
+		m.Combat.EndTurnConfirmPending = true
+		m.Combat.UsableDiceRemaining = 1
+	})
+	acEndConfirmed = accepted{confirmPending, model.EndTurnConfirmed{}}
+	acEndCanceled  = accepted{confirmPending, model.EndTurnCanceled{}}
+	acExecAdvance  = accepted{with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseExecution }),
+		model.ExecutionAdvanceClicked{Timestamp: 1}}
+	acExecComplete  = accepted{with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseExecution }), model.ExecutionComplete{}}
+	roundEndModel   = with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseRoundEnd })
+	acRoundEndClick = accepted{roundEndModel, model.RoundEndClicked{}}
+	acRoundEnded    = accepted{roundEndModel, model.RoundEnded{}}
+	acPaused        = accepted{commandModel, model.PlayerPaused{}}
+	acResumed       = accepted{with(commandModel, func(m *Model) { m.Combat.Phase = model.CombatPaused }), model.PlayerResumed{}}
+
+	interReward   = func() Model { return interModel(model.ChoiceReward, 1) }
+	dragging      = with(interReward, func(m *Model) { m.DragState = model.DragState{IsDragging: true, DraggedUnitID: "u1"} })
+	acEventsDrawn = accepted{interReward, model.EventOptionsDrawn{Options: []model.EventOption{{}}}}
+	acFightsDrawn = accepted{func() Model { return interModel(model.ChoiceFight, 0) }, model.FightOptionsDrawn{Options: []model.FightOption{{}}}}
+	acDragStarted = accepted{interReward, model.UnitDragStarted{UnitID: "u1", StartX: 5, StartY: 5}}
+	acDragMoved   = accepted{dragging, model.UnitDragMoved{CurrentX: 9, CurrentY: 9}}
+	acDragEnded   = accepted{dragging, model.UnitDragEnded{InsertionIndex: -1}}
+	acChoice      = accepted{with(interReward, func(m *Model) {
+		m.EventOptions = []model.EventOption{{EventID: "field_repairs", Kind: "repair", Amount: 3}}
+	}), model.ChoiceSelected{Index: 0}}
+
+	acPauseNav     = accepted{pausedModel, model.PauseMenuNavigated{Delta: 1}}
+	acSettingCycle = accepted{pausedModel, model.SettingValueCycled{Delta: 1}}
+
+	// pendingEndModel has a killing blow on ecmd still presenting, so combat
+	// end waits for PresentationFinished.
+	pendingEndModel   = func() Model { m, _ := scheduleTestModel().Update(killEnemyCommandMsg(1e9)); return m }
+	acPresentationEnd = accepted{pendingEndModel, model.PresentationFinished{Timestamp: 1 << 62}}
+)
+
+// guardCase pins one rejection guard: ac is accepted, and ac with only
+// breakModel applied (and brokenMsg sent, if set) is rejected.
+type guardCase struct {
+	name       string
+	ac         accepted
+	breakModel func(*Model)
+	brokenMsg  model.Msg
+}
+
+func notInCombat(m *Model)   { m.Phase = model.PhaseInterCombat }
+func paused(m *Model)        { m.Combat.Phase = model.CombatPaused }
+func inPreview(m *Model)     { m.Combat.DicePhase = model.DicePhasePreview }
+func inCommand(m *Model)     { m.Combat.DicePhase = model.DicePhasePlayerCommand }
+func inExecution(m *Model)   { m.Combat.DicePhase = model.DicePhaseExecution }
+func noRerolls(m *Model)     { m.Combat.RerollsRemaining = 0 }
+func noChange(*Model)        {}
+func activatedA(m *Model)    { m.Combat.ActivatedDice = map[string]bool{"A": true} }
+func inCombatPhase(m *Model) { m.Phase = model.PhaseCombat }
+func notDragging(m *Model)   { m.DragState = model.DragState{} }
+func unlockA(m *Model)       { setLocked(m, "A", false) }
+func noConfirmPending(m *Model) {
+	m.Combat.EndTurnConfirmPending = false
+}
+
+var guardCases = []guardCase{
+	{"PreviewDone/not in combat", acPreviewDone, notInCombat, nil},
+	{"PreviewDone/paused", acPreviewDone, paused, nil},
+	{"PreviewDone/not preview", acPreviewDone, inCommand, nil},
+
+	{"DieLockToggled/not in combat", acLockToggled, notInCombat, nil},
+	{"DieLockToggled/paused", acLockToggled, paused, nil},
+	{"DieLockToggled/not player command", acLockToggled, inPreview, nil},
+	{"DieLockToggled/enemy unit", acLockToggled, noChange, model.DieLockToggled{UnitID: "e1"}},
+
+	{"RerollRequested/not in combat", acReroll, notInCombat, nil},
+	{"RerollRequested/paused", acReroll, paused, nil},
+	{"RerollRequested/not player command", acReroll, inPreview, nil},
+	{"RerollRequested/no rerolls", acReroll, noRerolls, nil},
+
+	{"DieSelected/not player command", acSelected, inPreview, nil},
+	{"DieSelected/no rolled die", acSelected, noChange, model.DieSelected{UnitID: "pcmd"}},
+	{"DieSelected/already activated", acSelected, activatedA, nil},
+
+	{"DieDeselected/not in combat", acDeselected, notInCombat, nil},
+	{"DieDeselected/paused", acDeselected, paused, nil},
+
+	{"DiceActivated/not player command", acAttack, inPreview, nil},
+	{"DiceActivated/source not selected", acAttack, func(m *Model) { m.Combat.SelectedUnitID = "H" }, nil},
+	{"DiceActivated/source has no rolled die", acAttack, func(m *Model) {
+		m.Combat.RolledDice = map[string][]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
+	}, nil},
+	{"DiceActivated/unknown target", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "nobody", Timestamp: 1}},
+	{"DiceActivated/enemy target without damage die", acAttack, func(m *Model) { setDieType(m, "A", entity.DieHeal) }, nil},
+	{"DiceActivated/enemy command while regulars live", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "ecmd", Timestamp: 1}},
+	{"DiceActivated/friendly target without heal or shield die", acHeal, func(m *Model) { setDieType(m, "H", entity.DieDamage) }, nil},
+	{"DiceActivated/dead friendly target", acHeal, func(m *Model) { m.Combat.PlayerUnits[0] = setHealth(m.Combat.PlayerUnits[0], 0) }, nil},
+
+	{"PlayerCommandDone/not player command", acCommandDone, inPreview, nil},
+
+	{"AllDiceLocked/not in combat", acAllLocked, notInCombat, nil},
+	{"AllDiceLocked/paused", acAllLocked, paused, nil},
+	{"AllDiceLocked/not player command", acAllLocked, inPreview, nil},
+
+	{"EndTurnRequested/not in combat", acEndTurn, notInCombat, nil},
+	{"EndTurnRequested/paused", acEndTurn, paused, nil},
+	{"EndTurnRequested/not player command", acEndTurn, inPreview, nil},
+	{"EndTurnRequested/dice not all locked", acEndTurn, unlockA, nil},
+
+	{"EndTurnConfirmed/no prompt", acEndConfirmed, noConfirmPending, nil},
+	{"EndTurnCanceled/no prompt", acEndCanceled, noConfirmPending, nil},
+
+	{"ExecutionComplete/not execution or round end", acExecComplete, inCommand, nil},
+	{"RoundEnded/not round end", acRoundEnded, inExecution, nil},
+
+	{"UndoRequested/not in combat", acUndo, notInCombat, nil},
+	{"UndoRequested/paused", acUndo, paused, nil},
+	{"UndoRequested/not player command", acUndo, inPreview, nil},
+	{"UndoRequested/nothing to undo", acUndo, func(m *Model) { m.Combat.UndoStack = m.Combat.UndoStack[:1] }, nil},
+
+	{"DieUnlocked/not player command", acUnlocked, inPreview, nil},
+	{"DieUnlocked/no rerolls", acUnlocked, noRerolls, nil},
+	{"DieUnlocked/no rolled die", acUnlocked, noChange, model.DieUnlocked{UnitID: "pcmd"}},
+	{"DieUnlocked/not locked", acUnlocked, unlockA, nil},
+	{"DieUnlocked/already activated", acUnlocked, activatedA, nil},
+
+	{"UnlockAllDiceRequested/not in combat", acUnlockAll, notInCombat, nil},
+	{"UnlockAllDiceRequested/paused", acUnlockAll, paused, nil},
+	{"UnlockAllDiceRequested/not player command", acUnlockAll, inPreview, nil},
+	{"UnlockAllDiceRequested/no rerolls", acUnlockAll, noRerolls, nil},
+
+	{"ExecutionAdvanceClicked/not execution", acExecAdvance, inCommand, nil},
+	{"RoundEndClicked/not round end", acRoundEndClick, inExecution, nil},
+	{"RoundEndClicked/schedule still playing", acRoundEndClick, func(m *Model) {
+		m.Combat.Schedule = []model.ScheduledAction{{Seq: 1, SourceUnitID: "A"}}
+	}, nil},
+
+	{"PlayerPaused/not in combat", acPaused, notInCombat, nil},
+	{"PlayerResumed/not in combat", acResumed, notInCombat, nil},
+
+	{"EventOptionsDrawn/not inter-combat", acEventsDrawn, inCombatPhase, nil},
+	{"EventOptionsDrawn/fight choice", acEventsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceFight }, nil},
+	{"FightOptionsDrawn/not inter-combat", acFightsDrawn, inCombatPhase, nil},
+	{"FightOptionsDrawn/reward choice", acFightsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceReward }, nil},
+
+	{"UnitDragStarted/not inter-combat", acDragStarted, inCombatPhase, nil},
+	{"UnitDragMoved/not inter-combat", acDragMoved, inCombatPhase, nil},
+	{"UnitDragMoved/not dragging", acDragMoved, notDragging, nil},
+	{"UnitDragEnded/not inter-combat", acDragEnded, inCombatPhase, nil},
+	{"UnitDragEnded/not dragging", acDragEnded, notDragging, nil},
+
+	{"ChoiceSelected/not inter-combat", acChoice, inCombatPhase, nil},
+
+	{"PauseMenuNavigated/not paused", acPauseNav, func(m *Model) { m.Combat.Phase = model.CombatActive }, nil},
+	{"PauseMenuNavigated/not in combat", acPauseNav, notInCombat, nil},
+	{"SettingValueCycled/not paused", acSettingCycle, func(m *Model) { m.Combat.Phase = model.CombatActive }, nil},
+	{"SettingValueCycled/not in combat", acSettingCycle, notInCombat, nil},
+	{"SettingValueCycled/quit row", acSettingCycle, func(m *Model) { m.Combat.PauseMenuCursor = 3 }, nil},
+
+	{"PresentationFinished/before last entry ends", acPresentationEnd, noChange, model.PresentationFinished{Timestamp: 0}},
+	{"PresentationFinished/paused", acPresentationEnd, paused, nil},
+}
+
+func TestUpdateGuards(t *testing.T) {
+	for _, gc := range guardCases {
+		t.Run(gc.name, func(t *testing.T) {
+			msg := gc.brokenMsg
+			if msg == nil {
+				msg = gc.ac.msg
+			}
+			assertGuard(t, gc.ac, with(gc.ac.build, gc.breakModel), msg)
+		})
+	}
+}
+
+// frozenInputs are the game-input and chaining Msgs that the combat-end
+// freeze must drop (each with a fixture that accepts it when not frozen).
+var frozenInputs = []accepted{
+	acPreviewDone, acLockToggled, acReroll, acSelected, acDeselected, acAttack,
+	acEffects, acCommandDone, acUndo, acUnlocked, acUnlockAll, acAllLocked,
+	acEndTurn, acEndConfirmed, acEndCanceled, acExecAdvance, acRoundEndClick,
+}
+
+func TestUpdateGuards_CombatEndFreeze(t *testing.T) {
+	for _, ac := range frozenInputs {
+		t.Run(reflect.TypeOf(ac.msg).Name(), func(t *testing.T) {
+			assertGuard(t, ac, with(ac.build, func(m *Model) { m.Combat.CombatEndPending = true }), ac.msg)
+		})
+	}
+}
+
+// assertGuard checks ac is accepted (the control: without it a rejection
+// test can pass because an earlier guard fired), then that broken() is
+// rejected on msg: Update returns the Model unchanged and no Cmd.
+func assertGuard(t *testing.T, ac accepted, broken func() Model, msg model.Msg) {
+	t.Helper()
+	if got, cmd := ac.build().Update(ac.msg); cmd == nil && reflect.DeepEqual(got, ac.build()) {
+		t.Fatalf("control: fixture rejects %T, so the guard under test is unreachable", ac.msg)
+	}
+	got, cmd := broken().Update(msg)
+	if cmd != nil {
+		t.Errorf("Update returned a Cmd, want %T rejected", msg)
+	}
+	if !reflect.DeepEqual(got, broken()) {
+		t.Errorf("Update changed the Model, want %T rejected", msg)
+	}
+}
+
+// ===== Guards below Update =====
+
+func TestApplyCombatEnd_NoVictorIsNoop(t *testing.T) {
+	m := commandModel()
+	if _, cmd := with(commandModel, func(m *Model) {
+		m.Combat.EnemyUnits[1] = setHealth(m.Combat.EnemyUnits[1], 0)
+	})().applyCombatEnd(); cmd == nil {
+		t.Fatal("control: dead enemy command did not end combat")
+	}
+	got, cmd := m.applyCombatEnd()
+	if cmd != nil || !reflect.DeepEqual(got, commandModel()) {
+		t.Error("applyCombatEnd with both commands alive changed the Model or returned a Cmd")
+	}
+}
+
+func TestPreviewDone_UsableDieWaitsForPlayer(t *testing.T) {
+	allUsed := with(acPreviewDone.build, func(m *Model) {
+		m.Combat.ActivatedDice = map[string]bool{"A": true, "H": true}
+	})
+	if _, cmd := allUsed().Update(model.PreviewDone{}); cmd == nil {
+		t.Fatal("control: no usable dice did not auto-advance")
+	}
+	if _, cmd := acPreviewDone.build().Update(model.PreviewDone{}); cmd != nil {
+		t.Error("PreviewDone auto-advanced with an unused usable die")
+	}
+}

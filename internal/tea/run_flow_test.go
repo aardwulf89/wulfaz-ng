@@ -202,15 +202,6 @@ func TestChoiceSelected_IndexOutOfRange(t *testing.T) {
 	}
 }
 
-func TestChoiceSelected_RequiresInterCombat(t *testing.T) {
-	m := interModel(model.ChoiceReward, 2)
-	m.Phase = model.PhaseCombat
-	m.EventOptions = []model.EventOption{{EventID: "field_repairs", Kind: "repair", Amount: 3}}
-	if got, cmd := m.Update(model.ChoiceSelected{Index: 0}); !reflect.DeepEqual(got, m) || cmd != nil {
-		t.Error("ChoiceSelected outside PhaseInterCombat must be a no-op")
-	}
-}
-
 func TestModel_JSONMarshal(t *testing.T) {
 	m := interModel(model.ChoiceFight, 0)
 	m.FightOptions = DrawFightOptions(m.Content, 1, 1, 1)().(model.FightOptionsDrawn).Options

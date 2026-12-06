@@ -472,15 +472,6 @@ func TestPauseMenuNavigated_WrapUp(t *testing.T) {
 	}
 }
 
-func TestPauseMenuNavigated_NoopWhenNotPaused(t *testing.T) {
-	m := pausedModel()
-	m.Combat.Phase = model.CombatActive
-	m, _ = m.Update(model.PauseMenuNavigated{Delta: 1})
-	if m.Combat.PauseMenuCursor != 0 {
-		t.Errorf("expected cursor unchanged, got %d", m.Combat.PauseMenuCursor)
-	}
-}
-
 func TestSettingValueCycled_ResolutionCycles(t *testing.T) {
 	m := pausedModel()
 	m.Combat.PauseMenuCursor = 0 // Resolution
@@ -541,27 +532,5 @@ func TestSettingValueCycled_VSyncToggles(t *testing.T) {
 	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
 	if m.Settings.VSync == orig {
 		t.Error("expected VSync to toggle")
-	}
-}
-
-func TestSettingValueCycled_QuitNoop(t *testing.T) {
-	m := pausedModel()
-	m.Combat.PauseMenuCursor = 3 // Quit
-
-	m, cmd := m.Update(model.SettingValueCycled{Delta: 1})
-	if cmd != nil {
-		t.Error("expected nil cmd for quit row")
-	}
-}
-
-func TestSettingValueCycled_NoopWhenNotPaused(t *testing.T) {
-	m := pausedModel()
-	m.Combat.Phase = model.CombatActive
-	m.Combat.PauseMenuCursor = 0
-
-	origIdx := m.Settings.ResolutionIndex
-	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
-	if m.Settings.ResolutionIndex != origIdx {
-		t.Error("expected no change when not paused")
 	}
 }
