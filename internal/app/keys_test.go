@@ -77,7 +77,7 @@ func assertSlot(t *testing.T, units []entity.Unit, slot int, want string, wantOK
 	}
 }
 
-func TestUnitForSlot_LeftToRight(t *testing.T) {
+func TestUnitForSlot_TopToBottom(t *testing.T) {
 	units := []entity.Unit{commander(alive("cmd")), alive("a"), alive("b"), alive("c")}
 	assertSlot(t, units, 1, "a", true)
 	assertSlot(t, units, 3, "c", true)
@@ -162,15 +162,26 @@ func TestSlotAction_DefaultSideFollowsUnfiredDamage(t *testing.T) {
 	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "b", Timestamp: testNow})
 }
 
-func TestSlotAction_BacktickTargetsCommanders(t *testing.T) {
+// Commanders are never targets (spec E Q1), so with a die selected the
+// backquote key aims at nothing, on either side.
+func TestSlotAction_BacktickHasNoTarget(t *testing.T) {
 	c := keyCombat(false)
-	c.SelectedUnitID = "a"
-	msg, ok := slotAction(c, 0, false, testNow)
-	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "ecmd", Timestamp: testNow})
+	for _, sel := range []string{"a", "b"} {
+		c.SelectedUnitID = sel
+		for _, shift := range []bool{false, true} {
+			msg, ok := slotAction(c, commanderSlot, shift, testNow)
+			assertNoMsg(t, msg, ok)
+		}
+	}
 
-	c.SelectedUnitID = "b"
-	msg, ok = slotAction(c, 0, false, testNow)
-	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "b", TargetUnitID: "pcmd", Timestamp: testNow})
+	// Still selects the commander's own die.
+	c.SelectedUnitID = ""
+	msg, ok := slotAction(c, commanderSlot, false, testNow)
+	assertMsg(t, msg, ok, model.DieSelected{UnitID: "pcmd"})
+
+	// And still toggles the commander's lock while rolling.
+	msg, ok = slotAction(keyCombat(true), commanderSlot, false, testNow)
+	assertMsg(t, msg, ok, model.DieLockToggled{UnitID: "pcmd"})
 }
 
 func TestSlotAction_OutOfRange(t *testing.T) {
