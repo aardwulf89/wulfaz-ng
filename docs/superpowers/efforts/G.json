@@ -125,8 +125,26 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/G.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/G3.md",
+      "closing": {
+        "rulings": [
+          "G3 Plan: the writing-plans Execution Handoff was answered by the standing approval of chaining-plans: Native (this session).",
+          "G3 Plan: tea exports NextFightUnit (newCombat's per-unit fold + next-fight HP) and renames moveItem to MoveItem, so the party view shows exactly the next fight's unit and previews drops with Update's rules. No Model field or Msg is added.",
+          "G3 Plan: renderer.HitRegion gains Loc model.ItemLoc and Index int; region types card/slot/bag/unit, with slot, bag and card regions before unit regions so first-match lookups find the item before its tile.",
+          "G3 Plan: drop resolution is one exported pure function, renderer.DropTarget, used both by the app for ItemDropped and by the renderer for the highlight and preview.",
+          "G3 Plan: mouse timing: a press on a card sends ChoiceSelected; a press on an item sends ItemDragStarted then ItemDragMoved at once; an active drag with the button up sends ItemDropped, so a release the app never sees still drops.",
+          "G3 Plan: the wheel scrolls the bag only while the pointer is over the bag area; notches accumulate so fractional touchpad offsets scroll whole rows.",
+          "G3 Plan: the left sidebar keeps 'Picks left: N' (not a choice line) and adds 'Drag items between slots and bag'; the [i] choice lines are removed.",
+          "G3 Plan: the right sidebar gets a descText widget for item descriptions; item hover sets name and description and clears HP, shields and dice.",
+          "G3 Plan: the bag's hidden-rows hint is ASCII ('more: N above, M below'), not the spec's example glyphs, to avoid depending on the pixel font's glyph coverage.",
+          "G3 Plan: the E3 dev screenshot hook gains WULFAZ_SHOT_PARTY=1, which dispatches real Msgs to reach the reward, item, mid-drag and equipped states, for a visual check with no human at the keyboard.",
+          "G3 Plan: the card strip has 3 fixed columns, so card i is always in column i and matches key i+1; with fewer options the right columns stay empty.",
+          "G3 Plan: the party layout is pinned for a 672x560 center, because GameUI.CenterRect excludes the header and footer rows of the 1120x630 minimum window."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     }
   ]
 }
