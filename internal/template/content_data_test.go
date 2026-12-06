@@ -2,6 +2,7 @@ package template
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -133,6 +134,82 @@ func TestRealContent_RoleTemplates(t *testing.T) {
 				if f.Type != dice[i][j].Type || (f.Type != entity.DieBlank && f.Value != dice[i][j].Value) {
 					t.Errorf("%s die %d face %d = %+v, want %+v", id, i, j, f, dice[i][j])
 				}
+			}
+		}
+	}
+}
+
+// nextLevel3 adds 1 to every non-blank face (spec E Proposed, level 3).
+func nextLevel3(d entity.Die) entity.Die {
+	faces := slices.Clone(d.Faces)
+	for i := range faces {
+		if faces[i].Type != entity.DieBlank {
+			faces[i].Value++
+		}
+	}
+	return entity.Die{Faces: faces}
+}
+
+// nextLevel2 adds 1 to every non-blank face and turns the die's first blank
+// face into its main type (the type of its first non-blank face) at 1.
+func nextLevel2(d entity.Die) entity.Die {
+	main := entity.DieBlank
+	for _, f := range d.Faces {
+		if f.Type != entity.DieBlank {
+			main = f.Type
+			break
+		}
+	}
+	out := nextLevel3(d)
+	for i, f := range out.Faces {
+		if f.Type == entity.DieBlank {
+			out.Faces[i] = entity.DieFace{Type: main, Value: 1}
+			break
+		}
+	}
+	return out
+}
+
+// TestRealContent_RoleLines pins the level-up lines (spec E Q7): one template
+// per (role, level), levels 2 and 3 following the Proposed progression.
+func TestRealContent_RoleLines(t *testing.T) {
+	reg := loadRealContent(t)
+	snap := reg.Snapshot()
+	for _, role := range []string{"brawler", "gunner", "guardian", "medic", "vanguard"} {
+		ids := []string{role, role + "_2", role + "_3"}
+		for i, id := range ids {
+			if got := snap.Pool(role, i+1); !reflect.DeepEqual(got, []string{id}) {
+				t.Errorf("Pool(%s, %d) = %v, want [%s]", role, i+1, got, id)
+			}
+		}
+		l1, ok1 := reg.GetUnit(ids[0])
+		l2, ok2 := reg.GetUnit(ids[1])
+		l3, ok3 := reg.GetUnit(ids[2])
+		if !ok1 || !ok2 || !ok3 {
+			t.Errorf("%s: missing a level template", role)
+			continue
+		}
+		for lvl, u := range map[int]entity.Unit{2: l2, 3: l3} {
+			hp := 6 + 2*lvl
+			for attr, v := range map[string]int{"combat_width": 2, "health": hp, "max_health": hp, "shields": 0} {
+				if a, has := u.Attributes[attr]; !has || a.Base != v {
+					t.Errorf("%s: %s = %+v, want %d", u.ID, attr, a, v)
+				}
+			}
+			if !reflect.DeepEqual(u.Tags, l1.Tags) {
+				t.Errorf("%s: tags = %v, want %v", u.ID, u.Tags, l1.Tags)
+			}
+		}
+		if len(l2.Dice) != len(l1.Dice) || len(l3.Dice) != len(l1.Dice) {
+			t.Errorf("%s: dice counts %d/%d/%d, want equal", role, len(l1.Dice), len(l2.Dice), len(l3.Dice))
+			continue
+		}
+		for i := range l1.Dice {
+			if want := nextLevel2(l1.Dice[i]); !reflect.DeepEqual(l2.Dice[i], want) {
+				t.Errorf("%s die %d = %+v, want %+v", l2.ID, i, l2.Dice[i], want)
+			}
+			if want := nextLevel3(l2.Dice[i]); !reflect.DeepEqual(l3.Dice[i], want) {
+				t.Errorf("%s die %d = %+v, want %+v", l3.ID, i, l3.Dice[i], want)
 			}
 		}
 	}

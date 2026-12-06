@@ -1,4 +1,4 @@
-unit id="guardian" {
+unit id="guardian" role="guardian" level=1 {
     tags "mech" "medium"
     attributes {
         attribute name="combat_width" base=2
@@ -21,6 +21,62 @@ unit id="guardian" {
             face "damage" 2
             face "damage" 2
             face "blank"
+            face "blank"
+        }
+    }
+}
+
+unit id="guardian_2" role="guardian" level=2 {
+    tags "mech" "medium"
+    attributes {
+        attribute name="combat_width" base=2
+        attribute name="health" base=10 min=0
+        attribute name="max_health" base=10
+        attribute name="shields" base=0 min=0
+    }
+    dice {
+        die {
+            face "shield" 2
+            face "shield" 3
+            face "shield" 3
+            face "shield" 4
+            face "shield" 1
+            face "blank"
+        }
+        die {
+            face "damage" 2
+            face "damage" 2
+            face "damage" 3
+            face "damage" 3
+            face "damage" 1
+            face "blank"
+        }
+    }
+}
+
+unit id="guardian_3" role="guardian" level=3 {
+    tags "mech" "medium"
+    attributes {
+        attribute name="combat_width" base=2
+        attribute name="health" base=12 min=0
+        attribute name="max_health" base=12
+        attribute name="shields" base=0 min=0
+    }
+    dice {
+        die {
+            face "shield" 3
+            face "shield" 4
+            face "shield" 4
+            face "shield" 5
+            face "shield" 2
+            face "blank"
+        }
+        die {
+            face "damage" 3
+            face "damage" 3
+            face "damage" 4
+            face "damage" 4
+            face "damage" 2
             face "blank"
         }
     }

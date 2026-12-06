@@ -336,6 +336,24 @@ func TestStartingRoster_RoleWithoutHP(t *testing.T) {
 	}
 }
 
+// Level-ups draw from a starting unit's next-level pool, so each starting role
+// must be a level-1 role template (spec E Q7).
+func TestStartingRoster_NotLevelOne(t *testing.T) {
+	cases := map[string]func(map[string]template.UnitLine){
+		"gunner": func(l map[string]template.UnitLine) { l["gunner"] = template.UnitLine{Role: "gunner", Level: 2} },
+		"medic":  func(l map[string]template.UnitLine) { delete(l, "medic") },
+	}
+	for id, breakIt := range cases {
+		c := realContent(t)
+		lines := maps.Clone(c.Lines)
+		breakIt(lines)
+		c.Lines = lines
+		if _, err := StartingRoster(c); err == nil || !strings.Contains(err.Error(), id) || !strings.Contains(err.Error(), "level-1") {
+			t.Errorf("%s: err = %v, want an error naming %s as not a level-1 role template", id, err, id)
+		}
+	}
+}
+
 // partyRoster has the starting-roster shape: a commander with 1 die and five
 // units with 2 dice each (11 upgradeable dice).
 func partyRoster() []entity.Unit {

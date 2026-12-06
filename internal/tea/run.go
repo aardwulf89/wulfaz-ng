@@ -207,6 +207,9 @@ func StartingRoster(c template.Content) ([]entity.Unit, error) {
 		if attr := template.MissingHPAttribute(t); attr != "" {
 			return nil, fmt.Errorf("starting roster: unit template %q has no %s", tid, attr)
 		}
+		if line, ok := c.Lines[tid]; !ok || line.Level != 1 {
+			return nil, fmt.Errorf("starting roster: unit template %q is not a level-1 role template", tid)
+		}
 		u := instantiate(c, tid, fmt.Sprintf("player_%d", i+1))
 		u.Position = 2 * i
 		roster = append(roster, u)
