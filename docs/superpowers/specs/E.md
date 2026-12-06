@@ -194,6 +194,96 @@ in the record but has no effect).
 - **DESIGN.md** "Permadeath: Yes" and the single-row positioning text are
   updated to match.
 
+## UI engine notes (for E3)
+
+### Facts (read from the code and the pinned module sources)
+
+- **Ebitenui (v0.7.3) owns only the frame.** `ui/layout/layout.go` builds a root
+  3-column `GridLayout`: left sidebar (20% of window width), a center wrapper
+  (header / center panel / footer rows), right sidebar (20%). The center panel
+  is an empty passthrough container. After `UI.Update()` its `Widget.Rect` is
+  cached as `GameUI.CenterRect`. The left sidebar shows round, keys and hint
+  text; inter-combat choices are listed there as text. The right sidebar shows
+  the hovered unit's stats, a dice net, and the log.
+- **The board is drawn with raw Ebitengine `vector` calls** (`FillRect`,
+  `StrokeRect`, `StrokeLine` in `ebiten/v2@v2.10.6/vector/util.go`) plus the text
+  helpers in `ui/renderer/font.go` (`FontSize` 12), into the center rect. No
+  Ebitenui widgets are on the board.
+- **Fixed pixel constants** in `ui/renderer/ebiten.go`: `SlotWidth` 64,
+  `SlotHeight` 112, `DieBoxSize` 24, command card 128×112, `enemyBoardY` 150,
+  `playerBoardY` 430. `boardShiftY` centers the board vertically only when the
+  center area is taller than 720 px.
+- **Window:** resizable, minimum 1120×630 (`cmd/wulfaz/main.go`), presets
+  1280×720, 1280×800, 1920×1080 (`internal/model/settings.go`). Logical size
+  equals window size. The center area is 60% of the window width: 672 px at the
+  minimum, 768 at 1280, 1152 at 1920. Its height is the window height minus the
+  header and footer rows.
+- **Geometry is computed separately in six places that must agree:**
+  `drawUnitsOnBoard`, the commander placement in `renderCombat`,
+  `getUnitCenter` (arrows), `getUnitBounds` (floating text), `renderInterCombat`,
+  and `app.computeInsertionIndex` (deleted in E1 with drag).
+- **Input follows the drawing.** `RenderEbiten` returns `[]HitRegion` each frame
+  (`Type` "unit" or "die"). Clicks, lock toggles, targeting and hover stats
+  (`internal/app/stats.go`) all hit-test those regions, so moving the drawing
+  moves the input with it.
+- **Animations are view-side only:**
+  - `DiceTweener` (`ui/renderer/dicetween.go`) produces a per-unit out-ness
+    0..1. `dieRestY` maps it from "centered in the card" to "straddling the
+    card's top edge".
+  - `BumpOffsets` (`ui/renderer/presentation.go`) lunges a source unit by
+    `model.BumpDistance` (10 px). `bumpedY` moves the player side up and the
+    enemy side down.
+  - `PresentedCombat` shows pre-impact HP until an action lands.
+  - Floating text scrolls upward inside the unit's bounds.
+- Dead units are drawn greyed with a red X (F-124) until the round-end
+  removal.
+
+### Proposed
+
+- **Keep the board as raw `vector` drawing** and leave the Ebitenui frame
+  unchanged. Ebitenui layouts don't help with tweens, lunges, arrows drawn
+  over panels, or the hit regions, which already work.
+- **One geometry function replaces the six.** Add a pure function in
+  `ui/renderer`, for example
+  `CombatLayout(center image.Rectangle, players, enemies []entity.Unit) Layout`.
+  It returns, per unit ID, the panel rect and the dice anchor (in and out
+  positions), plus the commander rects. It is computed once per frame from the
+  presented combat. Drawing, arrows, floating text and hit regions all read it.
+  The inter-combat screen uses the same function for the player column. It
+  depends only on `image` and `entity`, so it can be table-tested without
+  Ebitengine:
+  - five equal player rows;
+  - enemy heights proportional to `combat_width`, so a medium enemy matches a
+    player row;
+  - total enemy height no more than the player column;
+  - only living units are packed;
+  - everything fits a 672 px-wide center at the 1120×630 minimum window.
+- **Scale from the center rect, not fixed constants.** Row height comes from the
+  available height (5 rows plus gaps). One enemy height unit is half a row, with
+  gap arithmetic chosen so heights 2 and 4 line up with player row edges. Column
+  widths are fractions of the center width, with minimums.
+- **Dice tween axis turns horizontal.**
+  - `dieRestY` becomes an x-axis equivalent. At out = 0 the die is centered in
+    the panel (locked). At out = 1 it sits fully in the D column to the right of
+    the panel.
+  - This replaces spec B Q3's "straddle the edge". Q3 chose straddling only
+    because there was no room, and the D column now gives room.
+  - A medium unit's 2 dice sit side by side in the D column.
+  - The player commander's dice go out **downward** into the empty space below
+    the commander panel, because unit 1 sits directly to its right.
+  - Durations and easing are unchanged.
+- **Lunge turns horizontal:** player units lunge right, enemy units lunge left
+  (`bumpedY` becomes an x-axis equivalent).
+- **Arrows** stay straight lines between panel centers. Friendly heal and shield
+  arrows now run vertically within one column and cross other panels. Offset
+  them to the column's outer edge if that reads badly when played.
+- **Dead units:** hidden as soon as they die (see Layout). Survivors snap to
+  their new positions. A Slice & Dice-style re-space tween is a polish
+  follow-up, not part of E3.
+- **Commander panels** show the name and dice, with no HP line (no HP after E1).
+- **Verify by running the app** at 1120×630 and 1920×1080 and taking
+  screenshots, in addition to the geometry tests.
+
 ## Left to the builder
 
 - Where the died-last-fight flag and the recorded face upgrades live (on the
@@ -264,7 +354,9 @@ and a clean `scripts/guard-mutants` run. Templates are KDL 1.0.
   style (no drag).
 - **Limits:** No reinforcements; no rule changes.
 - **Decided:** Q4; the note's layout sketch.
-- **Proposed:** the dice placement and dead-unit closing described under Layout.
+- **Proposed:** the dice placement and dead-unit closing described under Layout;
+  everything under "UI engine notes (for E3) → Proposed", notably the single
+  pure `CombatLayout` geometry function and the horizontal dice tween and lunge.
 - **Depends on:** E1 (dice-only commanders, fixed 5-unit roster). Independent of
   E2.
 - **Waits on:** none
