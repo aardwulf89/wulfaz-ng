@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"math/rand"
+	"slices"
 	"strings"
 
 	"wulfaz/internal/core"
@@ -95,12 +96,7 @@ func resolveEventOption(ev template.EventTemplate, roster []entity.Unit, used ma
 	target := candidates[rng.Intn(len(candidates))]
 	dice := free(target)
 	dieIdx := dice[rng.Intn(len(dice))]
-	faceIdx := -1
-	for i, f := range target.Dice[dieIdx].Faces {
-		if f.Type != entity.DieBlank && (faceIdx < 0 || f.Value < target.Dice[dieIdx].Faces[faceIdx].Value) {
-			faceIdx = i
-		}
-	}
+	faceIdx := weakestFace(target.Dice[dieIdx])
 	return model.EventOption{
 		EventID:      ev.ID,
 		Label:        fmt.Sprintf("%s — %s (%s, die %d)", ev.Name, ev.Description, target.ID, dieIdx+1),
@@ -127,6 +123,58 @@ func applyEventOption(roster []entity.Unit, opt model.EventOption) []entity.Unit
 		dice[opt.DieIndex].Faces[opt.FaceIndex].Value += opt.Amount
 		u.Dice = dice
 		out[i] = u
+	}
+	return out
+}
+
+// applyRewardOption applies a picked reward option. It returns the new roster
+// and the new face-upgrade records; neither input is modified. An upgrade_die
+// option raises its face and appends its record to the target's (spec E Q9).
+func applyRewardOption(roster []entity.Unit, ups map[string][]model.FaceUpgrade, died map[string]bool, opt model.EventOption) ([]entity.Unit, map[string][]model.FaceUpgrade) {
+	switch opt.Kind {
+	case template.EffectUpgradeDie:
+		out := maps.Clone(ups)
+		if out == nil {
+			out = map[string][]model.FaceUpgrade{}
+		}
+		rec := model.FaceUpgrade{Die: opt.DieIndex, Face: opt.FaceIndex, Amount: opt.Amount}
+		out[opt.TargetUnitID] = append(slices.Clone(ups[opt.TargetUnitID]), rec)
+		return applyEventOption(roster, opt), out
+	}
+	return slices.Clone(roster), ups
+}
+
+// weakestFace returns the index of the die's lowest non-blank face (first on
+// ties), or -1 if every face is blank.
+func weakestFace(d entity.Die) int {
+	idx := -1
+	for i, f := range d.Faces {
+		if f.Type != entity.DieBlank && (idx < 0 || f.Value < d.Faces[idx].Value) {
+			idx = i
+		}
+	}
+	return idx
+}
+
+// reapplyFaceUpgrades returns a copy of dice with each recorded upgrade
+// applied in order (spec E Q9): to the recorded face if it exists and is not
+// blank, else to that die's weakest non-blank face; a missing die or an
+// all-blank die takes no effect.
+func reapplyFaceUpgrades(dice []entity.Die, ups []model.FaceUpgrade) []entity.Die {
+	out := entity.CopyDiceSlice(dice)
+	for _, up := range ups {
+		if up.Die < 0 || up.Die >= len(out) {
+			continue
+		}
+		faces := out[up.Die].Faces
+		face := up.Face
+		if face < 0 || face >= len(faces) || faces[face].Type == entity.DieBlank {
+			face = weakestFace(out[up.Die])
+		}
+		if face < 0 {
+			continue
+		}
+		faces[face].Value += up.Amount
 	}
 	return out
 }

@@ -17,6 +17,14 @@ type EventOption struct {
 	FaceIndex    int    // upgrade_die
 }
 
+// FaceUpgrade is one face upgrade a unit received (spec E Q9): the die and
+// face it raised and by how much. Re-applied to the new template after a level-up.
+type FaceUpgrade struct {
+	Die    int
+	Face   int
+	Amount int
+}
+
 // FightOption is one offered encounter with its enemies already instantiated.
 type FightOption struct {
 	EncounterID string

@@ -447,6 +447,63 @@ func TestEventLabel(t *testing.T) {
 	}
 }
 
+// ===== Face-upgrade re-application (spec E Q9) =====
+
+func faceValues(d entity.Die) []int {
+	v := make([]int, len(d.Faces))
+	for i, f := range d.Faces {
+		v[i] = f.Value
+	}
+	return v
+}
+
+// reapplyCase runs reapplyFaceUpgrades and checks that the input is untouched.
+func reapplyCase(t *testing.T, dice []entity.Die, ups []model.FaceUpgrade) []entity.Die {
+	t.Helper()
+	before := entity.CopyDiceSlice(dice)
+	out := reapplyFaceUpgrades(dice, ups)
+	if !reflect.DeepEqual(dice, before) {
+		t.Error("reapplyFaceUpgrades mutated its input dice")
+	}
+	return out
+}
+
+func TestReapplyFaceUpgrades_SameSlot(t *testing.T) {
+	out := reapplyCase(t, []entity.Die{dmgDie(2, 3, 0)}, []model.FaceUpgrade{{Die: 0, Face: 1, Amount: 2}})
+	if got := faceValues(out[0]); !reflect.DeepEqual(got, []int{2, 5, 0}) || out[0].Faces[2].Type != entity.DieBlank {
+		t.Errorf("faces = %v, want [2 5 blank]", got)
+	}
+}
+
+func TestReapplyFaceUpgrades_BlankSlotFallsToWeakest(t *testing.T) {
+	out := reapplyCase(t, []entity.Die{dmgDie(3, 2, 2, 0)}, []model.FaceUpgrade{{Die: 0, Face: 3, Amount: 1}})
+	if got := faceValues(out[0]); !reflect.DeepEqual(got, []int{3, 3, 2, 0}) {
+		t.Errorf("faces = %v, want [3 3 2 0] (first of the tied 2s upgraded)", got)
+	}
+}
+
+func TestReapplyFaceUpgrades_MissingFaceFallsToWeakest(t *testing.T) {
+	out := reapplyCase(t, []entity.Die{dmgDie(4, 1)}, []model.FaceUpgrade{{Die: 0, Face: 9, Amount: 2}})
+	if got := faceValues(out[0]); !reflect.DeepEqual(got, []int{4, 3}) {
+		t.Errorf("faces = %v, want [4 3]", got)
+	}
+}
+
+func TestReapplyFaceUpgrades_NoEffect(t *testing.T) {
+	dice := []entity.Die{dmgDie(1, 2), dmgDie(0, 0)}
+	out := reapplyCase(t, dice, []model.FaceUpgrade{{Die: 5, Face: 0, Amount: 1}, {Die: 1, Face: 0, Amount: 1}})
+	if !reflect.DeepEqual(out, dice) {
+		t.Errorf("dice = %+v, want unchanged %+v", out, dice)
+	}
+}
+
+func TestReapplyFaceUpgrades_InOrder(t *testing.T) {
+	out := reapplyCase(t, []entity.Die{dmgDie(1, 2, 0)}, []model.FaceUpgrade{{Die: 0, Face: 2, Amount: 2}, {Die: 0, Face: 2, Amount: 1}})
+	if got := faceValues(out[0]); !reflect.DeepEqual(got, []int{3, 3, 0}) {
+		t.Errorf("faces = %v, want [3 3 0]", got)
+	}
+}
+
 // An event of any other kind (e.g. a later spec's level-up, or forged content)
 // is never drawn as a face upgrade.
 func TestEligible_OnlyUpgradeKind(t *testing.T) {

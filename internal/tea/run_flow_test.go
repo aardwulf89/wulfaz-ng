@@ -86,6 +86,27 @@ func TestCombatEnded_Win_RestoresAllUnits(t *testing.T) {
 	}
 }
 
+// Spec E Q9: each face upgrade is recorded on its unit, in order.
+func TestChoiceSelected_RecordsFaceUpgrade(t *testing.T) {
+	m := interModel(model.ChoiceReward, 2)
+	m.FaceUpgrades = map[string][]model.FaceUpgrade{"player_1": {{Die: 1, Face: 2, Amount: 2}}}
+	m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1,
+		TargetUnitID: "player_1", DieIndex: 0, FaceIndex: 0}}
+	before := m.PlayerRoster[1].Dice[0].Faces[0].Value
+
+	m2, _ := m.Update(model.ChoiceSelected{Index: 0})
+	want := []model.FaceUpgrade{{Die: 1, Face: 2, Amount: 2}, {Die: 0, Face: 0, Amount: 1}}
+	if got := m2.FaceUpgrades["player_1"]; !reflect.DeepEqual(got, want) {
+		t.Errorf("FaceUpgrades[player_1] = %v, want %v", got, want)
+	}
+	if got := m2.PlayerRoster[1].Dice[0].Faces[0].Value; got != before+1 {
+		t.Errorf("upgrade not applied: face = %d, want %d", got, before+1)
+	}
+	if got := m.FaceUpgrades["player_1"]; len(got) != 1 {
+		t.Errorf("previous model's FaceUpgrades changed: %v", got)
+	}
+}
+
 func TestChoiceSelected_AppliesEventAndRedraws(t *testing.T) {
 	m := interModel(model.ChoiceReward, 2)
 	m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1,

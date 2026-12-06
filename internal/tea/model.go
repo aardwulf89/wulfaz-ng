@@ -32,6 +32,8 @@ type Model struct {
 	PlayerRoster []entity.Unit
 	// E: unit ID → died in the last won fight (sets next-fight HP; read by E2 level-ups)
 	DiedLastFight map[string]bool
+	// E: unit ID → face upgrades received, in order; re-applied after a level-up (Q9)
+	FaceUpgrades map[string][]model.FaceUpgrade
 	// Settings (resolution, fullscreen, vsync)
 	Settings model.Settings
 }
@@ -1646,7 +1648,7 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 		if msg.Index < 0 || msg.Index >= len(m.EventOptions) {
 			return m, nil
 		}
-		m.PlayerRoster = applyEventOption(m.PlayerRoster, m.EventOptions[msg.Index])
+		m.PlayerRoster, m.FaceUpgrades = applyRewardOption(m.PlayerRoster, m.FaceUpgrades, m.DiedLastFight, m.EventOptions[msg.Index])
 		m.EventOptions = nil
 		m.PicksRemaining = max(0, m.PicksRemaining-1)
 		return m.nextChoiceDraw()
