@@ -46,7 +46,7 @@ Visual feedback (F-227, F-228, F-202): Execution phase delays to see damage as i
 Edge case handling (F-190–F-193, F-124): Dead target skip in enemy command phase, zero-dice unit handling, simultaneous death via HP snapshot, empty firing order for command-only combat, dead unit visual rendering with grey color and red X overlay.
 
 ### Wave 9: Run Structure ✓
-Roguelike loop (F-215, F-216, F-243, F-245): tiered KDL encounters (one per tier offered, harder fights grant 1/2/3 event picks), KDL event options (repair, recruit, upgrade_die), endless run until enemy victory, mutual command kill revives the command at 1 HP. Spec: docs/superpowers/specs/A.md.
+Roguelike loop (F-215, F-216, F-243, F-245): tiered KDL encounters (one per tier offered, harder fights grant 1/2/3 event picks), KDL event options (repair, recruit, upgrade_die), endless run until enemy victory, mutual command kill revives the command at 1 HP. Spec: docs/superpowers/specs/A.md. Later, spec E removed repair and recruit, and spec G replaced the `upgrade_die` events with items.
 
 ---
 

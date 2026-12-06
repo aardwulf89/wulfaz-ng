@@ -326,7 +326,7 @@ Full vision includes detours and optional cash-outs.
 Fight → 1/2/3 reward screens (easy/medium/hard win) → pick next fight → ... (loops indefinitely until the party is wiped)
 ```
 
-Reward screens: pick 1 option per screen. Across the whole run the screens alternate, starting with a level-up: a level-up screen (2 options, each a different unit and the template it would become) then a face-upgrade screen (3 options). If the due type has nothing eligible, the screen uses the other type. A level-up replaces a unit with a template from its role's next-level pool (levels 1–3), lowest level first; the unit keeps its ID, its died-last-fight penalty and its face upgrades. Then pick fight difficulty from 3 options (spec E).
+Reward screens: pick 1 option per screen. Across the whole run the screens alternate, starting with a level-up: a level-up screen (2 options, each a different unit and the template it would become) then an item screen (3 item cards, pick 1 into the bag). If the due type has nothing eligible, the screen uses the other type. A level-up replaces a unit with a template from its role's next-level pool (levels 1–3), lowest level first; the unit keeps its ID, its died-last-fight penalty and its items. Then pick fight difficulty from 3 options (spec E).
 
 ---
 
@@ -367,9 +367,9 @@ This enables: full replay, turn-level undo, time-travel debugging, deterministic
 | Factions | 1 (tech), stub second |
 | Chassis | 3 (Small, Medium, Large mech) |
 | Fights | 2 (alternating in infinite loop) |
-| Shop/Event Phases | 1/2/3 reward screens per easy/medium/hard win, pick 1 per screen; alternating level-up (2 options) and face upgrade (3 options), level-up first |
+| Shop/Event Phases | 1/2/3 reward screens per easy/medium/hard win, pick 1 per screen; alternating level-up (2 options) and item screen (3 item cards, pick 1 into the bag), level-up first |
 | Pilots/Crew | Out of scope |
-| Items/Mounts | Out of scope |
+| Items/Mounts | Items implemented (spec G); mounts out of scope |
 | Unit Pools | Symmetric (player/enemy share same pool) |
 | Win Condition | None (loop until death or quit) |
 
@@ -401,7 +401,7 @@ This enables: full replay, turn-level undo, time-travel debugging, deterministic
 - Cash-out system
 - Complex win conditions
 - Pilots/crew (entire system)
-- Items/Mounts (entire system)
+- Mounts (entire system; items are implemented, spec G)
 - Active abilities (separate from dice)
 - Retreat mechanic
 - Speed controls (pause only)
@@ -452,18 +452,39 @@ MOUNT [NOT IN MVP]
 ├── ID
 ├── Tags: []Tag
 ├── Accepts: MountCriteria
-├── Capacity: int
-└── Contents: []Item
+└── Capacity: int
+```
 
-ITEM [NOT IN MVP]
-├── ID, TemplateID
-├── Tags: []Tag
-├── Attributes: map[string]Attribute
-├── ProvidedModifiers: []ProvidedModifier
-└── DiceModifiers: []DiceModifier
+### Items (spec G)
+
+- The party holds a **bag** of item template IDs (uncapped, display order; new items go at the end).
+- Each regular unit has **2 slots**; the command unit has none. Slots are keyed by unit ID, so items survive a level-up.
+- An item has an ID, a name, a description and one or more effects:
+
+| kind | params | meaning |
+|---|---|---|
+| `set_side` | selector, `type`, `value` | each selected face becomes `{type, value}` |
+| `add_pips` | selector, `amount` (may be negative) | each selected non-blank face gains `amount` |
+| `max_hp` | `amount` | effective `max_health` += amount |
+
+- A selector is exactly one of `side=` (`top|left|middle|right|rightmost|bottom|all`: face indices 0–5, or all six) or `match=` (`blank|damage|shield|heal`).
+- **The fold:** at the start of each fight, a unit fights as its template die and max HP with slot 0's effects applied in order, then slot 1's. `match=` reads the die as it stands at that point. Blank faces ignore `add_pips`; a later `set_side` overwrites an earlier one, and an `add_pips` after a `set_side` adds to it. Face values floor at 0 after each effect, and max HP floors at 1. The roster never holds item effects.
+
+```kdl
+item id="big_shield" name="Big Shield" {
+    description "Left side becomes Shield 4"
+    effect kind="set_side" side="left" type="shield" value=4
+}
+item id="wooden_armour" name="Wooden Armour" {
+    description "+2 max HP, all sides -1"
+    effect kind="max_hp" amount=2
+    effect kind="add_pips" side="all" amount=-1
+}
 ```
 
 ### Modifier Resolution
+
+Not used by items: items apply by the slot-order fold above (spec G Q10).
 
 ```
 1. Collect all active modifiers for attribute
@@ -494,7 +515,7 @@ ITEM [NOT IN MVP]
 |---------|--------------|----------|
 | Dice types per unit | All damage | Varied types, data-driven |
 | Lock/reroll | Command unit only | Potentially other sources |
-| Items/Mounts | Not implemented | Full customization system |
+| Items/Mounts | Items implemented (spec G); mounts not implemented | Full customization system |
 | Pilots/Crew | Not implemented | Modifier items for units |
 | Condition logic | Leaf-only | AND/OR/NOT boolean trees |
 | ValueRef | Static int | Expressions, references |
@@ -556,20 +577,6 @@ unit id="player_command" {
         die type="heal" faces="5,5,8,12,0,0"
     }
     lock_reroll rerolls=2
-}
-```
-
-### Item Template (Post-MVP)
-
-```kdl
-item id="targeting_computer" {
-    tags "equipment" "electronics"
-    attributes {
-        attribute name="size" base=1
-    }
-    dice_modifiers {
-        modifier die_index=0 face_index=4 value=3  // Replace a 0 with 3
-    }
 }
 ```
 

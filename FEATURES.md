@@ -406,13 +406,13 @@ Meta-loop, fight sequencing, between-fight actions.
 - **Status:** Complete
 - **Source:** DESIGN.md:327
 - **Depends:** None (F-150 complete)
-- **Description:** Event option `repair amount=N`: heals N HP to every roster unit incl. command, capped at max (Wave 9, spec A D7)
+- **Description:** Event option `repair amount=N`: heals N HP to every roster unit incl. command, capped at max (Wave 9, spec A D7). **Removed:** spec E removed repair and recruit; spec G removed the events system.
 
 ### F-216: Free Repositioning (Between Fights)
 - **Status:** Complete
 - **Source:** DESIGN.md:187
 - **Depends:** None (F-121 complete)
-- **Description:** Drag-and-drop roster reorder in inter-combat phase; board is packed roster order (Wave 9, spec A D11)
+- **Description:** Drag-and-drop roster reorder in inter-combat phase; board is packed roster order (Wave 9, spec A D11). **Removed:** spec E removed reordering.
 
 _Reserved: F-217 – F-219_
 
@@ -494,7 +494,7 @@ KDL schema definitions and MVP content.
 - **Status:** Complete
 - **Source:** DESIGN.md:377
 - **Depends:** None (F-212 complete)
-- **Description:** 6 KDL event options (repair/recruit/upgrade_die) in data/templates/events; up to 3 eligible per pick screen (Wave 9, spec A D3/D5)
+- **Description:** 6 KDL event options (repair/recruit/upgrade_die) in data/templates/events; up to 3 eligible per pick screen (Wave 9, spec A D3/D5). **Removed:** spec E removed repair and recruit; spec G replaced the events system (`upgrade_die`) with items.
 
 _Reserved: F-246 – F-249_
 
@@ -508,9 +508,10 @@ Explicitly out of MVP scope per DESIGN.md.
 - **Status:** Deferred
 - **Source:** DESIGN.md:287-297, 378, 410, 505
 
-### F-D02: Items/Mounts System
-- **Status:** Deferred
-- **Source:** DESIGN.md:379, 411, 451-470, 504, 569-580
+### F-D02: Items
+- **Status:** Partial (spec G phase G2 complete)
+- **Source:** DESIGN.md "Items (spec G)"; docs/superpowers/specs/G.md
+- **Description:** KDL item templates (`set_side`, `add_pips`, `max_hp`) in data/templates/items; a party bag and 2 slots per regular unit; the slot-order fold onto each fight's units; item reward screens (3 cards, pick 1 into the bag) alternating with level-ups; item drags as guarded TEA Msgs. Remaining: the party-view equipping UI (spec G phase G3). Mounts stay deferred.
 
 ### F-D03: Parts System
 - **Status:** Deferred
