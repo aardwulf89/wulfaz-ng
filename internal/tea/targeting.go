@@ -37,47 +37,29 @@ func AnyAliveUnits(units []entity.Unit) bool {
 	return false
 }
 
-// CanTargetUnit returns true if target can be attacked given F-167 constraints.
-// Command units can only be targeted when all regular enemies are dead.
-func CanTargetUnit(target entity.Unit, allEnemies []entity.Unit) bool {
-	if !target.IsAlive() {
-		return false
-	}
-	if target.IsCommand() {
-		// F-167: Can only target command when all regular enemies dead
-		return !AnyAliveUnits(allEnemies)
-	}
-	return true
+// CanTargetUnit returns true if target can be chosen by any die, on either side:
+// it is alive and not a command unit. Commanders are dice-only and never
+// targeted (spec E Q1; reverses F-167).
+func CanTargetUnit(target entity.Unit) bool {
+	return target.IsAlive() && !target.IsCommand()
 }
 
-// GetValidEnemyTargets returns alive enemies that can be targeted (respects F-167).
-func GetValidEnemyTargets(enemies []entity.Unit) []entity.Unit {
+func targetable(units []entity.Unit) []entity.Unit {
 	var valid []entity.Unit
-	hasAliveRegular := AnyAliveUnits(enemies)
-
-	for _, e := range enemies {
-		if !e.IsAlive() {
-			continue
+	for _, u := range units {
+		if CanTargetUnit(u) {
+			valid = append(valid, u)
 		}
-		if e.IsCommand() && hasAliveRegular {
-			// F-167: Skip command while regulars alive
-			continue
-		}
-		valid = append(valid, e)
 	}
 	return valid
 }
 
-// GetValidAlliedTargets returns alive allies (for shield/heal targeting).
-func GetValidAlliedTargets(allies []entity.Unit) []entity.Unit {
-	var valid []entity.Unit
-	for _, a := range allies {
-		if a.IsAlive() {
-			valid = append(valid, a)
-		}
-	}
-	return valid
-}
+// GetValidEnemyTargets returns the living non-command units of the opposing side.
+func GetValidEnemyTargets(enemies []entity.Unit) []entity.Unit { return targetable(enemies) }
+
+// GetValidAlliedTargets returns the living non-command units of the own side
+// (for shield/heal targeting).
+func GetValidAlliedTargets(allies []entity.Unit) []entity.Unit { return targetable(allies) }
 
 // FilterDoomedTargets removes targets that will die from incoming damage.
 // Returns remaining targets, or all targets if all would be doomed.

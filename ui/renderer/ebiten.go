@@ -395,13 +395,14 @@ func drawCommandUnit(screen *ebiten.Image, unit entity.Unit, c color.RGBA, x, y 
 	DrawText(screen, unit.ID, int(x)+textPadding, int(y)+textPadding)
 
 	// HP + Shields at bottom
-	hp := getAttr(unit, "health")
-	shields := getAttr(unit, "shields")
-	statText := fmt.Sprintf("HP:%d", hp)
-	if shields > 0 {
-		statText += fmt.Sprintf(" SH:%d", shields)
+	// Commanders have no HP (spec E Q1): no stat line.
+	if _, hasHP := unit.Attributes["health"]; hasHP {
+		statText := fmt.Sprintf("HP:%d", getAttr(unit, "health"))
+		if shields := getAttr(unit, "shields"); shields > 0 {
+			statText += fmt.Sprintf(" SH:%d", shields)
+		}
+		DrawText(screen, statText, int(x)+textPadding, int(y)+CommandUnitHeight-unitStatTextYOffset)
 	}
-	DrawText(screen, statText, int(x)+textPadding, int(y)+CommandUnitHeight-unitStatTextYOffset)
 
 	// F-124: Draw destroyed indicator for dead command units (red X)
 	if !unit.IsAlive() {
@@ -585,13 +586,14 @@ func drawUnit(screen *ebiten.Image, unit entity.Unit, c color.RGBA, x, y, width 
 	DrawText(screen, displayID, int(x)+textPadding, int(y)+textPadding)
 
 	// HP + Shields at bottom (F-223)
-	hp := getAttr(unit, "health")
-	shields := getAttr(unit, "shields")
-	statText := fmt.Sprintf("HP:%d", hp)
-	if shields > 0 {
-		statText += fmt.Sprintf(" SH:%d", shields)
+	// Commanders have no HP (spec E Q1): no stat line.
+	if _, hasHP := unit.Attributes["health"]; hasHP {
+		statText := fmt.Sprintf("HP:%d", getAttr(unit, "health"))
+		if shields := getAttr(unit, "shields"); shields > 0 {
+			statText += fmt.Sprintf(" SH:%d", shields)
+		}
+		DrawText(screen, statText, int(x)+textPadding, int(y)+SlotHeight-unitStatTextYOffset)
 	}
-	DrawText(screen, statText, int(x)+textPadding, int(y)+SlotHeight-unitStatTextYOffset)
 
 	// F-124: Draw destroyed indicator for dead units (red X)
 	if !unit.IsAlive() {

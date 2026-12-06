@@ -828,25 +828,15 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 	}
 
 	// Validate compatible unfired dice exist
-	if targetIsEnemy {
-		if !entity.HasUnfiredDieOfType(rolledDice, entity.DieDamage) {
-			return m, nil
-		}
-		// F-167: Validate target can be attacked
-		targetUnit := findUnitByID(m.Combat, msg.TargetUnitID)
-		if targetUnit != nil && !CanTargetUnit(*targetUnit, m.Combat.EnemyUnits) {
-			return m, nil
-		}
+	if targetIsEnemy && !entity.HasUnfiredDieOfType(rolledDice, entity.DieDamage) {
+		return m, nil
 	}
-	if targetIsPlayer {
-		if !entity.HasUnfiredDieOfType(rolledDice, entity.DieShield) && !entity.HasUnfiredDieOfType(rolledDice, entity.DieHeal) {
-			return m, nil
-		}
-		// Dead friendly units can't be healed or shielded (enemies get this via CanTargetUnit).
-		targetUnit := findUnitByID(m.Combat, msg.TargetUnitID)
-		if targetUnit != nil && !targetUnit.IsAlive() {
-			return m, nil
-		}
+	if targetIsPlayer && !entity.HasUnfiredDieOfType(rolledDice, entity.DieShield) && !entity.HasUnfiredDieOfType(rolledDice, entity.DieHeal) {
+		return m, nil
+	}
+	// Spec E Q1: dead units and commanders (either side) are never targets.
+	if targetUnit := findUnitByID(m.Combat, msg.TargetUnitID); targetUnit == nil || !CanTargetUnit(*targetUnit) {
+		return m, nil
 	}
 
 	combat := m.Combat

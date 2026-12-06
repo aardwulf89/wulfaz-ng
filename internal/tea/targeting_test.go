@@ -99,9 +99,8 @@ func TestCanTargetUnit_DeadUnit(t *testing.T) {
 			"health": {Base: 0},
 		},
 	}
-	allEnemies := []entity.Unit{target}
 
-	result := CanTargetUnit(target, allEnemies)
+	result := CanTargetUnit(target)
 
 	if result {
 		t.Error("CanTargetUnit(dead) = true, want false")
@@ -115,58 +114,27 @@ func TestCanTargetUnit_AliveRegular(t *testing.T) {
 			"health": {Base: 50},
 		},
 	}
-	allEnemies := []entity.Unit{target}
 
-	result := CanTargetUnit(target, allEnemies)
+	result := CanTargetUnit(target)
 
 	if !result {
 		t.Error("CanTargetUnit(alive regular) = false, want true")
 	}
 }
 
-func TestCanTargetUnit_CommandProtected(t *testing.T) {
-	cmd := entity.Unit{
-		ID:   "cmd",
-		Tags: []core.Tag{"command"},
-		Attributes: map[string]core.Attribute{
-			"health": {Base: 100},
-		},
-	}
-	regular := entity.Unit{
-		ID: "regular",
-		Attributes: map[string]core.Attribute{
-			"health": {Base: 50},
-		},
-	}
-	allEnemies := []entity.Unit{cmd, regular}
+func TestCanTargetUnit_CommandNeverTargetable(t *testing.T) {
+	cmd := entity.Unit{ID: "cmd", Tags: []core.Tag{"command"}}
+	regular := entity.Unit{ID: "regular", Attributes: map[string]core.Attribute{"health": {Base: 5}}}
+	dead := entity.Unit{ID: "dead", Attributes: map[string]core.Attribute{"health": {Base: 0}}}
 
-	result := CanTargetUnit(cmd, allEnemies)
-
-	if result {
-		t.Error("CanTargetUnit(command with live regular) = true, want false (F-167)")
+	if CanTargetUnit(cmd) {
+		t.Error("CanTargetUnit(living command) = true, want false (spec E Q1)")
 	}
-}
-
-func TestCanTargetUnit_CommandTargetableWhenAlone(t *testing.T) {
-	cmd := entity.Unit{
-		ID:   "cmd",
-		Tags: []core.Tag{"command"},
-		Attributes: map[string]core.Attribute{
-			"health": {Base: 100},
-		},
+	if !CanTargetUnit(regular) {
+		t.Error("CanTargetUnit(living regular) = false, want true")
 	}
-	deadRegular := entity.Unit{
-		ID: "dead_regular",
-		Attributes: map[string]core.Attribute{
-			"health": {Base: 0}, // Dead
-		},
-	}
-	allEnemies := []entity.Unit{cmd, deadRegular}
-
-	result := CanTargetUnit(cmd, allEnemies)
-
-	if !result {
-		t.Error("CanTargetUnit(command with all regular dead) = false, want true")
+	if CanTargetUnit(dead) {
+		t.Error("CanTargetUnit(dead regular) = true, want false")
 	}
 }
 
@@ -186,35 +154,18 @@ func TestGetValidEnemyTargets_Basic(t *testing.T) {
 	}
 }
 
-func TestGetValidEnemyTargets_F167_ProtectsCommand(t *testing.T) {
-	enemies := []entity.Unit{
-		{ID: "cmd", Tags: []core.Tag{"command"}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
-		{ID: "regular", Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-	}
-
-	result := GetValidEnemyTargets(enemies)
-
-	if len(result) != 1 {
-		t.Fatalf("expected 1 valid target, got %d", len(result))
-	}
-	if result[0].ID != "regular" {
-		t.Errorf("expected regular, got %s", result[0].ID)
-	}
-}
-
-func TestGetValidEnemyTargets_F167_CommandTargetableWhenAlone(t *testing.T) {
-	enemies := []entity.Unit{
-		{ID: "cmd", Tags: []core.Tag{"command"}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
+func TestGetValidEnemyTargets_ExcludesCommand(t *testing.T) {
+	units := []entity.Unit{
+		{ID: "cmd", Tags: []core.Tag{"command"}},
+		{ID: "alive", Attributes: map[string]core.Attribute{"health": {Base: 5}}},
 		{ID: "dead", Attributes: map[string]core.Attribute{"health": {Base: 0}}},
 	}
-
-	result := GetValidEnemyTargets(enemies)
-
-	if len(result) != 1 {
-		t.Fatalf("expected 1 valid target, got %d", len(result))
+	got := GetValidEnemyTargets(units)
+	if len(got) != 1 || got[0].ID != "alive" {
+		t.Errorf("got %v, want only alive", got)
 	}
-	if result[0].ID != "cmd" {
-		t.Errorf("expected cmd, got %s", result[0].ID)
+	if alone := GetValidEnemyTargets(units[:1]); len(alone) != 0 {
+		t.Errorf("command alone: got %v, want none", alone)
 	}
 }
 
@@ -234,17 +185,18 @@ func TestGetValidAlliedTargets_Basic(t *testing.T) {
 	}
 }
 
-func TestGetValidAlliedTargets_IncludesCommand(t *testing.T) {
-	// Unlike enemy targets, allied targets for heal/shield can include command
-	allies := []entity.Unit{
-		{ID: "cmd", Tags: []core.Tag{"command"}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
-		{ID: "regular", Attributes: map[string]core.Attribute{"health": {Base: 50}}},
+func TestGetValidAlliedTargets_ExcludesCommand(t *testing.T) {
+	units := []entity.Unit{
+		{ID: "cmd", Tags: []core.Tag{"command"}},
+		{ID: "alive", Attributes: map[string]core.Attribute{"health": {Base: 5}}},
+		{ID: "dead", Attributes: map[string]core.Attribute{"health": {Base: 0}}},
 	}
-
-	result := GetValidAlliedTargets(allies)
-
-	if len(result) != 2 {
-		t.Fatalf("expected 2 valid allies (including command), got %d", len(result))
+	got := GetValidAlliedTargets(units)
+	if len(got) != 1 || got[0].ID != "alive" {
+		t.Errorf("got %v, want only alive", got)
+	}
+	if alone := GetValidAlliedTargets(units[:1]); len(alone) != 0 {
+		t.Errorf("command alone: got %v, want none", alone)
 	}
 }
 

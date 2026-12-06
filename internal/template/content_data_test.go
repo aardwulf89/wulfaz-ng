@@ -57,4 +57,20 @@ func TestRealContent(t *testing.T) {
 	if !ok || tune.Description != "+1 to a die face" || tune.Effect.Amount != 1 {
 		t.Errorf("tune_actuators mismatch: %+v", tune)
 	}
+
+	for _, id := range []string{"player_command", "enemy_command"} {
+		u, ok := reg.GetUnit(id)
+		if !ok {
+			t.Errorf("%s missing", id)
+			continue
+		}
+		for _, attr := range []string{"health", "max_health", "shields"} {
+			if _, has := u.Attributes[attr]; has {
+				t.Errorf("%s: commander has %s, want none (spec E Q1)", id, attr)
+			}
+		}
+		if len(u.Dice) != 1 {
+			t.Errorf("%s: want 1 die, got %d", id, len(u.Dice))
+		}
+	}
 }

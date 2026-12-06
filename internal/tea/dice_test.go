@@ -356,41 +356,47 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 	}
 }
 
-// ===== F-167: Command Unit Targeting Tests =====
-
-func TestF167_CommandUnitProtection(t *testing.T) {
-	// When regular enemies are alive, command cannot be targeted
-	enemies := []entity.Unit{
-		{ID: "enemy_cmd", Tags: []core.Tag{"command"}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
-		{ID: "enemy_regular", Attributes: map[string]core.Attribute{"health": {Base: 50}}},
+func TestComputeAITargets_NeverTargetsCommand(t *testing.T) {
+	face := func(t entity.DieType) entity.DieFace { return entity.DieFace{Type: t, Value: 2} }
+	rolled := func(ts ...entity.DieType) []entity.RolledDie {
+		var out []entity.RolledDie
+		for _, t := range ts {
+			out = append(out, entity.RolledDie{Faces: []entity.DieFace{face(t)}})
+		}
+		return out
 	}
-
-	validTargets := GetValidEnemyTargets(enemies)
-
-	// Should only include regular enemy, not command
-	if len(validTargets) != 1 {
-		t.Fatalf("expected 1 valid target, got %d", len(validTargets))
+	reg := func(id string) entity.Unit {
+		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{
+			"health": {Name: "health", Base: 5}, "max_health": {Name: "max_health", Base: 8}}}
 	}
-	if validTargets[0].ID != "enemy_regular" {
-		t.Errorf("expected enemy_regular, got %s", validTargets[0].ID)
+	cmd := func(id string) entity.Unit { return entity.Unit{ID: id, Tags: []core.Tag{"command"}, Position: -1} }
+	withDice := func(u entity.Unit, n int) entity.Unit {
+		u.Dice = make([]entity.Die, n)
+		return u
 	}
-}
-
-func TestF167_CommandTargetableWhenAlone(t *testing.T) {
-	// When all regular enemies are dead, command can be targeted
-	enemies := []entity.Unit{
-		{ID: "enemy_cmd", Tags: []core.Tag{"command"}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
-		{ID: "enemy_dead", Attributes: map[string]core.Attribute{"health": {Base: 0}}}, // Dead
+	combat := model.CombatModel{
+		PlayerUnits: []entity.Unit{cmd("pcmd"), reg("p1")},
+		EnemyUnits:  []entity.Unit{withDice(reg("e1"), 1), withDice(cmd("ecmd"), 2)},
+		RolledDice: map[string][]entity.RolledDie{
+			"e1":   rolled(entity.DieDamage),
+			"ecmd": rolled(entity.DieDamage, entity.DieHeal),
+		},
 	}
-
-	validTargets := GetValidEnemyTargets(enemies)
-
-	// Should include command since all regular enemies are dead
-	if len(validTargets) != 1 {
-		t.Fatalf("expected 1 valid target, got %d", len(validTargets))
-	}
-	if validTargets[0].ID != "enemy_cmd" {
-		t.Errorf("expected enemy_cmd, got %s", validTargets[0].ID)
+	for seed := int64(0); seed < 20; seed++ {
+		msg := ComputeAITargets(combat, seed)().(model.AITargetsComputed)
+		for src, dst := range msg.Targets {
+			if dst == "pcmd" || dst == "ecmd" {
+				t.Errorf("seed %d: %s targets command %s", seed, src, dst)
+			}
+		}
+		for src, dst := range msg.DefenseTargets {
+			if dst == "pcmd" || dst == "ecmd" {
+				t.Errorf("seed %d: %s defends command %s", seed, src, dst)
+			}
+		}
+		if msg.DefenseTargets["ecmd"] != "e1" {
+			t.Errorf("seed %d: ecmd heal target = %q, want e1", seed, msg.DefenseTargets["ecmd"])
+		}
 	}
 }
 
@@ -572,7 +578,7 @@ func TestHandleDiceActivated_SplitActivation_DamageThenHeal(t *testing.T) {
 	}
 
 	// Click 2: target ally -> shield die fires
-	msg2 := model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "player_cmd", Timestamp: 2000}
+	msg2 := model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "p1", Timestamp: 2000}
 	m2, cmd2 := m1.Update(msg2)
 
 	dice2 := m2.Combat.RolledDice["p1"]
@@ -664,7 +670,7 @@ func TestHandleDiceActivated_SplitActivation_FullyDoneAfterBothTargets(t *testin
 	// Click 1: enemy
 	m1, _ := m.Update(model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "enemy1", Timestamp: 1000})
 	// Click 2: ally
-	m2, _ := m1.Update(model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "player_cmd", Timestamp: 2000})
+	m2, _ := m1.Update(model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "p1", Timestamp: 2000})
 
 	if !m2.Combat.ActivatedDice["p1"] {
 		t.Error("ActivatedDice should be true after both targets clicked")

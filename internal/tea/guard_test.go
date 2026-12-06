@@ -217,7 +217,8 @@ var guardCases = []guardCase{
 	}, nil},
 	{"DiceActivated/unknown target", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "nobody", Timestamp: 1}},
 	{"DiceActivated/enemy target without damage die", acAttack, func(m *Model) { setDieType(m, "A", entity.DieHeal) }, nil},
-	{"DiceActivated/enemy command while regulars live", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "ecmd", Timestamp: 1}},
+	{"DiceActivated/enemy command target", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "ecmd", Timestamp: 1}},
+	{"DiceActivated/friendly command target", acHeal, noChange, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "pcmd", Timestamp: 1}},
 	{"DiceActivated/friendly target without heal or shield die", acHeal, func(m *Model) { setDieType(m, "H", entity.DieDamage) }, nil},
 	{"DiceActivated/dead friendly target", acHeal, func(m *Model) { m.Combat.PlayerUnits[0] = setHealth(m.Combat.PlayerUnits[0], 0) }, nil},
 
