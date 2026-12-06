@@ -125,3 +125,19 @@ func TestCombatRegions_UnitThenDice(t *testing.T) {
 		t.Error("commander has no unit region")
 	}
 }
+
+// An arrow lives until the next round, so an arrow to a unit that has died
+// must not end on the ghost rect, which a survivor has closed up into.
+func TestArrowEnds_DeadEndpointHidden(t *testing.T) {
+	l, _ := placeFixture()
+	if _, _, ok := arrowEnds(l, model.TargetingArrow{SourceUnitID: "e1", TargetUnitID: "p2"}); ok {
+		t.Error("arrow to dead p2 is drawn")
+	}
+	if _, _, ok := arrowEnds(l, model.TargetingArrow{SourceUnitID: "p2", TargetUnitID: "e1"}); ok {
+		t.Error("arrow from dead p2 is drawn")
+	}
+	src, dst, ok := arrowEnds(l, model.TargetingArrow{SourceUnitID: "p1", TargetUnitID: "e1"})
+	if !ok || src != l.Panels["p1"] || dst != l.Panels["e1"] {
+		t.Errorf("arrow p1→e1 = %v, %v, %v; want the two panels", src, dst, ok)
+	}
+}

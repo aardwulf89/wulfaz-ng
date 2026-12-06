@@ -148,15 +148,23 @@ func arrowColor(effectType entity.DieType) color.RGBA {
 	return color.RGBA{200, 200, 200, 220}
 }
 
-// drawTargetingArrows renders all active arrows between panel centers. A unit
-// that died this round is found through its ghost rect.
+// arrowEnds returns the panels an arrow runs between. Arrows last until the
+// next round, so an arrow whose source or target has died is not drawn: its
+// ghost rect is where a survivor has closed up, and the arrow would point at
+// the wrong unit. The killing blow's floating text still uses the ghost.
+func arrowEnds(l Layout, arrow model.TargetingArrow) (src, dst image.Rectangle, ok bool) {
+	src, ok = l.Panels[arrow.SourceUnitID]
+	if !ok {
+		return src, dst, false
+	}
+	dst, ok = l.Panels[arrow.TargetUnitID]
+	return src, dst, ok
+}
+
+// drawTargetingArrows renders all active arrows between panel centers.
 func drawTargetingArrows(screen *ebiten.Image, combat model.CombatModel, l Layout) {
 	for _, arrow := range combat.ActiveArrows {
-		src, ok := l.Bounds(arrow.SourceUnitID)
-		if !ok {
-			continue
-		}
-		dst, ok := l.Bounds(arrow.TargetUnitID)
+		src, dst, ok := arrowEnds(l, arrow)
 		if !ok {
 			continue
 		}
