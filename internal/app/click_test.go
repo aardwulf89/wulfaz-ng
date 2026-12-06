@@ -2,6 +2,7 @@ package app
 
 import (
 	"image"
+	"strings"
 	"testing"
 
 	"wulfaz/internal/entity"
@@ -67,7 +68,31 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 		UndoStack:        make([]model.UndoSnapshot, 4), // 3 assignments made
 	}
 	got := activationHint(combat)
-	want := "LClick die to select\nLClick target to activate\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
+	want := "LClick or 1-5/` to select\nLClick or 1-5/` to target\nLShift - Target other side\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
+	if got != want {
+		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestActivationHintSelectedShowsCancel(t *testing.T) {
+	combat := model.CombatModel{
+		InitialRerolls: 2,
+		UndoStack:      make([]model.UndoSnapshot, 3),
+		SelectedUnitID: "a",
+	}
+	got := activationHint(combat)
+	if !strings.Contains(got, "BKSP - Cancel") || strings.Contains(got, "Undo") {
+		t.Fatalf("got\n%s\nwant a BKSP - Cancel line and no Undo line", got)
+	}
+}
+
+func TestCombatHint_RollingNamesKeys(t *testing.T) {
+	combat := keyCombat(true)
+	combat.DicePhase = model.DicePhasePlayerCommand
+	combat.RerollsRemaining = 1
+	combat.InitialRerolls = 2
+	got := combatHint(combat)
+	want := "LClick die or 1-5/` to lock/unlock\nR - Reroll unlocked (1/2)\nENTER - Done Rolling"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

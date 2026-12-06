@@ -179,3 +179,35 @@ func TestSlotAction_OutOfRange(t *testing.T) {
 	msg, ok := slotAction(c, 5, false, testNow)
 	assertNoMsg(t, msg, ok)
 }
+
+func TestBackspaceAction_DeselectsBeforeUndo(t *testing.T) {
+	c := keyCombat(false)
+	c.SelectedUnitID = "a"
+	c.UndoStack = make([]model.UndoSnapshot, 3)
+	msg, ok := backspaceAction(c)
+	assertMsg(t, msg, ok, model.DieDeselected{})
+}
+
+func TestBackspaceAction_UndoAndUnlock(t *testing.T) {
+	c := keyCombat(false)
+	c.UndoStack = make([]model.UndoSnapshot, 2)
+	msg, ok := backspaceAction(c)
+	assertMsg(t, msg, ok, model.UndoRequested{})
+
+	c.UndoStack = make([]model.UndoSnapshot, 1)
+	c.RerollsRemaining = 1
+	msg, ok = backspaceAction(c)
+	assertMsg(t, msg, ok, model.UnlockAllDiceRequested{})
+
+	c.RerollsRemaining = 0
+	msg, ok = backspaceAction(c)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestBackspaceAction_RollingDoesNothing(t *testing.T) {
+	c := keyCombat(true)
+	c.UndoStack = make([]model.UndoSnapshot, 2)
+	c.RerollsRemaining = 1
+	msg, ok := backspaceAction(c)
+	assertNoMsg(t, msg, ok)
+}

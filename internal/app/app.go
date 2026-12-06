@@ -230,7 +230,7 @@ func combatHint(combat model.CombatModel) string {
 			hint = fmt.Sprintf("End turn and skip %d %s? (y/n)",
 				combat.UsableDiceRemaining, diceWord)
 		} else if !tea.AllPlayerDiceLocked(combat) {
-			hint = fmt.Sprintf("LClick die to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
+			hint = fmt.Sprintf("LClick die or 1-5/` to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
 				combat.RerollsRemaining, combat.InitialRerolls)
 		} else {
 			hint = activationHint(combat)
@@ -476,6 +476,19 @@ func (a *App) pollCombatInput() {
 			return
 		}
 
+		// Number keys and backquote = act on a unit by slot (spec D).
+		// One slot key per frame; it preempts the other inputs this frame.
+		for _, sk := range slotKeys {
+			if !inpututil.IsKeyJustPressed(sk.Key) {
+				continue
+			}
+			shift := ebiten.IsKeyPressed(ebiten.KeyShiftLeft)
+			if msg, ok := slotAction(combat, sk.Slot, shift, time.Now().UnixNano()); ok {
+				a.dispatch(msg)
+			}
+			return
+		}
+
 		// ENTER key = Done Rolling or End Turn
 		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
 			if !tea.AllPlayerDiceLocked(combat) {
@@ -494,14 +507,10 @@ func (a *App) pollCombatInput() {
 			}
 		}
 
-		// Backspace = Undo or Unlock All (only when all dice locked)
+		// Backspace = Cancel selection, else Undo or Unlock All (only when all dice locked)
 		if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
-			if tea.AllPlayerDiceLocked(combat) {
-				if len(combat.UndoStack) >= 2 {
-					a.dispatch(model.UndoRequested{})
-				} else if combat.RerollsRemaining > 0 {
-					a.dispatch(model.UnlockAllDiceRequested{})
-				}
+			if msg, ok := backspaceAction(combat); ok {
+				a.dispatch(msg)
 			}
 		}
 
@@ -536,11 +545,13 @@ func (a *App) pollCombatInput() {
 // activationHint builds the hint shown once all player dice are locked.
 func activationHint(combat model.CombatModel) string {
 	undoDepth := len(combat.UndoStack) - 1 // assignments made this round; never shown
-	lines := []string{"LClick die to select", "LClick target to activate"}
+	lines := []string{"LClick or 1-5/` to select", "LClick or 1-5/` to target", "LShift - Target other side"}
 	if combat.RerollsRemaining > 0 {
 		lines = append(lines, "RClick die to unlock")
 	}
-	if undoDepth > 0 {
+	if combat.SelectedUnitID != "" {
+		lines = append(lines, "BKSP - Cancel")
+	} else if undoDepth > 0 {
 		lines = append(lines, fmt.Sprintf("BKSP - Undo (%d/%d rolls)", combat.RerollsRemaining, combat.InitialRerolls))
 	} else if len(combat.UndoStack) >= 1 && combat.RerollsRemaining > 0 {
 		lines = append(lines, "BKSP - Unlock all")
