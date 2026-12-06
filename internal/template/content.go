@@ -50,11 +50,52 @@ type EventTemplate struct {
 	Effect      EventEffect
 }
 
+// UnitLine places a player role template in its level-up line (spec E Q7).
+type UnitLine struct {
+	Role  string
+	Level int
+}
+
 // Content is a serializable snapshot of the templates the run needs.
 type Content struct {
 	Units      map[string]entity.Unit
 	Encounters []EncounterTemplate // sorted by ID
 	Events     []EventTemplate     // sorted by ID
+	Lines      map[string]UnitLine // template ID → role line; role templates only
+}
+
+// Pool returns the sorted template IDs of the (role, level) pool, nil when empty.
+func (c Content) Pool(role string, level int) []string {
+	var ids []string
+	for id, l := range c.Lines {
+		if l.Role == role && l.Level == level {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// parseUnitLine reads a unit node's role and level props. A node with neither
+// has no line; one with only one of them, or level < 1, is an error.
+func parseUnitLine(node *document.Node, filename string) (UnitLine, bool, error) {
+	_, hasRole := node.Properties["role"]
+	_, hasLevel := node.Properties["level"]
+	if !hasRole && !hasLevel {
+		return UnitLine{}, false, nil
+	}
+	perr := func(field, msg string) error {
+		return &ParseError{File: filename, Node: "unit", Field: field, Message: msg}
+	}
+	role, err := getStringProp(node, "role")
+	if err != nil || role == "" {
+		return UnitLine{}, false, perr("role", "a role line needs a non-empty role")
+	}
+	level, err := getIntProp(node, "level")
+	if err != nil || level < 1 {
+		return UnitLine{}, false, perr("level", "a role line needs an integer level >= 1")
+	}
+	return UnitLine{Role: role, Level: level}, true, nil
 }
 
 // UnitWidth returns the unit's combat_width, or 0 if absent.
@@ -186,10 +227,42 @@ func ValidateContent(reg *Registry) error {
 			errs = append(errs, fmt.Sprintf("event %q: %s amount must be > 0", ev.ID, ev.Effect.Kind))
 		}
 	}
+	errs = append(errs, validateLines(reg)...)
 	if len(errs) > 0 {
 		return fmt.Errorf("invalid content: %s", strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+// validateLines checks role lines: each is on a regular unit with HP, and each
+// role has a template at every level from 1 to its highest.
+func validateLines(reg *Registry) []string {
+	var errs []string
+	top := map[string]int{}
+	has := map[UnitLine]bool{}
+	for _, id := range slices.Sorted(maps.Keys(reg.lines)) {
+		line := reg.lines[id]
+		top[line.Role] = max(top[line.Role], line.Level)
+		has[line] = true
+		u, ok := reg.GetUnit(id)
+		if !ok {
+			errs = append(errs, fmt.Sprintf("unit template %q: role line without a unit", id))
+			continue
+		}
+		if u.IsCommand() {
+			errs = append(errs, fmt.Sprintf("unit template %q: role line on a command unit", id))
+		} else if attr := MissingHPAttribute(u); attr != "" {
+			errs = append(errs, fmt.Sprintf("unit template %q: role-line unit has no %s", id, attr))
+		}
+	}
+	for _, role := range slices.Sorted(maps.Keys(top)) {
+		for level := 1; level < top[role]; level++ {
+			if !has[UnitLine{Role: role, Level: level}] {
+				errs = append(errs, fmt.Sprintf("role %q: no level %d template", role, level))
+			}
+		}
+	}
+	return errs
 }
 
 // sortedValues returns map values ordered by key.

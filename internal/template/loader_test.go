@@ -3,6 +3,7 @@ package template
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -742,6 +743,52 @@ func TestParseError_Format(t *testing.T) {
 		result := tt.err.Error()
 		if result != tt.expected {
 			t.Errorf("ParseError.Error(): got %q, want %q", result, tt.expected)
+		}
+	}
+}
+
+// loadUnitsSrc loads one KDL source as a units directory.
+func loadUnitsSrc(t *testing.T, src string) (*Registry, error) {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "u.kdl"), []byte(src), 0o644); err != nil {
+		t.Fatalf("write KDL: %v", err)
+	}
+	reg := NewRegistry()
+	return reg, LoadUnitsFromDir(dir, reg)
+}
+
+func TestLoadUnits_RoleLine(t *testing.T) {
+	reg, err := loadUnitsSrc(t, `unit id="a_2" role="a" level=2 {
+	attributes {
+		attribute name="health" base=10 min=0
+		attribute name="max_health" base=10
+	}
+}
+unit id="plain" {
+	tags "mech"
+}`)
+	if err != nil {
+		t.Fatalf("LoadUnitsFromDir: %v", err)
+	}
+	want := map[string]UnitLine{"a_2": {Role: "a", Level: 2}}
+	if got := reg.Snapshot().Lines; !reflect.DeepEqual(got, want) {
+		t.Errorf("Lines = %v, want %v", got, want)
+	}
+}
+
+func TestLoadUnits_RoleLineErrors(t *testing.T) {
+	cases := map[string]struct{ props, field string }{
+		"role without level": {`role="a"`, "level"},
+		"level without role": {`level=2`, "role"},
+		"level zero":         {`role="a" level=0`, "level"},
+	}
+	for name, c := range cases {
+		_, err := loadUnitsSrc(t, `unit id="x" `+c.props+` {
+	tags "mech"
+}`)
+		if err == nil || !strings.Contains(err.Error(), c.field) {
+			t.Errorf("%s: err = %v, want an error naming %q", name, err, c.field)
 		}
 	}
 }

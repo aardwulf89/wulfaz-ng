@@ -11,6 +11,7 @@ type Registry struct {
 	items      map[string]entity.Item
 	encounters map[string]EncounterTemplate
 	events     map[string]EventTemplate
+	lines      map[string]UnitLine
 }
 
 func NewRegistry() *Registry {
@@ -19,7 +20,18 @@ func NewRegistry() *Registry {
 		items:      make(map[string]entity.Item),
 		encounters: make(map[string]EncounterTemplate),
 		events:     make(map[string]EventTemplate),
+		lines:      make(map[string]UnitLine),
 	}
+}
+
+// RegisterLine records a unit template's role line.
+func (r *Registry) RegisterLine(id string, line UnitLine) {
+	r.lines[id] = line
+}
+
+func (r *Registry) GetLine(id string) (UnitLine, bool) {
+	l, ok := r.lines[id]
+	return l, ok
 }
 
 func (r *Registry) RegisterUnit(id string, unit entity.Unit) {
@@ -65,5 +77,6 @@ func (r *Registry) Snapshot() Content {
 		Units:      maps.Clone(r.units),
 		Encounters: sortedValues(r.encounters),
 		Events:     sortedValues(r.events),
+		Lines:      maps.Clone(r.lines),
 	}
 }

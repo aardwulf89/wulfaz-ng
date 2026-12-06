@@ -223,3 +223,64 @@ func TestValidateContent_EncounterWithoutBoardUnits(t *testing.T) {
 		t.Errorf("got %v, want an error naming encounter \"empty\": no board units", err)
 	}
 }
+
+func TestContentPool(t *testing.T) {
+	c := Content{Lines: map[string]UnitLine{"b_2": {"a", 2}, "a_2": {"a", 2}, "a": {"a", 1}, "z": {"z", 2}}}
+	if got := c.Pool("a", 2); !reflect.DeepEqual(got, []string{"a_2", "b_2"}) {
+		t.Errorf("Pool(a, 2) = %v, want [a_2 b_2]", got)
+	}
+	if got := c.Pool("a", 3); got != nil {
+		t.Errorf("Pool(a, 3) = %v, want nil", got)
+	}
+}
+
+func TestValidateContent_RoleLines(t *testing.T) {
+	line := func(r *Registry, id, role string, level int) {
+		r.RegisterUnit(id, widthUnit(id, 2))
+		r.RegisterLine(id, UnitLine{Role: role, Level: level})
+	}
+	valid := validContent()
+	line(valid, "v", "v", 1)
+	line(valid, "v_2", "v", 2)
+	if err := ValidateContent(valid); err != nil {
+		t.Fatalf("valid role line rejected: %v", err)
+	}
+
+	cases := map[string]struct {
+		breakIt func(*Registry)
+		want    string
+	}{
+		"command unit with a line": {func(r *Registry) {
+			r.RegisterLine("enemy_command", UnitLine{Role: "c", Level: 1})
+		}, `unit template "enemy_command": role line on a command unit`},
+		"line without max_health": {func(r *Registry) {
+			line(r, "m", "m", 1)
+			u, _ := r.GetUnit("m")
+			delete(u.Attributes, "max_health")
+			r.RegisterUnit("m", u)
+		}, `unit template "m": role-line unit has no max_health`},
+		"line without health": {func(r *Registry) {
+			line(r, "h", "h", 1)
+			u, _ := r.GetUnit("h")
+			delete(u.Attributes, "health")
+			r.RegisterUnit("h", u)
+		}, `unit template "h": role-line unit has no health`},
+		"level gap": {func(r *Registry) {
+			line(r, "r", "r", 1)
+			line(r, "r_3", "r", 3)
+		}, `role "r": no level 2 template`},
+		"line without a unit": {func(r *Registry) {
+			r.RegisterLine("ghost", UnitLine{Role: "g", Level: 1})
+		}, `unit template "ghost": role line without a unit`},
+		"no level 1": {func(r *Registry) {
+			line(r, "s_2", "s", 2)
+		}, `role "s": no level 1 template`},
+	}
+	for name, c := range cases {
+		reg := validContent()
+		c.breakIt(reg)
+		if err := ValidateContent(reg); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want it to contain %q", name, err, c.want)
+		}
+	}
+}

@@ -79,6 +79,13 @@ func loadUnitsFromFile(path string, reg *Registry) error {
 		if err != nil {
 			return err
 		}
+		line, ok, err := parseUnitLine(node, filename)
+		if err != nil {
+			return err
+		}
+		if ok {
+			reg.RegisterLine(unit.ID, line)
+		}
 
 		reg.RegisterUnit(unit.ID, unit)
 	}
