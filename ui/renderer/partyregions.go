@@ -25,8 +25,8 @@ func PartyRegions(p Party, m tea.Model, scroll int) []HitRegion {
 	}
 	for _, id := range p.Order {
 		s, ok := p.Slots[id]
-		if !ok {
-			continue
+		if _, equipped := m.Equipped[id]; !ok || !equipped {
+			continue // no slots to drop into: Update would refuse the drop
 		}
 		for k, r := range s {
 			rs = append(rs, HitRegion{Rect: r, Type: "slot", UnitID: id, DieIndex: -1,

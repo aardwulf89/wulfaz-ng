@@ -146,3 +146,31 @@ func TestPartyRegions_FightCards(t *testing.T) {
 		t.Errorf("%d fight cards, want 3", n)
 	}
 }
+
+// A regular unit with no Equipped entry gets no slot regions: DropTarget's
+// tile rule already rejects such a unit, and a slot drop there would be
+// refused by Update every frame (G3 final review, Minor 4).
+func TestPartyRegions_NoSlotsWithoutEquippedEntry(t *testing.T) {
+	m := partyModel(0)
+	var gone string
+	for _, u := range m.PlayerRoster {
+		if !u.IsCommand() {
+			gone = u.ID
+			break
+		}
+	}
+	delete(m.Equipped, gone)
+	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster)
+	slots := 0
+	for _, r := range PartyRegions(p, m, 0) {
+		if r.Type == "slot" {
+			slots++
+			if r.UnitID == gone {
+				t.Errorf("slot region for %s, which has no Equipped entry", gone)
+			}
+		}
+	}
+	if slots != 8 {
+		t.Errorf("slot regions = %d, want 8", slots)
+	}
+}

@@ -103,3 +103,81 @@ func TestPreviewSlots_Swap(t *testing.T) {
 		t.Errorf("bag target: %v, want Equipped", got)
 	}
 }
+
+// In a cross-unit swap the origin tile previews the displaced item it will
+// receive, not only the target tile (G3 final review, Minor 1).
+func TestTileSlots_SwapPreviewsBothTiles(t *testing.T) {
+	m := tea.Model{
+		Phase:    model.PhaseInterCombat,
+		Equipped: map[string][2]string{"p1": {"x", ""}, "p2": {"y", ""}, "p3": {"z", ""}},
+		ItemDrag: model.ItemDragState{Active: true, From: slotLoc("p1", 0)},
+	}
+	target := slotLoc("p2", 0)
+	eq := previewSlots(m, target)
+	cases := []struct {
+		id      string
+		slots   [2]string
+		preview bool
+	}{
+		{"p1", [2]string{"y", ""}, true},
+		{"p2", [2]string{"x", ""}, true},
+		{"p3", [2]string{"z", ""}, false},
+	}
+	for _, c := range cases {
+		slots, preview := tileSlots(m, target, eq, c.id)
+		if slots != c.slots || preview != c.preview {
+			t.Errorf("tileSlots(%s) = %v, %v; want %v, %v", c.id, slots, preview, c.slots, c.preview)
+		}
+	}
+	// A drop that leaves the slot (to the bag) previews nothing on the origin.
+	if _, preview := tileSlots(m, bagLoc(0), previewSlots(m, bagLoc(0)), "p1"); preview {
+		t.Error("bag target: origin tile previewed")
+	}
+}
+
+// Lines past a card's room end in an ellipsis on the last line shown
+// (G3 final review, Minor 2).
+func TestClipLines(t *testing.T) {
+	lines := []string{"one", "two", "three"}
+	if got := clipLines(lines, 3, 60, fixedMeasure); !reflect.DeepEqual(got, lines) {
+		t.Errorf("fits: %q, want unchanged", got)
+	}
+	got := clipLines(lines, 2, 60, fixedMeasure)
+	if len(got) != 2 || got[0] != "one" || got[1] != "two…" {
+		t.Errorf("clipped = %q, want [one two…]", got)
+	}
+	got = clipLines([]string{"abcdefghij", "k"}, 1, 60, fixedMeasure)
+	if len(got) != 1 || !strings.HasSuffix(got[0], "…") || fixedMeasure(got[0]) > 60 {
+		t.Errorf("full last line = %q, want ellipsized within 60", got)
+	}
+	if got := clipLines(lines, 0, 60, fixedMeasure); len(got) != 0 {
+		t.Errorf("no room: %q, want none", got)
+	}
+}
+
+// The highlighted bag cell is where the item lands: a cell past the bag's
+// end means the end of the bag (G3 final review, Minor 3).
+func TestBagLanding(t *testing.T) {
+	m := tea.Model{
+		Bag:      []string{"a", "b", "c"},
+		Equipped: map[string][2]string{"p1": {"x", ""}},
+		ItemDrag: model.ItemDragState{Active: true},
+	}
+	cases := []struct {
+		from, target, want model.ItemLoc
+	}{
+		{slotLoc("p1", 0), bagLoc(1), bagLoc(1)},
+		{slotLoc("p1", 0), bagLoc(3), bagLoc(3)},
+		{slotLoc("p1", 0), bagLoc(9), bagLoc(3)},
+		{bagLoc(0), bagLoc(9), bagLoc(2)},
+		{bagLoc(0), bagLoc(1), bagLoc(1)},
+		{slotLoc("p1", 0), slotLoc("p1", 1), slotLoc("p1", 1)},
+		{slotLoc("p1", 0), noneLoc, noneLoc},
+	}
+	for _, c := range cases {
+		m.ItemDrag.From = c.from
+		if got := bagLanding(m, c.target); got != c.want {
+			t.Errorf("from %+v to %+v: %+v, want %+v", c.from, c.target, got, c.want)
+		}
+	}
+}

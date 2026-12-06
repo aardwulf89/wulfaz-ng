@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"slices"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -153,6 +154,45 @@ func previewSlots(m tea.Model, target model.ItemLoc) map[string][2]string {
 	return eq
 }
 
+// tileSlots returns the slots unit id's tile draws and whether they are a
+// preview: during a drag onto a slot, both the target unit and the unit the
+// item comes from show the result (a cross-unit swap changes both).
+func tileSlots(m tea.Model, target model.ItemLoc, eq map[string][2]string, id string) ([2]string, bool) {
+	if target.Kind == model.ItemLocSlot && (target.UnitID == id ||
+		m.ItemDrag.From.Kind == model.ItemLocSlot && m.ItemDrag.From.UnitID == id) {
+		return eq[id], true
+	}
+	return m.Equipped[id], false
+}
+
+// clipLines keeps the first n lines; when some are cut, the last kept line
+// ends in an ellipsis within w.
+func clipLines(lines []string, n, w int, measure func(string) int) []string {
+	if len(lines) <= n {
+		return lines
+	}
+	if n <= 0 {
+		return nil
+	}
+	out := slices.Clone(lines[:n])
+	out[n-1] = fitText(out[n-1]+"…", w, measure)
+	return out
+}
+
+// bagLanding returns the drop target as drawn: a bag cell past where the
+// item would land (MoveItem clamps the index) becomes the landing cell.
+func bagLanding(m tea.Model, target model.ItemLoc) model.ItemLoc {
+	if target.Kind != model.ItemLocBag {
+		return target
+	}
+	n := len(m.Bag)
+	if m.ItemDrag.From.Kind == model.ItemLocBag {
+		n--
+	}
+	target.BagIndex = min(target.BagIndex, n)
+	return target
+}
+
 // itemName returns an item's display name, or its ID if unknown.
 func itemName(m tea.Model, id string) string {
 	if it, ok := m.Content.Items[id]; ok {
@@ -174,14 +214,10 @@ func renderParty(screen *ebiten.Image, center image.Rectangle, m tea.Model, view
 
 	drawCards(screen, p, m)
 	for _, u := range m.PlayerRoster {
-		slots := m.Equipped[u.ID]
-		preview := target.Kind == model.ItemLocSlot && target.UnitID == u.ID
-		if preview {
-			slots = eq[u.ID]
-		}
+		slots, preview := tileSlots(m, target, eq, u.ID)
 		drawTile(screen, p, m, u, slots, preview, target)
 	}
-	drawBag(screen, p, m, scroll, target)
+	drawBag(screen, p, m, scroll, bagLanding(m, target))
 	if m.ItemDrag.Active {
 		drawGhost(screen, m)
 	}
@@ -237,10 +273,8 @@ func drawCards(screen *ebiten.Image, p Party, m tea.Model) {
 			y += partyLineH
 			lines = wrapText(it.Description, w, MeasureTextWidth)
 		}
-		for _, l := range lines {
-			if y+partyLineH > r.Max.Y {
-				break
-			}
+		room := max(0, (r.Max.Y-y)/partyLineH)
+		for _, l := range clipLines(lines, room, w, MeasureTextWidth) {
 			DrawText(screen, fitText(l, w, MeasureTextWidth), x, y)
 			y += partyLineH
 		}
