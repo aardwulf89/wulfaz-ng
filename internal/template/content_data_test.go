@@ -22,6 +22,9 @@ func loadRealContent(t *testing.T) *Registry {
 	if err := LoadEventsFromDir("../../data/templates/events", reg); err != nil {
 		t.Fatalf("events: %v", err)
 	}
+	if err := LoadItemsFromDir("../../data/templates/items", reg); err != nil {
+		t.Fatalf("items: %v", err)
+	}
 	return reg
 }
 
@@ -51,6 +54,24 @@ func TestRealContent(t *testing.T) {
 	}
 	if !reflect.DeepEqual(kinds, map[string]int{EffectUpgradeDie: 2}) {
 		t.Errorf("kinds = %v, want only %s ×2 (spec E Q6)", kinds, EffectUpgradeDie)
+	}
+
+	wantItems := map[string][]ItemEffect{
+		"leather_vest":  {{Kind: ItemMaxHP, Amount: 1}},
+		"big_shield":    {{Kind: ItemSetSide, Side: "left", Type: "shield", Value: 4}},
+		"big_heart":     {{Kind: ItemSetSide, Side: "middle", Type: "heal", Value: 7}},
+		"castor_root":   {{Kind: ItemSetSide, Match: "blank", Type: "heal", Value: 1}},
+		"citrine_ring":  {{Kind: ItemAddPips, Side: "rightmost", Amount: 1}},
+		"wooden_armour": {{Kind: ItemMaxHP, Amount: 2}, {Kind: ItemAddPips, Side: "all", Amount: -1}},
+	}
+	if len(snap.Items) != len(wantItems) {
+		t.Errorf("want %d items, got %d", len(wantItems), len(snap.Items))
+	}
+	for id, want := range wantItems {
+		it, found := snap.Items[id]
+		if !found || !reflect.DeepEqual(it.Effects, want) || it.Name == "" || it.Description == "" {
+			t.Errorf("item %s = %+v, want effects %+v with a name and description", id, it, want)
+		}
 	}
 
 	heavy, ok := reg.GetEncounter("heavy_lance")

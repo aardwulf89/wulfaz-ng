@@ -61,9 +61,10 @@ type UnitLine struct {
 // Content is a serializable snapshot of the templates the run needs.
 type Content struct {
 	Units      map[string]entity.Unit
-	Encounters []EncounterTemplate // sorted by ID
-	Events     []EventTemplate     // sorted by ID
-	Lines      map[string]UnitLine // template ID → role line; role templates only
+	Items      map[string]ItemTemplate // item ID → template (spec G Q10)
+	Encounters []EncounterTemplate     // sorted by ID
+	Events     []EventTemplate         // sorted by ID
+	Lines      map[string]UnitLine     // template ID → role line; role templates only
 }
 
 // Pool returns the sorted template IDs of the (role, level) pool, nil when empty.
@@ -186,9 +187,9 @@ func parseEvent(node *document.Node, filename string) (EventTemplate, error) {
 	return ev, nil
 }
 
-// ValidateContent checks cross-template references, board-width limits, and
-// that every unit template has exactly one die of exactly 6 faces (spec G).
-// Call after all unit, encounter, and event templates are loaded.
+// ValidateContent checks cross-template references, board-width limits, that
+// every unit template has exactly one die of exactly 6 faces, and the item
+// templates (spec G). Call after all templates are loaded.
 func ValidateContent(reg *Registry) error {
 	var errs []string
 	tiers := map[string]int{}
@@ -238,6 +239,7 @@ func ValidateContent(reg *Registry) error {
 		}
 	}
 	errs = append(errs, validateLines(reg)...)
+	errs = append(errs, validateItems(reg)...)
 	if len(errs) > 0 {
 		return fmt.Errorf("invalid content: %s", strings.Join(errs, "; "))
 	}

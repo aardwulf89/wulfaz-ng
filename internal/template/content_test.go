@@ -170,6 +170,7 @@ func validContent() *Registry {
 	reg.RegisterEncounter(EncounterTemplate{ID: "med", Name: "Med", Tier: TierMedium, Command: "enemy_command", Units: []string{"small_mech"}})
 	reg.RegisterEncounter(EncounterTemplate{ID: "hard", Name: "Hard", Tier: TierHard, Command: "enemy_command", Units: []string{"large_mech"}})
 	reg.RegisterEvent(EventTemplate{ID: "up", Name: "Up", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 1}})
+	reg.RegisterItem(ItemTemplate{ID: "ok_item", Name: "Ok", Effects: []ItemEffect{{Kind: ItemMaxHP, Amount: 1}}})
 	return reg
 }
 

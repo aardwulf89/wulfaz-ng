@@ -8,6 +8,7 @@ import (
 
 type Registry struct {
 	units      map[string]entity.Unit
+	items      map[string]ItemTemplate
 	encounters map[string]EncounterTemplate
 	events     map[string]EventTemplate
 	lines      map[string]UnitLine
@@ -16,6 +17,7 @@ type Registry struct {
 func NewRegistry() *Registry {
 	return &Registry{
 		units:      make(map[string]entity.Unit),
+		items:      make(map[string]ItemTemplate),
 		encounters: make(map[string]EncounterTemplate),
 		events:     make(map[string]EventTemplate),
 		lines:      make(map[string]UnitLine),
@@ -41,6 +43,15 @@ func (r *Registry) GetUnit(id string) (entity.Unit, bool) {
 	return u, ok
 }
 
+func (r *Registry) RegisterItem(it ItemTemplate) {
+	r.items[it.ID] = it
+}
+
+func (r *Registry) GetItem(id string) (ItemTemplate, bool) {
+	it, ok := r.items[id]
+	return it, ok
+}
+
 func (r *Registry) RegisterEncounter(enc EncounterTemplate) {
 	r.encounters[enc.ID] = enc
 }
@@ -59,11 +70,12 @@ func (r *Registry) GetEvent(id string) (EventTemplate, bool) {
 	return e, ok
 }
 
-// Snapshot returns a serializable copy of unit, encounter, and event
+// Snapshot returns a serializable copy of unit, item, encounter, and event
 // templates, with encounters and events sorted by ID.
 func (r *Registry) Snapshot() Content {
 	return Content{
 		Units:      maps.Clone(r.units),
+		Items:      maps.Clone(r.items),
 		Encounters: sortedValues(r.encounters),
 		Events:     sortedValues(r.events),
 		Lines:      maps.Clone(r.lines),
