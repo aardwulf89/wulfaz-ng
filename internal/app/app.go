@@ -139,7 +139,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	m := a.model
 	m.Combat = renderer.PresentedCombat(a.model.Combat, now)
 	bump := renderer.BumpOffsets(a.model.Combat.Schedule, now)
-	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump)
+	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: 0})
 	if a.shots != nil {
 		a.shots.take(screen)
 	}

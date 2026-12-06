@@ -1,0 +1,105 @@
+package renderer
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"wulfaz/internal/core"
+	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
+	"wulfaz/internal/tea"
+)
+
+func fixedMeasure(s string) int { return 6 * utf8.RuneCountInString(s) }
+
+func TestWrapText_LongDescription(t *testing.T) {
+	s := "Left side becomes Shield 4 and all other sides gain plus one"
+	lines := wrapText(s, 120, fixedMeasure)
+	if len(lines) < 2 {
+		t.Fatalf("got %d lines, want a wrap: %q", len(lines), lines)
+	}
+	for _, l := range lines {
+		if fixedMeasure(l) > 120 {
+			t.Errorf("line %q measures %d > 120", l, fixedMeasure(l))
+		}
+	}
+	if got := strings.Join(lines, " "); got != s {
+		t.Errorf("joined = %q, want %q", got, s)
+	}
+}
+
+func TestWrapText_LongWordIsCut(t *testing.T) {
+	lines := wrapText("Supercalifragilistic", 48, fixedMeasure)
+	for _, l := range lines {
+		if fixedMeasure(l) > 48 {
+			t.Errorf("line %q measures %d > 48", l, fixedMeasure(l))
+		}
+	}
+	if strings.Join(lines, "") != "Supercalifragilistic" {
+		t.Errorf("lines %q lose text", lines)
+	}
+}
+
+func TestFitText_Ellipsis(t *testing.T) {
+	got := fitText("Wooden Armour", 48, fixedMeasure)
+	if !strings.HasSuffix(got, "…") || fixedMeasure(got) > 48 {
+		t.Errorf("fitText = %q (%d), want ellipsized within 48", got, fixedMeasure(got))
+	}
+	if got := fitText("Vest", 48, fixedMeasure); got != "Vest" {
+		t.Errorf("fitText(Vest) = %q, want unchanged", got)
+	}
+}
+
+func TestItemAbbrev(t *testing.T) {
+	for in, want := range map[string]string{"Big Shield": "BS", "Leather Vest": "LV", "Castor": "CA", "": ""} {
+		if got := itemAbbrev(in); got != want {
+			t.Errorf("itemAbbrev(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDisplayName(t *testing.T) {
+	if got := DisplayName("small_mech"); got != "Small Mech" {
+		t.Errorf("DisplayName = %q, want Small Mech", got)
+	}
+}
+
+func TestFightCardLines(t *testing.T) {
+	opt := model.FightOption{Tier: "medium", Picks: 2, EnemyUnits: []entity.Unit{
+		{TemplateID: "enemy_command", Tags: []core.Tag{"command"}},
+		{TemplateID: "small_mech"}, {TemplateID: "small_mech"}, {TemplateID: "medium_mech"},
+	}}
+	want := []string{"Medium", "2 picks", "2× Small Mech", "1× Medium Mech"}
+	if got := fightCardLines(opt); !reflect.DeepEqual(got, want) {
+		t.Errorf("fightCardLines = %q, want %q", got, want)
+	}
+	opt.Picks = 1
+	if got := fightCardLines(opt)[1]; got != "1 pick" {
+		t.Errorf("picks line = %q, want 1 pick", got)
+	}
+}
+
+func TestPreviewSlots_Swap(t *testing.T) {
+	m := tea.Model{
+		Phase:    model.PhaseInterCombat,
+		Bag:      []string{"a"},
+		Equipped: map[string][2]string{"p1": {"c", ""}},
+	}
+	target := slotLoc("p1", 0)
+	if got := previewSlots(m, target); !reflect.DeepEqual(got, m.Equipped) {
+		t.Errorf("no drag: %v, want Equipped", got)
+	}
+	m.ItemDrag = model.ItemDragState{Active: true, From: bagLoc(0)}
+	got := previewSlots(m, target)
+	if got["p1"] != [2]string{"a", ""} {
+		t.Errorf("drag onto filled slot: p1 = %v, want [a \"\"]", got["p1"])
+	}
+	if m.Equipped["p1"] != [2]string{"c", ""} {
+		t.Error("previewSlots changed m.Equipped")
+	}
+	if got := previewSlots(m, bagLoc(0)); !reflect.DeepEqual(got, m.Equipped) {
+		t.Errorf("bag target: %v, want Equipped", got)
+	}
+}

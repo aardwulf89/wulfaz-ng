@@ -285,8 +285,9 @@ func panelTextInset(unit entity.Unit, player bool) int {
 // RenderEbiten renders the Model to an Ebitengine screen and returns hit regions.
 // centerRect is the area where game content should be rendered (between UI sidebars).
 // diceOut is per-player-unit dice lock tween position from DiceTweener.Frame.
-// bump is per-unit action bump magnitude from BumpOffsets.
-func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut map[string]float32, bump map[string]float32) []HitRegion {
+// bump is per-unit action bump magnitude from BumpOffsets. view is the
+// party view's app-local state (bag scroll).
+func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut map[string]float32, bump map[string]float32, view PartyView) []HitRegion {
 	// Skip rendering if center rect not yet laid out (first frame)
 	if centerRect.Dx() == 0 || centerRect.Dy() == 0 {
 		return nil
@@ -303,7 +304,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 	case model.PhaseCombat:
 		return renderCombat(screen, centerRect, m.Combat, m.Settings, diceOut, bump)
 	case model.PhaseInterCombat:
-		return renderInterCombat(screen, centerRect, m)
+		return renderParty(screen, centerRect, m, view)
 	case model.PhaseGameOver:
 		renderGameOver(screen, centerRect)
 		return nil
@@ -413,22 +414,6 @@ func boolLabel(b bool) string {
 		return "On "
 	}
 	return "Off"
-}
-
-// renderInterCombat renders the inter-combat phase: the roster in the same
-// column as in combat (fixed order, spec E), without dice.
-func renderInterCombat(screen *ebiten.Image, center image.Rectangle, m tea.Model) []HitRegion {
-	var regions []HitRegion
-	l := CombatLayout(center, m.PlayerRoster, nil)
-	for _, unit := range m.PlayerRoster {
-		r, ok := l.Panels[unit.ID]
-		if !ok {
-			continue
-		}
-		drawPanel(screen, unit, colorPlayer, r, 0)
-		regions = append(regions, HitRegion{Rect: r, Type: "unit", UnitID: unit.ID, DieIndex: -1})
-	}
-	return regions
 }
 
 // ===== Wave 7: Floating Text Rendering =====

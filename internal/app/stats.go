@@ -53,7 +53,7 @@ func (a *App) syncStatsDisplay(now int64) {
 		return
 	}
 
-	a.gameUI.SetNameText(formatTemplateName(unit.TemplateID))
+	a.gameUI.SetNameText(renderer.DisplayName(unit.TemplateID))
 	a.gameUI.SetHPText(formatHPBar(*unit))
 	a.gameUI.SetShieldText(formatShields(*unit))
 	a.gameUI.SetDiceFaces(getDiceFaces(*unit))
@@ -83,17 +83,6 @@ func (a *App) findUnit(unitID string, now int64) *entity.Unit {
 		// No units to look up in these phases
 	}
 	return nil
-}
-
-// formatTemplateName converts "small_mech" to "Small Mech".
-func formatTemplateName(templateID string) string {
-	words := strings.Split(templateID, "_")
-	for i, word := range words {
-		if len(word) > 0 {
-			words[i] = strings.ToUpper(word[:1]) + word[1:]
-		}
-	}
-	return strings.Join(words, " ")
 }
 
 // formatHPBar creates "■■■□□ 3/5" style HP display.
