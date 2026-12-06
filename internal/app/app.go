@@ -33,6 +33,7 @@ type App struct {
 	diceTween       *renderer.DiceTweener // View-only dice lock tween state (spec B)
 	impact          *audio.Impact         // Impact sound; silent until the asset is embedded
 	impacts         impactTracker         // Counts newly passed action impacts
+	shots           *shooter              // Dev screenshot sequence; nil unless WULFAZ_SHOT is set
 }
 
 // New creates a new App with units loaded from templates
@@ -98,6 +99,19 @@ func (a *App) Update() error {
 	a.gameUI.Update()
 
 	a.pollInput()
+	if a.shots != nil {
+		// Click through the enemy-intent preview, as a player would.
+		if a.model.Phase == model.PhaseCombat && a.model.Combat.DicePhase == model.DicePhasePreview {
+			a.dispatch(model.PreviewDone{})
+		}
+		lock, quit := a.shots.step()
+		if lock && a.model.Phase == model.PhaseCombat && !tea.AllPlayerDiceLocked(a.model.Combat) {
+			a.dispatch(model.AllDiceLocked{})
+		}
+		if quit {
+			return ebiten.Termination
+		}
+	}
 	now := time.Now().UnixNano()
 	// Impacts first: PresentationFinished may clear the schedule.
 	if a.model.Phase == model.PhaseCombat {
@@ -129,6 +143,9 @@ func (a *App) Draw(screen *ebiten.Image) {
 	m.Combat = renderer.PresentedCombat(a.model.Combat, now)
 	bump := renderer.BumpOffsets(a.model.Combat.Schedule, now)
 	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump)
+	if a.shots != nil {
+		a.shots.take(screen)
+	}
 }
 
 // Layout returns the game's logical resolution (implements ebiten.Game).
