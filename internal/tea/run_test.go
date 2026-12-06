@@ -745,7 +745,7 @@ func TestApplyRewardOption_LevelUpNoAliasing(t *testing.T) {
 		t.Error("applyRewardOption modified its inputs")
 	}
 	if !reflect.DeepEqual(opt.LevelUpTemplate, optBefore) {
-		t.Error("the levelled unit shares state with the option's template")
+		t.Error("the leveled unit shares state with the option's template")
 	}
 }
 

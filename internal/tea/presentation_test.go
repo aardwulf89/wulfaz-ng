@@ -325,18 +325,6 @@ func killEnemiesMsg(ts int64) model.UnitDiceEffectsApplied {
 	}
 }
 
-// pendingCombatEndModel returns a model whose presented killing blow has
-// left combat end pending behind one schedule entry.
-func pendingCombatEndModel(t *testing.T) Model {
-	t.Helper()
-	m, _ := scheduleTestModel().Update(killEnemiesMsg(1e9))
-	if !m.Combat.CombatEndPending || len(m.Combat.Schedule) != 1 {
-		t.Fatalf("setup: CombatEndPending = %v, len(Schedule) = %d, want true, 1",
-			m.Combat.CombatEndPending, len(m.Combat.Schedule))
-	}
-	return m
-}
-
 func TestCombatEnd_HeldUntilPresentationFinished(t *testing.T) {
 	m, cmd := scheduleTestModel().Update(killEnemiesMsg(1e9))
 	if m.Combat.Phase != model.CombatActive {

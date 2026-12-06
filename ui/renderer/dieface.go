@@ -43,7 +43,9 @@ func DieTypeColor(t entity.DieType) color.Color {
 		return colorDieHeal
 	case entity.DieShield:
 		return colorDieShield
-	default: // DieBlank and any unknown type
+	case entity.DieBlank:
+		return colorDieBlankType
+	default: // any unknown type
 		return colorDieBlankType
 	}
 }

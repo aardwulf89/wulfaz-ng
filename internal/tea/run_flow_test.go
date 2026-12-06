@@ -321,10 +321,10 @@ func TestRunLoop_RealContent(t *testing.T) {
 			t.Fatalf("run's first screen: option kind %q, want %q (spec E Q8)", o.Kind, model.KindLevelUp)
 		}
 	}
-	levelled := r.model.EventOptions[0].TargetUnitID
+	leveled := r.model.EventOptions[0].TargetUnitID
 	r.Dispatch(model.ChoiceSelected{Index: 0})
 	for _, u := range r.model.PlayerRoster {
-		if u.ID == levelled && !strings.HasSuffix(u.TemplateID, "_2") {
+		if u.ID == leveled && !strings.HasSuffix(u.TemplateID, "_2") {
 			t.Errorf("%s: template %s after level-up, want a level-2 template", u.ID, u.TemplateID)
 		}
 	}

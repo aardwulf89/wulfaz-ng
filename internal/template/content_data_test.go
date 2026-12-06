@@ -64,8 +64,8 @@ func TestRealContent(t *testing.T) {
 	}
 
 	for _, id := range []string{"player_command", "enemy_command"} {
-		u, ok := reg.GetUnit(id)
-		if !ok {
+		u, found := reg.GetUnit(id)
+		if !found {
 			t.Errorf("%s missing", id)
 			continue
 		}

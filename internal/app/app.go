@@ -245,17 +245,18 @@ func combatHint(combat model.CombatModel) string {
 	case model.DicePhasePreview:
 		hint = "Click to continue..."
 	case model.DicePhasePlayerCommand:
-		if combat.EndTurnConfirmPending {
+		switch {
+		case combat.EndTurnConfirmPending:
 			diceWord := "dice"
 			if combat.UsableDiceRemaining == 1 {
 				diceWord = "die"
 			}
 			hint = fmt.Sprintf("End turn and skip %d %s? (y/n)",
 				combat.UsableDiceRemaining, diceWord)
-		} else if !tea.AllPlayerDiceLocked(combat) {
+		case !tea.AllPlayerDiceLocked(combat):
 			hint = fmt.Sprintf("LClick unit or 1-5/` to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
 				combat.RerollsRemaining, combat.InitialRerolls)
-		} else {
+		default:
 			hint = activationHint(combat)
 		}
 	case model.DicePhaseRoundEnd:
@@ -311,10 +312,13 @@ func (a *App) pollInput() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		// Combat: ESC toggles pause
 		if a.model.Phase == model.PhaseCombat {
-			if a.model.Combat.Phase == model.CombatActive {
+			switch a.model.Combat.Phase {
+			case model.CombatActive:
 				a.dispatch(model.PlayerPaused{})
-			} else if a.model.Combat.Phase == model.CombatPaused {
+			case model.CombatPaused:
 				a.dispatch(model.PlayerResumed{})
+			case model.CombatSetup, model.CombatResolved:
+				// ESC does nothing outside active or paused combat
 			}
 			return
 		}
@@ -327,10 +331,13 @@ func (a *App) pollInput() {
 	case model.PhaseMenu:
 		// Menu input handled elsewhere
 	case model.PhaseCombat:
-		if a.model.Combat.Phase == model.CombatActive {
+		switch a.model.Combat.Phase {
+		case model.CombatActive:
 			a.pollCombatInput()
-		} else if a.model.Combat.Phase == model.CombatPaused {
+		case model.CombatPaused:
 			a.pollPauseMenuInput()
+		case model.CombatSetup, model.CombatResolved:
+			// no input outside active or paused combat
 		}
 	case model.PhaseInterCombat:
 		a.pollInterCombatInput()
@@ -477,11 +484,12 @@ func activationHint(combat model.CombatModel) string {
 	if combat.RerollsRemaining > 0 {
 		lines = append(lines, "RClick unit to unlock")
 	}
-	if combat.SelectedUnitID != "" {
+	switch {
+	case combat.SelectedUnitID != "":
 		lines = append(lines, "BKSP - Cancel")
-	} else if undoDepth > 0 {
+	case undoDepth > 0:
 		lines = append(lines, fmt.Sprintf("BKSP - Undo (%d/%d rolls)", combat.RerollsRemaining, combat.InitialRerolls))
-	} else if len(combat.UndoStack) >= 1 && combat.RerollsRemaining > 0 {
+	case len(combat.UndoStack) >= 1 && combat.RerollsRemaining > 0:
 		lines = append(lines, "BKSP - Unlock all")
 	}
 	lines = append(lines, "ENTER - End turn")

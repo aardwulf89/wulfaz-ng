@@ -129,9 +129,9 @@ func TestCombatRegions_UnitThenDice(t *testing.T) {
 // A commander's full lunge toward the enemy must not slide its panel under
 // the unit column beside it.
 func TestPlaceCombat_CommanderLungeClearsUnits(t *testing.T) {
-	l, c := placeFixture()
+	_, c := placeFixture()
 	c.EnemyUnits = append([]entity.Unit{cmdUnit("ecmd", 1)}, c.EnemyUnits...)
-	l = CombatLayout(minCenter, c.PlayerUnits, c.EnemyUnits)
+	l := CombatLayout(minCenter, c.PlayerUnits, c.EnemyUnits)
 	bump := map[string]float32{"pcmd": model.BumpDistance, "ecmd": model.BumpDistance}
 	ps := placeCombat(l, c, nil, bump)
 	if p := findPlacement(t, ps, "pcmd"); p.Panel.Overlaps(l.Panels["p1"]) {
