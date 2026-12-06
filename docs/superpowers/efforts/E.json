@@ -86,10 +86,27 @@
           "A level-up option carries its candidate template (EventOption.LevelUpTemplate), resolved at draw time; model.KindLevelUp is a reward option kind, not an event template kind, so validEffectKind is unchanged and applying adds no Update guard.",
           "New template IDs are <role>_2 and <role>_3, in the role's existing KDL file; level-2's added face is the die's first blank slot.",
           "ValidateContent checks every role-line template for health/max_health, rejects a line on a command unit and a gap in a role's levels; StartingRoster requires each starting role to be a level-1 line template.",
-          "No departure from the Proposed lines of E2."
+          "No departure from the Proposed lines of E2.",
+          "Task E2.1: Ruling: ValidateContent also rejects a role line whose template ID has no unit (\"role line without a unit\"), with a test row — RegisterLine is public, so a line can exist without its unit; the plan did not name the case — cost if wrong: none (one extra error message).",
+          "Task E2.2: Ruling: the 15 role templates were written by a throwaway generator (.superpowers/tmp/gen_roles.py, not committed) from the spec's level-1 table and the Proposed rule; level-1 content is unchanged apart from the role/level props (checked in git diff) — cost if wrong: none; TestRealContent_RoleTemplates and TestRealContent_RoleLines pin the result.",
+          "Task E2.3: Ruling: resolveEventOption's lowest-face loop is replaced by the new weakestFace helper that reapplyFaceUpgrades also uses — one definition of \"weakest non-blank face, first on ties\" for the draw and Q9 — cost if wrong: none; TestResolveUpgrade_LowestFaceTieFirstIndex still passes.",
+          "Task E2.4: Ruling: TestApplyRewardOption_LevelUpNoAliasing checks that the inputs are unmodified (and mutates only the new unit), not that untouched units are deep-copied — applyEventOption already shares unchanged units by shallow copy and nothing mutates roster units in place (P4) — cost if wrong: low; a later in-place mutation of an untouched unit would alias, same as before E2.",
+          "E2: Final: Ruling: RunStarted does not reset FaceUpgrades/RewardScreens/DiedLastFight — the app runs one run per process (game over ends it), and DrawCounter/FightNumber already behave so; a person never sees a second run in one process — cost if wrong: low; a future restart feature resets them with the rest.",
+          "E2: Final: Ruling: no preview of a level-up candidate's stats beyond the template ID in its label — E2's UI is labels only; hover stats still show the current unit; E3 owns the inter-combat screen — cost if wrong: low (a less informed pick).",
+          "E2: Final: Ruling: labels name units by ID (player_3) — the face-upgrade labels already did so and the plan fixes the label format; E3's column numbering matches IDs to rows — cost if wrong: low.",
+          "E2: Final: Ruling: a stale EventOptionsDrawn is accepted without a draw-id check — predates E2, untouched; Cmds are run synchronously by the runtime — cost if wrong: low.",
+          "E2: Final: Ruling: drawing from a pool of several templates is untested — every pool has one template today (Q7 leaves variety to content); the rng.Intn path runs with len 1 in every test — cost if wrong: low; the first multi-template pool should add a test.",
+          "E2: Final: Ruling: long labels may wrap in the 20%-width sidebar — predates E2 (fight labels are as long); E3 reworks the screen — cost if wrong: cosmetic.",
+          "E2: Final: Ruling: face upgrades live in Model.FaceUpgrades keyed by unit ID, not on entity.Unit — the spec's \"Left to the builder\" allows a Model map; entity.Unit stays unchanged — cost if wrong: none.",
+          "E2: parked — TestApplyRewardOption_LevelUpNoAliasing did not check the option — Ruling: the code was right; the assertion on opt.LevelUpTemplate (dice and attributes) is added and passes, and no single-point regression can make it fail, since CopyUnit, withAttribute's clone and reapplyFaceUpgrades's copy each prevent the aliasing — cost if wrong: none.",
+          "E2: parked — Registry.GetLine has no caller — Ruling: it mirrors GetUnit/GetEncounter/GetEvent and the plan asked for it; removing it saves nothing — cost if wrong: none."
         ],
         "unfinished": [],
-        "learned": null,
+        "learned": [
+          "E3: a level-up swaps a player unit's template mid-run, but every role template keeps the medium shape: <role>_2 and <role>_3 (data/templates/units/<role>.kdl) have combat_width 2, two 6-face dice and tags mech/medium; only HP grows (10 at level 2, 12 at level 3). TestRealContent_RoleLines (internal/template/content_data_test.go) pins it, so equal player rows hold after level-ups.",
+          "E3: an inter-combat reward screen holds 1 to 3 options (a level-up screen at most 2). App.syncUIState (internal/app/app.go) lists the labels and sets the key hint with interCombatKeysText(len(labels)). Level-up labels read \"Level up — <unit ID>: <old template ID> → <new template ID> (level <n>)\" (drawLevelUpOptions, internal/tea/run.go).",
+          "A unit's role and level are not on entity.Unit: look them up as Content.Lines[u.TemplateID] (template.UnitLine, internal/template/content.go); Content.Pool(role, level) lists a pool's template IDs."
+        ],
         "replan": null
       }
     },
