@@ -57,6 +57,17 @@ func TestDecodePCM_UnknownExt(t *testing.T) {
 	}
 }
 
+func TestNewImpact_NilAssetIsSilent(t *testing.T) {
+	i := NewImpact()
+	if i == nil {
+		t.Fatal("NewImpact returned nil")
+	}
+	if i.ctx != nil || len(i.pcm) != 0 {
+		t.Fatal("nil asset must create no context and no pcm")
+	}
+	i.Play()
+}
+
 func TestImpactPlay_NilSafe(t *testing.T) {
 	(*Impact)(nil).Play()
 	(&Impact{}).Play()

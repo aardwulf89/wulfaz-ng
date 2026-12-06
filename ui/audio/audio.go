@@ -65,7 +65,7 @@ func (i *Impact) Play() {
 	if i == nil || i.ctx == nil || len(i.pcm) == 0 {
 		return
 	}
-	p := ebaudio.NewPlayerFromBytes(i.ctx, i.pcm)
+	p := i.ctx.NewPlayerFromBytes(i.pcm)
 	p.SetVolume(ImpactVolume)
 	p.Play()
 }
