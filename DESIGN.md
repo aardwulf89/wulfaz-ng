@@ -332,10 +332,10 @@ Full vision includes detours and optional cash-outs.
 ### MVP Flow
 
 ```
-Fight 1 → 2 events → Fight 2 → 2 events → Fight 1 → ... (loops indefinitely until death)
+Fight → 1/2/3 reward screens (easy/medium/hard win) → pick next fight → ... (loops indefinitely until the party is wiped)
 ```
 
-Events: Pick 2 of 3 options. Then pick fight difficulty from 3 options. Shops and events are conceptually separate but share stubbed implementation for MVP.
+Reward screens: pick 1 option per screen. Across the whole run the screens alternate, starting with a level-up: a level-up screen (2 options, each a different unit and the template it would become) then a face-upgrade screen (3 options). If the due type has nothing eligible, the screen uses the other type. A level-up replaces a unit with a template from its role's next-level pool (levels 1–3), lowest level first; the unit keeps its ID, its died-last-fight penalty and its face upgrades. Then pick fight difficulty from 3 options (spec E).
 
 ---
 
@@ -376,7 +376,7 @@ This enables: full replay, turn-level undo, time-travel debugging, deterministic
 | Factions | 1 (tech), stub second |
 | Chassis | 3 (Small, Medium, Large mech) |
 | Fights | 2 (alternating in infinite loop) |
-| Shop/Event Phases | 2 (between fights, pick 2 of 3) |
+| Shop/Event Phases | 1/2/3 reward screens per easy/medium/hard win, pick 1 per screen; alternating level-up (2 options) and face upgrade (3 options), level-up first |
 | Pilots/Crew | Out of scope |
 | Items/Mounts | Out of scope |
 | Unit Pools | Symmetric (player/enemy share same pool) |
