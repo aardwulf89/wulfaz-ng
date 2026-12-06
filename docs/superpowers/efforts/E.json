@@ -24,8 +24,27 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/E.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/E1.md",
+      "closing": {
+        "rulings": [
+          "Execution Handoff answered by the standing approval of chaining-plans: Native (this session).",
+          "Died-last-fight flags live in a new Model field DiedLastFight map[string]bool, replaced at every win; the roster's health is set to the next fight's starting HP at the win, and E2's level-up reads the flags.",
+          "The roster after a win is rebuilt from the pre-fight roster in its order (in-fight changes other than HP are dropped, since HP resets every fight); a unit died if it is missing from the combat units or present and not alive.",
+          "StartingRoster lives in internal/tea (pure, testable) and returns an error naming a missing template; App.buildInitialRoster calls it and equips nothing.",
+          "Role template IDs are brawler, gunner, guardian, medic, vanguard, one KDL file each in data/templates/units, tags mech and medium, no parts.",
+          "CanTargetUnit drops its allEnemies parameter: one rule (alive and not command) for every side and source; handleDiceActivated applies it to friendly targets too.",
+          "The renderer draws no HP line for a unit without a health attribute, so commanders do not read HP:0 on the horizontal board.",
+          "ValidateContent rejects an encounter with no board units (a fight against it could never be won normally).",
+          "Face-upgrade screen: targets are distinct (unit, die) pairs per screen, picked as today (random unit, then random die, then lowest non-blank face); events may repeat; the label adds the 1-based die number.",
+          "EventEffect.Unit and EventOption.Recruit are deleted with recruit; upgrade_die is the only effect kind.",
+          "Removing repair/recruit and the 3-option draw are one task (E1.5): split, the removal alone leaves the 3-option test red.",
+          "Departure from Proposed 'DESIGN.md updates': E1 updates the rules text only; the single-row positioning text stays for E3, because E1 does not change the layout.",
+          "The enemy commander's lowest-HP targeting is unchanged; only its target set loses commanders."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "E2",
