@@ -1,0 +1,27 @@
+unit id="vanguard" {
+    tags "mech" "medium"
+    attributes {
+        attribute name="combat_width" base=2
+        attribute name="health" base=8 min=0
+        attribute name="max_health" base=8
+        attribute name="shields" base=0 min=0
+    }
+    dice {
+        die {
+            face "damage" 1
+            face "damage" 2
+            face "damage" 2
+            face "damage" 3
+            face "blank"
+            face "blank"
+        }
+        die {
+            face "shield" 1
+            face "shield" 1
+            face "shield" 2
+            face "shield" 2
+            face "blank"
+            face "blank"
+        }
+    }
+}

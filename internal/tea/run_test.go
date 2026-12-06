@@ -1,6 +1,7 @@
 package tea
 
 import (
+	"maps"
 	"reflect"
 	"strings"
 	"testing"
@@ -379,5 +380,58 @@ func TestRosterAfterWin(t *testing.T) {
 	}
 	if !reflect.DeepEqual(prevIn, prev()) || !reflect.DeepEqual(combatIn, combat()) {
 		t.Error("rosterAfterWin mutated its inputs")
+	}
+}
+
+func realContent(t *testing.T) template.Content {
+	t.Helper()
+	reg := template.NewRegistry()
+	for dir, load := range map[string]func(string, *template.Registry) error{
+		"units":      template.LoadUnitsFromDir,
+		"encounters": template.LoadEncountersFromDir,
+		"events":     template.LoadEventsFromDir,
+	} {
+		if err := load("../../data/templates/"+dir, reg); err != nil {
+			t.Fatalf("load %s: %v", dir, err)
+		}
+	}
+	return reg.Snapshot()
+}
+
+func TestStartingRoster(t *testing.T) {
+	roster, err := StartingRoster(realContent(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantIDs := []string{"player_cmd", "player_1", "player_2", "player_3", "player_4", "player_5"}
+	wantTmpl := []string{"player_command", "brawler", "gunner", "guardian", "medic", "vanguard"}
+	wantPos := []int{-1, 0, 2, 4, 6, 8}
+	if len(roster) != len(wantIDs) {
+		t.Fatalf("len = %d, want %d", len(roster), len(wantIDs))
+	}
+	for i, u := range roster {
+		if u.ID != wantIDs[i] || u.TemplateID != wantTmpl[i] || u.Position != wantPos[i] {
+			t.Errorf("unit %d = (%s, %s, %d), want (%s, %s, %d)", i, u.ID, u.TemplateID, u.Position, wantIDs[i], wantTmpl[i], wantPos[i])
+		}
+		for _, p := range u.Parts {
+			for _, mt := range p.Mounts {
+				if len(mt.Contents) != 0 {
+					t.Errorf("%s: mount %s holds %d items, want none", u.ID, mt.ID, len(mt.Contents))
+				}
+			}
+		}
+	}
+	if !roster[0].IsCommand() {
+		t.Error("player_cmd must be the command unit")
+	}
+}
+
+func TestStartingRoster_MissingTemplate(t *testing.T) {
+	c := realContent(t)
+	units := maps.Clone(c.Units)
+	delete(units, "vanguard")
+	c.Units = units
+	if _, err := StartingRoster(c); err == nil || !strings.Contains(err.Error(), "vanguard") {
+		t.Errorf("err = %v, want an error naming vanguard", err)
 	}
 }

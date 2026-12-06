@@ -7,7 +7,6 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
-	"wulfaz/internal/template"
 )
 
 func interModel(choice model.ChoiceType, picks int) Model {
@@ -240,20 +239,14 @@ func TestCombatEnded_Win_ClearsShields(t *testing.T) {
 // TestRunLoop_RealContent drives the shipped templates through the Runtime
 // the way the app does: start → win easy → 1 pick → hard fight → win → 3 picks.
 func TestRunLoop_RealContent(t *testing.T) {
-	reg := template.NewRegistry()
-	for dir, load := range map[string]func(string, *template.Registry) error{
-		"units":      template.LoadUnitsFromDir,
-		"encounters": template.LoadEncountersFromDir,
-		"events":     template.LoadEventsFromDir,
-	} {
-		if err := load("../../data/templates/"+dir, reg); err != nil {
-			t.Fatalf("load %s: %v", dir, err)
-		}
+	content := realContent(t)
+	roster, err := StartingRoster(content)
+	if err != nil {
+		t.Fatal(err)
 	}
-	roster := damagedRoster()
 
 	r := NewRuntime(21)
-	r.Dispatch(model.RunStarted{Content: reg.Snapshot(), Roster: roster})
+	r.Dispatch(model.RunStarted{Content: content, Roster: roster})
 	if r.model.Phase != model.PhaseCombat || r.model.CurrentTier != "easy" || r.model.FightNumber != 1 {
 		t.Fatalf("first fight: phase=%d tier=%s fight=%d", r.model.Phase, r.model.CurrentTier, r.model.FightNumber)
 	}

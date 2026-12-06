@@ -693,57 +693,14 @@ func (a *App) dispatch(msg model.Msg) {
 	}
 }
 
-// buildInitialRoster creates the starting player roster (command + units with equipment).
+// buildInitialRoster creates the fixed starting party (spec E Q3): the
+// player command unit plus one unit of each level-1 role, unequipped.
 func (a *App) buildInitialRoster() []entity.Unit {
-	// Instantiate command unit
-	playerCmd, err := template.InstantiateUnit(a.registry, "player_command", "player_cmd")
+	roster, err := tea.StartingRoster(a.registry.Snapshot())
 	if err != nil {
-		log.Fatalf("instantiate player_cmd: %v", err)
+		log.Fatalf("starting roster: %v", err)
 	}
-	playerCmd.Position = -1
-
-	// Instantiate player units
-	player1, err := template.InstantiateUnit(a.registry, "medium_mech", "player_1")
-	if err != nil {
-		log.Fatalf("instantiate player_1: %v", err)
-	}
-	player1.Position = 0
-
-	player2, err := template.InstantiateUnit(a.registry, "small_mech", "player_2")
-	if err != nil {
-		log.Fatalf("instantiate player_2: %v", err)
-	}
-	player2.Position = 2
-
-	// Equip weapons
-	laser1, err := template.InstantiateItem(a.registry, "medium_laser", "p1_laser_r")
-	if err != nil {
-		log.Fatalf("instantiate p1_laser_r: %v", err)
-	}
-	player1, err = template.EquipItem(player1, "right_arm", 0, laser1)
-	if err != nil {
-		log.Fatalf("equip player_1 right_arm: %v", err)
-	}
-
-	laser2, err := template.InstantiateItem(a.registry, "medium_laser", "p1_laser_l")
-	if err != nil {
-		log.Fatalf("instantiate p1_laser_l: %v", err)
-	}
-	player1, err = template.EquipItem(player1, "left_arm", 0, laser2)
-	if err != nil {
-		log.Fatalf("equip player_1 left_arm: %v", err)
-	}
-
-	laser3, err := template.InstantiateItem(a.registry, "medium_laser", "p2_laser")
-	if err != nil {
-		log.Fatalf("instantiate p2_laser: %v", err)
-	}
-	player2, err = template.EquipItem(player2, "right_arm", 0, laser3)
-	if err != nil {
-		log.Fatalf("equip player_2 right_arm: %v", err)
-	}
-
-	return []entity.Unit{playerCmd, player1, player2}
+	return roster
 }
 
 func loadSettings() model.Settings {
