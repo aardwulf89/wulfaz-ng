@@ -34,6 +34,8 @@ type Model struct {
 	DiedLastFight map[string]bool
 	// G: the party's item bag (template IDs, display order; new items at the end)
 	Bag []string
+	// G: unit ID → its 2 item slots (template IDs, "" = empty); regular units only
+	Equipped map[string][2]string
 	// E: reward screens drawn this run; even → a level-up is due (Q8)
 	RewardScreens int
 	// Settings (resolution, fullscreen, vsync)
@@ -60,6 +62,12 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 	case model.RunStarted:
 		m.Content = msg.Content
 		m.PlayerRoster = DeepCopyUnits(msg.Roster)
+		m.Equipped = map[string][2]string{}
+		for _, u := range m.PlayerRoster {
+			if !u.IsCommand() {
+				m.Equipped[u.ID] = [2]string{}
+			}
+		}
 		return m, DrawFirstFight(m.Content, m.Seed, m.PlayerRoster)
 	case model.RewardOptionsDrawn:
 		return m.handleRewardOptionsDrawn(msg)
@@ -1662,7 +1670,7 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 		}
 		opt := m.FightOptions[msg.Index]
 		m.FightOptions = nil
-		combat := newCombat(m.PlayerRoster, opt.EnemyUnits)
+		combat := newCombat(m.PlayerRoster, opt.EnemyUnits, m.Equipped, m.Content.Items, m.DiedLastFight)
 		return m, func() model.Msg { return model.CombatStarted{Combat: combat, Tier: opt.Tier} }
 	}
 	return m, nil

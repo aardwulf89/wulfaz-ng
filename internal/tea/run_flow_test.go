@@ -250,7 +250,7 @@ func TestModel_JSONMarshal(t *testing.T) {
 // Final review Important #1: each fight must roll differently for the same roster.
 func TestCombatStarted_RollsDifferPerFight(t *testing.T) {
 	c := testContent()
-	combat := newCombat(damagedRoster(), instantiateEncounter(encounterByID(c, "heavy_lance"), c))
+	combat := newCombat(damagedRoster(), instantiateEncounter(encounterByID(c, "heavy_lance"), c), nil, nil, nil)
 	rolls := func(fightNumber int) model.RoundStarted {
 		m := Model{Version: 1, Seed: 5, FightNumber: fightNumber}
 		_, cmd := m.Update(model.CombatStarted{Combat: combat, Tier: "hard"})

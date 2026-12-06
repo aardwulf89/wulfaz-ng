@@ -304,14 +304,30 @@ func DrawFirstFight(c template.Content, seed int64, roster []entity.Unit) model.
 	return func() model.Msg {
 		pool := encountersOfTier(c, template.TierEasy)
 		enc := pool[newRand(drawSeed(seed, 0, 0)).Intn(len(pool))]
-		return model.CombatStarted{Combat: newCombat(roster, instantiateEncounter(enc, c)), Tier: enc.Tier}
+		// The run starts with empty slots: nothing to fold.
+		return model.CombatStarted{Combat: newCombat(roster, instantiateEncounter(enc, c), nil, c.Items, nil), Tier: enc.Tier}
 	}
 }
 
-func newCombat(roster, enemies []entity.Unit) model.CombatModel {
+// newCombat builds a fight from the roster and the enemies. Each regular
+// player unit fights as its effective unit (spec G Q1): the roster unit with
+// its equipped items folded in, at the starting HP of its effective max.
+// Commanders and enemies are copied unfolded.
+func newCombat(roster, enemies []entity.Unit, equipped map[string][2]string, items map[string]template.ItemTemplate, died map[string]bool) model.CombatModel {
+	players := make([]entity.Unit, len(roster))
+	for i, u := range roster {
+		if u.IsCommand() {
+			players[i] = entity.CopyUnit(u, u.ID)
+			continue
+		}
+		eff := template.EffectiveUnit(u, equipped[u.ID], items)
+		hp := eff.Attributes["health"]
+		hp.Base = startingHP(eff.Attributes["max_health"].Base, died[u.ID])
+		players[i] = withAttribute(eff, "health", hp)
+	}
 	return model.CombatModel{
 		Phase:       model.CombatActive,
-		PlayerUnits: DeepCopyUnits(roster),
+		PlayerUnits: players,
 		EnemyUnits:  DeepCopyUnits(enemies),
 		Log:         []model.LogLine{{Text: "Combat started"}},
 	}
