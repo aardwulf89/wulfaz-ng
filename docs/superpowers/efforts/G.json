@@ -21,8 +21,19 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/G.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/G1.md",
+      "closing": {
+        "rulings": [
+          "Execution Handoff answered by the standing approval of chaining-plans: Native (this session).",
+          "DESIGN.md's dice-count text (line 51 'Size determines dice count', line 123 'A Medium with 2 dice') is corrected in G1 (Task G1.3): spec G's Docs line names no phase for it, and G1 makes it stale.",
+          "Synthetic multi-die fixtures in internal/tea tests (partyRoster, the die-index-1 draw test) stay: they exercise the general draw code that Q3 keeps.",
+          "The one-die rule lives in ValidateContent, not the parser: parseUnitDice keeps accepting several dice (Q3, types stay general).",
+          "No tea guard changes in G1, so scripts/guard-mutants is not part of its verification."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "G2",

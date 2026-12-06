@@ -1,0 +1,27 @@
+{
+  "planPath": "docs/superpowers/plans/G1.md",
+  "tasks": [
+    {
+      "id": 0,
+      "subject": "G1.1: Merge templates to one die",
+      "status": "pending",
+      "description": "**Goal:** All role templates (levels 1\u20133) and `medium_mech` have one 6-face die matching the Design table, with the tests that pin them.\n\n**Files:**\n- Modify: `data/templates/units/{brawler,gunner,guardian,medic,vanguard,medium_mech}.kdl`\n- Test: `internal/template/content_data_test.go`, `internal/tea/run_test.go`\n\n**Acceptance Criteria:**\n- [ ] `TestRealContent_RoleTemplates` pins each level-1 role to exactly 1 die with the Design table's L1 faces\n- [ ] `TestRealContent` asserts `medium_mech` has 1 die `D1 D2 D2 D3 - -`\n- [ ] `TestRealContent_RoleLines` passes unchanged\n- [ ] `TestDrawRewardOptions_RealRosterDieZero` passes\n- [ ] No other file changes\n\n**Verify:** `go test ./internal/template/ ./internal/tea/ && go test ./... && go vet ./...` \u2192 ok\n\nFull steps: docs/superpowers/plans/G1.md, Task G1.1.\n\n```json:metadata\n{\"files\": [\"data/templates/units/brawler.kdl\", \"data/templates/units/gunner.kdl\", \"data/templates/units/guardian.kdl\", \"data/templates/units/medic.kdl\", \"data/templates/units/vanguard.kdl\", \"data/templates/units/medium_mech.kdl\", \"internal/template/content_data_test.go\", \"internal/tea/run_test.go\"], \"verifyCommand\": \"go test ./... && go vet ./...\", \"acceptanceCriteria\": [\"RoleTemplates pins 1 die with L1 table faces\", \"medium_mech pinned to 1 die D1 D2 D2 D3 - -\", \"RoleLines passes unchanged\", \"TestDrawRewardOptions_RealRosterDieZero passes\", \"No other file changes\"], \"modelTier\": \"mechanical\"}\n```"
+    },
+    {
+      "id": 1,
+      "subject": "G1.2: Validator requires one 6-face die",
+      "status": "pending",
+      "description": "**Goal:** `ValidateContent` rejects every unit template that does not have exactly one die of exactly 6 faces.\n\n**Files:**\n- Modify: `internal/template/content.go` (`ValidateContent`)\n- Test: `internal/template/content_test.go`\n\n**Acceptance Criteria:**\n- [ ] `widthUnit` fixtures carry one 6-face die, so `validContent()` still passes\n- [ ] `TestValidateContent_OneDie` cases all fail validation with the exact messages from Design\n- [ ] `TestRealContent` passes under the new rule\n- [ ] `TestParseUnitDice_MultipleDice` still passes (parser unchanged)\n\n**Verify:** `go test ./internal/template/ -run 'TestValidateContent|TestRealContent|TestParseUnitDice' -v && go test ./... && go vet ./...` \u2192 ok\n\nFull steps: docs/superpowers/plans/G1.md, Task G1.2.\n\n```json:metadata\n{\"files\": [\"internal/template/content.go\", \"internal/template/content_test.go\"], \"verifyCommand\": \"go test ./internal/template/ -run 'TestValidateContent|TestRealContent|TestParseUnitDice' -v && go test ./... && go vet ./...\", \"acceptanceCriteria\": [\"widthUnit has one 6-face die\", \"TestValidateContent_OneDie cases fail with exact messages\", \"TestRealContent passes\", \"TestParseUnitDice_MultipleDice passes\"], \"modelTier\": \"standard\"}\n```",
+      "blockedBy": [
+        0
+      ]
+    },
+    {
+      "id": 2,
+      "subject": "G1.3: DESIGN.md dice-count text",
+      "status": "pending",
+      "description": "**Goal:** DESIGN.md states that every unit rolls exactly one 6-face die, with no \"size determines dice count\" or \"Medium with 2 dice\" text left.\n\n**Files:**\n- Modify: `DESIGN.md` (line 51, line 123)\n\n**Acceptance Criteria:**\n- [ ] Line 51's \"Size determines dice count.\" reads \"Every unit rolls exactly one 6-face die.\"\n- [ ] Line 123 reads \"**Each die is a separate attack:** a unit's die resolves as one attack against its targets.\" (or equivalent without a dice count by size)\n- [ ] `grep -n -i '2 dice\\|determines dice count' DESIGN.md` prints nothing\n\n**Verify:** `grep -n -i '2 dice\\|determines dice count' DESIGN.md` \u2192 no output\n\nFull steps: docs/superpowers/plans/G1.md, Task G1.3.\n\n```json:metadata\n{\"files\": [\"DESIGN.md\"], \"verifyCommand\": \"! grep -n -i '2 dice\\\\|determines dice count' DESIGN.md\", \"acceptanceCriteria\": [\"Line 51 says one 6-face die\", \"Line 123 has no size-based dice count\", \"grep prints nothing\"], \"modelTier\": \"mechanical\"}\n```"
+    }
+  ],
+  "lastUpdated": "2026-12-06T14:25:26.626260"
+}
