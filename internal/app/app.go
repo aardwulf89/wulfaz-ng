@@ -172,12 +172,6 @@ func (a *App) syncUIState() {
 		if a.model.ChoiceType == model.ChoiceReward {
 			hint += fmt.Sprintf("Picks left: %d\n", a.model.PicksRemaining)
 		}
-		// Add drag instructions
-		if !a.model.DragState.IsDragging {
-			hint += "\nDrag units to reposition"
-		} else {
-			hint += "\nRelease to drop\nRClick or ESC to cancel"
-		}
 		a.gameUI.SetHintText(hint)
 		a.gameUI.SetLogText("")
 
@@ -295,11 +289,6 @@ func (a *App) pollInput() {
 			}
 			return
 		}
-		// InterCombat: cancel drag first, then quit
-		if a.model.Phase == model.PhaseInterCombat && a.model.DragState.IsDragging {
-			a.dispatch(model.UnitDragCanceled{})
-			return
-		}
 		// All other phases: quit
 		a.dispatch(model.PlayerQuit{})
 		return
@@ -343,96 +332,15 @@ func (a *App) pollPauseMenuInput() {
 	}
 }
 
-// pollInterCombatInput handles inter-combat phase input (rewards, fights, drag-drop)
+// pollInterCombatInput handles inter-combat phase input: 1/2/3 pick a reward
+// or the next fight (spec E: no reordering).
 func (a *App) pollInterCombatInput() {
-	mx, my := ebiten.CursorPosition()
-
-	// Active drag handling
-	if a.model.DragState.IsDragging {
-		a.dispatch(model.UnitDragMoved{CurrentX: mx, CurrentY: my})
-
-		if inpututil.IsMouseButtonJustReleased(ebiten.MouseButtonLeft) {
-			idx := a.computeInsertionIndex(mx)
-			a.dispatch(model.UnitDragEnded{InsertionIndex: idx})
-		}
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
-			a.dispatch(model.UnitDragCanceled{})
-		}
-		return
-	}
-
-	// Keyboard: reward/fight selection (1/2/3)
 	for i, key := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3} {
 		if inpututil.IsKeyJustPressed(key) {
 			a.dispatch(model.ChoiceSelected{Index: i})
 			return
 		}
 	}
-
-	// Mouse: start drag on unit click (only in game area)
-	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-		if !a.gameUI.IsMouseInGameArea(mx, my) {
-			return // Let ebitenui handle sidebar clicks
-		}
-		pt := image.Point{mx, my}
-		for _, region := range a.hitRegions {
-			if pt.In(region.Rect) && region.Type == "unit" && region.DieIndex == -1 {
-				// Find roster index (excluding command unit)
-				idx := a.findRosterIndex(region.UnitID)
-				if idx >= 0 {
-					a.dispatch(model.UnitDragStarted{
-						UnitID: region.UnitID, OriginalIndex: idx,
-						StartX: mx, StartY: my,
-					})
-				}
-				return
-			}
-		}
-	}
-}
-
-// computeInsertionIndex determines insertion point from mouse X position
-func (a *App) computeInsertionIndex(mouseX int) int {
-	// Account for sidebar offset
-	centerRect := a.gameUI.CenterRect
-	boardX := renderer.CalcBoardX(centerRect.Dx()) + float32(centerRect.Min.X)
-	currentX := boardX + float32(renderer.BoardMargin)
-
-	// Get board units (exclude command)
-	boardIdx := 0
-	for _, unit := range a.model.PlayerRoster {
-		if unit.IsCommand() {
-			continue
-		}
-		// Skip the dragged unit
-		if unit.ID == a.model.DragState.DraggedUnitID {
-			continue
-		}
-		cw := renderer.GetCombatWidth(unit)
-		unitW := renderer.CalcUnitWidth(cw)
-		midPoint := currentX + unitW/2
-		if float32(mouseX) < midPoint {
-			return boardIdx
-		}
-		currentX += unitW + float32(renderer.UnitGap)
-		boardIdx++
-	}
-	return boardIdx // Insert at end
-}
-
-// findRosterIndex returns board unit index (excluding command), -1 if not found
-func (a *App) findRosterIndex(unitID string) int {
-	boardIdx := 0
-	for _, unit := range a.model.PlayerRoster {
-		if unit.IsCommand() {
-			continue
-		}
-		if unit.ID == unitID {
-			return boardIdx
-		}
-		boardIdx++
-	}
-	return -1 // Not found or was command unit
 }
 
 // pollCombatInput handles dice phase interactions

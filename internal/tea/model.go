@@ -32,8 +32,6 @@ type Model struct {
 	PlayerRoster []entity.Unit
 	// E: unit ID → died in the last won fight (sets next-fight HP; read by E2 level-ups)
 	DiedLastFight map[string]bool
-	// Drag-and-drop state for inter-combat repositioning
-	DragState model.DragState
 	// Settings (resolution, fullscreen, vsync)
 	Settings model.Settings
 }
@@ -147,16 +145,6 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleRoundEndClicked(msg)
 	case model.PresentationFinished:
 		return m.handlePresentationFinished(msg)
-
-	// Drag-and-drop messages
-	case model.UnitDragStarted:
-		return m.handleUnitDragStarted(msg)
-	case model.UnitDragMoved:
-		return m.handleUnitDragMoved(msg)
-	case model.UnitDragEnded:
-		return m.handleUnitDragEnded(msg)
-	case model.UnitDragCanceled:
-		return m.handleUnitDragCanceled(msg)
 
 	// Settings menu messages
 	case model.PauseMenuNavigated:
@@ -1610,7 +1598,6 @@ func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
 	// Spec E Q2: every unit returns; HP resets, half for units that died.
 	m.PlayerRoster, m.DiedLastFight = rosterAfterWin(m.PlayerRoster, m.Combat.PlayerUnits)
 	m.Phase = model.PhaseInterCombat
-	m.DragState = model.DragState{} // Clear any existing drag state
 	m.ChoiceType = model.ChoiceReward
 	m.EventOptions = nil
 	m.FightOptions = nil
@@ -1681,89 +1668,4 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 // fight rolls differently while staying deterministic.
 func (m Model) FightSeed() int64 {
 	return m.Seed + int64(m.FightNumber)*1_000_003
-}
-
-// ===== Drag-and-Drop Handlers =====
-
-func (m Model) handleUnitDragStarted(msg model.UnitDragStarted) (Model, model.Cmd) {
-	if m.Phase != model.PhaseInterCombat {
-		return m, nil
-	}
-	m.DragState = model.DragState{
-		IsDragging:    true,
-		DraggedUnitID: msg.UnitID,
-		OriginalIndex: msg.OriginalIndex,
-		CurrentX:      msg.StartX,
-		CurrentY:      msg.StartY,
-	}
-	return m, nil
-}
-
-func (m Model) handleUnitDragMoved(msg model.UnitDragMoved) (Model, model.Cmd) {
-	if m.Phase != model.PhaseInterCombat || !m.DragState.IsDragging {
-		return m, nil
-	}
-	m.DragState.CurrentX = msg.CurrentX
-	m.DragState.CurrentY = msg.CurrentY
-	return m, nil
-}
-
-func (m Model) handleUnitDragEnded(msg model.UnitDragEnded) (Model, model.Cmd) {
-	if m.Phase != model.PhaseInterCombat || !m.DragState.IsDragging {
-		return m, nil
-	}
-	// Reorder if valid and different position
-	if msg.InsertionIndex >= 0 && msg.InsertionIndex != m.DragState.OriginalIndex {
-		m.PlayerRoster = reorderRoster(m.PlayerRoster, m.DragState.OriginalIndex, msg.InsertionIndex)
-	}
-	m.DragState = model.DragState{} // Clear
-	return m, nil
-}
-
-func (m Model) handleUnitDragCanceled(_ model.UnitDragCanceled) (Model, model.Cmd) {
-	m.DragState = model.DragState{} // Clear
-	return m, nil
-}
-
-// reorderRoster moves unit from fromIdx to toIdx, returns new slice.
-// Indices are relative to board units only (command unit excluded).
-func reorderRoster(roster []entity.Unit, fromIdx, toIdx int) []entity.Unit {
-	// Separate command unit
-	var cmd *entity.Unit
-	var board []entity.Unit
-	for i := range roster {
-		if roster[i].IsCommand() {
-			c := roster[i]
-			cmd = &c
-		} else {
-			board = append(board, roster[i])
-		}
-	}
-
-	// Bounds check
-	if fromIdx < 0 || fromIdx >= len(board) || toIdx < 0 || toIdx > len(board) {
-		return roster
-	}
-	if fromIdx == toIdx {
-		return roster
-	}
-
-	// Remove from original position
-	unit := board[fromIdx]
-	board = append(board[:fromIdx], board[fromIdx+1:]...)
-
-	// NOTE: No toIdx adjustment needed — computeInsertionIndex already
-	// skips the dragged unit, so toIdx is already in post-removal space.
-
-	// Insert at new position
-	board = append(board[:toIdx], append([]entity.Unit{unit}, board[toIdx:]...)...)
-
-	// Rebuild roster: command first (if exists), then board units
-	result := make([]entity.Unit, 0, len(roster))
-	if cmd != nil {
-		result = append(result, *cmd)
-	}
-	result = append(result, board...)
-
-	return result
 }

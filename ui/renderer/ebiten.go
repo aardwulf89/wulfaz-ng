@@ -66,9 +66,6 @@ const (
 
 	// Overlay
 	pausedOverlayAlpha = 128
-
-	// Drag-and-drop rendering
-	insertionIndicatorWidth = 4
 )
 
 var (
@@ -85,10 +82,6 @@ var (
 	colorArrowDamage = color.RGBA{255, 80, 80, 220}  // Red
 	colorArrowShield = color.RGBA{80, 140, 255, 220} // Blue
 	colorArrowHeal   = color.RGBA{80, 255, 140, 220} // Green
-
-	// Drag-and-drop colors
-	colorInsertionIndicator = color.RGBA{255, 255, 0, 200} // Yellow
-	colorDragHighlight      = color.RGBA{255, 255, 0, 255} // Yellow border
 )
 
 // HitRegion represents a clickable area on screen for input handling.
@@ -107,7 +100,6 @@ func getAttr(unit entity.Unit, name string) int {
 }
 
 // GetCombatWidth returns the combat_width attribute of a unit, defaulting to 1.
-// Exported for use by app.go for drag-drop calculations.
 func GetCombatWidth(unit entity.Unit) int {
 	if cw := getAttr(unit, "combat_width"); cw > 0 {
 		return cw
@@ -116,12 +108,11 @@ func GetCombatWidth(unit entity.Unit) int {
 }
 
 // CalcUnitWidth returns pixel width for a given combat_width.
-// Exported for use by app.go for drag-drop calculations.
 func CalcUnitWidth(combatWidth int) float32 {
 	return float32(combatWidth*SlotWidth - UnitGap)
 }
 
-// CalcBoardX returns the X position to center the board frame (exported for app.go)
+// CalcBoardX returns the X position to center the board frame.
 func CalcBoardX(screenWidth int) float32 {
 	frameWidth := BoardWidth + 2*BoardMargin
 	return float32(screenWidth-frameWidth) / 2
@@ -655,7 +646,8 @@ func boolLabel(b bool) string {
 	return "Off"
 }
 
-// renderInterCombat renders the inter-combat phase: board visible with overlay choices.
+// renderInterCombat renders the inter-combat phase: the roster on the player
+// board (fixed order, spec E) and the command unit below it.
 func renderInterCombat(screen *ebiten.Image, m tea.Model) []HitRegion {
 	var regions []HitRegion
 	boardX := offsetX(CalcBoardX(centerWidth))
@@ -663,108 +655,26 @@ func renderInterCombat(screen *ebiten.Image, m tea.Model) []HitRegion {
 	// Draw player board frame
 	drawBoardFrame(screen, boardX, offsetY(float32(playerBoardY)+boardShiftY))
 
-	// Separate command from board units
 	playerCmd, boardUnits := separateCommandUnit(m.PlayerRoster)
 
-	// Compute insertion index from drag position (if dragging)
-	insertionIdx := -1
-	var draggedUnitWidth float32
-	if m.DragState.IsDragging {
-		insertionIdx = computeInsertionIndex(m.DragState.CurrentX, boardX, boardUnits, m.DragState.DraggedUnitID)
-		// Find dragged unit width for gap
-		for _, unit := range boardUnits {
-			if unit.ID == m.DragState.DraggedUnitID {
-				draggedUnitWidth = CalcUnitWidth(GetCombatWidth(unit))
-				break
-			}
-		}
-	}
-
-	// Draw board units with shift for drag gap
 	currentX := boardX + float32(BoardMargin)
 	unitY := offsetY(float32(playerBoardY+BoardMargin) + boardShiftY)
-
-	// Track position in non-dragged units (for insertion comparison)
-	drawIdx := 0
 	for _, unit := range boardUnits {
-		// Skip dragged unit in normal draw
-		if m.DragState.IsDragging && unit.ID == m.DragState.DraggedUnitID {
-			continue // Don't increment drawIdx - dragged unit doesn't count
-		}
-
-		cw := GetCombatWidth(unit)
-		unitW := CalcUnitWidth(cw)
-
-		// Insert gap at insertion point (before this unit)
-		if m.DragState.IsDragging && drawIdx == insertionIdx {
-			// Draw insertion indicator
-			vector.FillRect(screen, currentX, unitY-5, insertionIndicatorWidth,
-				SlotHeight+10, colorInsertionIndicator, false)
-			// Add gap for dragged unit
-			currentX += draggedUnitWidth + UnitGap
-		}
-
-		// Draw unit
+		unitW := CalcUnitWidth(GetCombatWidth(unit))
 		drawUnit(screen, unit, colorPlayer, currentX, unitY, unitW)
 		rect := image.Rect(int(currentX), int(unitY), int(currentX+unitW), int(unitY)+SlotHeight)
 		regions = append(regions, HitRegion{Rect: rect, Type: "unit", UnitID: unit.ID, DieIndex: -1})
-
 		currentX += unitW + UnitGap
-		drawIdx++
 	}
 
-	// Insertion at end (drawIdx equals insertion point after loop)
-	if m.DragState.IsDragging && drawIdx == insertionIdx {
-		vector.FillRect(screen, currentX, unitY-5, insertionIndicatorWidth,
-			SlotHeight+10, colorInsertionIndicator, false)
-	}
-
-	// Draw player command unit below board (not draggable)
+	// Draw player command unit below board
 	if playerCmd != nil {
 		cmdX := boardX + (BoardWidth+2*BoardMargin-CommandUnitWidth)/2
 		cmdY := offsetY(float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap) + boardShiftY)
 		drawCommandUnit(screen, *playerCmd, colorPlayer, cmdX, cmdY)
-		// No hit region for command - not draggable
-	}
-
-	// Draw dragged unit at cursor (topmost layer)
-	if m.DragState.IsDragging {
-		for _, unit := range boardUnits {
-			if unit.ID == m.DragState.DraggedUnitID {
-				cw := GetCombatWidth(unit)
-				unitW := CalcUnitWidth(cw)
-				dragX := float32(m.DragState.CurrentX) - unitW/2
-				dragY := float32(m.DragState.CurrentY) - SlotHeight/2
-				drawUnit(screen, unit, colorPlayer, dragX, dragY, unitW)
-				vector.StrokeRect(screen, dragX, dragY, unitW, SlotHeight, 3, colorDragHighlight, false)
-				break
-			}
-		}
 	}
 
 	return regions
-}
-
-// computeInsertionIndex determines where dragged unit would be inserted.
-// IMPORTANT: Must skip the dragged unit to match visual layout.
-func computeInsertionIndex(mouseX int, boardX float32, boardUnits []entity.Unit, draggedUnitID string) int {
-	currentX := boardX + float32(BoardMargin)
-	insertIdx := 0
-	for _, unit := range boardUnits {
-		// Skip dragged unit - it's not in the visual layout
-		if unit.ID == draggedUnitID {
-			continue
-		}
-		cw := GetCombatWidth(unit)
-		unitW := CalcUnitWidth(cw)
-		midPoint := currentX + unitW/2
-		if float32(mouseX) < midPoint {
-			return insertIdx
-		}
-		currentX += unitW + UnitGap
-		insertIdx++
-	}
-	return insertIdx // Insert at end
 }
 
 // ===== Wave 7: Floating Text Rendering =====

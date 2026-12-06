@@ -143,12 +143,8 @@ var (
 	acResumed       = accepted{with(commandModel, func(m *Model) { m.Combat.Phase = model.CombatPaused }), model.PlayerResumed{}}
 
 	interReward   = func() Model { return interModel(model.ChoiceReward, 1) }
-	dragging      = with(interReward, func(m *Model) { m.DragState = model.DragState{IsDragging: true, DraggedUnitID: "u1"} })
 	acEventsDrawn = accepted{interReward, model.EventOptionsDrawn{Options: []model.EventOption{{}}}}
 	acFightsDrawn = accepted{func() Model { return interModel(model.ChoiceFight, 0) }, model.FightOptionsDrawn{Options: []model.FightOption{{}}}}
-	acDragStarted = accepted{interReward, model.UnitDragStarted{UnitID: "u1", StartX: 5, StartY: 5}}
-	acDragMoved   = accepted{dragging, model.UnitDragMoved{CurrentX: 9, CurrentY: 9}}
-	acDragEnded   = accepted{dragging, model.UnitDragEnded{InsertionIndex: -1}}
 	acChoice      = accepted{with(interReward, func(m *Model) {
 		m.EventOptions = []model.EventOption{{EventID: "tune_actuators", Kind: "upgrade_die", Amount: 1, TargetUnitID: "player_1"}}
 	}), model.ChoiceSelected{Index: 0}}
@@ -180,7 +176,6 @@ func noRerolls(m *Model)     { m.Combat.RerollsRemaining = 0 }
 func noChange(*Model)        {}
 func activatedA(m *Model)    { m.Combat.ActivatedDice = map[string]bool{"A": true} }
 func inCombatPhase(m *Model) { m.Phase = model.PhaseCombat }
-func notDragging(m *Model)   { m.DragState = model.DragState{} }
 func unlockA(m *Model)       { setLocked(m, "A", false) }
 func noConfirmPending(m *Model) {
 	m.Combat.EndTurnConfirmPending = false
@@ -266,12 +261,6 @@ var guardCases = []guardCase{
 	{"EventOptionsDrawn/fight choice", acEventsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceFight }, nil},
 	{"FightOptionsDrawn/not inter-combat", acFightsDrawn, inCombatPhase, nil},
 	{"FightOptionsDrawn/reward choice", acFightsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceReward }, nil},
-
-	{"UnitDragStarted/not inter-combat", acDragStarted, inCombatPhase, nil},
-	{"UnitDragMoved/not inter-combat", acDragMoved, inCombatPhase, nil},
-	{"UnitDragMoved/not dragging", acDragMoved, notDragging, nil},
-	{"UnitDragEnded/not inter-combat", acDragEnded, inCombatPhase, nil},
-	{"UnitDragEnded/not dragging", acDragEnded, notDragging, nil},
 
 	{"ChoiceSelected/not inter-combat", acChoice, inCombatPhase, nil},
 

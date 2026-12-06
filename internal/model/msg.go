@@ -89,15 +89,6 @@ func (v Victor) String() string {
 	return ""
 }
 
-// DragState tracks unit drag-and-drop state during inter-combat phase.
-type DragState struct {
-	IsDragging    bool
-	DraggedUnitID string
-	OriginalIndex int // Roster index (board units only, excludes command)
-	CurrentX      int // Mouse position
-	CurrentY      int
-}
-
 // Combat messages
 
 // CombatEnded signals combat has concluded with a victor
@@ -361,38 +352,6 @@ type PresentationFinished struct {
 }
 
 func (PresentationFinished) isMsg() {}
-
-// ===== Drag-and-Drop Messages =====
-
-// UnitDragStarted signals player began dragging a unit.
-type UnitDragStarted struct {
-	UnitID        string
-	OriginalIndex int // Roster index (excluding command unit)
-	StartX        int
-	StartY        int
-}
-
-func (UnitDragStarted) isMsg() {}
-
-// UnitDragMoved signals drag position changed.
-type UnitDragMoved struct {
-	CurrentX int
-	CurrentY int
-}
-
-func (UnitDragMoved) isMsg() {}
-
-// UnitDragEnded signals player released drag.
-type UnitDragEnded struct {
-	InsertionIndex int // -1 if canceled/invalid
-}
-
-func (UnitDragEnded) isMsg() {}
-
-// UnitDragCanceled signals drag canceled (ESC/right-click).
-type UnitDragCanceled struct{}
-
-func (UnitDragCanceled) isMsg() {}
 
 // ===== Settings Menu Messages =====
 
