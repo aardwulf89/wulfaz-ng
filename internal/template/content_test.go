@@ -103,7 +103,52 @@ func widthUnit(id string, width int) entity.Unit {
 		"combat_width": {Name: "combat_width", Base: width},
 		"health":       {Name: "health", Base: 4},
 		"max_health":   {Name: "max_health", Base: 4},
-	}}
+	}, Dice: []entity.Die{testDie(6)}}
+}
+
+// testDie returns a fresh die of n faces: damage 1, then blanks past face 4.
+func testDie(n int) entity.Die {
+	faces := make([]entity.DieFace, n)
+	for i := range faces {
+		faces[i] = entity.DieFace{Type: entity.DieDamage, Value: 1}
+		if i >= 4 {
+			faces[i] = entity.DieFace{Type: entity.DieBlank}
+		}
+	}
+	return entity.Die{Faces: faces}
+}
+
+// TestValidateContent_OneDie: every unit template, referenced or not and
+// commanders included, has exactly one die of exactly 6 faces (spec G, G1).
+func TestValidateContent_OneDie(t *testing.T) {
+	set := func(id string, dice ...entity.Die) func(*Registry) {
+		return func(r *Registry) {
+			u := widthUnit(id, 1)
+			u.Dice = dice
+			r.RegisterUnit(id, u)
+		}
+	}
+	cases := map[string]struct {
+		breakIt func(*Registry)
+		want    string
+	}{
+		"no dice":     {set("x"), `unit template "x": 0 dice, want 1`},
+		"two dice":    {set("x", testDie(6), testDie(6)), `unit template "x": 2 dice, want 1`},
+		"five faces":  {set("x", testDie(5)), `unit template "x": die has 5 faces, want 6`},
+		"seven faces": {set("x", testDie(7)), `unit template "x": die has 7 faces, want 6`},
+		"commander with two dice": {func(r *Registry) {
+			u, _ := r.GetUnit("enemy_command")
+			u.Dice = []entity.Die{testDie(6), testDie(6)}
+			r.RegisterUnit("enemy_command", u)
+		}, `unit template "enemy_command": 2 dice, want 1`},
+	}
+	for name, c := range cases {
+		reg := validContent()
+		c.breakIt(reg)
+		if err := ValidateContent(reg); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want it to contain %q", name, err, c.want)
+		}
+	}
 }
 
 func validationRegistry() *Registry {

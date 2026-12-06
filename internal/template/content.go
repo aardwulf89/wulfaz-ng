@@ -186,7 +186,8 @@ func parseEvent(node *document.Node, filename string) (EventTemplate, error) {
 	return ev, nil
 }
 
-// ValidateContent checks cross-template references and board-width limits.
+// ValidateContent checks cross-template references, board-width limits, and
+// that every unit template has exactly one die of exactly 6 faces (spec G).
 // Call after all unit, encounter, and event templates are loaded.
 func ValidateContent(reg *Registry) error {
 	var errs []string
@@ -227,6 +228,13 @@ func ValidateContent(reg *Registry) error {
 	for _, ev := range sortedValues(reg.events) {
 		if ev.Effect.Kind == EffectUpgradeDie && ev.Effect.Amount <= 0 {
 			errs = append(errs, fmt.Sprintf("event %q: %s amount must be > 0", ev.ID, ev.Effect.Kind))
+		}
+	}
+	for _, u := range sortedValues(reg.units) {
+		if len(u.Dice) != 1 {
+			errs = append(errs, fmt.Sprintf("unit template %q: %d dice, want 1", u.ID, len(u.Dice)))
+		} else if n := len(u.Dice[0].Faces); n != 6 {
+			errs = append(errs, fmt.Sprintf("unit template %q: die has %d faces, want 6", u.ID, n))
 		}
 	}
 	errs = append(errs, validateLines(reg)...)
