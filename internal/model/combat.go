@@ -52,6 +52,9 @@ type UndoSnapshot struct {
 	EnemyUnits          []entity.Unit
 	EnemyTargets        map[string]string
 	EnemyDefenseTargets map[string]string
+
+	Schedule     []ScheduledAction
+	ScheduleTail int64
 }
 
 type CombatModel struct {
@@ -80,6 +83,11 @@ type CombatModel struct {
 	// Visualization state (Wave 7)
 	ActiveArrows  []TargetingArrow // Arrows to render
 	FloatingTexts []FloatingText   // Combat text to render
+
+	// Action presentation schedule (C1)
+	Schedule      []ScheduledAction // Presented actions this round, slotted by PlayAt
+	ScheduleTail  int64             // End() of the last scheduled action; 0 when idle
+	NextActionSeq int               // Last assigned Seq; increases per fight, never restored by undo
 
 	// Undo system
 	UndoStack      []UndoSnapshot // Snapshots for undo, cleared on phase exit

@@ -370,6 +370,9 @@ func createUndoSnapshot(combat model.CombatModel) model.UndoSnapshot {
 		EnemyUnits:          DeepCopyUnits(combat.EnemyUnits),
 		EnemyTargets:        maps.Clone(combat.EnemyTargets),
 		EnemyDefenseTargets: maps.Clone(combat.EnemyDefenseTargets),
+
+		Schedule:     model.CopySchedule(combat.Schedule),
+		ScheduleTail: combat.ScheduleTail,
 	}
 }
 
@@ -606,6 +609,8 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 	combat.EnemyDefenseTargets = make(map[string]string)
 	combat.SelectedUnitID = ""
 	combat.FloatingTexts = nil
+	combat.Schedule = nil
+	combat.ScheduleTail = 0
 	combat.EndTurnConfirmPending = false
 	combat.UsableDiceRemaining = 0
 
@@ -891,6 +896,22 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 	combat.PlayerUnits = slices.Clone(combat.PlayerUnits)
 	combat.EnemyUnits = slices.Clone(combat.EnemyUnits)
 
+	// Record the presented action on the schedule before applying results,
+	// so each target's before-values are captured.
+	var textStartedAt int64
+	if msg.Timestamp > 0 {
+		entry := model.ScheduledAction{
+			SourceUnitID: msg.SourceUnitID,
+			Targets:      actionTargetsBefore(combat, msg.Results),
+		}
+		combat.NextActionSeq++
+		entry.Seq = combat.NextActionSeq
+		entry.PlayAt = model.NextPlayAt(combat.ScheduleTail, msg.Timestamp)
+		combat.Schedule = append(model.CopySchedule(combat.Schedule), entry)
+		combat.ScheduleTail = entry.End()
+		textStartedAt = entry.Impact()
+	}
+
 	// Apply each result
 	for _, result := range msg.Results {
 		// Update target's health/shields
@@ -919,7 +940,7 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 						UnitID:    result.TargetUnitID,
 						Text:      fmt.Sprintf("-%d", result.ShieldAbsorbed),
 						ColorRGBA: model.ColorTextShield,
-						StartedAt: msg.Timestamp,
+						StartedAt: textStartedAt,
 						YOffset:   offset,
 					})
 					offset = min(offset+1, model.MaxTextStack)
@@ -930,7 +951,7 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 						UnitID:    result.TargetUnitID,
 						Text:      fmt.Sprintf("-%d", healthDamage),
 						ColorRGBA: model.ColorTextDamage,
-						StartedAt: msg.Timestamp,
+						StartedAt: textStartedAt,
 						YOffset:   offset,
 					})
 				}
@@ -939,7 +960,7 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 					UnitID:    result.TargetUnitID,
 					Text:      fmt.Sprintf("+%d", result.Value),
 					ColorRGBA: model.ColorTextHeal,
-					StartedAt: msg.Timestamp,
+					StartedAt: textStartedAt,
 					YOffset:   offset,
 				})
 			case entity.DieShield:
@@ -947,7 +968,7 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 					UnitID:    result.TargetUnitID,
 					Text:      fmt.Sprintf("+%d", result.Value),
 					ColorRGBA: model.ColorTextShield,
-					StartedAt: msg.Timestamp,
+					StartedAt: textStartedAt,
 					YOffset:   offset,
 				})
 			case entity.DieBlank:
@@ -982,6 +1003,26 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 	}
 
 	return m, nil
+}
+
+// actionTargetsBefore returns each distinct result target's health and shields
+// as they stand in combat, in first-seen order.
+func actionTargetsBefore(combat model.CombatModel, results []model.DiceEffectResult) []model.ActionTarget {
+	var targets []model.ActionTarget
+	seen := make(map[string]bool)
+	for _, r := range results {
+		if seen[r.TargetUnitID] {
+			continue
+		}
+		seen[r.TargetUnitID] = true
+		t := model.ActionTarget{UnitID: r.TargetUnitID}
+		if u := findUnitByID(combat, r.TargetUnitID); u != nil {
+			t.HealthBefore = u.Attributes["health"].Base
+			t.ShieldsBefore = u.Attributes["shields"].Base
+		}
+		targets = append(targets, t)
+	}
+	return targets
 }
 
 // updateUnitShields sets shields for a unit in the slice.
@@ -1254,6 +1295,9 @@ func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
 	combat.EnemyUnits = DeepCopyUnits(snapshot.EnemyUnits)
 	combat.EnemyTargets = maps.Clone(snapshot.EnemyTargets)
 	combat.EnemyDefenseTargets = maps.Clone(snapshot.EnemyDefenseTargets)
+	combat.Schedule = model.CopySchedule(snapshot.Schedule)
+	combat.ScheduleTail = snapshot.ScheduleTail
+	// NextActionSeq is not restored: Seq stays unique across undo.
 	combat.UndoStack = newStack
 	combat.EndTurnConfirmPending = false
 
