@@ -37,6 +37,13 @@ type FloatingText struct {
 	YOffset   int    // Stack position (0, 1, 2, max 3)
 }
 
+// LogLine is a combat log entry. ShowAt is the time (UnixNano) from which the
+// UI shows it; 0 means immediately.
+type LogLine struct {
+	Text   string
+	ShowAt int64
+}
+
 // UndoSnapshot stores state at an undo point during DicePhasePlayerCommand.
 type UndoSnapshot struct {
 	RolledDice       map[string][]entity.RolledDie
@@ -45,8 +52,8 @@ type UndoSnapshot struct {
 	PlayerTargets    map[string]string
 	SelectedUnitID   string
 	PlayerUnits      []entity.Unit
-	Log              []string
-	FloatingTexts    []FloatingText
+	Log              []LogLine
+	FloatingTexts   []FloatingText
 	ActiveArrows     []TargetingArrow
 
 	EnemyUnits          []entity.Unit
@@ -62,8 +69,8 @@ type CombatModel struct {
 	PlayerUnits []entity.Unit
 	EnemyUnits  []entity.Unit
 	Phase       CombatPhase
-	Log         []string
-	Victor      string // "player", "enemy", "draw", or ""
+	Log         []LogLine
+	Victor     string // "player", "enemy", "draw", or ""
 
 	// Dice phase fields
 	Round               int                           // Current round number (1-indexed)

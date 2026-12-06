@@ -75,6 +75,18 @@ func scheduleDamageMsg(src, tgt string, ts int64) model.UnitDiceEffectsApplied {
 	}
 }
 
+func TestSchedule_LogLinesAtImpact(t *testing.T) {
+	m := scheduleTestModel()
+	m, _ = m.Update(scheduleDamageMsg("A", "e1", 1e9))
+	log := m.Combat.Log
+	if len(log) == 0 {
+		t.Fatal("expected log lines")
+	}
+	if got, want := log[len(log)-1].ShowAt, m.Combat.Schedule[0].Impact(); got != want {
+		t.Errorf("last log ShowAt = %d, want %d", got, want)
+	}
+}
+
 func TestSchedule_IdleStart(t *testing.T) {
 	m := scheduleTestModel()
 	before := len(m.Combat.FloatingTexts)

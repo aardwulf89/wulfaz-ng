@@ -77,7 +77,7 @@ func TestUpdate_TriggersCollected_CascadeDepthLimit(t *testing.T) {
 	m := Model{
 		Version: 1,
 		Combat: model.CombatModel{
-			Log: []string{},
+			Log: []model.LogLine{},
 		},
 	}
 
@@ -115,7 +115,7 @@ func TestUpdate_EffectsResolved_AppliesModifications(t *testing.T) {
 		Phase:   model.PhaseCombat,
 		Combat: model.CombatModel{
 			EnemyUnits: []entity.Unit{enemyUnit},
-			Log:        []string{},
+			Log:        []model.LogLine{},
 		},
 	}
 
@@ -171,7 +171,7 @@ func TestUpdate_EffectsResolved_DispatchesFollowUps(t *testing.T) {
 		Phase:   model.PhaseCombat,
 		Combat: model.CombatModel{
 			EnemyUnits: []entity.Unit{enemyUnit},
-			Log:        []string{},
+			Log:        []model.LogLine{},
 		},
 	}
 
@@ -349,7 +349,7 @@ func TestUpdate_CombatStarted(t *testing.T) {
 
 	combat := model.CombatModel{
 		Phase: model.CombatActive,
-		Log:   []string{"Fight 2 started"},
+		Log:   []model.LogLine{{Text: "Fight 2 started"}},
 	}
 
 	newModel, cmd := m.Update(model.CombatStarted{Combat: combat})
@@ -371,9 +371,9 @@ func TestUpdate_CombatStarted(t *testing.T) {
 
 func TestAppendLogEntry_Bounded(t *testing.T) {
 	// Create log at max capacity
-	log := make([]string, model.MaxLogEntries)
+	log := make([]model.LogLine, model.MaxLogEntries)
 	for i := range log {
-		log[i] = fmt.Sprintf("entry %d", i)
+		log[i] = model.LogLine{Text: fmt.Sprintf("entry %d", i)}
 	}
 
 	newLog := appendLogEntry(log, "new entry")
@@ -382,18 +382,18 @@ func TestAppendLogEntry_Bounded(t *testing.T) {
 		t.Errorf("expected %d entries, got %d", model.MaxLogEntries, len(newLog))
 	}
 	// First entry should be pruned, last entry should be new
-	if newLog[0] == "entry 0" {
+	if newLog[0].Text == "entry 0" {
 		t.Error("oldest entry should have been pruned")
 	}
-	if newLog[len(newLog)-1] != "new entry" {
+	if newLog[len(newLog)-1].Text != "new entry" {
 		t.Error("new entry should be at end")
 	}
 }
 
 func TestAppendLogEntries_Bounded(t *testing.T) {
-	log := make([]string, model.MaxLogEntries-2)
+	log := make([]model.LogLine, model.MaxLogEntries-2)
 	for i := range log {
-		log[i] = fmt.Sprintf("entry %d", i)
+		log[i] = model.LogLine{Text: fmt.Sprintf("entry %d", i)}
 	}
 
 	// Add 5 entries when only 2 slots available
@@ -403,13 +403,13 @@ func TestAppendLogEntries_Bounded(t *testing.T) {
 		t.Errorf("expected %d entries, got %d", model.MaxLogEntries, len(newLog))
 	}
 	// Should keep most recent entries
-	if newLog[len(newLog)-1] != "e" {
+	if newLog[len(newLog)-1].Text != "e" {
 		t.Error("most recent entry should be 'e'")
 	}
 }
 
 func TestAppendLogEntry_Immutable(t *testing.T) {
-	original := []string{"a", "b", "c"}
+	original := []model.LogLine{{Text: "a"}, {Text: "b"}, {Text: "c"}}
 	originalLen := len(original)
 
 	newLog := appendLogEntry(original, "d")
@@ -423,7 +423,7 @@ func TestAppendLogEntry_Immutable(t *testing.T) {
 }
 
 func TestAppendLogEntries_Empty(t *testing.T) {
-	original := []string{"a", "b"}
+	original := []model.LogLine{{Text: "a"}, {Text: "b"}}
 	newLog := appendLogEntries(original, []string{})
 
 	// Should return same slice (optimization)

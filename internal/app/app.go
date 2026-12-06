@@ -210,13 +210,24 @@ func (a *App) syncUIState() {
 		a.gameUI.SetHintText(hint)
 
 		// Combat log - show last N lines that fit
-		logLines := combat.Log
+		logLines := visibleLogLines(combat.Log, time.Now().UnixNano())
 		maxLines := 25
 		if len(logLines) > maxLines {
 			logLines = logLines[len(logLines)-maxLines:]
 		}
 		a.gameUI.SetLogText("Combat Log:\n" + strings.Join(logLines, "\n"))
 	}
+}
+
+// visibleLogLines returns the text of lines whose ShowAt has passed, in order.
+func visibleLogLines(log []model.LogLine, now int64) []string {
+	out := make([]string, 0, len(log))
+	for _, l := range log {
+		if l.ShowAt <= now {
+			out = append(out, l.Text)
+		}
+	}
+	return out
 }
 
 // reconcileSettings applies any settings diffs to ebiten.

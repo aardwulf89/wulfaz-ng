@@ -324,31 +324,39 @@ func buildPlayerUnitIDs(combat model.CombatModel) map[string]bool {
 	return ids
 }
 
-// appendLogEntry adds an entry, pruning oldest if over MaxLogEntries.
-// Returns new slice (TEA immutability).
-func appendLogEntry(log []string, entry string) []string {
-	newLog := make([]string, len(log), len(log)+1)
+// appendLogEntry adds an entry shown immediately, pruning oldest if over
+// MaxLogEntries. Returns new slice (TEA immutability).
+func appendLogEntry(log []model.LogLine, entry string) []model.LogLine {
+	return appendLogEntryAt(log, entry, 0)
+}
+
+// appendLogEntryAt adds an entry shown from showAt, pruning oldest if over
+// MaxLogEntries. Returns new slice (TEA immutability).
+func appendLogEntryAt(log []model.LogLine, entry string, showAt int64) []model.LogLine {
+	newLog := make([]model.LogLine, len(log), len(log)+1)
 	copy(newLog, log)
-	newLog = append(newLog, entry)
+	newLog = append(newLog, model.LogLine{Text: entry, ShowAt: showAt})
 	if len(newLog) > model.MaxLogEntries {
-		pruned := make([]string, model.MaxLogEntries)
+		pruned := make([]model.LogLine, model.MaxLogEntries)
 		copy(pruned, newLog[len(newLog)-model.MaxLogEntries:])
 		return pruned
 	}
 	return newLog
 }
 
-// appendLogEntries adds multiple entries with bounded size.
+// appendLogEntries adds multiple entries (shown immediately) with bounded size.
 // Returns new slice (TEA immutability).
-func appendLogEntries(log []string, entries []string) []string {
+func appendLogEntries(log []model.LogLine, entries []string) []model.LogLine {
 	if len(entries) == 0 {
 		return log
 	}
-	newLog := make([]string, len(log), len(log)+len(entries))
+	newLog := make([]model.LogLine, len(log), len(log)+len(entries))
 	copy(newLog, log)
-	newLog = append(newLog, entries...)
+	for _, e := range entries {
+		newLog = append(newLog, model.LogLine{Text: e})
+	}
 	if len(newLog) > model.MaxLogEntries {
-		pruned := make([]string, model.MaxLogEntries)
+		pruned := make([]model.LogLine, model.MaxLogEntries)
 		copy(pruned, newLog[len(newLog)-model.MaxLogEntries:])
 		return pruned
 	}
@@ -977,8 +985,8 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 		}
 
 		// Log each result
-		combat.Log = appendLogEntry(combat.Log, fmt.Sprintf("%s -> %s: %s %d",
-			msg.SourceUnitID, result.TargetUnitID, result.Effect, result.Value))
+		combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("%s -> %s: %s %d",
+			msg.SourceUnitID, result.TargetUnitID, result.Effect, result.Value), textStartedAt)
 	}
 
 	// Prune target entries for dead units so subsequent execution steps skip them.

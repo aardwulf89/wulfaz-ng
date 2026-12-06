@@ -257,6 +257,6 @@ func newCombat(roster, enemies []entity.Unit) model.CombatModel {
 		Phase:       model.CombatActive,
 		PlayerUnits: DeepCopyUnits(roster),
 		EnemyUnits:  DeepCopyUnits(enemies),
-		Log:         []string{"Combat started"},
+		Log:         []model.LogLine{{Text: "Combat started"}},
 	}
 }
