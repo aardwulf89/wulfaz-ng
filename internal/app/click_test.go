@@ -61,6 +61,7 @@ func TestLockToggleTargetIgnoresActivated(t *testing.T) {
 
 // The undo line shows the roll pool (rolls available / pool size), never
 // the number of assignments made.
+// The target line names no backquote: it only reaches a commander, never a target (spec E Q1).
 func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 	combat := model.CombatModel{
 		RerollsRemaining: 0,
@@ -68,7 +69,7 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 		UndoStack:        make([]model.UndoSnapshot, 4), // 3 assignments made
 	}
 	got := activationHint(combat)
-	want := "LClick or 1-5/` to select\nLClick or 1-5/` to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
+	want := "LClick or 1-5/` to select\nLClick or 1-5 to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
