@@ -22,6 +22,10 @@ func main() {
 	// optional WULFAZ_SHOT_SIZE=<W>x<H> window size.
 	if prefix := os.Getenv("WULFAZ_SHOT"); prefix != "" {
 		a.EnableShots(prefix)
+		// WULFAZ_SHOT_PARTY=1 adds the party view shots (spec G3).
+		if os.Getenv("WULFAZ_SHOT_PARTY") != "" {
+			a.EnablePartyShots()
+		}
 		if size := os.Getenv("WULFAZ_SHOT_SIZE"); size != "" {
 			w, h, err := app.ParseShotSize(size)
 			if err != nil {

@@ -104,11 +104,7 @@ func (a *App) Update() error {
 		if a.model.Phase == model.PhaseCombat && a.model.Combat.DicePhase == model.DicePhasePreview {
 			a.dispatch(model.PreviewDone{})
 		}
-		lock, quit := a.shots.step()
-		if lock && a.model.Phase == model.PhaseCombat && !tea.AllPlayerDiceLocked(a.model.Combat) {
-			a.dispatch(model.AllDiceLocked{})
-		}
-		if quit {
+		if a.runShotAction(a.shots.step()) {
 			return ebiten.Termination
 		}
 	}
@@ -376,6 +372,9 @@ func (a *App) pollInterCombatInput() {
 		}
 	}
 
+	if a.shots != nil {
+		return // the dev screenshot sequence drives the drag; the real mouse would drop it
+	}
 	mx, my := ebiten.CursorPosition()
 	pt := image.Pt(mx, my)
 	pressed := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)

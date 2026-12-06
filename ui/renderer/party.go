@@ -27,6 +27,7 @@ var (
 	colorLifted   = color.RGBA{0, 0, 0, 160}
 	colorGhost    = color.RGBA{20, 20, 30, 230}
 	colorDim      = color.RGBA{170, 170, 190, 255}
+	colorSlot     = color.RGBA{25, 35, 75, 255} // slot boxes read apart from die faces
 )
 
 // DisplayName converts a template ID to a display name: "small_mech" to
@@ -303,7 +304,7 @@ func drawTile(screen *ebiten.Image, p Party, m tea.Model, u entity.Unit, slots [
 	}
 	for k, sr := range s {
 		loc := model.ItemLoc{Kind: model.ItemLocSlot, UnitID: u.ID, Slot: k}
-		fillRect(screen, sr, colorDieBox)
+		fillRect(screen, sr, colorSlot)
 		switch {
 		case target == loc:
 			fillRect(screen, sr, colorTarget)
