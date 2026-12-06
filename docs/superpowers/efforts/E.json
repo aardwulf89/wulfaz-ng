@@ -116,8 +116,22 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/E.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/E3.md",
+      "closing": {
+        "rulings": [
+          "Plan stage: the writing-plans Execution Handoff was answered by the chaining-plans standing approval: Native (this session).",
+          "E3 design: dice positions are a 2-D DiceAnchor{In, Out, Step} instead of an x-axis dieRestY, because the player commander's dice go out downward and enemy dice stay put; one shape covers all three.",
+          "E3 design: CombatLayout adds ghost rects for dead non-command units (their rect in the packing of the living units plus that unit), so a killing blow's floating text and arrow still draw after the unit is hidden at impact. Not in Proposed.",
+          "E3 design: template.BoardWidth is renamed ColumnHeight, message 'column height %d exceeds %d' (Q4 left the rename to the builder).",
+          "E3 design: a dev screenshot hook (WULFAZ_SHOT, WULFAZ_SHOT_SIZE env vars, internal/app/shot.go) is added so the Proposed run-and-screenshot verification can run without a human at the keyboard; inert when unset.",
+          "E3 design: commander panels get a 'unit' hit region on the inter-combat screen too, so hover shows its stats as in combat.",
+          "E3 design: row height is capped at 144 px and the column centered vertically, so tall windows do not stretch rows to ~190 px.",
+          "E3 design: DESIGN.md's Positioning section and Structure line are rewritten; the older positional-targeting rule text (~lines 97-100, 119) is left alone because E3 makes no rule changes."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     }
   ]
 }
