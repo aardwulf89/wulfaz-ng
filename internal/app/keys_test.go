@@ -1,0 +1,181 @@
+package app
+
+import (
+	"testing"
+
+	"wulfaz/internal/core"
+	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
+)
+
+const testNow int64 = 42
+
+func alive(id string) entity.Unit { return entity.Unit{ID: id, Dice: []entity.Die{{}}} }
+
+func dead(id string) entity.Unit {
+	u := alive(id)
+	u.Attributes = map[string]core.Attribute{"health": {Base: 0}}
+	return u
+}
+
+func commander(u entity.Unit) entity.Unit {
+	u.Tags = []core.Tag{"command"}
+	return u
+}
+
+func rolled(locked bool, faces ...entity.DieType) []entity.RolledDie {
+	dice := make([]entity.RolledDie, len(faces))
+	for i, f := range faces {
+		dice[i] = entity.RolledDie{Faces: []entity.DieFace{{Type: f, Value: 2}}, Locked: locked}
+	}
+	return dice
+}
+
+func fired(d []entity.RolledDie, i int) []entity.RolledDie {
+	d[i].Fired = true
+	return d
+}
+
+// keyCombat: player [pcmd, a, b], enemy [ecmd, e1, e2]; every player die locked
+// unless rolling is true. a has a damage die, b a heal die, pcmd a damage die.
+func keyCombat(rolling bool) model.CombatModel {
+	locked := !rolling
+	return model.CombatModel{
+		PlayerUnits: []entity.Unit{commander(alive("pcmd")), alive("a"), alive("b")},
+		EnemyUnits:  []entity.Unit{commander(alive("ecmd")), alive("e1"), alive("e2")},
+		RolledDice: map[string][]entity.RolledDie{
+			"pcmd": rolled(true, entity.DieDamage),
+			"a":    rolled(locked, entity.DieDamage),
+			"b":    rolled(true, entity.DieHeal),
+		},
+		ActivatedDice: map[string]bool{},
+	}
+}
+
+func assertMsg(t *testing.T, got model.Msg, ok bool, want model.Msg) {
+	t.Helper()
+	if !ok {
+		t.Fatalf("got no msg, want %#v", want)
+	}
+	if got != want {
+		t.Fatalf("got %#v, want %#v", got, want)
+	}
+}
+
+func assertNoMsg(t *testing.T, got model.Msg, ok bool) {
+	t.Helper()
+	if ok {
+		t.Fatalf("got %#v, want no msg", got)
+	}
+}
+
+func assertSlot(t *testing.T, units []entity.Unit, slot int, want string, wantOK bool) {
+	t.Helper()
+	got, ok := unitForSlot(units, slot)
+	if ok != wantOK || got != want {
+		t.Errorf("slot %d: got (%q, %v), want (%q, %v)", slot, got, ok, want, wantOK)
+	}
+}
+
+func TestUnitForSlot_LeftToRight(t *testing.T) {
+	units := []entity.Unit{commander(alive("cmd")), alive("a"), alive("b"), alive("c")}
+	assertSlot(t, units, 1, "a", true)
+	assertSlot(t, units, 3, "c", true)
+	assertSlot(t, units, 4, "", false)
+	assertSlot(t, units, 0, "cmd", true)
+}
+
+func TestUnitForSlot_SkipsDead(t *testing.T) {
+	units := []entity.Unit{alive("a"), dead("b"), alive("c")}
+	assertSlot(t, units, 2, "c", true)
+	assertSlot(t, units, 3, "", false)
+}
+
+func TestUnitForSlot_DeadCommander(t *testing.T) {
+	units := []entity.Unit{commander(dead("cmd")), alive("a")}
+	assertSlot(t, units, 0, "", false)
+	assertSlot(t, units, 1, "a", true)
+}
+
+func TestSlotAction_RollingTogglesLock(t *testing.T) {
+	msg, ok := slotAction(keyCombat(true), 1, true, testNow)
+	assertMsg(t, msg, ok, model.DieLockToggled{UnitID: "a"})
+}
+
+func TestSlotAction_RollingSkipsActivated(t *testing.T) {
+	c := keyCombat(true)
+	c.ActivatedDice["a"] = true
+	msg, ok := slotAction(c, 1, false, testNow)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestSlotAction_SelectsDie(t *testing.T) {
+	msg, ok := slotAction(keyCombat(false), 1, false, testNow)
+	assertMsg(t, msg, ok, model.DieSelected{UnitID: "a"})
+}
+
+func TestSlotAction_SelectIgnoresBlankOrUsed(t *testing.T) {
+	c := keyCombat(false)
+	c.RolledDice["a"] = rolled(true, entity.DieBlank)
+	msg, ok := slotAction(c, 1, false, testNow)
+	assertNoMsg(t, msg, ok)
+
+	c = keyCombat(false)
+	c.ActivatedDice["b"] = true
+	msg, ok = slotAction(c, 2, false, testNow)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestSlotAction_ShiftWithNothingSelected(t *testing.T) {
+	msg, ok := slotAction(keyCombat(false), 1, true, testNow)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestSlotAction_DamageTargetsEnemies(t *testing.T) {
+	c := keyCombat(false)
+	c.SelectedUnitID = "a"
+	msg, ok := slotAction(c, 2, false, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "e2", Timestamp: testNow})
+}
+
+func TestSlotAction_ShiftFlipsToPlayers(t *testing.T) {
+	c := keyCombat(false)
+	c.SelectedUnitID = "a"
+	msg, ok := slotAction(c, 2, true, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "b", Timestamp: testNow})
+}
+
+func TestSlotAction_HealTargetsPlayers(t *testing.T) {
+	c := keyCombat(false)
+	c.SelectedUnitID = "b"
+	msg, ok := slotAction(c, 1, false, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "b", TargetUnitID: "a", Timestamp: testNow})
+	msg, ok = slotAction(c, 1, true, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "b", TargetUnitID: "e1", Timestamp: testNow})
+}
+
+func TestSlotAction_DefaultSideFollowsUnfiredDamage(t *testing.T) {
+	c := keyCombat(false)
+	c.RolledDice["a"] = fired(rolled(true, entity.DieDamage, entity.DieHeal), 0)
+	c.SelectedUnitID = "a"
+	msg, ok := slotAction(c, 2, false, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "b", Timestamp: testNow})
+}
+
+func TestSlotAction_BacktickTargetsCommanders(t *testing.T) {
+	c := keyCombat(false)
+	c.SelectedUnitID = "a"
+	msg, ok := slotAction(c, 0, false, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "ecmd", Timestamp: testNow})
+
+	c.SelectedUnitID = "b"
+	msg, ok = slotAction(c, 0, false, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "b", TargetUnitID: "pcmd", Timestamp: testNow})
+}
+
+func TestSlotAction_OutOfRange(t *testing.T) {
+	c := keyCombat(false)
+	c.SelectedUnitID = "a"
+	msg, ok := slotAction(c, 5, false, testNow)
+	assertNoMsg(t, msg, ok)
+}
