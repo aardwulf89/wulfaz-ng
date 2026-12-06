@@ -159,13 +159,7 @@ func applyRewardOption(roster []entity.Unit, ups map[string][]model.FaceUpgrade,
 func levelUpUnit(old, tmpl entity.Unit, died bool, ups []model.FaceUpgrade) entity.Unit {
 	u := entity.CopyUnit(tmpl, old.ID)
 	u.Position = old.Position
-	hp := u.Attributes["health"]
-	hp.Base = startingHP(u.Attributes["max_health"].Base, died)
-	u = withAttribute(u, "health", hp)
-	if sh, ok := u.Attributes["shields"]; ok {
-		sh.Base = 0
-		u = withAttribute(u, "shields", sh)
-	}
+	u = nextFightVitals(u, died)
 	u.Dice = reapplyFaceUpgrades(u.Dice, ups)
 	return u
 }
@@ -281,16 +275,22 @@ func rosterAfterWin(prevRoster, combatUnits []entity.Unit) ([]entity.Unit, map[s
 			continue
 		}
 		died[u.ID] = !alive[u.ID]
-		hp := u.Attributes["health"]
-		hp.Base = startingHP(u.Attributes["max_health"].Base, died[u.ID])
-		u = withAttribute(u, "health", hp)
-		if sh, ok := u.Attributes["shields"]; ok {
-			sh.Base = 0
-			u = withAttribute(u, "shields", sh)
-		}
-		roster = append(roster, u)
+		roster = append(roster, nextFightVitals(u, died[u.ID]))
 	}
 	return roster, died
+}
+
+// nextFightVitals sets a regular unit's health to its starting HP for the next
+// fight (spec E Q2) and its shields, if any, to 0.
+func nextFightVitals(u entity.Unit, died bool) entity.Unit {
+	hp := u.Attributes["health"]
+	hp.Base = startingHP(u.Attributes["max_health"].Base, died)
+	u = withAttribute(u, "health", hp)
+	if sh, ok := u.Attributes["shields"]; ok {
+		sh.Base = 0
+		u = withAttribute(u, "shields", sh)
+	}
+	return u
 }
 
 func withAttribute(u entity.Unit, name string, attr core.Attribute) entity.Unit {

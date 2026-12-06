@@ -709,10 +709,18 @@ func TestApplyRewardOption_LevelUpNoAliasing(t *testing.T) {
 	roster := lineRoster(c, "alpha", "beta")
 	ups := map[string][]model.FaceUpgrade{"player_1": {{Die: 0, Face: 0, Amount: 1}}}
 	rosterBefore, upsBefore := DeepCopyUnits(roster), map[string][]model.FaceUpgrade{"player_1": {{Die: 0, Face: 0, Amount: 1}}}
-	out, _ := applyRewardOption(roster, ups, nil, levelUpOption(c, "player_1", "alpha_2"))
-	out[1].Dice[0].Faces[0].Value = 99 // the new unit must not share the option's dice
+	opt := levelUpOption(c, "player_1", "alpha_2")
+	optBefore := entity.CopyUnit(opt.LevelUpTemplate, opt.LevelUpTemplate.ID)
+	out, _ := applyRewardOption(roster, ups, nil, opt)
+	// The option stays in the previous Model's EventOptions: the new unit must
+	// share neither its dice nor its attributes.
+	out[1].Dice[0].Faces[0].Value = 99
+	out[1].Attributes["max_health"] = core.Attribute{Name: "max_health", Base: 99}
 	if !reflect.DeepEqual(roster, rosterBefore) || !reflect.DeepEqual(ups, upsBefore) {
 		t.Error("applyRewardOption modified its inputs")
+	}
+	if !reflect.DeepEqual(opt.LevelUpTemplate, optBefore) {
+		t.Error("the levelled unit shares state with the option's template")
 	}
 }
 

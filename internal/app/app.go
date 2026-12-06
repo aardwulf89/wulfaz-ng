@@ -138,6 +138,18 @@ func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {
 	return outsideWidth, outsideHeight
 }
 
+// interCombatKeysText lists the number keys for a choice screen of n options.
+func interCombatKeysText(n int) string {
+	keys := make([]string, n)
+	for i := range keys {
+		keys[i] = fmt.Sprint(i + 1)
+	}
+	if n == 0 {
+		return "ESC=Quit"
+	}
+	return strings.Join(keys, "/") + "=Select  ESC=Quit"
+}
+
 // syncUIState updates the sidebar UI widgets from the current model state
 func (a *App) syncUIState() {
 	switch a.model.Phase {
@@ -149,7 +161,6 @@ func (a *App) syncUIState() {
 
 	case model.PhaseInterCombat:
 		a.gameUI.SetRoundText(fmt.Sprintf("Fight %d Complete", a.model.FightNumber))
-		a.gameUI.SetKeysText("1/2/3=Select  ESC=Quit")
 
 		// Inter-combat instructions with choice display
 		var labels []string
@@ -162,6 +173,7 @@ func (a *App) syncUIState() {
 				labels = append(labels, o.Label)
 			}
 		}
+		a.gameUI.SetKeysText(interCombatKeysText(len(labels)))
 		hint := ""
 		for i, label := range labels {
 			hint += fmt.Sprintf("[%d] %s\n", i+1, label)
