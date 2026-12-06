@@ -1,0 +1,27 @@
+{
+  "planPath": "docs/superpowers/plans/F1.md",
+  "tasks": [
+    {
+      "id": 0,
+      "subject": "F1.1: Left-click decision in dice use",
+      "status": "pending",
+      "description": "**Goal:** `activationClick` returns the Msg for a left-click once all player dice are locked, implementing spec F rules 1–5, and `handleLeftClick` uses it.\n\n**Files:**\n- Modify: `internal/app/app.go`\n- Test: `internal/app/click_test.go`\n\n**Acceptance Criteria:**\n- [ ] Nothing selected: panel or die click selects a selectable player unit\n- [ ] Die selected + legal shield/heal target (self, die rect included): DiceActivated\n- [ ] Die selected + non-target other selectable friendly: DieSelected\n- [ ] Die selected + own box not a self-target: DieDeselected\n- [ ] Enemy and empty-space rules unchanged\n- [ ] handleLeftClick activation branch only dispatches activationClick\n\n**Verify:** `go test ./internal/app/ -run 'TestActivationClick' -v` → PASS; `go test ./... && go vet ./...` → ok\n\nFull steps: docs/superpowers/plans/F1.md, Task F1.1.\n\n```json:metadata\n{\"files\": [\"internal/app/app.go\", \"internal/app/click_test.go\"], \"verifyCommand\": \"go test ./internal/app/ -run 'TestActivationClick' -v && go test ./... && go vet ./...\", \"acceptanceCriteria\": [\"Nothing selected selects\", \"Legal friendly target: DiceActivated\", \"Non-target friendly: DieSelected\", \"Own box non-target: DieDeselected\", \"Enemy/empty-space unchanged\", \"handleLeftClick dispatches activationClick\"], \"modelTier\": \"standard\"}\n```"
+    },
+    {
+      "id": 1,
+      "subject": "F1.2: Right-click unlock on the whole box",
+      "status": "pending",
+      "blockedBy": [
+        0
+      ],
+      "description": "**Goal:** `rightClickAction` returns the Msg for a right-click in the player-command phase; unlock matches a player unit's whole box; `App.Update` uses it.\n\n**Files:**\n- Modify: `internal/app/app.go`\n- Test: `internal/app/click_test.go`\n\n**Acceptance Criteria:**\n- [ ] Selection: right-click deselects\n- [ ] No selection, locked, rerolls left: panel or die right-click sends DieUnlocked\n- [ ] No unlock at 0 rerolls, on activated unit, on enemy, or while rolling\n- [ ] Update right-click branch only dispatches rightClickAction\n\n**Verify:** `go test ./internal/app/ -run 'TestRightClickAction' -v` → PASS; `go test ./... && go vet ./...` → ok\n\nFull steps: docs/superpowers/plans/F1.md, Task F1.2.\n\n```json:metadata\n{\"files\": [\"internal/app/app.go\", \"internal/app/click_test.go\"], \"verifyCommand\": \"go test ./internal/app/ -run 'TestRightClickAction' -v && go test ./... && go vet ./...\", \"acceptanceCriteria\": [\"Selection deselects\", \"Whole-box unlock\", \"No unlock at 0 rerolls/activated/enemy/rolling\", \"Update dispatches rightClickAction\"], \"modelTier\": \"standard\"}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "F1.3: Hints name the unit",
+      "status": "pending",
+      "description": "**Goal:** Rolling and dice-use hints say \"unit\", per the approved wording.\n\n**Files:**\n- Modify: `internal/app/app.go`\n- Test: `internal/app/click_test.go`\n\n**Acceptance Criteria:**\n- [ ] Rolling hint: LClick unit or 1-5/` to lock/unlock\n- [ ] Dice-use hint: LClick unit or 1-5/` to select; LClick unit or 1-5 to target; RClick unit to unlock (rerolls left)\n\n**Verify:** `go test ./internal/app/ -run 'TestCombatHint|TestActivationHint' -v` → PASS\n\nFull steps: docs/superpowers/plans/F1.md, Task F1.3.\n\n```json:metadata\n{\"files\": [\"internal/app/app.go\", \"internal/app/click_test.go\"], \"verifyCommand\": \"go test ./internal/app/ -run 'TestCombatHint|TestActivationHint' -v && go test ./...\", \"acceptanceCriteria\": [\"Rolling hint wording\", \"Dice-use hint wording\"], \"modelTier\": \"mechanical\"}\n```"
+    }
+  ],
+  "lastUpdated": "2026-12-06T10:14:22.812254"
+}
