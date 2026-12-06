@@ -366,6 +366,10 @@ func createUndoSnapshot(combat model.CombatModel) model.UndoSnapshot {
 		Log:              slices.Clone(combat.Log),
 		FloatingTexts:    slices.Clone(combat.FloatingTexts),
 		ActiveArrows:     model.CopyArrows(combat.ActiveArrows),
+
+		EnemyUnits:          DeepCopyUnits(combat.EnemyUnits),
+		EnemyTargets:        maps.Clone(combat.EnemyTargets),
+		EnemyDefenseTargets: maps.Clone(combat.EnemyDefenseTargets),
 	}
 }
 
@@ -1233,10 +1237,10 @@ func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
 	}
 
 	combat := m.Combat
-	// Pop last snapshot, restore previous
+	// Pop the last snapshot (state before the last action) and restore it
+	snapshot := combat.UndoStack[len(combat.UndoStack)-1]
 	newStack := make([]model.UndoSnapshot, len(combat.UndoStack)-1)
 	copy(newStack, combat.UndoStack[:len(combat.UndoStack)-1])
-	snapshot := newStack[len(newStack)-1]
 
 	combat.RolledDice = entity.CopyRolledDiceMap(snapshot.RolledDice)
 	combat.RerollsRemaining = snapshot.RerollsRemaining
@@ -1247,6 +1251,9 @@ func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
 	combat.Log = slices.Clone(snapshot.Log)
 	combat.FloatingTexts = slices.Clone(snapshot.FloatingTexts)
 	combat.ActiveArrows = model.CopyArrows(snapshot.ActiveArrows)
+	combat.EnemyUnits = DeepCopyUnits(snapshot.EnemyUnits)
+	combat.EnemyTargets = maps.Clone(snapshot.EnemyTargets)
+	combat.EnemyDefenseTargets = maps.Clone(snapshot.EnemyDefenseTargets)
 	combat.UndoStack = newStack
 	combat.EndTurnConfirmPending = false
 

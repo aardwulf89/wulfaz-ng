@@ -979,3 +979,111 @@ func TestHandleDiceActivated_SingleType_CompletesInOneClick(t *testing.T) {
 		t.Error("expected effect cmd")
 	}
 }
+
+// undoTestModel builds a combat in player command with three damage-die player
+// units (A, B, C), an enemy e1 (HP 10) and a base undo snapshot.
+func undoTestModel() Model {
+	dmg := func() []entity.RolledDie {
+		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}}
+	}
+	unit := func(id string, pos int) entity.Unit {
+		return entity.Unit{ID: id, Position: pos, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 10}}}
+	}
+	// Command units keep combat from ending when e1 dies.
+	cmdUnit := func(id string) entity.Unit {
+		return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 50}}}
+	}
+	m := Model{
+		Version: 1,
+		Phase:   model.PhaseCombat,
+		Combat: model.CombatModel{
+			Phase:               model.CombatActive,
+			DicePhase:           model.DicePhasePlayerCommand,
+			RerollsRemaining:    2,
+			PlayerUnits:         []entity.Unit{unit("A", 0), unit("B", 1), unit("C", 2), cmdUnit("pcmd")},
+			EnemyUnits:          []entity.Unit{unit("e1", 0), cmdUnit("ecmd")},
+			EnemyTargets:        map[string]string{"e1": "A"},
+			EnemyDefenseTargets: map[string]string{},
+			RolledDice:          map[string][]entity.RolledDie{"A": dmg(), "B": dmg(), "C": dmg()},
+			ActivatedDice:       map[string]bool{},
+			PlayerTargets:       map[string]string{},
+		},
+	}
+	m.Combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(m.Combat)}
+	return m
+}
+
+// undoActivate drives a real DiceActivated -> Cmd -> UnitDiceEffectsApplied round trip.
+func undoActivate(t *testing.T, m Model, src, tgt string) Model {
+	t.Helper()
+	m.Combat.SelectedUnitID = src
+	m, cmd := m.Update(model.DiceActivated{SourceUnitID: src, TargetUnitID: tgt, Timestamp: 1000})
+	if cmd == nil {
+		t.Fatalf("activation %s->%s produced no cmd", src, tgt)
+	}
+	m, _ = m.Update(cmd())
+	return m
+}
+
+func undoEnemyHP(m Model, id string) int {
+	for _, u := range m.Combat.EnemyUnits {
+		if u.ID == id {
+			return u.Attributes["health"].Base
+		}
+	}
+	return -1
+}
+
+func TestUndo_RestoresEnemyHealth(t *testing.T) {
+	m := undoTestModel()
+	m = undoActivate(t, m, "A", "e1")
+	if got := undoEnemyHP(m, "e1"); got != 7 {
+		t.Fatalf("e1 HP after attack = %d, want 7", got)
+	}
+	m, _ = m.Update(model.UndoRequested{})
+	if got := undoEnemyHP(m, "e1"); got != 10 {
+		t.Errorf("e1 HP after undo = %d, want 10", got)
+	}
+}
+
+func TestUndo_RevivedEnemyKeepsTargets(t *testing.T) {
+	m := undoTestModel()
+	m.Combat.EnemyUnits[0].Attributes["health"] = core.Attribute{Name: "health", Base: 3}
+	m.Combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(m.Combat)}
+	m = undoActivate(t, m, "A", "e1")
+	if _, ok := m.Combat.EnemyTargets["e1"]; ok {
+		t.Fatal("expected dead e1 target to be pruned")
+	}
+	m, _ = m.Update(model.UndoRequested{})
+	if got := undoEnemyHP(m, "e1"); got != 3 {
+		t.Errorf("e1 HP after undo = %d, want 3", got)
+	}
+	if got := m.Combat.EnemyTargets["e1"]; got != "A" {
+		t.Errorf("EnemyTargets[e1] = %q, want A", got)
+	}
+}
+
+func TestUndo_OneActionPerUndo(t *testing.T) {
+	m := undoTestModel()
+	m = undoActivate(t, m, "A", "e1")
+	m = undoActivate(t, m, "B", "e1")
+	if got := undoEnemyHP(m, "e1"); got != 4 {
+		t.Fatalf("e1 HP after two attacks = %d, want 4", got)
+	}
+
+	m, _ = m.Update(model.UndoRequested{})
+	if !m.Combat.ActivatedDice["A"] || m.Combat.ActivatedDice["B"] {
+		t.Errorf("after first undo ActivatedDice = %v, want A only", m.Combat.ActivatedDice)
+	}
+	if got := undoEnemyHP(m, "e1"); got != 7 {
+		t.Errorf("e1 HP after first undo = %d, want 7", got)
+	}
+
+	m, _ = m.Update(model.UndoRequested{})
+	if m.Combat.ActivatedDice["A"] || m.Combat.ActivatedDice["B"] {
+		t.Errorf("after second undo ActivatedDice = %v, want none", m.Combat.ActivatedDice)
+	}
+	if got := undoEnemyHP(m, "e1"); got != 10 {
+		t.Errorf("e1 HP after second undo = %d, want 10", got)
+	}
+}

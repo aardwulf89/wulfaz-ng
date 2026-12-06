@@ -48,6 +48,10 @@ type UndoSnapshot struct {
 	Log              []string
 	FloatingTexts    []FloatingText
 	ActiveArrows     []TargetingArrow
+
+	EnemyUnits          []entity.Unit
+	EnemyTargets        map[string]string
+	EnemyDefenseTargets map[string]string
 }
 
 type CombatModel struct {
