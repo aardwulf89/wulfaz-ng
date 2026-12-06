@@ -28,11 +28,41 @@
           "DESIGN.md's dice-count text (line 51 'Size determines dice count', line 123 'A Medium with 2 dice') is corrected in G1 (Task G1.3): spec G's Docs line names no phase for it, and G1 makes it stale.",
           "Synthetic multi-die fixtures in internal/tea tests (partyRoster, the die-index-1 draw test) stay: they exercise the general draw code that Q3 keeps.",
           "The one-die rule lives in ValidateContent, not the parser: parseUnitDice keeps accepting several dice (Q3, types stay general).",
-          "No tea guard changes in G1, so scripts/guard-mutants is not part of its verification."
+          "No tea guard changes in G1, so scripts/guard-mutants is not part of its verification.",
+          "G1: Ruling: the reviewer's Minor \"Each die is a separate attack\" lead-in was reworded to \"One die, one attack\" in the same fix commit, since it sat in the lines being fixed — cost if wrong: one heading of prose wording",
+          "G1: Final: Ruling: FEATURES.md:113 fixed in G1 though the reviewer set FEATURES.md aside as effort-wide Docs — it states the same stale 3-dice fact G1 makes false — cost if wrong: G2 docs pass finds one line already done",
+          "G1: parked — internal/tea/run.go:104 face-upgrade labels always read \"die 1\" — Ruling: stands; G1 changes no tea code (Global Constraints) and G2 deletes the face-upgrade reward and its labels",
+          "G1: parked — TestValidateContent_OneDie uses strings.Contains on the joined error — Ruling: stands; each expected string is unique, and it is the same pattern as TestValidateContent_RoleLines"
         ],
         "unfinished": [],
-        "learned": null,
-        "replan": null
+        "learned": [
+          "ValidateContent (internal/template/content.go, grep 'die has %d faces, want 6') rejects any unit template without exactly one die of exactly 6 faces, commanders and unreferenced templates included. A new unit fixture in a template test must carry one 6-face die: widthUnit and testDie in internal/template/content_test.go do, and validContent() builds on them.",
+          "DESIGN.md's and FEATURES.md's dice-count text is already corrected (DESIGN.md '### Size = Spaces', the command die line, FEATURES.md F-133). G2's and G3's doc passes need not redo the spec's 'two dice' / '3 command dice' item.",
+          "For G2: spec G Proposed 'Content (template.Content)' lists 'exactly one die of exactly 6 faces per unit template' under ValidateContent; G1 built that rule. G2's ValidateContent work is only the item checks and the at-least-1-item rule."
+        ],
+        "replan": [
+          {
+            "intent": false,
+            "borderline": false,
+            "change": "G2's ValidateContent work drops the one-die rule (G1 built it); G2 adds only the item checks and the at-least-1-item rule. Recorded in G1's learned for G2's Plan stage.",
+            "affects": [
+              "G2"
+            ],
+            "why": "G1 built the rule that spec G Proposed lists under G2's Content work.",
+            "alternative": "Leave G2's Proposed as written and let G2's plan find the rule already present."
+          },
+          {
+            "intent": false,
+            "borderline": false,
+            "change": "G2's and G3's doc passes skip the 'two dice' / '3 command dice' corrections: DESIGN.md and FEATURES.md F-133 are already fixed. Recorded in G1's learned.",
+            "affects": [
+              "G2",
+              "G3"
+            ],
+            "why": "G1 made that text stale and fixed it in the same phase.",
+            "alternative": "Leave the item in the later doc passes, to be found already done."
+          }
+        ]
       }
     },
     {
