@@ -63,7 +63,7 @@
           "E3: drag is gone. Inter-combat input is App.pollInterCombatInput (internal/app/app.go: keys 1/2/3 send ChoiceSelected, nothing else); renderInterCombat (ui/renderer/ebiten.go) draws the roster in one row with \"unit\" hit regions (hover stats use them). The backquote key still selects the commander's dice (commanderSlot, internal/app/keys.go); aiming through it reaches only a commander, which Update always rejects, and the activation hint's target line no longer offers it.",
           "golangci-lint does not run in this repo: the installed version rejects .golangci.yml (it has no version key, a v2 requirement). E1 used go vet in its place."
         ],
-        "replan": null
+        "replan": []
       }
     },
     {
