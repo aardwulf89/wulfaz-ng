@@ -3,8 +3,8 @@
   "base": "main",
   "learned": [
     "Run state (PlayerRoster, DiedLastFight, choice options, RewardScreens) lives on tea.Model in internal/tea/model.go; Msgs and run option types live in internal/model (run.go, msg.go). New item state goes on tea.Model, new Msgs in model.",
-    "applyModifications (internal/tea/model.go:432) and entity.CopyUnit (internal/entity/copy.go:180) rebuild entity.Unit field by field: a new Unit field is silently dropped unless added to both.",
-    "app.dispatch (internal/app/app.go:643) runs Update then the Cmd synchronously and recursively; tea.Runtime (internal/tea/runtime.go) mirrors it for tests.",
+    "applyModifications (internal/tea/model.go, grep 'func applyModifications') and entity.CopyUnit (internal/entity/copy.go, grep 'func CopyUnit') rebuild entity.Unit field by field: a new Unit field is silently dropped unless added to both.",
+    "app.dispatch (internal/app/app.go, grep 'func (a \\*App) dispatch') runs Update then the Cmd synchronously and recursively; tea.Runtime (internal/tea/runtime.go) mirrors it for tests.",
     "Right-sidebar hover stats: internal/app/stats.go (updateHoveredUnit, hoverTarget, findUnit reads PlayerRoster between fights, getDiceFaces at :141 needs Dice[0] with >= 6 faces); layout.GameUI.SetDiceFaces swaps the sidebar dice-net image.",
     "renderer.HitRegion (ui/renderer/ebiten.go:51) has only Rect, Type (die|unit), UnitID, DieIndex; slot, bag and card regions need new fields or types.",
     "scripts/guard-mutants mutates every non-test internal/tea/*.go plus internal/app/keys.go; its allowlist holds only handleAllDiceLocked and handleDiceActivated entries. handleCombatEnded has no phase guard (predates E1).",
@@ -37,8 +37,7 @@
         "unfinished": [],
         "learned": [
           "ValidateContent (internal/template/content.go, grep 'die has %d faces, want 6') rejects any unit template without exactly one die of exactly 6 faces, commanders and unreferenced templates included. A new unit fixture in a template test must carry one 6-face die: widthUnit and testDie in internal/template/content_test.go do, and validContent() builds on them.",
-          "DESIGN.md's and FEATURES.md's dice-count text is already corrected (DESIGN.md '### Size = Spaces', the command die line, FEATURES.md F-133). G2's and G3's doc passes need not redo the spec's 'two dice' / '3 command dice' item.",
-          "For G2: spec G Proposed 'Content (template.Content)' lists 'exactly one die of exactly 6 faces per unit template' under ValidateContent; G1 built that rule. G2's ValidateContent work is only the item checks and the at-least-1-item rule."
+          "DESIGN.md's and FEATURES.md's dice-count text is already corrected (DESIGN.md '### Size = Spaces', the command die line, FEATURES.md F-133). G2's and G3's doc passes need not redo the spec's 'two dice' / '3 command dice' item."
         ],
         "replan": [
           {
@@ -87,11 +86,33 @@
           "Departure: parseRequirements and parseProvidedModifiers are deleted with the legacy parseItem (no other caller).",
           "Departure: Mount.MaxItems stays; only Mount.Contents goes (mounts stay as they are apart from their contents).",
           "Content.Items is a map[string]ItemTemplate; the fold lives in internal/template/fold.go; moveItem and the drag handlers live in internal/tea/items.go; the first item set is one file, data/templates/items/starter.kdl.",
-          "ESC cancelling a drag and every UI view of the bag, slots and effective dice are left to G3; between fights the sidebar hover keeps showing template values until G3."
+          "ESC cancelling a drag and every UI view of the bag, slots and effective dice are left to G3; between fights the sidebar hover keeps showing template values until G3.",
+          "Task G2.1: Ruling: the two CombatPhase switches that QF1003 asked for list CombatSetup and CombatResolved as explicit no-op cases — exhaustive (default-signifies-exhaustive: false) rejects the 2-case switch, and the no-ops keep behavior identical — cost if wrong: two comment-only cases",
+          "Task G2.1: Ruling: run.timeout 2m and exhaustive.check-generated were dropped by golangci-lint migrate (v2 has no such defaults to carry); kept as migrated — cost if wrong: a slow lint run is not cut off at 2m",
+          "Task G2.2: Ruling: kept parseRequirement, parseProvidedModifier, parseScope, parseOnUnmet and parseModifierOp (only the plural parsers went, as the plan says) — they have their own tests and lint reports them as used; removing the whole requirement/modifier parsing chain is outside G2 — cost if wrong: some dead-in-production parser code stays [superseded: the deferred-findings round deleted parseRequirement and parseModifier with their tests, f6ca152]",
+          "Task G2.3: Ruling: RegisterItem takes the ItemTemplate (keyed by its ID), like RegisterEncounter, not (id, item) like the deleted legacy RegisterItem — the template carries its ID — cost if wrong: a one-line signature change",
+          "Task G2.6: Ruling: the G2.6 tests live in a new internal/tea/equip_test.go (shared helpers equipItems, unitByID, startPickedFight), and the JSON check is a separate TestModel_JSONMarshal_BagAndEquipped with a round trip, not an extension of TestModel_JSONMarshal — same assertions, one place for the equip fixtures — cost if wrong: a file move.",
+          "Task G2.6: Ruling: newCombat sets every regular unit's health to startingHP(effective max, died) as the brief says, so a roster health below that value no longer carries into a fight — spec E Q2 resets HP every fight and rosterAfterWin already stores that value — cost if wrong: a damaged starting roster would start at full HP.",
+          "Task G2.8: Ruling: guard-mutants allowlists handleItemDragCancelled's no-drag guard, with its reason in the script — every handler leaves an inactive ItemDrag as the zero value, so clearing it again yields an equal Model and no test can tell — cost if wrong: a future handler that leaves a non-zero inactive drag would make cancel clear it silently. [overturned by the final review: the row now breaks only Active, the mutant is killed, and the allowlist entry is removed, e95767d]",
+          "Task G2.8: Ruling: ItemDropped does not re-check that the drag origin still holds an item — nothing can change Bag or Equipped mid-drag (ChoiceSelected is blocked while a drag is active, and every other bag/slot write is a drop), so the check would be an unpinnable guard — cost if wrong: moveItem would read a stale origin.",
+          "G2: Final: Ruling: item rewards do nothing in a G2-only build (no equipping until G3) — the spec's G2 Limits accept this; whether G2 merges before G3 is the partner's release call — cost if wrong: a merged main where players collect items they cannot use.",
+          "G2: Final: Ruling: the inter-combat hover shows template dice and HP, not effective values — the plan defers it to G3 — cost if wrong: a player sees un-itemed numbers between fights until G3.",
+          "G2: Final: Ruling: ESC does not yet send ItemDragCancelled — app input is G3's scope per plan and spec; no drag can start without G3's mouse input either — cost if wrong: none until G3.",
+          "G2: Final: Ruling: Content.Items is a shallow map clone, so Effects slices are shared — read-only everywhere, same as Units — cost if wrong: a future writer to Effects would alias across Models.",
+          "G2: Final: Ruling: ItemLoc struct equality in moveItem compares fields irrelevant to the kind — both traced cases give the same result — cost if wrong: none found.",
+          "G2: Final: Ruling: a drag can span a reward-to-fight screen change via an empty-draw D10 skip — Bag, Equipped and roster are unaffected and the choice stays blocked until the drag ends — cost if wrong: a cosmetic screen change under a drag.",
+          "G2: Final: Ruling: starter item balance is left to play — the spec says tuning is by play — cost if wrong: a retune of data/templates/items.",
+          "G2: Final: Ruling: the reviewer notes v2 does accept run.timeout, correcting G2.1's stated reason; the migrated config stays without it — no CI needs a bound today — cost if wrong: re-add one line."
         ],
         "unfinished": [],
-        "learned": null,
-        "replan": null
+        "learned": [
+          "For G3, the item state G2 built: tea.Model.Bag []string (display order, new items appended), Model.Equipped map[string][2]string (regular units only, \"\" = empty slot; RunStarted fills it), Model.ItemDrag model.ItemDragState (internal/model/item.go, with ItemLoc and ItemLocSlot/ItemLocBag/ItemLocNone). G3's input maps mouse events to the existing Msgs ItemDragStarted{From}, ItemDragMoved{X,Y}, ItemDropped{To}, ItemDragCancelled{} (ESC is not wired yet); Update guards them (internal/tea/items.go validDragOrigin, validDropTarget) and applies moveItem.",
+          "Effective values for display: template.EffectiveUnit(u, m.Equipped[u.ID], m.Content.Items) (internal/template/fold.go) gives a unit's folded die and max_health without touching the roster. newCombat (internal/tea/run.go) already uses it for each fight, with HP = startingHP(effective max, died). Between fights the sidebar hover (internal/app/stats.go findUnit reads PlayerRoster) still shows template values.",
+          "A drag cannot block the run forever across a fight: CombatStarted clears Model.ItemDrag (grep 'a drag never carries into a fight'), and ChoiceSelected is rejected while ItemDrag.Active, so G3's choice cards must end or cancel a drag before a pick lands. A drag can stay active across an empty-draw reward screen skip (harmless: Bag and Equipped do not change).",
+          "Reward cards: model.RewardOption{Kind, Label, ItemID, TargetUnitID, LevelUpTemplate}; an item card's Label is \"<Name> — <Description>\" and ItemID keys Content.Items (drawItemOptions in internal/tea/run.go). The sidebar text list is the only view today (internal/app/app.go '[%d] %s').",
+          "Guard fixtures for new item-drag guards exist: itemModel() and dragModel() in internal/tea/guard_test.go (bag a_item b_item, player_1 wearing c_item, player_cmd without slots)."
+        ],
+        "replan": []
       }
     },
     {
