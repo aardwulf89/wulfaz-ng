@@ -49,8 +49,8 @@ func placeCombat(l Layout, combat model.CombatModel, diceOut, bump map[string]fl
 				}
 				a := l.Dice[u.ID]
 				for i := range rolled {
-					min := a.At(i, out).Add(shift)
-					p.Dice = append(p.Dice, image.Rectangle{Min: min, Max: min.Add(image.Pt(DieBoxSize, DieBoxSize))})
+					topLeft := a.At(i, out).Add(shift)
+					p.Dice = append(p.Dice, image.Rectangle{Min: topLeft, Max: topLeft.Add(image.Pt(DieBoxSize, DieBoxSize))})
 				}
 			}
 			ps = append(ps, p)

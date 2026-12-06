@@ -260,8 +260,8 @@ func TestCombatLayout_FitsWindows(t *testing.T) {
 					}
 				}
 			}
-			if id[0] == 'p' {
-				maxDieX = max(maxDieX, dieRect(a.At(1, 1)).Max.X)
+			if id[0] == 'p' && id != "pcmd" {
+				maxDieX = max(maxDieX, dieRect(a.At(n-1, 1)).Max.X)
 			}
 		}
 		for i := range all {

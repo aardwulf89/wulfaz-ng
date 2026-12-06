@@ -10,8 +10,8 @@ import (
 	"wulfaz/ui/renderer"
 )
 
-// Card at y 100..212; an unlocked die straddles its top edge (88..112),
-// a locked die sits at its center (144..168). The two rects don't overlap.
+// Panel at y 100..212; an unlocked die sits outside it, a locked die at its
+// center (144..168). The two die rects don't overlap.
 func lockClickFixture() ([]renderer.HitRegion, model.CombatModel) {
 	regions := []renderer.HitRegion{
 		{Rect: image.Rect(0, 100, 80, 212), Type: "unit", UnitID: "p1", DieIndex: -1},
@@ -34,8 +34,8 @@ func TestLockToggleTargetDieRegion(t *testing.T) {
 	}
 }
 
-// Where a locked die sits (card center) must stay clickable after the die
-// has moved out to the top edge, and vice versa.
+// Where a locked die sits (panel center) must stay clickable after the die
+// has moved out of the panel, and vice versa.
 func TestLockToggleTargetCardBody(t *testing.T) {
 	regions, combat := lockClickFixture()
 	id, ok := lockToggleTarget(regions, image.Pt(40, 156), combat)

@@ -27,8 +27,9 @@ const (
 // encounter's combat_width values (spec E Q4).
 const ColumnHeight = 10
 
-// EncounterTemplate describes an enemy composition. Units are board units in
-// board order; Command is the off-board command unit template.
+// EncounterTemplate describes an enemy composition. Units are the regular
+// units in column order, top to bottom; Command is the command unit template,
+// drawn beside the column.
 type EncounterTemplate struct {
 	ID      string
 	Name    string
