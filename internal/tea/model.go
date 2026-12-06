@@ -955,7 +955,7 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 
 		// Create floating text per result
 		if msg.Timestamp > 0 {
-			offset := countTextsForUnit(combat.FloatingTexts, result.TargetUnitID)
+			offset := countTextsForUnit(combat.FloatingTexts, result.TargetUnitID, textStartedAt)
 
 			switch result.Effect {
 			case entity.DieDamage:
@@ -1035,7 +1035,8 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 }
 
 // actionTargetsBefore returns each distinct result target's health and shields
-// as they stand in combat, in first-seen order.
+// as they stand in combat, in first-seen order. Targets not in combat are
+// skipped: there is no unit to present, and 0 would be a made-up value.
 func actionTargetsBefore(combat model.CombatModel, results []model.DiceEffectResult) []model.ActionTarget {
 	var targets []model.ActionTarget
 	seen := make(map[string]bool)
@@ -1044,12 +1045,15 @@ func actionTargetsBefore(combat model.CombatModel, results []model.DiceEffectRes
 			continue
 		}
 		seen[r.TargetUnitID] = true
-		t := model.ActionTarget{UnitID: r.TargetUnitID}
-		if u := findUnitByID(combat, r.TargetUnitID); u != nil {
-			t.HealthBefore = u.Attributes["health"].Base
-			t.ShieldsBefore = u.Attributes["shields"].Base
+		u := findUnitByID(combat, r.TargetUnitID)
+		if u == nil {
+			continue
 		}
-		targets = append(targets, t)
+		targets = append(targets, model.ActionTarget{
+			UnitID:        r.TargetUnitID,
+			HealthBefore:  u.Attributes["health"].Base,
+			ShieldsBefore: u.Attributes["shields"].Base,
+		})
 	}
 	return targets
 }
@@ -1088,11 +1092,13 @@ func updateUnitHealth(units []entity.Unit, unitID string, newHealth int) {
 	}
 }
 
-// countTextsForUnit returns the number of floating texts for a unit (capped).
-func countTextsForUnit(texts []model.FloatingText, unitID string) int {
+// countTextsForUnit returns the number of floating texts for a unit that are
+// on screen at time at (capped). Texts that start later or have expired by
+// then do not take a stacking slot.
+func countTextsForUnit(texts []model.FloatingText, unitID string, at int64) int {
 	count := 0
 	for _, t := range texts {
-		if t.UnitID == unitID {
+		if t.UnitID == unitID && t.StartedAt <= at && at-t.StartedAt <= int64(model.CombatTextDuration) {
 			count++
 		}
 	}
@@ -1325,7 +1331,7 @@ func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
 	combat.EnemyUnits = DeepCopyUnits(snapshot.EnemyUnits)
 	combat.EnemyTargets = maps.Clone(snapshot.EnemyTargets)
 	combat.EnemyDefenseTargets = maps.Clone(snapshot.EnemyDefenseTargets)
-	combat.Schedule = model.CopySchedule(snapshot.Schedule)
+	combat.Schedule = unplayedSchedule(snapshot.Schedule, combat.Schedule)
 	combat.ScheduleTail = snapshot.ScheduleTail
 	// NextActionSeq is not restored: Seq stays unique across undo.
 	combat.UndoStack = newStack
@@ -1333,6 +1339,24 @@ func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
 
 	m.Combat = combat
 	return m, nil
+}
+
+// unplayedSchedule returns a copy of the snapshot entries that are still in
+// current. PresentationFinished clears the whole schedule once it has played,
+// so a snapshot entry missing from current has already played and must not
+// come back on undo.
+func unplayedSchedule(snapshot, current []model.ScheduledAction) []model.ScheduledAction {
+	live := make(map[int]bool, len(current))
+	for _, a := range current {
+		live[a.Seq] = true
+	}
+	var out []model.ScheduledAction
+	for _, a := range snapshot {
+		if live[a.Seq] {
+			out = append(out, a)
+		}
+	}
+	return model.CopySchedule(out)
 }
 
 func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
