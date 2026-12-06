@@ -48,7 +48,7 @@
 
 ### Core Concept
 
-All combat is dice-based. Every unit (including command units) rolls dice each round. Size determines dice count. The player's command unit has lock/reroll mechanics for tactical decisions.
+All combat is dice-based. Every unit (including command units) rolls dice each round. Every unit rolls exactly one 6-face die. The player's command unit has lock/reroll mechanics for tactical decisions.
 
 ### Structure
 
@@ -120,7 +120,7 @@ All combat is dice-based. Every unit (including command units) rolls dice each r
 
 **Target selection:** Among overlapping enemies, target lowest HP first. Ties go left-to-right.
 
-**Each die is a separate attack:** A Medium with 2 dice makes two independent attacks, not one combined attack.
+**Each die is a separate attack:** a unit's die resolves as one attack against its targets.
 
 **Overflow (MTG-style):** Damage kills lowest HP unit first, excess carries to next unit overlapping the same spaces. Overflow does NOT hit command unit — if no other unit overlaps, excess is wasted.
 
