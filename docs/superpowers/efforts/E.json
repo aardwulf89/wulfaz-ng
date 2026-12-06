@@ -126,10 +126,24 @@
           "E3 design: a dev screenshot hook (WULFAZ_SHOT, WULFAZ_SHOT_SIZE env vars, internal/app/shot.go) is added so the Proposed run-and-screenshot verification can run without a human at the keyboard; inert when unset.",
           "E3 design: commander panels get a 'unit' hit region on the inter-combat screen too, so hover shows its stats as in combat.",
           "E3 design: row height is capped at 144 px and the column centered vertically, so tall windows do not stretch rows to ~190 px.",
-          "E3 design: DESIGN.md's Positioning section and Structure line are rewritten; the older positional-targeting rule text (~lines 97-100, 119) is left alone because E3 makes no rule changes."
+          "E3 design: DESIGN.md's Positioning section and Structure line are rewritten; the older positional-targeting rule text (~lines 97-100, 119) is left alone because E3 makes no rule changes.",
+          "Task E3.2: Ruling: combatlayout.go rounds the dice lerp by hand instead of importing math — the acceptance criterion allows only image and entity imports — cost if wrong: none (same rounding, half away from zero). Test fixtures keep exactly 5 player units (the plan's 6th unit would put a row outside the column, which a fixed 5-unit party never does).",
+          "Task E3.3: Ruling: added TestPlaceCombat_NoRolledDiceNoDice (not in the brief) for the acceptance line 'dice exist only for units with RolledDice' — cost if wrong: none. The brief's -run 'Click' pattern matches no internal/app test; the full go test ./... run covers click handling.",
+          "Task E3.5: Ruling: in shot mode the App sends PreviewDone while combat is in the enemy-intent preview (as a player's first click), because combat opens in DicePhasePreview, which rejects AllDiceLocked, so the 'locked' shot came out identical to the first — cost if wrong: none outside WULFAZ_SHOT runs.",
+          "Task E3.5: Ruling: TestShooterSequence's name does not match the brief's -run 'Shot'; verified with -run 'Shot|Shooter' — cost if wrong: none.",
+          "Task E3.5: Ruling: the 1920x1080 capture came out 1920x1011 (the window manager capped the window height to the display); inspected at that size — cost if wrong: the exact 1080-high frame is unverified by screenshot; TestCombatLayout_FitsWindows covers 1152x1016 geometrically.",
+          "Task E3.6: Ruling: DESIGN.md Positioning Rules also state where unlocked and locked player dice sit (not in the brief's list) — it is the layout's one player-visible rule beyond placement — cost if wrong: one extra doc line.",
+          "E3: Final: Ruling: arrows now run between living panels only (the final review found the plan's ghost-for-arrows design wrong: arrows last until the next round, so an arrow to a dead unit ended on the survivor that closed up into its place); ghosts stay for floating text only — cost if wrong: the killing arrow vanishes at impact instead of lingering.",
+          "E3: Final: Ruling: number keys count the units as drawn (PresentedCombat at the key press), so a pending kill does not shift keys before its unit leaves the column — cost if wrong: a key may name a unit already dead in the model, which Update rejects (no action).",
+          "E3: Final: Ruling: CombatLayout takes the death order (from the schedule's last hits) so a ghost stays where its unit died; colGap is 12, above BumpDistance 10, so a commander's lunge stays clear of the unit column; hovering a die shows its unit's stats — cost if wrong: small layout or hover differences.",
+          "E3: Final: Ruling: reviewer's declined-to-judge list (positional-rule text, re-space tween, heal/shield arrow routing, kill number over the survivor, 1080-high frame, inter-combat screenshot, lint/guard-mutants, shot hook PreviewDone) — each stands as the plan or spec set it — cost if wrong: polish only.",
+          "E3: parked — validator messages 'no board units' / 'board unit %q …' (content.go:201-213) — Ruling: they still name the regular (non-command) units correctly and tests or tools may match them; only the doc comment was stale."
         ],
         "unfinished": [],
-        "learned": null,
+        "learned": [
+          "Combat input and layout follow the units as drawn, not the model: renderer.PresentedCombat(combat, now) keeps a unit killed by a hit that has not landed in its column. slotAction (internal/app/keys.go) counts number keys on it, and CombatLayout (ui/renderer/combatlayout.go) takes the death order from deathOrder (ui/renderer/place.go) so a dead unit's ghost rect stays where it died. Arrows use Layout.Panels only (arrowEnds, ui/renderer/ebiten.go); floating text uses Layout.Bounds, ghosts included.",
+          "A dev screenshot hook checks the combat screen without a human: WULFAZ_SHOT=<path prefix> (optional WULFAZ_SHOT_SIZE=<W>x<H>) saves <prefix>-rolling.png and <prefix>-locked.png from the first fight and exits (internal/app/shot.go, cmd/wulfaz/main.go). The window manager can cap the window below the requested height (1920x1080 came out 1920x1011)."
+        ],
         "replan": null
       }
     }
