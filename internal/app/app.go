@@ -536,76 +536,102 @@ func (a *App) handleLeftClick(mx, my int) {
 		return
 	}
 
-	// ACTIVATION PHASE: click a player unit's die to select it
-	for _, region := range a.hitRegions {
-		if region.Type != "die" || !pt.In(region.Rect) {
+	// DICE USE: the whole box selects, targets, switches or deselects (spec F)
+	if msg, ok := activationClick(a.hitRegions, pt, combat, time.Now().UnixNano()); ok {
+		a.dispatch(msg)
+	}
+}
+
+// activationClick returns the Msg a left-click at pt sends once all player
+// dice are locked (spec F). now stamps DiceActivated. A player unit's box is
+// its panel or its die: with nothing selected it selects (rule 1); with a die
+// selected it is targeted if the die can reach it (Q1), else it takes the
+// selection (Q2) or, being the selected unit, drops it (Q3).
+func activationClick(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel, now int64) (model.Msg, bool) {
+	selected := combat.SelectedUnitID
+	if id := playerBoxAt(regions, pt, combat); id != "" {
+		switch {
+		case selected == "":
+			if selectable(combat, id) {
+				return model.DieSelected{UnitID: id}, true
+			}
+			return nil, false
+		case canAidTarget(combat, selected, id):
+			return model.DiceActivated{SourceUnitID: selected, TargetUnitID: id, Timestamp: now}, true
+		case id == selected:
+			return model.DieDeselected{}, true
+		case selectable(combat, id):
+			return model.DieSelected{UnitID: id}, true
+		}
+		return emptySpaceClick(combat)
+	}
+	if selected == "" {
+		return nil, false
+	}
+	// Enemy boxes: a selected unit with an unfired damage die targets them.
+	for _, region := range regions {
+		if region.Type != "unit" || !pt.In(region.Rect) || !combat.IsEnemyUnit(region.UnitID) {
 			continue
 		}
-		// Only player unit dice are interactive
-		if !combat.IsPlayerUnit(region.UnitID) {
-			continue
+		if !entity.HasUnfiredDieOfType(combat.RolledDice[selected], entity.DieDamage) {
+			break
 		}
-		// Check if already activated
-		if combat.ActivatedDice[region.UnitID] {
-			continue // Can't interact with used dice
-		}
-
-		// Can't activate all-blank unit
-		rolledDice, exists := combat.RolledDice[region.UnitID]
-		if !exists || !entity.HasNonBlankDie(rolledDice) {
-			continue
-		}
-		// Toggle selection
-		if combat.SelectedUnitID == region.UnitID {
-			a.dispatch(model.DieDeselected{})
-		} else {
-			a.dispatch(model.DieSelected{UnitID: region.UnitID})
-		}
-		return
+		return model.DiceActivated{SourceUnitID: selected, TargetUnitID: region.UnitID, Timestamp: now}, true
 	}
+	return emptySpaceClick(combat)
+}
 
-	// Check units for targeting (only if die is selected AND all locked)
-	if allLocked && combat.SelectedUnitID != "" {
-		for _, region := range a.hitRegions {
-			if region.Type != "unit" || !pt.In(region.Rect) {
-				continue
-			}
-			rolledDice, exists := combat.RolledDice[combat.SelectedUnitID]
-			if !exists {
-				continue
-			}
-			// Validate target based on compatible unfired dice
-			targetIsEnemy := combat.IsEnemyUnit(region.UnitID)
-			targetIsPlayer := combat.IsPlayerUnit(region.UnitID)
-			switch {
-			case targetIsEnemy:
-				if !entity.HasUnfiredDieOfType(rolledDice, entity.DieDamage) {
-					continue // No unfired damage dice
-				}
-			case targetIsPlayer:
-				if !entity.HasUnfiredDieOfType(rolledDice, entity.DieShield) && !entity.HasUnfiredDieOfType(rolledDice, entity.DieHeal) {
-					continue // No unfired shield/heal dice
-				}
-			default:
-				continue // Invalid target
-			}
-			a.dispatch(model.DiceActivated{
-				SourceUnitID: combat.SelectedUnitID,
-				TargetUnitID: region.UnitID,
-				Timestamp:    time.Now().UnixNano(),
-			})
-			return
+// emptySpaceClick deselects only once the selected unit has no unfired dice
+// left; mid-split activation keeps the selection.
+func emptySpaceClick(combat model.CombatModel) (model.Msg, bool) {
+	if combat.SelectedUnitID == "" {
+		return nil, false
+	}
+	rolledDice, exists := combat.RolledDice[combat.SelectedUnitID]
+	if !exists || entity.AllNonBlankFired(rolledDice) {
+		return model.DieDeselected{}, true
+	}
+	return nil, false
+}
+
+// playerBoxAt returns the player unit whose panel or die contains pt, or "".
+// Activated units count: their box is still a shield/heal target.
+func playerBoxAt(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) string {
+	for _, region := range regions {
+		if (region.Type == "die" || region.Type == "unit") && pt.In(region.Rect) && combat.IsPlayerUnit(region.UnitID) {
+			return region.UnitID
 		}
 	}
+	return ""
+}
 
-	// Clicked empty space - only deselect if unit has no unfired dice remaining
-	if allLocked && combat.SelectedUnitID != "" {
-		rolledDice, exists := combat.RolledDice[combat.SelectedUnitID]
-		if !exists || entity.AllNonBlankFired(rolledDice) {
-			a.dispatch(model.DieDeselected{})
-		}
-		// Otherwise keep selection (mid-split-activation)
+// selectable reports whether a player unit's dice can be selected: alive in
+// the model, not yet activated, and holding a non-blank die.
+func selectable(combat model.CombatModel, id string) bool {
+	u, ok := playerUnit(combat, id)
+	return ok && u.IsAlive() && !combat.ActivatedDice[id] && entity.HasNonBlankDie(combat.RolledDice[id])
+}
+
+// canAidTarget reports whether the selected unit's dice can shield or heal
+// player unit id: an unfired shield or heal die, and a target that is alive
+// and not a commander.
+func canAidTarget(combat model.CombatModel, selected, id string) bool {
+	dice := combat.RolledDice[selected]
+	if !entity.HasUnfiredDieOfType(dice, entity.DieShield) && !entity.HasUnfiredDieOfType(dice, entity.DieHeal) {
+		return false
 	}
+	u, ok := playerUnit(combat, id)
+	return ok && tea.CanTargetUnit(u)
+}
+
+// playerUnit finds a player unit by ID in the model.
+func playerUnit(combat model.CombatModel, id string) (entity.Unit, bool) {
+	for _, u := range combat.PlayerUnits {
+		if u.ID == id {
+			return u, true
+		}
+	}
+	return entity.Unit{}, false
 }
 
 // dispatch sends a message through the TEA update cycle

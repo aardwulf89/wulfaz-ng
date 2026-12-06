@@ -123,3 +123,143 @@ func TestLockToggleTargetMiss(t *testing.T) {
 		t.Fatalf("got %q; want no target", id)
 	}
 }
+
+// activationFixture: keyCombat(false) (player [pcmd, a, b], enemy [ecmd, e1,
+// e2]; a damage, b heal, pcmd damage; all locked) with every box drawn.
+// Row i spans y 120i..120i+112; player boxes x 0..80 with the locked die at
+// the panel center (x 28..52, y +44..+68); enemy boxes x 200..280.
+func activationFixture() ([]renderer.HitRegion, model.CombatModel) {
+	combat := keyCombat(false)
+	var regions []renderer.HitRegion
+	for i, u := range combat.PlayerUnits {
+		y := 120 * i
+		regions = append(regions,
+			renderer.HitRegion{Rect: image.Rect(0, y, 80, y+112), Type: "unit", UnitID: u.ID, DieIndex: -1},
+			renderer.HitRegion{Rect: image.Rect(28, y+44, 52, y+68), Type: "die", UnitID: u.ID, DieIndex: 0},
+		)
+	}
+	for i, u := range combat.EnemyUnits {
+		y := 120 * i
+		regions = append(regions,
+			renderer.HitRegion{Rect: image.Rect(200, y, 280, y+112), Type: "unit", UnitID: u.ID, DieIndex: -1})
+	}
+	return regions, combat
+}
+
+func panelPt(row int) image.Point { return image.Pt(40, 120*row+20) } // player box, off the die
+func diePt(row int) image.Point   { return image.Pt(40, 120*row+56) } // player locked die
+func enemyPt(row int) image.Point { return image.Pt(240, 120*row+20) }
+
+func TestActivationClick_NothingSelectedPanelSelects(t *testing.T) {
+	regions, combat := activationFixture()
+	msg, ok := activationClick(regions, panelPt(1), combat, testNow)
+	assertMsg(t, msg, ok, model.DieSelected{UnitID: "a"})
+}
+
+func TestActivationClick_NothingSelectedDieSelects(t *testing.T) {
+	regions, combat := activationFixture()
+	msg, ok := activationClick(regions, diePt(1), combat, testNow)
+	assertMsg(t, msg, ok, model.DieSelected{UnitID: "a"})
+}
+
+func TestActivationClick_NothingSelectedIgnoresActivated(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.ActivatedDice["a"] = true
+	msg, ok := activationClick(regions, panelPt(1), combat, testNow)
+	assertNoMsg(t, msg, ok)
+}
+
+// Q1: the die rect inside a friendly box targets too; it no longer re-selects.
+func TestActivationClick_HealTargetsFriendlyOnItsDie(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "b"
+	msg, ok := activationClick(regions, diePt(1), combat, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "b", TargetUnitID: "a", Timestamp: testNow})
+}
+
+func TestActivationClick_HealTargetsSelf(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "b"
+	msg, ok := activationClick(regions, panelPt(2), combat, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "b", TargetUnitID: "b", Timestamp: testNow})
+}
+
+// A unit whose own dice are spent can still receive a shield or heal.
+func TestActivationClick_HealTargetsActivatedFriendly(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "b"
+	combat.ActivatedDice["a"] = true
+	msg, ok := activationClick(regions, panelPt(1), combat, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "b", TargetUnitID: "a", Timestamp: testNow})
+}
+
+// Q2: a friendly box the selected die can't target switches the selection.
+func TestActivationClick_DamageSelectedFriendlySwitches(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "a"
+	msg, ok := activationClick(regions, panelPt(2), combat, testNow)
+	assertMsg(t, msg, ok, model.DieSelected{UnitID: "b"})
+}
+
+// Commanders are never targets (spec E Q1), so a heal die switches to one.
+func TestActivationClick_HealSelectedCommanderSwitches(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "b"
+	msg, ok := activationClick(regions, panelPt(0), combat, testNow)
+	assertMsg(t, msg, ok, model.DieSelected{UnitID: "pcmd"})
+}
+
+// Q3: the selected unit's own box deselects when it can't target itself.
+func TestActivationClick_DamageSelectedOwnBoxDeselects(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "a"
+	msg, ok := activationClick(regions, diePt(1), combat, testNow)
+	assertMsg(t, msg, ok, model.DieDeselected{})
+}
+
+func TestActivationClick_CommanderOwnBoxDeselects(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "pcmd"
+	msg, ok := activationClick(regions, panelPt(0), combat, testNow)
+	assertMsg(t, msg, ok, model.DieDeselected{})
+}
+
+// A unit dead in the model but still drawn is neither a target nor selectable.
+func TestActivationClick_DeadFriendlyIgnored(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "b"
+	combat.PlayerUnits[1] = dead("a")
+	msg, ok := activationClick(regions, panelPt(1), combat, testNow)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestActivationClick_UnselectableFriendlyKeepsSelection(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "a"
+	combat.ActivatedDice["b"] = true
+	msg, ok := activationClick(regions, panelPt(2), combat, testNow)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestActivationClick_UnselectableFriendlyDeselectsWhenSpent(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "a"
+	combat.RolledDice["a"] = fired(rolled(true, entity.DieDamage), 0)
+	combat.ActivatedDice["b"] = true
+	msg, ok := activationClick(regions, panelPt(2), combat, testNow)
+	assertMsg(t, msg, ok, model.DieDeselected{})
+}
+
+func TestActivationClick_DamageTargetsEnemy(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "a"
+	msg, ok := activationClick(regions, enemyPt(1), combat, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "e1", Timestamp: testNow})
+}
+
+func TestActivationClick_EmptySpaceKeepsUnfiredSelection(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.SelectedUnitID = "a"
+	msg, ok := activationClick(regions, image.Pt(150, 50), combat, testNow)
+	assertNoMsg(t, msg, ok)
+}
