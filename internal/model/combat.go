@@ -53,7 +53,7 @@ type UndoSnapshot struct {
 	SelectedUnitID   string
 	PlayerUnits      []entity.Unit
 	Log              []LogLine
-	FloatingTexts   []FloatingText
+	FloatingTexts    []FloatingText
 	ActiveArrows     []TargetingArrow
 
 	EnemyUnits          []entity.Unit
@@ -70,7 +70,7 @@ type CombatModel struct {
 	EnemyUnits  []entity.Unit
 	Phase       CombatPhase
 	Log         []LogLine
-	Victor     string // "player", "enemy", "draw", or ""
+	Victor      string // "player", "enemy", "draw", or ""
 
 	// Dice phase fields
 	Round               int                           // Current round number (1-indexed)
