@@ -46,7 +46,7 @@
     {
       "id": 5,
       "subject": "G2.6: Equipped slots and combat integration",
-      "status": "in_progress",
+      "status": "completed",
       "description": "**Goal:** The run tracks 2 slots per regular unit, and every fight starts from the effective units, with HP from the effective max.\n\n**Files:**\n- Modify: `internal/tea/model.go` (`Equipped map[string][2]string` on `Model`; the `RunStarted` case; the fight branch of `handleChoiceSelected`)\n- Modify: `internal/tea/run.go` (`newCombat`, `DrawFirstFight`)\n- Test: `internal/tea/run_test.go`, `internal/tea/run_flow_test.go`\n\n**Acceptance Criteria:**\n- [ ] After `RunStarted` with the real starting roster, `Equipped` has exactly the keys `player_1` to `player_5`, each `[2]string{\"\", \"\"}`. `player_cmd` has no entry.\n- [ ] `newCombat` gives each non-command player unit `template.EffectiveUnit(rosterUnit, equipped[id], items)`, with `health = startingHP(effective max_health, died[id])`. Commanders and enemies are copied unfolded.\n- [ ] After a won fight with items equipped, `PlayerRoster` dice and `max_health` equal the template values (Q1).\n- [ ] A level-up keeps the unit's `Equipped` entry, and the next fight folds those items onto the new template's die.\n- [ ] `json.Marshal` of a Model with a non-empty `Bag` and `Equipped` succeeds.\n- [ ] Gates pass. `scripts/guard-mutants` reports `0 survived`.\n\n**Verify:** `go test ./internal/tea/ -run 'NewCombat|RunStarted|LevelUp|RosterHoldsNoItemEffects|JSONMarshal|RunLoop' -v` → PASS; then `go test ./... && scripts/guard-mutants`\n\nSteps: see docs/superpowers/plans/G2.md, Task G2.6.\n\n```json:metadata\n{\"files\": [\"internal/tea/model.go\", \"internal/tea/run.go\"], \"verifyCommand\": \"go test ./internal/tea/ -run 'NewCombat|RunStarted|LevelUp|RosterHoldsNoItemEffects|JSONMarshal|RunLoop' -v && go test ./... && scripts/guard-mutants\", \"acceptanceCriteria\": [\"After `RunStarted` with the real starting roster, `Equipped` has exactly the keys `player_1` to `player_5`, each `[2]string{\\\"\\\", \\\"\\\"}`. `player_cmd` has no entry.\", \"`newCombat` gives each non-command player unit `template.EffectiveUnit(rosterUnit, equipped[id], items)`, with `health = startingHP(effective max_health, died[id])`. Commanders and enemies are copied unfolded.\", \"After a won fight with items equipped, `PlayerRoster` dice and `max_health` equal the template values (Q1).\", \"A level-up keeps the unit's `Equipped` entry, and the next fight folds those items onto the new template's die.\", \"`json.Marshal` of a Model with a non-empty `Bag` and `Equipped` succeeds.\", \"Gates pass. `scripts/guard-mutants` reports `0 survived`.\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         3,
@@ -56,7 +56,7 @@
     {
       "id": 6,
       "subject": "G2.7: Drop resolution (`moveItem`)",
-      "status": "pending",
+      "status": "in_progress",
       "description": "**Goal:** One pure function applies Q12's drop rules to the bag and the slots.\n\n**Files:**\n- Create: `internal/model/item.go` (`ItemLoc`, kind constants)\n- Create: `internal/tea/items.go` (`moveItem`), `internal/tea/items_test.go`\n\n**Acceptance Criteria:**\n- [ ] `type ItemLoc struct { Kind string; UnitID string; Slot int; BagIndex int }`, with `ItemLocSlot = \"slot\"`, `ItemLocBag = \"bag\"` and `ItemLocNone = \"none\"`, exists in `internal/model/item.go`.\n- [ ] `func moveItem(bag []string, equipped map[string][2]string, from, to model.ItemLoc) ([]string, map[string][2]string)` passes every row of `TestMoveItem`.\n- [ ] The inputs are never modified (`TestMoveItem_NoAliasing`).\n- [ ] Gates pass.\n\n**Verify:** `go test ./internal/tea/ -run MoveItem -v` → PASS\n\nSteps: see docs/superpowers/plans/G2.md, Task G2.7.\n\n```json:metadata\n{\"files\": [\"internal/model/item.go\", \"internal/tea/items.go\", \"internal/tea/items_test.go\"], \"verifyCommand\": \"go test ./internal/tea/ -run MoveItem -v\", \"acceptanceCriteria\": [\"`type ItemLoc struct { Kind string; UnitID string; Slot int; BagIndex int }`, with `ItemLocSlot = \\\"slot\\\"`, `ItemLocBag = \\\"bag\\\"` and `ItemLocNone = \\\"none\\\"`, exists in `internal/model/item.go`.\", \"`func moveItem(bag []string, equipped map[string][2]string, from, to model.ItemLoc) ([]string, map[string][2]string)` passes every row of `TestMoveItem`.\", \"The inputs are never modified (`TestMoveItem_NoAliasing`).\", \"Gates pass.\"], \"modelTier\": \"standard\"}\n```"
     },
     {
@@ -79,5 +79,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-06T14:50:12.931691"
+  "lastUpdated": "2026-12-06T14:52:55.780250"
 }
