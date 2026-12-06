@@ -98,6 +98,9 @@ func (a *App) Update() error {
 	a.gameUI.Update()
 
 	a.pollInput()
+	if now := time.Now().UnixNano(); shouldFinishPresentation(a.model, now) {
+		a.dispatch(model.PresentationFinished{Timestamp: now})
+	}
 	a.reconcileSettings()
 
 	if a.model.Phase == model.PhaseCombat {
@@ -112,6 +115,16 @@ func (a *App) Update() error {
 	}
 
 	return nil
+}
+
+// shouldFinishPresentation reports whether the action schedule has played out
+// at now, so PresentationFinished is due. False while paused or idle.
+func shouldFinishPresentation(m tea.Model, now int64) bool {
+	s := m.Combat.Schedule
+	return m.Phase == model.PhaseCombat &&
+		m.Combat.Phase == model.CombatActive &&
+		len(s) > 0 &&
+		now >= s[len(s)-1].End()
 }
 
 // Draw renders the game state (implements ebiten.Game)
@@ -218,7 +231,9 @@ func (a *App) syncUIState() {
 				}
 			}
 		case model.DicePhaseRoundEnd:
-			hint = "Click to continue..."
+			if len(combat.Schedule) == 0 {
+				hint = "Click to continue..."
+			}
 		case model.DicePhaseNone:
 			// No hint
 		}

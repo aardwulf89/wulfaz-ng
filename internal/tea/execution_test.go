@@ -305,7 +305,7 @@ func TestEnemyExecution_VictoryCheck(t *testing.T) {
 				NewShields:   0,
 			},
 		},
-		Timestamp: 1000,
+		Timestamp: 0, // unscheduled; presented kills are gated (see presentation_test.go)
 	}
 
 	newM, cmd := m.Update(msg)

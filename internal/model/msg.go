@@ -354,6 +354,14 @@ type RoundEndClicked struct{}
 
 func (RoundEndClicked) isMsg() {}
 
+// PresentationFinished signals the action schedule has played out.
+// Timestamp is set by runtime (App layer) to maintain Update purity.
+type PresentationFinished struct {
+	Timestamp int64 // Unix nanoseconds
+}
+
+func (PresentationFinished) isMsg() {}
+
 // ===== Drag-and-Drop Messages =====
 
 // UnitDragStarted signals player began dragging a unit.

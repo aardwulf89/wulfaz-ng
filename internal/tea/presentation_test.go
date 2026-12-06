@@ -2,6 +2,8 @@ package tea
 
 import (
 	"encoding/json"
+	"fmt"
+	"reflect"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -236,5 +238,174 @@ func TestSchedule_JSONMarshal(t *testing.T) {
 	}
 	if _, err := json.Marshal(m); err != nil {
 		t.Errorf("json.Marshal: %v", err)
+	}
+}
+
+// killEnemyCommandMsg is a killing blow from A on the enemy command unit.
+func killEnemyCommandMsg(ts int64) model.UnitDiceEffectsApplied {
+	return model.UnitDiceEffectsApplied{
+		SourceUnitID: "A",
+		Results: []model.DiceEffectResult{{
+			TargetUnitID: "ecmd",
+			Effect:       entity.DieDamage,
+			Value:        50,
+			NewHealth:    0,
+		}},
+		Timestamp: ts,
+	}
+}
+
+// pendingCombatEndModel returns a model whose presented killing blow has
+// left combat end pending behind one schedule entry.
+func pendingCombatEndModel(t *testing.T) Model {
+	t.Helper()
+	m, _ := scheduleTestModel().Update(killEnemyCommandMsg(1e9))
+	if !m.Combat.CombatEndPending || len(m.Combat.Schedule) != 1 {
+		t.Fatalf("setup: CombatEndPending = %v, len(Schedule) = %d, want true, 1",
+			m.Combat.CombatEndPending, len(m.Combat.Schedule))
+	}
+	return m
+}
+
+func TestCombatEnd_HeldUntilPresentationFinished(t *testing.T) {
+	m, cmd := scheduleTestModel().Update(killEnemyCommandMsg(1e9))
+	if m.Combat.Phase != model.CombatActive {
+		t.Errorf("Phase = %v, want CombatActive", m.Combat.Phase)
+	}
+	if !m.Combat.CombatEndPending {
+		t.Error("CombatEndPending = false, want true")
+	}
+	if cmd != nil {
+		t.Errorf("cmd = %T, want nil", cmd())
+	}
+	if len(m.Combat.Schedule) != 1 {
+		t.Fatalf("len(Schedule) = %d, want 1", len(m.Combat.Schedule))
+	}
+
+	tail := m.Combat.ScheduleTail
+	m, cmd = m.Update(model.PresentationFinished{Timestamp: m.Combat.Schedule[0].End()})
+	if m.Combat.Phase != model.CombatResolved {
+		t.Errorf("Phase = %v, want CombatResolved", m.Combat.Phase)
+	}
+	if m.Combat.CombatEndPending {
+		t.Error("CombatEndPending = true after PresentationFinished, want false")
+	}
+	if len(m.Combat.Schedule) != 0 {
+		t.Errorf("len(Schedule) = %d, want 0", len(m.Combat.Schedule))
+	}
+	if m.Combat.ScheduleTail != tail {
+		t.Errorf("ScheduleTail = %d, want %d (kept)", m.Combat.ScheduleTail, tail)
+	}
+	if cmd == nil {
+		t.Fatal("cmd = nil, want CombatEnded")
+	}
+	if _, ok := cmd().(model.CombatEnded); !ok {
+		t.Errorf("cmd() = %T, want model.CombatEnded", cmd())
+	}
+}
+
+func TestPresentationFinished_EarlyIgnored(t *testing.T) {
+	m := pendingCombatEndModel(t)
+	got, cmd := m.Update(model.PresentationFinished{Timestamp: m.Combat.Schedule[0].End() - 1})
+	if !reflect.DeepEqual(got, m) {
+		t.Errorf("model changed on early PresentationFinished")
+	}
+	if cmd != nil {
+		t.Errorf("cmd = %T, want nil", cmd())
+	}
+}
+
+func TestPresentationFinished_IgnoredWhilePaused(t *testing.T) {
+	m := pendingCombatEndModel(t)
+	m.Combat.Phase = model.CombatPaused
+	got, cmd := m.Update(model.PresentationFinished{Timestamp: m.Combat.Schedule[0].End()})
+	if !reflect.DeepEqual(got, m) {
+		t.Errorf("model changed on PresentationFinished while paused")
+	}
+	if cmd != nil {
+		t.Errorf("cmd = %T, want nil", cmd())
+	}
+}
+
+func TestCombatEndPending_FreezesInputs(t *testing.T) {
+	frozen := []model.Msg{
+		model.PreviewDone{},
+		model.DieLockToggled{UnitID: "B"},
+		model.RerollRequested{Results: map[string][]int{"B": {0}}},
+		model.DieSelected{UnitID: "B"},
+		model.DieDeselected{},
+		model.DiceActivated{SourceUnitID: "B", TargetUnitID: "e1", Timestamp: 2e9},
+		scheduleDamageMsg("B", "e1", 2e9),
+		model.PlayerCommandDone{},
+		model.UndoRequested{},
+		model.DieUnlocked{UnitID: "B"},
+		model.UnlockAllDiceRequested{},
+		model.AllDiceLocked{},
+		model.EndTurnRequested{UsableDiceCount: 2},
+		model.EndTurnConfirmed{},
+		model.EndTurnCanceled{},
+		model.ExecutionAdvanceClicked{Timestamp: 2e9},
+		model.RoundEndClicked{},
+	}
+	for _, msg := range frozen {
+		t.Run(fmt.Sprintf("%T", msg), func(t *testing.T) {
+			m := pendingCombatEndModel(t)
+			got, cmd := m.Update(msg)
+			if !reflect.DeepEqual(got, m) {
+				t.Errorf("model changed while CombatEndPending")
+			}
+			if cmd != nil {
+				t.Errorf("cmd = %T, want nil", cmd())
+			}
+		})
+	}
+}
+
+func TestRoundEndClick_IgnoredWhileScheduled(t *testing.T) {
+	m := scheduleTestModel()
+	m, _ = m.Update(scheduleDamageMsg("A", "e1", 1e9))
+	m.Combat.DicePhase = model.DicePhaseRoundEnd
+	if len(m.Combat.Schedule) != 1 {
+		t.Fatalf("len(Schedule) = %d, want 1", len(m.Combat.Schedule))
+	}
+
+	got, cmd := m.Update(model.RoundEndClicked{})
+	if !reflect.DeepEqual(got, m) {
+		t.Errorf("model changed on RoundEndClicked while scheduled")
+	}
+	if cmd != nil {
+		t.Errorf("cmd = %T, want nil", cmd())
+	}
+
+	m, cmd = m.Update(model.PresentationFinished{Timestamp: m.Combat.Schedule[0].End()})
+	if cmd != nil {
+		t.Errorf("PresentationFinished cmd = %T, want nil", cmd())
+	}
+	if len(m.Combat.Schedule) != 0 {
+		t.Fatalf("len(Schedule) = %d, want 0", len(m.Combat.Schedule))
+	}
+
+	_, cmd = m.Update(model.RoundEndClicked{})
+	if cmd == nil {
+		t.Fatal("cmd = nil, want ExecutionComplete")
+	}
+	if _, ok := cmd().(model.ExecutionComplete); !ok {
+		t.Errorf("cmd() = %T, want model.ExecutionComplete", cmd())
+	}
+}
+
+func TestKillsEnemyCommand_ZeroTimestampStillImmediate(t *testing.T) {
+	m, cmd := scheduleTestModel().Update(killEnemyCommandMsg(0))
+	if m.Combat.CombatEndPending {
+		t.Error("CombatEndPending = true, want false with Timestamp 0")
+	}
+	if m.Combat.Phase != model.CombatResolved {
+		t.Errorf("Phase = %v, want CombatResolved", m.Combat.Phase)
+	}
+	if cmd == nil {
+		t.Fatal("cmd = nil, want CombatEnded")
+	}
+	if _, ok := cmd().(model.CombatEnded); !ok {
+		t.Errorf("cmd() = %T, want model.CombatEnded", cmd())
 	}
 }
