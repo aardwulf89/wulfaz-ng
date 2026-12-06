@@ -508,6 +508,23 @@ func (a *App) pollCombatInput() {
 	}
 }
 
+// lockToggleTarget returns the player unit whose lock a lock-phase click at pt toggles.
+// The card counts as well as the die: dice move between the card's top edge
+// (unlocked) and its center (locked), so die rects alone leave the spot a die
+// just left unclickable (spec B).
+func lockToggleTarget(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (string, bool) {
+	for _, region := range regions {
+		if (region.Type != "die" && region.Type != "unit") || !pt.In(region.Rect) {
+			continue
+		}
+		if !combat.IsPlayerUnit(region.UnitID) || combat.ActivatedDice[region.UnitID] {
+			continue
+		}
+		return region.UnitID, true
+	}
+	return "", false
+}
+
 // handleLeftClick processes left-click for lock toggle or selection/targeting
 func (a *App) handleLeftClick(mx, my int) {
 	// Ignore clicks outside game area (ebitenui handles sidebar clicks)
@@ -519,7 +536,15 @@ func (a *App) handleLeftClick(mx, my int) {
 	pt := image.Point{mx, my}
 	allLocked := tea.AllPlayerDiceLocked(combat)
 
-	// Check dice - now any player unit die is interactive
+	// LOCK PHASE: click a player unit's die or card to toggle its lock
+	if !allLocked {
+		if unitID, ok := lockToggleTarget(a.hitRegions, pt, combat); ok {
+			a.dispatch(model.DieLockToggled{UnitID: unitID})
+		}
+		return
+	}
+
+	// ACTIVATION PHASE: click a player unit's die to select it
 	for _, region := range a.hitRegions {
 		if region.Type != "die" || !pt.In(region.Rect) {
 			continue
@@ -533,25 +558,16 @@ func (a *App) handleLeftClick(mx, my int) {
 			continue // Can't interact with used dice
 		}
 
-		if !allLocked {
-			// LOCK PHASE: toggle lock
-			a.dispatch(model.DieLockToggled{UnitID: region.UnitID})
+		// Can't activate all-blank unit
+		rolledDice, exists := combat.RolledDice[region.UnitID]
+		if !exists || !entity.HasNonBlankDie(rolledDice) {
+			continue
+		}
+		// Toggle selection
+		if combat.SelectedUnitID == region.UnitID {
+			a.dispatch(model.DieDeselected{})
 		} else {
-			// ACTIVATION PHASE: check for blank before allowing selection
-			rolledDice, exists := combat.RolledDice[region.UnitID]
-			if !exists || !entity.HasNonBlankDie(rolledDice) {
-				continue // Can't activate all-blank unit
-			}
-			// Skip if already fully activated
-			if combat.ActivatedDice[region.UnitID] {
-				continue
-			}
-			// Toggle selection
-			if combat.SelectedUnitID == region.UnitID {
-				a.dispatch(model.DieDeselected{})
-			} else {
-				a.dispatch(model.DieSelected{UnitID: region.UnitID})
-			}
+			a.dispatch(model.DieSelected{UnitID: region.UnitID})
 		}
 		return
 	}

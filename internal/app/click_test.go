@@ -1,0 +1,66 @@
+package app
+
+import (
+	"image"
+	"testing"
+
+	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
+	"wulfaz/ui/renderer"
+)
+
+// Card at y 100..212; an unlocked die straddles its top edge (88..112),
+// a locked die sits at its center (144..168). The two rects don't overlap.
+func lockClickFixture() ([]renderer.HitRegion, model.CombatModel) {
+	regions := []renderer.HitRegion{
+		{Rect: image.Rect(0, 100, 80, 212), Type: "unit", UnitID: "p1", DieIndex: -1},
+		{Rect: image.Rect(28, 88, 52, 112), Type: "die", UnitID: "p1", DieIndex: 0},
+		{Rect: image.Rect(200, 100, 280, 212), Type: "unit", UnitID: "e1", DieIndex: -1},
+	}
+	combat := model.CombatModel{
+		PlayerUnits:   []entity.Unit{{ID: "p1"}},
+		EnemyUnits:    []entity.Unit{{ID: "e1"}},
+		ActivatedDice: map[string]bool{},
+	}
+	return regions, combat
+}
+
+func TestLockToggleTargetDieRegion(t *testing.T) {
+	regions, combat := lockClickFixture()
+	id, ok := lockToggleTarget(regions, image.Pt(40, 90), combat)
+	if !ok || id != "p1" {
+		t.Fatalf("got %q,%v; want p1,true", id, ok)
+	}
+}
+
+// Where a locked die sits (card center) must stay clickable after the die
+// has moved out to the top edge, and vice versa.
+func TestLockToggleTargetCardBody(t *testing.T) {
+	regions, combat := lockClickFixture()
+	id, ok := lockToggleTarget(regions, image.Pt(40, 156), combat)
+	if !ok || id != "p1" {
+		t.Fatalf("got %q,%v; want p1,true", id, ok)
+	}
+}
+
+func TestLockToggleTargetIgnoresEnemyCard(t *testing.T) {
+	regions, combat := lockClickFixture()
+	if id, ok := lockToggleTarget(regions, image.Pt(240, 156), combat); ok {
+		t.Fatalf("got %q; want no target", id)
+	}
+}
+
+func TestLockToggleTargetIgnoresActivated(t *testing.T) {
+	regions, combat := lockClickFixture()
+	combat.ActivatedDice["p1"] = true
+	if id, ok := lockToggleTarget(regions, image.Pt(40, 156), combat); ok {
+		t.Fatalf("got %q; want no target", id)
+	}
+}
+
+func TestLockToggleTargetMiss(t *testing.T) {
+	regions, combat := lockClickFixture()
+	if id, ok := lockToggleTarget(regions, image.Pt(150, 50), combat); ok {
+		t.Fatalf("got %q; want no target", id)
+	}
+}
