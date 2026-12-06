@@ -15,14 +15,6 @@ unit id="gunner" role="gunner" level=1 {
             face "blank"
             face "blank"
         }
-        die {
-            face "damage" 2
-            face "damage" 3
-            face "damage" 4
-            face "blank"
-            face "blank"
-            face "blank"
-        }
     }
 }
 
@@ -43,14 +35,6 @@ unit id="gunner_2" role="gunner" level=2 {
             face "blank"
             face "blank"
         }
-        die {
-            face "damage" 3
-            face "damage" 4
-            face "damage" 5
-            face "damage" 1
-            face "blank"
-            face "blank"
-        }
     }
 }
 
@@ -63,14 +47,6 @@ unit id="gunner_3" role="gunner" level=3 {
         attribute name="shields" base=0 min=0
     }
     dice {
-        die {
-            face "damage" 4
-            face "damage" 5
-            face "damage" 6
-            face "damage" 2
-            face "blank"
-            face "blank"
-        }
         die {
             face "damage" 4
             face "damage" 5

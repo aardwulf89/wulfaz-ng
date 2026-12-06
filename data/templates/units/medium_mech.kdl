@@ -15,14 +15,6 @@ unit id="medium_mech" {
             face "blank"
             face "blank"
         }
-        die {
-            face "damage" 1
-            face "damage" 2
-            face "damage" 2
-            face "damage" 3
-            face "blank"
-            face "blank"
-        }
     }
     parts {
         part id="left_arm" template_id="mech_arm" {

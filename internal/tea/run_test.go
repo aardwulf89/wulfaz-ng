@@ -457,6 +457,31 @@ func TestDrawEventOptions_ThreeDistinctTargets(t *testing.T) {
 	}
 }
 
+// A face-upgrade screen on the real starting roster targets die 0 only
+// (spec G, G1: every unit has one die).
+func TestDrawRewardOptions_RealRosterDieZero(t *testing.T) {
+	c := realContent(t)
+	roster, err := StartingRoster(c)
+	if err != nil {
+		t.Fatalf("StartingRoster: %v", err)
+	}
+	units := map[string]entity.Unit{}
+	for _, u := range roster {
+		units[u.ID] = u
+	}
+	for seed := int64(1); seed <= 50; seed++ {
+		opts := DrawRewardOptions(c, seed, roster, false, 1, 1)().(model.EventOptionsDrawn).Options
+		if len(opts) != 3 {
+			t.Fatalf("seed %d: %d options, want 3", seed, len(opts))
+		}
+		for _, o := range opts {
+			if o.DieIndex != 0 || o.DieIndex >= len(units[o.TargetUnitID].Dice) {
+				t.Errorf("seed %d: %s die %d, want die 0 of a one-die unit", seed, o.TargetUnitID, o.DieIndex)
+			}
+		}
+	}
+}
+
 func TestDrawEventOptions_EventsMayRepeat(t *testing.T) {
 	c := testContent()
 	for seed := int64(1); seed <= 50; seed++ {

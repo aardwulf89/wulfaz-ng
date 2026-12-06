@@ -15,14 +15,6 @@ unit id="brawler" role="brawler" level=1 {
             face "blank"
             face "blank"
         }
-        die {
-            face "damage" 1
-            face "damage" 2
-            face "damage" 2
-            face "damage" 3
-            face "blank"
-            face "blank"
-        }
     }
 }
 
@@ -43,14 +35,6 @@ unit id="brawler_2" role="brawler" level=2 {
             face "damage" 1
             face "blank"
         }
-        die {
-            face "damage" 2
-            face "damage" 3
-            face "damage" 3
-            face "damage" 4
-            face "damage" 1
-            face "blank"
-        }
     }
 }
 
@@ -63,14 +47,6 @@ unit id="brawler_3" role="brawler" level=3 {
         attribute name="shields" base=0 min=0
     }
     dice {
-        die {
-            face "damage" 3
-            face "damage" 4
-            face "damage" 4
-            face "damage" 5
-            face "damage" 2
-            face "blank"
-        }
         die {
             face "damage" 3
             face "damage" 4

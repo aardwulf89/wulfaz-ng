@@ -8,19 +8,11 @@ unit id="vanguard" role="vanguard" level=1 {
     }
     dice {
         die {
-            face "damage" 1
             face "damage" 2
             face "damage" 2
             face "damage" 3
-            face "blank"
-            face "blank"
-        }
-        die {
-            face "shield" 1
-            face "shield" 1
             face "shield" 2
             face "shield" 2
-            face "blank"
             face "blank"
         }
     }
@@ -36,20 +28,12 @@ unit id="vanguard_2" role="vanguard" level=2 {
     }
     dice {
         die {
-            face "damage" 2
             face "damage" 3
             face "damage" 3
             face "damage" 4
+            face "shield" 3
+            face "shield" 3
             face "damage" 1
-            face "blank"
-        }
-        die {
-            face "shield" 2
-            face "shield" 2
-            face "shield" 3
-            face "shield" 3
-            face "shield" 1
-            face "blank"
         }
     }
 }
@@ -64,20 +48,12 @@ unit id="vanguard_3" role="vanguard" level=3 {
     }
     dice {
         die {
-            face "damage" 3
             face "damage" 4
             face "damage" 4
             face "damage" 5
+            face "shield" 4
+            face "shield" 4
             face "damage" 2
-            face "blank"
-        }
-        die {
-            face "shield" 3
-            face "shield" 3
-            face "shield" 4
-            face "shield" 4
-            face "shield" 2
-            face "blank"
         }
     }
 }

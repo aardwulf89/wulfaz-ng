@@ -8,19 +8,11 @@ unit id="medic" role="medic" level=1 {
     }
     dice {
         die {
-            face "heal" 1
             face "heal" 2
             face "heal" 2
             face "heal" 3
-            face "blank"
-            face "blank"
-        }
-        die {
-            face "damage" 1
-            face "damage" 1
             face "damage" 2
             face "damage" 2
-            face "blank"
             face "blank"
         }
     }
@@ -36,20 +28,12 @@ unit id="medic_2" role="medic" level=2 {
     }
     dice {
         die {
-            face "heal" 2
             face "heal" 3
             face "heal" 3
             face "heal" 4
+            face "damage" 3
+            face "damage" 3
             face "heal" 1
-            face "blank"
-        }
-        die {
-            face "damage" 2
-            face "damage" 2
-            face "damage" 3
-            face "damage" 3
-            face "damage" 1
-            face "blank"
         }
     }
 }
@@ -64,20 +48,12 @@ unit id="medic_3" role="medic" level=3 {
     }
     dice {
         die {
-            face "heal" 3
             face "heal" 4
             face "heal" 4
             face "heal" 5
+            face "damage" 4
+            face "damage" 4
             face "heal" 2
-            face "blank"
-        }
-        die {
-            face "damage" 3
-            face "damage" 3
-            face "damage" 4
-            face "damage" 4
-            face "damage" 2
-            face "blank"
         }
     }
 }

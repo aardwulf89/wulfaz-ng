@@ -78,6 +78,18 @@ func TestRealContent(t *testing.T) {
 			t.Errorf("%s: want 1 die, got %d", id, len(u.Dice))
 		}
 	}
+
+	// medium_mech keeps its first die only (spec G, G1).
+	mm, ok := reg.GetUnit("medium_mech")
+	if !ok {
+		t.Fatal("medium_mech missing")
+	}
+	if len(mm.Dice) != 1 {
+		t.Errorf("medium_mech: %d dice, want 1", len(mm.Dice))
+	} else {
+		checkFaces(t, "medium_mech", mm.Dice[0],
+			[]entity.DieFace{face("D", 1), face("D", 2), face("D", 2), face("D", 3), face("-", 0), face("-", 0)})
+	}
 }
 
 // face is a die face for the role table: t is "D", "S", "H" or "-" (blank).
@@ -97,17 +109,17 @@ func face(t string, v int) entity.DieFace {
 func TestRealContent_RoleTemplates(t *testing.T) {
 	blank := face("-", 0)
 	dmg := []entity.DieFace{face("D", 1), face("D", 2), face("D", 2), face("D", 3), blank, blank}
-	gun := []entity.DieFace{face("D", 2), face("D", 3), face("D", 4), blank, blank, blank}
-	low := []entity.DieFace{face("D", 1), face("D", 1), face("D", 2), face("D", 2), blank, blank}
-	want := map[string][2][]entity.DieFace{
-		"brawler":  {dmg, dmg},
-		"gunner":   {gun, gun},
-		"guardian": {{face("S", 1), face("S", 2), face("S", 2), face("S", 3), blank, blank}, low},
-		"medic":    {{face("H", 1), face("H", 2), face("H", 2), face("H", 3), blank, blank}, low},
-		"vanguard": {dmg, {face("S", 1), face("S", 1), face("S", 2), face("S", 2), blank, blank}},
+	// One die per unit (spec G, G1): mixed roles take the main die's three
+	// highest faces, the secondary die's two highest, then a blank.
+	want := map[string][]entity.DieFace{
+		"brawler":  dmg,
+		"gunner":   {face("D", 2), face("D", 3), face("D", 4), blank, blank, blank},
+		"guardian": {face("S", 2), face("S", 2), face("S", 3), face("D", 2), face("D", 2), blank},
+		"medic":    {face("H", 2), face("H", 2), face("H", 3), face("D", 2), face("D", 2), blank},
+		"vanguard": {face("D", 2), face("D", 2), face("D", 3), face("S", 2), face("S", 2), blank},
 	}
 	reg := loadRealContent(t)
-	for id, dice := range want {
+	for id, faces := range want {
 		u, ok := reg.GetUnit(id)
 		if !ok {
 			t.Errorf("%s: missing", id)
@@ -121,20 +133,24 @@ func TestRealContent_RoleTemplates(t *testing.T) {
 				t.Errorf("%s: %s = %+v, want %d", id, attr, a, v)
 			}
 		}
-		if len(u.Dice) != 2 {
-			t.Errorf("%s: %d dice, want 2", id, len(u.Dice))
+		if len(u.Dice) != 1 {
+			t.Errorf("%s: %d dice, want 1", id, len(u.Dice))
 			continue
 		}
-		for i, d := range u.Dice {
-			if len(d.Faces) != 6 {
-				t.Errorf("%s die %d: %d faces, want 6", id, i, len(d.Faces))
-				continue
-			}
-			for j, f := range d.Faces {
-				if f.Type != dice[i][j].Type || (f.Type != entity.DieBlank && f.Value != dice[i][j].Value) {
-					t.Errorf("%s die %d face %d = %+v, want %+v", id, i, j, f, dice[i][j])
-				}
-			}
+		checkFaces(t, id, u.Dice[0], faces)
+	}
+}
+
+// checkFaces compares a die's faces by type, and by value on non-blank faces.
+func checkFaces(t *testing.T, id string, d entity.Die, want []entity.DieFace) {
+	t.Helper()
+	if len(d.Faces) != len(want) {
+		t.Errorf("%s: %d faces, want %d", id, len(d.Faces), len(want))
+		return
+	}
+	for j, f := range d.Faces {
+		if f.Type != want[j].Type || (f.Type != entity.DieBlank && f.Value != want[j].Value) {
+			t.Errorf("%s face %d = %+v, want %+v", id, j, f, want[j])
 		}
 	}
 }
