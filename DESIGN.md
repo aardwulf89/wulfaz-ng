@@ -53,7 +53,7 @@ All combat is dice-based. Every unit (including command units) rolls dice each r
 ### Structure
 
 - **Style:** Dice-based autobattler with simultaneous resolution
-- **Positioning:** Single row (10 spaces per side)
+- **Positioning:** Vertical columns: 5 player rows facing an enemy column of height 10
 - **Control:** Hands-off during execution — strategic decisions happen in dice phase
 
 ### Size = Dice
@@ -155,39 +155,28 @@ Commanders have no HP and cannot be targeted (spec E Q1).
 ## Positioning
 
 ```
-YOUR TEAM (facing up)
-┌─────────────────────────────────────────────┐
-│  Board: [████████████████████] (10 spaces)  │
-│                                             │
-│   MECH A (Medium)    MECH B (Medium)        │
-│      [2d6]              [2d6]               │
-│                                             │
-│   (2 spaces)           (2 spaces)           │
-└─────────────────────────────────────────────┘
-
-     [ COMMAND UNIT (Large, 3d6) ]
-        (off-board, behind line)
-
-ENEMY TEAM (facing down)
-┌─────────────────────────────────────────────┐
-│   MECH (Medium)   SMALL×2      VEHICLE      │
-│      [2d6]        [1d6][1d6]    [2d6]       │
-│                                             │
-│   (2 spaces)     (1 + 1 space) (2 spaces)   │
-└─────────────────────────────────────────────┘
-
-     [ ENEMY COMMAND UNIT (Large, 3d6) ]
-        (off-board, behind line)
+C 1 D . E C
+. 2 D . E .
+. 3 D . E .
+. 4 D . E .
+. 5 D . E .
 ```
+
+C = commander (player on the left, enemy on the right), 1–5 = player units,
+D = player dice, . = gap, E = enemy units.
 
 ### Positioning Rules
 
-- Single row only (10 spaces total per side)
-- One unit per space (a Medium at position 0 occupies spaces 0-1)
-- Position determines which enemy you hit (overlapping spaces)
-- Command units are off-board, not part of the 10 spaces
+- 5 equal player rows, top to bottom in roster order
+- Enemy column height budget 10: each enemy's height is its size (small 1,
+  medium 2, large 3), packed top to bottom; a medium enemy lines up with one
+  player row
+- Commanders sit beside the top row, not in the columns
+- Unlocked player dice sit in the D column beside their unit; locked dice sit
+  inside the unit's panel
 - Fixed order; no repositioning
-- Dead units leave gaps (positions stay fixed mid-combat)
+- Dead units leave the column and the survivors close up
+- Number keys 1–5 count living units from the top
 
 ---
 
