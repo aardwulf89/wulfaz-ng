@@ -200,8 +200,12 @@ func StartingRoster(c template.Content) ([]entity.Unit, error) {
 	cmd.Position = -1
 	roster := []entity.Unit{cmd}
 	for i, tid := range StartingRoles {
-		if _, ok := c.Units[tid]; !ok {
+		t, ok := c.Units[tid]
+		if !ok {
 			return nil, fmt.Errorf("starting roster: unknown unit template %q", tid)
+		}
+		if attr := template.MissingHPAttribute(t); attr != "" {
+			return nil, fmt.Errorf("starting roster: unit template %q has no %s", tid, attr)
 		}
 		u := instantiate(c, tid, fmt.Sprintf("player_%d", i+1))
 		u.Position = 2 * i

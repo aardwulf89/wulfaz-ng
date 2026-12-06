@@ -101,6 +101,8 @@ func TestParseEvent_BadKind(t *testing.T) {
 func widthUnit(id string, width int) entity.Unit {
 	return entity.Unit{ID: id, TemplateID: id, Attributes: map[string]core.Attribute{
 		"combat_width": {Name: "combat_width", Base: width},
+		"health":       {Name: "health", Base: 4},
+		"max_health":   {Name: "max_health", Base: 4},
 	}}
 }
 
@@ -134,6 +136,19 @@ func TestValidateContent_Rules(t *testing.T) {
 		},
 		"command unit on the board": func(r *Registry) {
 			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Tier: TierEasy, Command: "enemy_command", Units: []string{"enemy_command"}})
+		},
+		// A board unit without health never dies, so its fight can't be won.
+		"board unit without health": func(r *Registry) {
+			u := widthUnit("ghost_hp", 1)
+			delete(u.Attributes, "health")
+			r.RegisterUnit("ghost_hp", u)
+			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Tier: TierEasy, Command: "enemy_command", Units: []string{"ghost_hp"}})
+		},
+		"board unit without max_health": func(r *Registry) {
+			u := widthUnit("ghost_max", 1)
+			delete(u.Attributes, "max_health")
+			r.RegisterUnit("ghost_max", u)
+			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Tier: TierEasy, Command: "enemy_command", Units: []string{"ghost_max"}})
 		},
 		"upgrade_die amount 0": func(r *Registry) {
 			r.RegisterEvent(EventTemplate{ID: "u0", Name: "U0", Effect: EventEffect{Kind: EffectUpgradeDie, Amount: 0}})

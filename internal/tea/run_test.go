@@ -319,6 +319,23 @@ func TestStartingRoster_MissingTemplate(t *testing.T) {
 	}
 }
 
+// A role without max_health would start every fight after a win at 0 HP
+// (rosterAfterWin), and one without health could never die.
+func TestStartingRoster_RoleWithoutHP(t *testing.T) {
+	for _, attr := range []string{"health", "max_health"} {
+		c := realContent(t)
+		units := maps.Clone(c.Units)
+		g := units["gunner"]
+		g.Attributes = maps.Clone(g.Attributes)
+		delete(g.Attributes, attr)
+		units["gunner"] = g
+		c.Units = units
+		if _, err := StartingRoster(c); err == nil || !strings.Contains(err.Error(), "gunner") || !strings.Contains(err.Error(), attr) {
+			t.Errorf("%s: err = %v, want an error naming gunner and %s", attr, err, attr)
+		}
+	}
+}
+
 // partyRoster has the starting-roster shape: a commander with 1 die and five
 // units with 2 dice each (11 upgradeable dice).
 func partyRoster() []entity.Unit {

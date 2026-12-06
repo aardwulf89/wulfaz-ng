@@ -62,6 +62,18 @@ func UnitWidth(u entity.Unit) int {
 	return u.Attributes["combat_width"].Base
 }
 
+// MissingHPAttribute returns "health" or "max_health" when a regular (board)
+// unit lacks it, else "". A regular without health never dies, so its side
+// can never lose (spec E: a fight ends when one side's regulars are dead).
+func MissingHPAttribute(u entity.Unit) string {
+	for _, attr := range []string{"health", "max_health"} {
+		if _, ok := u.Attributes[attr]; !ok {
+			return attr
+		}
+	}
+	return ""
+}
+
 func validTier(s string) bool {
 	return s == TierEasy || s == TierMedium || s == TierHard
 }
@@ -155,6 +167,8 @@ func ValidateContent(reg *Registry) error {
 			}
 			if u.IsCommand() {
 				errs = append(errs, fmt.Sprintf("encounter %q: board unit %q is a command unit", enc.ID, tid))
+			} else if attr := MissingHPAttribute(u); attr != "" {
+				errs = append(errs, fmt.Sprintf("encounter %q: board unit %q has no %s", enc.ID, tid, attr))
 			}
 			width += UnitWidth(u)
 		}
