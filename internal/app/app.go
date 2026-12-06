@@ -459,21 +459,9 @@ func (a *App) pollCombatInput() {
 
 		// Right-click = cancel selection OR unlock die (depending on state)
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
-			if combat.SelectedUnitID != "" {
-				// Cancel selection first (takes priority)
-				a.dispatch(model.DieDeselected{})
-			} else if tea.AllPlayerDiceLocked(combat) && combat.RerollsRemaining > 0 {
-				// Try to unlock a die
-				mx, my := ebiten.CursorPosition()
-				pt := image.Point{mx, my}
-				for _, region := range a.hitRegions {
-					if region.Type == "die" && pt.In(region.Rect) {
-						if combat.IsPlayerUnit(region.UnitID) && !combat.ActivatedDice[region.UnitID] {
-							a.dispatch(model.DieUnlocked{UnitID: region.UnitID})
-						}
-						break
-					}
-				}
+			mx, my := ebiten.CursorPosition()
+			if msg, ok := rightClickAction(a.hitRegions, image.Point{mx, my}, combat); ok {
+				a.dispatch(msg)
 			}
 		}
 	}
@@ -503,7 +491,8 @@ func activationHint(combat model.CombatModel) string {
 // lockToggleTarget returns the player unit whose lock a lock-phase click at pt toggles.
 // The panel counts as well as the die: dice move between the dice column
 // (unlocked) and the panel's center (locked), so die rects alone leave the
-// spot a die just left unclickable (spec B).
+// spot a die just left unclickable (spec B). Right-click unlock uses the same
+// whole-box match (spec F Q4).
 func lockToggleTarget(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (string, bool) {
 	for _, region := range regions {
 		if (region.Type != "die" && region.Type != "unit") || !pt.In(region.Rect) {
@@ -515,6 +504,22 @@ func lockToggleTarget(regions []renderer.HitRegion, pt image.Point, combat model
 		return region.UnitID, true
 	}
 	return "", false
+}
+
+// rightClickAction returns the Msg a right-click at pt sends in the
+// player-command phase: cancel a selection first, else unlock the player
+// unit whose box contains pt (spec F Q4).
+func rightClickAction(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (model.Msg, bool) {
+	if combat.SelectedUnitID != "" {
+		return model.DieDeselected{}, true
+	}
+	if !tea.AllPlayerDiceLocked(combat) || combat.RerollsRemaining <= 0 {
+		return nil, false
+	}
+	if id, ok := lockToggleTarget(regions, pt, combat); ok {
+		return model.DieUnlocked{UnitID: id}, true
+	}
+	return nil, false
 }
 
 // handleLeftClick processes left-click for lock toggle or selection/targeting

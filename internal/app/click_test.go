@@ -263,3 +263,58 @@ func TestActivationClick_EmptySpaceKeepsUnfiredSelection(t *testing.T) {
 	msg, ok := activationClick(regions, image.Pt(150, 50), combat, testNow)
 	assertNoMsg(t, msg, ok)
 }
+
+// unlockFixture: activationFixture with a reroll left.
+func unlockFixture() ([]renderer.HitRegion, model.CombatModel) {
+	regions, combat := activationFixture()
+	combat.RerollsRemaining = 1
+	return regions, combat
+}
+
+func TestRightClickAction_SelectionCancelsFirst(t *testing.T) {
+	regions, combat := unlockFixture()
+	combat.SelectedUnitID = "b"
+	msg, ok := rightClickAction(regions, panelPt(1), combat)
+	assertMsg(t, msg, ok, model.DieDeselected{})
+}
+
+// Q4: the whole box unlocks, not just the die.
+func TestRightClickAction_PanelUnlocks(t *testing.T) {
+	regions, combat := unlockFixture()
+	msg, ok := rightClickAction(regions, panelPt(1), combat)
+	assertMsg(t, msg, ok, model.DieUnlocked{UnitID: "a"})
+}
+
+func TestRightClickAction_DieUnlocks(t *testing.T) {
+	regions, combat := unlockFixture()
+	msg, ok := rightClickAction(regions, diePt(1), combat)
+	assertMsg(t, msg, ok, model.DieUnlocked{UnitID: "a"})
+}
+
+func TestRightClickAction_NoRerollsNoUnlock(t *testing.T) {
+	regions, combat := unlockFixture()
+	combat.RerollsRemaining = 0
+	msg, ok := rightClickAction(regions, panelPt(1), combat)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestRightClickAction_ActivatedNoUnlock(t *testing.T) {
+	regions, combat := unlockFixture()
+	combat.ActivatedDice["a"] = true
+	msg, ok := rightClickAction(regions, panelPt(1), combat)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestRightClickAction_EnemyNoUnlock(t *testing.T) {
+	regions, combat := unlockFixture()
+	msg, ok := rightClickAction(regions, enemyPt(1), combat)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestRightClickAction_RollingNoUnlock(t *testing.T) {
+	regions, _ := unlockFixture()
+	combat := keyCombat(true)
+	combat.RerollsRemaining = 1
+	msg, ok := rightClickAction(regions, panelPt(1), combat)
+	assertNoMsg(t, msg, ok)
+}
