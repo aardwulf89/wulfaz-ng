@@ -15,42 +15,8 @@ import (
 	"wulfaz/internal/tea"
 )
 
-// Module-level layout info set by RenderEbiten for use by all render functions
-var (
-	centerOffset image.Point
-	centerWidth  int
-	centerHeight int
-	boardShiftY  float32 // Vertical offset to center board in taller windows
-)
-
-// offsetX returns x coordinate offset into center area
-func offsetX(x float32) float32 {
-	return x + float32(centerOffset.X)
-}
-
-// offsetY returns y coordinate offset into center area
-func offsetY(y float32) float32 {
-	return y + float32(centerOffset.Y)
-}
-
 const (
-	// Board layout
-	BoardSlots  = 10
-	SlotWidth   = 64
-	SlotHeight  = 112
-	BoardMargin = 10
-	UnitGap     = BoardMargin
-	BoardWidth  = BoardSlots * SlotWidth
 	FrameStroke = 2
-
-	// Y positions (adjusted for command units above/below boards)
-	enemyBoardY  = 150 // Room for enemy command above (150-20-112 = 18 top margin)
-	playerBoardY = 430 // Room for player command below
-
-	// Command unit dimensions
-	CommandUnitWidth  = 2 * SlotWidth // 128px (medium size)
-	CommandUnitHeight = SlotHeight    // 112px (same as board units)
-	CommandGap        = 20            // Gap between board and command unit
 
 	// Dice box rendering
 	DieBoxSize = 24
@@ -59,10 +25,8 @@ const (
 	dieContentPadding = 4 // Used in drawRedX for X positioning
 
 	// Text rendering
-	unitIDTruncateWidth = 80
-	unitIDTruncateLen   = 6
 	unitStatTextYOffset = 16
-	textPadding         = 4 // Common padding for text in cards
+	textPadding         = 4 // Common padding for text in panels
 
 	// Overlay
 	pausedOverlayAlpha = 128
@@ -76,7 +40,6 @@ var (
 	colorRedUsed     = color.RGBA{255, 0, 0, 255}  // Activated/used die
 	colorDieBox      = color.RGBA{40, 40, 40, 255} // Die background
 	colorGrayBlank   = color.RGBA{40, 40, 40, 255} // Blank die border (#282828)
-	colorDeadUnit    = color.RGBA{60, 60, 60, 180} // F-124: Greyed out dead unit
 
 	// Wave 7: Arrow colors
 	colorArrowDamage = color.RGBA{255, 80, 80, 220}  // Red
@@ -105,31 +68,6 @@ func GetCombatWidth(unit entity.Unit) int {
 		return cw
 	}
 	return 1
-}
-
-// CalcUnitWidth returns pixel width for a given combat_width.
-func CalcUnitWidth(combatWidth int) float32 {
-	return float32(combatWidth*SlotWidth - UnitGap)
-}
-
-// CalcBoardX returns the X position to center the board frame.
-func CalcBoardX(screenWidth int) float32 {
-	frameWidth := BoardWidth + 2*BoardMargin
-	return float32(screenWidth-frameWidth) / 2
-}
-
-// separateCommandUnit splits command unit from board units.
-func separateCommandUnit(units []entity.Unit) (*entity.Unit, []entity.Unit) {
-	var cmd *entity.Unit
-	var board []entity.Unit
-	for i := range units {
-		if units[i].IsCommand() {
-			cmd = &units[i]
-		} else {
-			board = append(board, units[i])
-		}
-	}
-	return cmd, board
 }
 
 // getDieState returns die outline state for an individual die:
@@ -193,35 +131,6 @@ func drawRedX(screen *ebiten.Image, x, y float32) {
 	vector.StrokeLine(screen, x+DieBoxSize-dieContentPadding, y+dieContentPadding, x+dieContentPadding, y+DieBoxSize-dieContentPadding, 2, colorRedUsed, false)
 }
 
-// drawUnitDice draws dice for any unit, centered horizontally in the card.
-// out is the lock tween position: 0 = centered in the card, 1 = straddling its top edge.
-func drawUnitDice(screen *ebiten.Image, unit entity.Unit, cardX, cardY, cardW, cardH float32, combat model.CombatModel, isPlayerUnit bool, out float32) []HitRegion {
-	var regions []HitRegion
-	if len(unit.Dice) == 0 || !unit.IsAlive() {
-		return regions
-	}
-
-	rolledDice, exists := combat.RolledDice[unit.ID]
-	if !exists {
-		return regions
-	}
-
-	n := len(rolledDice)
-	const gap float32 = 4
-	totalW := float32(n)*DieBoxSize + float32(n-1)*gap
-	startX := cardX + (cardW-totalW)/2
-	dieY := dieRestY(cardY, cardH, out)
-
-	for i, rd := range rolledDice {
-		dieX := startX + float32(i)*(DieBoxSize+gap)
-		state := getDieState(unit.ID, rd, combat, isPlayerUnit)
-		rect := drawDieBox(screen, dieX, dieY, rd.CurrentFace(), state)
-		regions = append(regions, HitRegion{Rect: rect, Type: "die", UnitID: unit.ID, DieIndex: i})
-	}
-
-	return regions
-}
-
 // ===== Wave 7: Arrow and Flash Rendering =====
 
 // arrowColor returns the color for an arrow based on effect type
@@ -239,18 +148,20 @@ func arrowColor(effectType entity.DieType) color.RGBA {
 	return color.RGBA{200, 200, 200, 220}
 }
 
-// drawTargetingArrows renders all active arrows
-func drawTargetingArrows(screen *ebiten.Image, combat model.CombatModel, boardX float32) {
+// drawTargetingArrows renders all active arrows between panel centers. A unit
+// that died this round is found through its ghost rect.
+func drawTargetingArrows(screen *ebiten.Image, combat model.CombatModel, l Layout) {
 	for _, arrow := range combat.ActiveArrows {
-		srcX, srcY := getUnitCenter(arrow.SourceUnitID, combat, boardX)
-		dstX, dstY := getUnitCenter(arrow.TargetUnitID, combat, boardX)
-
-		if srcX == 0 && srcY == 0 {
-			continue // Source unit not found
+		src, ok := l.Bounds(arrow.SourceUnitID)
+		if !ok {
+			continue
 		}
-		if dstX == 0 && dstY == 0 {
-			continue // Target unit not found
+		dst, ok := l.Bounds(arrow.TargetUnitID)
+		if !ok {
+			continue
 		}
+		srcX, srcY := rectCenter(src)
+		dstX, dstY := rectCenter(dst)
 
 		c := arrowColor(arrow.EffectType)
 
@@ -263,49 +174,8 @@ func drawTargetingArrows(screen *ebiten.Image, combat model.CombatModel, boardX 
 	}
 }
 
-// getUnitCenter returns the center screen coordinates of a unit
-func getUnitCenter(unitID string, combat model.CombatModel, boardX float32) (float32, float32) {
-	// Check player units
-	currentX := boardX + float32(BoardMargin)
-	for _, u := range combat.PlayerUnits {
-		if u.IsCommand() {
-			if u.ID == unitID {
-				// Player command: centered below player board
-				cmdX := boardX + (float32(BoardWidth)+2*float32(BoardMargin)-float32(CommandUnitWidth))/2
-				cmdY := float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap) + boardShiftY
-				return cmdX + float32(CommandUnitWidth)/2, cmdY + float32(CommandUnitHeight)/2
-			}
-			continue
-		}
-		cw := GetCombatWidth(u)
-		w := CalcUnitWidth(cw)
-		if u.ID == unitID {
-			return currentX + w/2, float32(playerBoardY+BoardMargin) + boardShiftY + float32(SlotHeight)/2
-		}
-		currentX += w + float32(UnitGap)
-	}
-
-	// Check enemy units
-	currentX = boardX + float32(BoardMargin)
-	for _, u := range combat.EnemyUnits {
-		if u.IsCommand() {
-			if u.ID == unitID {
-				// Enemy command: centered above enemy board
-				cmdX := boardX + (float32(BoardWidth)+2*float32(BoardMargin)-float32(CommandUnitWidth))/2
-				cmdY := float32(enemyBoardY-CommandGap-CommandUnitHeight) + boardShiftY
-				return cmdX + float32(CommandUnitWidth)/2, cmdY + float32(CommandUnitHeight)/2
-			}
-			continue
-		}
-		cw := GetCombatWidth(u)
-		w := CalcUnitWidth(cw)
-		if u.ID == unitID {
-			return currentX + w/2, float32(enemyBoardY+BoardMargin) + boardShiftY + float32(SlotHeight)/2
-		}
-		currentX += w + float32(UnitGap)
-	}
-
-	return 0, 0 // Not found
+func rectCenter(r image.Rectangle) (float32, float32) {
+	return float32(r.Min.X+r.Max.X) / 2, float32(r.Min.Y+r.Max.Y) / 2
 }
 
 // drawDashedLine draws a dashed line (8px dash, 4px gap)
@@ -372,77 +242,34 @@ func drawArrowhead(screen *ebiten.Image, x1, y1, x2, y2 float32, c color.RGBA) {
 	vector.StrokeLine(screen, x2, y2, rx, ry, 2, c, false)
 }
 
-// drawCommandUnit draws command unit card and returns its rectangle.
-func drawCommandUnit(screen *ebiten.Image, unit entity.Unit, c color.RGBA, x, y float32) image.Rectangle {
-	// F-124: Use grey color for dead command units
-	drawColor := c
-	if !unit.IsAlive() {
-		drawColor = colorDeadUnit
-	}
-	vector.FillRect(screen, x, y, CommandUnitWidth, CommandUnitHeight, drawColor, false)
-	vector.StrokeRect(screen, x, y, CommandUnitWidth, CommandUnitHeight, FrameStroke, color.White, false)
+// drawPanel draws a unit's panel: fill, frame, ID at the top and, for units
+// with health, HP and shields at the bottom. textInset moves the text right,
+// past an enemy panel's dice strip. Commanders have no HP (spec E Q1).
+func drawPanel(screen *ebiten.Image, unit entity.Unit, c color.RGBA, r image.Rectangle, textInset int) {
+	x, y := float32(r.Min.X), float32(r.Min.Y)
+	w, h := float32(r.Dx()), float32(r.Dy())
+	vector.FillRect(screen, x, y, w, h, c, false)
+	vector.StrokeRect(screen, x, y, w, h, FrameStroke, color.White, false)
 
-	// Unit ID at top
-	DrawText(screen, unit.ID, int(x)+textPadding, int(y)+textPadding)
+	textX := r.Min.X + textInset + textPadding
+	DrawText(screen, unit.ID, textX, r.Min.Y+textPadding)
 
-	// HP + Shields at bottom
-	// Commanders have no HP (spec E Q1): no stat line.
 	if _, hasHP := unit.Attributes["health"]; hasHP {
 		statText := fmt.Sprintf("HP:%d", getAttr(unit, "health"))
 		if shields := getAttr(unit, "shields"); shields > 0 {
 			statText += fmt.Sprintf(" SH:%d", shields)
 		}
-		DrawText(screen, statText, int(x)+textPadding, int(y)+CommandUnitHeight-unitStatTextYOffset)
+		DrawText(screen, statText, textX, r.Max.Y-unitStatTextYOffset)
 	}
-
-	// F-124: Draw destroyed indicator for dead command units (red X)
-	if !unit.IsAlive() {
-		vector.StrokeLine(screen, x, y, x+CommandUnitWidth, y+CommandUnitHeight, 2, colorRedUsed, false)
-		vector.StrokeLine(screen, x+CommandUnitWidth, y, x, y+CommandUnitHeight, 2, colorRedUsed, false)
-	}
-
-	return image.Rect(int(x), int(y), int(x)+CommandUnitWidth, int(y)+CommandUnitHeight)
 }
 
-// drawBoardFrame draws the board outline
-func drawBoardFrame(screen *ebiten.Image, x, y float32) {
-	frameW := float32(BoardWidth + 2*BoardMargin)
-	frameH := float32(SlotHeight + 2*BoardMargin)
-	vector.StrokeRect(screen, x, y, frameW, frameH, FrameStroke, color.White, false)
-}
-
-// drawUnitsOnBoard renders units left-aligned within the board and returns hit regions.
-func drawUnitsOnBoard(screen *ebiten.Image, units []entity.Unit, boardX, boardY float32, c color.RGBA, combat model.CombatModel, isPlayerSide bool, diceOut map[string]float32, bump map[string]float32) []HitRegion {
-	var regions []HitRegion
-	currentX := boardX + float32(BoardMargin)
-	restY := boardY + float32(BoardMargin)
-
-	for _, unit := range units {
-		cw := GetCombatWidth(unit)
-		w := CalcUnitWidth(cw)
-		unitY := bumpedY(restY, bump[unit.ID], isPlayerSide)
-
-		// Draw unit card
-		drawUnit(screen, unit, c, currentX, unitY, w)
-		unitRect := image.Rect(int(currentX), int(unitY), int(currentX+w), int(unitY)+SlotHeight)
-		regions = append(regions, HitRegion{Rect: unitRect, Type: "unit", UnitID: unit.ID, DieIndex: -1})
-
-		// Draw die on unit
-		diceRegions := drawUnitDice(screen, unit, currentX, unitY, w, SlotHeight, combat, isPlayerSide, diceOut[unit.ID])
-		regions = append(regions, diceRegions...)
-
-		currentX += w + UnitGap
+// panelTextInset is how far a panel's text moves right: past the dice strip
+// on enemy panels, none on player panels (their dice are centered or out).
+func panelTextInset(unit entity.Unit, player bool) int {
+	if player || len(unit.Dice) == 0 {
+		return 0
 	}
-
-	return regions
-}
-
-// bumpedY offsets restY toward the enemy: up for the player side, down for the enemy side.
-func bumpedY(restY, offset float32, isPlayerSide bool) float32 {
-	if isPlayerSide {
-		return restY - offset
-	}
-	return restY + offset
+	return DieGap + DieBoxSize
 }
 
 // RenderEbiten renders the Model to an Ebitengine screen and returns hit regions.
@@ -455,34 +282,20 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 		return nil
 	}
 
-	// Store layout info for all rendering functions
-	centerOffset = centerRect.Min
-	centerWidth = centerRect.Dx()
-	centerHeight = centerRect.Dy()
-
-	// Board layout was designed for the center area at a 720px window.
-	// When center area is taller, split extra space above/below.
-	const boardDesignThreshold = 720
-	if centerHeight > boardDesignThreshold {
-		boardShiftY = float32(centerHeight-boardDesignThreshold) / 2
-	} else {
-		boardShiftY = 0
-	}
-
 	// Fill only the center area (not sidebars)
 	vector.FillRect(screen, float32(centerRect.Min.X), float32(centerRect.Min.Y),
 		float32(centerRect.Dx()), float32(centerRect.Dy()), colorBackground, false)
 
 	switch m.Phase {
 	case model.PhaseMenu:
-		renderMenu(screen)
+		renderMenu(screen, centerRect)
 		return nil
 	case model.PhaseCombat:
-		return renderCombat(screen, m.Combat, m.Settings, diceOut, bump)
+		return renderCombat(screen, centerRect, m.Combat, m.Settings, diceOut, bump)
 	case model.PhaseInterCombat:
-		return renderInterCombat(screen, m)
+		return renderInterCombat(screen, centerRect, m)
 	case model.PhaseGameOver:
-		renderGameOver(screen)
+		renderGameOver(screen, centerRect)
 		return nil
 	default:
 		DrawText(screen, "Unknown phase", 0, 0)
@@ -490,107 +303,53 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 	}
 }
 
-func renderMenu(screen *ebiten.Image) {
-	// Center text in the center panel area
-	cx := centerOffset.X + centerWidth/2
-	cy := centerOffset.Y + centerHeight/2
+func renderMenu(screen *ebiten.Image, center image.Rectangle) {
+	cx := center.Min.X + center.Dx()/2
+	cy := center.Min.Y + center.Dy()/2
 	DrawTextCentered(screen, "=== WULFAZ ===", cx, cy-20)
 	DrawTextCentered(screen, "Press SPACE to start", cx, cy+10)
 }
 
-func renderGameOver(screen *ebiten.Image) {
-	// Center text in the center panel area
-	cx := centerOffset.X + centerWidth/2
-	cy := centerOffset.Y + centerHeight/2
+func renderGameOver(screen *ebiten.Image, center image.Rectangle) {
+	cx := center.Min.X + center.Dx()/2
+	cy := center.Min.Y + center.Dy()/2
 	DrawTextCentered(screen, "=== GAME OVER ===", cx, cy-10)
 	DrawTextCentered(screen, "Press ESC to quit", cx, cy+20)
 }
 
-func renderCombat(screen *ebiten.Image, combat model.CombatModel, settings model.Settings, diceOut map[string]float32, bump map[string]float32) []HitRegion {
-	var regions []HitRegion
-	boardX := offsetX(CalcBoardX(centerWidth))
+// renderCombat draws the vertical columns (spec E, E3). Dead units are not
+// drawn: they leave the column at once and the survivors close up.
+func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, settings model.Settings, diceOut map[string]float32, bump map[string]float32) []HitRegion {
+	l := CombatLayout(center, combat.PlayerUnits, combat.EnemyUnits)
+	ps := placeCombat(l, combat, diceOut, bump)
 
-	// Separate command units from board units
-	enemyCmd, enemyBoard := separateCommandUnit(combat.EnemyUnits)
-	playerCmd, playerBoard := separateCommandUnit(combat.PlayerUnits)
-
-	// Enemy command unit ABOVE enemy board
-	if enemyCmd != nil {
-		cmdX := boardX + (BoardWidth+2*BoardMargin-CommandUnitWidth)/2
-		cmdY := bumpedY(offsetY(float32(enemyBoardY-CommandGap-CommandUnitHeight)+boardShiftY), bump[enemyCmd.ID], false)
-		rect := drawCommandUnit(screen, *enemyCmd, colorEnemy, cmdX, cmdY)
-		regions = append(regions, HitRegion{Rect: rect, Type: "unit", UnitID: enemyCmd.ID, DieIndex: -1})
-		diceRegions := drawUnitDice(screen, *enemyCmd, cmdX, cmdY, CommandUnitWidth, CommandUnitHeight, combat, false, 0)
-		regions = append(regions, diceRegions...)
-	}
-
-	// Enemy board
-	drawBoardFrame(screen, boardX, offsetY(float32(enemyBoardY)+boardShiftY))
-	boardRegions := drawUnitsOnBoard(screen, enemyBoard, boardX, offsetY(float32(enemyBoardY)+boardShiftY), colorEnemy, combat, false, nil, bump)
-	regions = append(regions, boardRegions...)
-
-	// Player board
-	drawBoardFrame(screen, boardX, offsetY(float32(playerBoardY)+boardShiftY))
-	boardRegions = drawUnitsOnBoard(screen, playerBoard, boardX, offsetY(float32(playerBoardY)+boardShiftY), colorPlayer, combat, true, diceOut, bump)
-	regions = append(regions, boardRegions...)
-
-	// Player command unit BELOW player board
-	if playerCmd != nil {
-		cmdX := boardX + (BoardWidth+2*BoardMargin-CommandUnitWidth)/2
-		cmdY := bumpedY(offsetY(float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap)+boardShiftY), bump[playerCmd.ID], true)
-		rect := drawCommandUnit(screen, *playerCmd, colorPlayer, cmdX, cmdY)
-		regions = append(regions, HitRegion{Rect: rect, Type: "unit", UnitID: playerCmd.ID, DieIndex: -1})
-		diceRegions := drawUnitDice(screen, *playerCmd, cmdX, cmdY, CommandUnitWidth, CommandUnitHeight, combat, true, diceOut[playerCmd.ID])
-		regions = append(regions, diceRegions...)
+	for _, p := range ps {
+		c := colorEnemy
+		if p.Player {
+			c = colorPlayer
+		}
+		drawPanel(screen, p.Unit, c, p.Panel, panelTextInset(p.Unit, p.Player))
+		rolled := combat.RolledDice[p.Unit.ID]
+		for i, d := range p.Dice {
+			state := getDieState(p.Unit.ID, rolled[i], combat, p.Player)
+			drawDieBox(screen, float32(d.Min.X), float32(d.Min.Y), rolled[i].CurrentFace(), state)
+		}
 	}
 
 	// Draw targeting arrows (Wave 7)
 	if len(combat.ActiveArrows) > 0 {
-		drawTargetingArrows(screen, combat, boardX)
+		drawTargetingArrows(screen, combat, l)
 	}
 
 	// Draw floating texts (Wave 7)
-	drawFloatingTexts(screen, combat, boardX)
+	drawFloatingTexts(screen, combat, l)
 
 	// Paused overlay (covers entire screen including sidebars)
 	if combat.Phase == model.CombatPaused {
 		renderPausedOverlay(screen, settings, combat.PauseMenuCursor)
 	}
 
-	return regions
-}
-
-func drawUnit(screen *ebiten.Image, unit entity.Unit, c color.RGBA, x, y, width float32) {
-	// F-124: Use grey color for dead units
-	drawColor := c
-	if !unit.IsAlive() {
-		drawColor = colorDeadUnit
-	}
-	vector.FillRect(screen, x, y, width, SlotHeight, drawColor, false)
-	vector.StrokeRect(screen, x, y, width, SlotHeight, FrameStroke, color.White, false)
-
-	// Unit ID (truncated for narrow units)
-	displayID := unit.ID
-	if width < unitIDTruncateWidth && len(unit.ID) > unitIDTruncateLen {
-		displayID = unit.ID[:unitIDTruncateLen]
-	}
-	DrawText(screen, displayID, int(x)+textPadding, int(y)+textPadding)
-
-	// HP + Shields at bottom (F-223)
-	// Commanders have no HP (spec E Q1): no stat line.
-	if _, hasHP := unit.Attributes["health"]; hasHP {
-		statText := fmt.Sprintf("HP:%d", getAttr(unit, "health"))
-		if shields := getAttr(unit, "shields"); shields > 0 {
-			statText += fmt.Sprintf(" SH:%d", shields)
-		}
-		DrawText(screen, statText, int(x)+textPadding, int(y)+SlotHeight-unitStatTextYOffset)
-	}
-
-	// F-124: Draw destroyed indicator for dead units (red X)
-	if !unit.IsAlive() {
-		vector.StrokeLine(screen, x, y, x+width, y+SlotHeight, 2, colorRedUsed, false)
-		vector.StrokeLine(screen, x+width, y, x, y+SlotHeight, 2, colorRedUsed, false)
-	}
+	return combatRegions(ps)
 }
 
 func renderPausedOverlay(screen *ebiten.Image, settings model.Settings, cursor int) {
@@ -646,41 +405,28 @@ func boolLabel(b bool) string {
 	return "Off"
 }
 
-// renderInterCombat renders the inter-combat phase: the roster on the player
-// board (fixed order, spec E) and the command unit below it.
-func renderInterCombat(screen *ebiten.Image, m tea.Model) []HitRegion {
+// renderInterCombat renders the inter-combat phase: the roster in the same
+// column as in combat (fixed order, spec E), without dice.
+func renderInterCombat(screen *ebiten.Image, center image.Rectangle, m tea.Model) []HitRegion {
 	var regions []HitRegion
-	boardX := offsetX(CalcBoardX(centerWidth))
-
-	// Draw player board frame
-	drawBoardFrame(screen, boardX, offsetY(float32(playerBoardY)+boardShiftY))
-
-	playerCmd, boardUnits := separateCommandUnit(m.PlayerRoster)
-
-	currentX := boardX + float32(BoardMargin)
-	unitY := offsetY(float32(playerBoardY+BoardMargin) + boardShiftY)
-	for _, unit := range boardUnits {
-		unitW := CalcUnitWidth(GetCombatWidth(unit))
-		drawUnit(screen, unit, colorPlayer, currentX, unitY, unitW)
-		rect := image.Rect(int(currentX), int(unitY), int(currentX+unitW), int(unitY)+SlotHeight)
-		regions = append(regions, HitRegion{Rect: rect, Type: "unit", UnitID: unit.ID, DieIndex: -1})
-		currentX += unitW + UnitGap
+	l := CombatLayout(center, m.PlayerRoster, nil)
+	for _, unit := range m.PlayerRoster {
+		r, ok := l.Panels[unit.ID]
+		if !ok {
+			continue
+		}
+		drawPanel(screen, unit, colorPlayer, r, 0)
+		regions = append(regions, HitRegion{Rect: r, Type: "unit", UnitID: unit.ID, DieIndex: -1})
 	}
-
-	// Draw player command unit below board
-	if playerCmd != nil {
-		cmdX := boardX + (BoardWidth+2*BoardMargin-CommandUnitWidth)/2
-		cmdY := offsetY(float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap) + boardShiftY)
-		drawCommandUnit(screen, *playerCmd, colorPlayer, cmdX, cmdY)
-	}
-
 	return regions
 }
 
 // ===== Wave 7: Floating Text Rendering =====
 
-// drawFloatingTexts renders all active floating combat texts above units.
-func drawFloatingTexts(screen *ebiten.Image, combat model.CombatModel, boardX float32) {
+// drawFloatingTexts renders all active floating combat texts above units. A
+// unit killed this round is found through its ghost rect, so a killing
+// blow's number shows where the unit stood.
+func drawFloatingTexts(screen *ebiten.Image, combat model.CombatModel, l Layout) {
 	now := time.Now().UnixNano()
 	durationNano := int64(model.CombatTextDuration)
 
@@ -690,11 +436,12 @@ func drawFloatingTexts(screen *ebiten.Image, combat model.CombatModel, boardX fl
 			continue
 		}
 
-		// Get unit bounds
-		unitX, unitY, unitW, unitH := getUnitBounds(ft.UnitID, combat, boardX)
-		if unitW == 0 {
+		r, ok := l.Bounds(ft.UnitID)
+		if !ok {
 			continue // Unit not found
 		}
+		unitX, unitY := float32(r.Min.X), float32(r.Min.Y)
+		unitW, unitH := float32(r.Dx()), float32(r.Dy())
 
 		// Progress: 0.0 to 1.0
 		progress := float32(elapsed) / float32(durationNano)
@@ -712,49 +459,6 @@ func drawFloatingTexts(screen *ebiten.Image, combat model.CombatModel, boardX fl
 
 		drawCombatText(screen, ft.Text, textX, textY, ft.ColorRGBA, 1.0)
 	}
-}
-
-// getUnitBounds mirrors getUnitCenter's cumulative positioning approach
-// since units have variable widths based on combat_width attribute.
-func getUnitBounds(unitID string, combat model.CombatModel, boardX float32) (x, y, w, h float32) {
-	// Check player units - cumulative positioning like drawUnitsOnBoard
-	currentX := boardX + float32(BoardMargin)
-	for _, u := range combat.PlayerUnits {
-		if u.IsCommand() {
-			if u.ID == unitID {
-				cmdX := boardX + (float32(BoardWidth)+2*float32(BoardMargin)-float32(CommandUnitWidth))/2
-				cmdY := float32(playerBoardY+SlotHeight+2*BoardMargin+CommandGap) + boardShiftY
-				return cmdX, cmdY, CommandUnitWidth, CommandUnitHeight
-			}
-			continue
-		}
-		cw := GetCombatWidth(u)
-		uw := CalcUnitWidth(cw)
-		if u.ID == unitID {
-			return currentX, float32(playerBoardY+BoardMargin) + boardShiftY, uw, SlotHeight
-		}
-		currentX += uw + UnitGap
-	}
-
-	// Check enemy units
-	currentX = boardX + float32(BoardMargin)
-	for _, u := range combat.EnemyUnits {
-		if u.IsCommand() {
-			if u.ID == unitID {
-				cmdX := boardX + (float32(BoardWidth)+2*float32(BoardMargin)-float32(CommandUnitWidth))/2
-				cmdY := float32(enemyBoardY-CommandGap-CommandUnitHeight) + boardShiftY
-				return cmdX, cmdY, CommandUnitWidth, CommandUnitHeight
-			}
-			continue
-		}
-		cw := GetCombatWidth(u)
-		uw := CalcUnitWidth(cw)
-		if u.ID == unitID {
-			return currentX, float32(enemyBoardY+BoardMargin) + boardShiftY, uw, SlotHeight
-		}
-		currentX += uw + UnitGap
-	}
-	return 0, 0, 0, 0
 }
 
 // drawCombatText draws centered, colored text with alpha support.

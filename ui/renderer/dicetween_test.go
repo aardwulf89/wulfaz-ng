@@ -116,14 +116,6 @@ func TestDiceTweenSettledSurvivesClockStepBack(t *testing.T) {
 	assertOut(t, tw.Frame(1, tweenCombat(1, false), 8_000*ms), 1, "clock stepped back")
 }
 
-func TestDieRestY(t *testing.T) {
-	for _, tc := range []struct{ out, want float32 }{{0, 144}, {1, 88}, {0.5, 116}} {
-		if got := dieRestY(100, 112, tc.out); got != tc.want {
-			t.Errorf("dieRestY(100, 112, %v) = %v, want %v", tc.out, got, tc.want)
-		}
-	}
-}
-
 func TestDiceTweenDropsUnitsWithoutDice(t *testing.T) {
 	tw := NewDiceTweener()
 	tw.Frame(1, tweenCombat(1, false), 0)

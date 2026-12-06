@@ -96,12 +96,12 @@ func TestPresentedCombat_DeadUntilImpact(t *testing.T) {
 	}
 }
 
-func TestBumpedY_TowardEnemy(t *testing.T) {
-	if got := bumpedY(100, 8, true); got != 92 {
-		t.Errorf("player side = %v, want 92 (up)", got)
+func TestBumpedX_TowardEnemy(t *testing.T) {
+	if got := bumpedX(100, 8, true); got != 108 {
+		t.Errorf("player side = %v, want 108 (right)", got)
 	}
-	if got := bumpedY(100, 8, false); got != 108 {
-		t.Errorf("enemy side = %v, want 108 (down)", got)
+	if got := bumpedX(100, 8, false); got != 92 {
+		t.Errorf("enemy side = %v, want 92 (left)", got)
 	}
 }
 

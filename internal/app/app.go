@@ -484,9 +484,9 @@ func activationHint(combat model.CombatModel) string {
 }
 
 // lockToggleTarget returns the player unit whose lock a lock-phase click at pt toggles.
-// The card counts as well as the die: dice move between the card's top edge
-// (unlocked) and its center (locked), so die rects alone leave the spot a die
-// just left unclickable (spec B).
+// The panel counts as well as the die: dice move between the dice column
+// (unlocked) and the panel's center (locked), so die rects alone leave the
+// spot a die just left unclickable (spec B).
 func lockToggleTarget(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (string, bool) {
 	for _, region := range regions {
 		if (region.Type != "die" && region.Type != "unit") || !pt.In(region.Rect) {
