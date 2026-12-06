@@ -21,8 +21,6 @@ You keep **one oracle conversation** for as long as this session talks to you.
   `/home/alex/Projects/snd/tools/ref-agent.sh -p --model sonnet --resume <uuid> '<question>'`
 - Run each as a single Bash call with `timeout: 600000`. Answers can take several minutes.
 - Put the question in single quotes. Write every `'` inside it as `'\''`.
-- The command must start exactly with the launcher path above, with nothing chained
-  before or after it. Anything else is blocked by this session's clean-room wall.
 - **Start a fresh conversation** (a new `uuidgen`, then `--session-id`) only when the
   caller says the topic has changed, or after about 15 questions in one conversation.
   Tell the caller when you do.
