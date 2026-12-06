@@ -57,15 +57,14 @@ func TestDecodePCM_UnknownExt(t *testing.T) {
 	}
 }
 
-func TestNewImpact_NilAssetIsSilent(t *testing.T) {
-	i := NewImpact()
-	if i == nil {
-		t.Fatal("NewImpact returned nil")
+func TestEmbeddedImpact_Decodes(t *testing.T) {
+	pcm, err := decodePCM(impactSound, impactExt)
+	if err != nil {
+		t.Fatalf("embedded impact sound: %v", err)
 	}
-	if i.ctx != nil || len(i.pcm) != 0 {
-		t.Fatal("nil asset must create no context and no pcm")
+	if len(pcm) == 0 {
+		t.Fatal("embedded impact sound decoded to no PCM")
 	}
-	i.Play()
 }
 
 func TestImpactPlay_NilSafe(t *testing.T) {

@@ -3,6 +3,7 @@ package audio
 
 import (
 	"bytes"
+	_ "embed"
 	"fmt"
 	"io"
 	"log"
@@ -19,7 +20,9 @@ const (
 	ImpactVolume = 0.5
 )
 
-// TODO(asset): add //go:embed sounds/impact.wav above impactSound (change impactExt if not .wav).
+// impactSound is Shapeforms "PUNCH_DESIGNED_LIGHT_78" (Sonniss GDC 2020 Game Audio Bundle).
+//
+//go:embed sounds/impact.wav
 var impactSound []byte
 
 // Impact plays the impact sound. A nil Impact, or one without PCM, is silent.
