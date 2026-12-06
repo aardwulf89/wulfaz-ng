@@ -1,0 +1,74 @@
+package renderer
+
+import (
+	"image"
+
+	"wulfaz/internal/model"
+	"wulfaz/internal/tea"
+)
+
+// choiceCount is the number of options on the active choice screen.
+func choiceCount(m tea.Model) int {
+	if m.ChoiceType == model.ChoiceFight {
+		return len(m.FightOptions)
+	}
+	return len(m.RewardOptions)
+}
+
+// PartyRegions returns the party view's hit regions: cards, slots, bag
+// cells (scroll-mapped, empty cells included), then unit tiles. Item
+// regions come before tiles so first-match lookups find the item first.
+func PartyRegions(p Party, m tea.Model, scroll int) []HitRegion {
+	var rs []HitRegion
+	for i := range min(choiceCount(m), len(p.Cards)) {
+		rs = append(rs, HitRegion{Rect: p.Cards[i], Type: "card", Index: i, DieIndex: -1})
+	}
+	for _, id := range p.Order {
+		s, ok := p.Slots[id]
+		if !ok {
+			continue
+		}
+		for k, r := range s {
+			rs = append(rs, HitRegion{Rect: r, Type: "slot", UnitID: id, DieIndex: -1,
+				Loc: model.ItemLoc{Kind: model.ItemLocSlot, UnitID: id, Slot: k}})
+		}
+	}
+	first := ClampBagScroll(scroll, len(m.Bag), p.BagRows) * BagCols
+	for i, r := range p.BagCells {
+		rs = append(rs, HitRegion{Rect: r, Type: "bag", DieIndex: -1,
+			Loc: model.ItemLoc{Kind: model.ItemLocBag, BagIndex: first + i}})
+	}
+	for _, id := range p.Order {
+		rs = append(rs, HitRegion{Rect: p.Tiles[id], Type: "unit", UnitID: id, DieIndex: -1})
+	}
+	return rs
+}
+
+// DropTarget resolves a drop at pt (spec G Q12): a slot box or bag cell is
+// itself; a regular unit's tile picks slot 0 in its upper half and slot 1 in
+// its lower half; anything else (a commander tile, a card, empty space) is
+// ItemLocNone, the end of the bag. Pure; the app sends it in ItemDropped and
+// the renderer draws the same target.
+func DropTarget(regions []HitRegion, pt image.Point, equipped map[string][2]string) model.ItemLoc {
+	for _, kind := range []string{"slot", "bag"} {
+		for _, r := range regions {
+			if r.Type == kind && pt.In(r.Rect) {
+				return r.Loc
+			}
+		}
+	}
+	for _, r := range regions {
+		if r.Type != "unit" || !pt.In(r.Rect) {
+			continue
+		}
+		if _, ok := equipped[r.UnitID]; !ok {
+			break
+		}
+		slot := 1
+		if pt.Y < (r.Rect.Min.Y+r.Rect.Max.Y)/2 {
+			slot = 0
+		}
+		return model.ItemLoc{Kind: model.ItemLocSlot, UnitID: r.UnitID, Slot: slot}
+	}
+	return model.ItemLoc{Kind: model.ItemLocNone}
+}

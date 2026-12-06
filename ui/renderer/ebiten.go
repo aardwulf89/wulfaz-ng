@@ -50,9 +50,11 @@ var (
 // HitRegion represents a clickable area on screen for input handling.
 type HitRegion struct {
 	Rect     image.Rectangle
-	Type     string // "die" or "unit"
+	Type     string // "die", "unit", "card", "slot" or "bag"
 	UnitID   string
-	DieIndex int // -1 for unit regions
+	DieIndex int           // -1 for non-die regions
+	Loc      model.ItemLoc // slot and bag regions: the item location
+	Index    int           // card regions: the option index
 }
 
 func getAttr(unit entity.Unit, name string) int {
