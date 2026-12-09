@@ -12,7 +12,8 @@ import (
 )
 
 const (
-	defaultStepCap = 20000
+	defaultStepCap   = 20000
+	defaultCheckEach = 3
 )
 
 // Config is one simulated run.
@@ -23,6 +24,7 @@ type Config struct {
 	StepCap    int     // 0 = 20000
 	Until      int     // stop after this step (replay); 0 = run to the end
 	JumpTo     int     // J1.11; 0 = off
+	CheckEach  int     // determinism and mutation checks per (Msg type, phase) per run; 0 = 3
 	Cheats     []model.Msg
 }
 
@@ -61,6 +63,7 @@ type RunLog struct {
 	MsgCounts  map[string]int
 	Violations []Violation
 	Changed    map[string]bool // Model leaf paths any step changed
+	Checked    map[string]int  // "Type@phase.dice" → determinism and mutation checks run
 	Final      tea.Model
 }
 
@@ -71,14 +74,25 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 	if stepCap <= 0 {
 		stepCap = defaultStepCap
 	}
-	log := RunLog{Seed: cfg.Seed, MsgCounts: map[string]int{}, Changed: map[string]bool{}}
+	log := RunLog{Seed: cfg.Seed, MsgCounts: map[string]int{}, Changed: map[string]bool{}, Checked: map[string]int{}}
+	checkEach := cfg.CheckEach
+	if checkEach <= 0 {
+		checkEach = defaultCheckEach
+	}
 	rng := rand.New(rand.NewSource(cfg.Seed ^ 0x5eed))
 	fresh := tea.Model{Version: 1, Phase: model.PhaseMenu}
 	r := tea.NewRuntime(fresh)
 	step, action := 0, ""
 	r.SetObserver(func(msg model.Msg) {
-		log.MsgCounts[reflect.TypeOf(msg).Name()]++
-		log.add(step, action, checkMsg(r.Model(), msg))
+		name := reflect.TypeOf(msg).Name()
+		log.MsgCounts[name]++
+		// Code properties hold per Msg type and phase, not per step: check the
+		// first checkEach of each (J1.13f; user ruling over spec J's every step).
+		pre := r.Model()
+		if key := fmt.Sprintf("%s@%d.%d", name, pre.Phase, pre.Combat.DicePhase); log.Checked[key] < checkEach {
+			log.Checked[key]++
+			log.add(step, action, checkMsg(pre, msg))
+		}
 	})
 	roster, err := tea.StartingRoster(c)
 	if err != nil {
@@ -90,6 +104,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		log.violate(0, "", "setup", err.Error())
 	}
 	log.add(0, "RunStarted", checkModel(r.Model()))
+	log.add(0, "RunStarted", checkSerialize(r.Model()))
 	contentBytes, err := json.Marshal(r.Model().Content)
 	if err != nil {
 		log.violate(0, "RunStarted", "serialize", "content: "+err.Error())
@@ -124,6 +139,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		log.recordFight(m, post)
 	}
 	log.Final = r.Model()
+	log.add(step, "", checkSerialize(log.Final))
 	log.add(step, "", checkContent(contentBytes, log.Final.Content))
 	if log.Final.Phase == model.PhaseRunEnded {
 		action = "TitleReturned"

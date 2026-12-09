@@ -16,21 +16,22 @@ var ModelDir = "internal/model"
 // Report is many runs aggregated, every row keyed by a Content ID. "Win
 // rate" is per fight unless it says run; "held" means at fight start.
 type Report struct {
-	Runs            int         `json:"runs"`
-	FirstSeed       int64       `json:"first_seed"`
-	LastSeed        int64       `json:"last_seed"`
-	Violations      int         `json:"violations"`
-	FirstViolations []Violation `json:"first_violations,omitempty"`
-	RunWins         int         `json:"run_wins"`
-	MeanFurthest    float64     `json:"mean_furthest_fight"`
-	Fights          []FightRow  `json:"fights"`
-	Encounters      []EncRow    `json:"encounters"`
-	Items           []ItemRow   `json:"items"`
-	Roles           []RoleRow   `json:"roles"`
-	NeverSeen       NeverSeen   `json:"never_seen"`
-	NeverTaken      []string    `json:"never_taken"`
-	ScoreWarning    []string    `json:"score_warning"`
-	Errors          []string    `json:"errors,omitempty"`
+	Runs            int            `json:"runs"`
+	FirstSeed       int64          `json:"first_seed"`
+	LastSeed        int64          `json:"last_seed"`
+	Violations      int            `json:"violations"`
+	FirstViolations []Violation    `json:"first_violations,omitempty"`
+	RunWins         int            `json:"run_wins"`
+	MeanFurthest    float64        `json:"mean_furthest_fight"`
+	Fights          []FightRow     `json:"fights"`
+	Encounters      []EncRow       `json:"encounters"`
+	Items           []ItemRow      `json:"items"`
+	Roles           []RoleRow      `json:"roles"`
+	NeverSeen       NeverSeen      `json:"never_seen"`
+	NeverTaken      []string       `json:"never_taken"`
+	Checks          map[string]int `json:"checks"` // Msg type → determinism and mutation checks run
+	ScoreWarning    []string       `json:"score_warning"`
+	Errors          []string       `json:"errors,omitempty"`
 }
 
 // FightRow is one fight number: runs that entered it, won it, died at it.
@@ -93,6 +94,7 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 		roles[id] = &RoleRow{ID: id, Label: fmt.Sprintf("%s L%d", l.Role, l.Level)}
 	}
 	taken := map[string]bool{}
+	r.Checks = map[string]int{}
 	changed := map[string]bool{}
 	furthest := 0
 	for _, l := range logs {
@@ -107,6 +109,9 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 		}
 		for _, s := range l.Steps {
 			taken[s.Type] = true
+		}
+		for key, n := range l.Checked {
+			r.Checks[strings.SplitN(key, "@", 2)[0]] += n
 		}
 		for f := range l.Changed {
 			changed[f] = true
@@ -329,6 +334,11 @@ func (r Report) Text(base *Report, threshold float64) string {
 	list("never seen items", r.NeverSeen.Items)
 	list("never seen roles", r.NeverSeen.Roles)
 	list("never taken actions", r.NeverTaken)
+	var checks []string
+	for _, name := range sortedKeys(r.Checks) {
+		checks = append(checks, fmt.Sprintf("%s %d", name, r.Checks[name]))
+	}
+	list("checks", checks)
 	list("score never reads (changed fields)", r.ScoreWarning)
 	list("errors", r.Errors)
 	return b.String()

@@ -26,13 +26,10 @@ func (v Violation) Replay() string {
 	return fmt.Sprintf("go run ./cmd/sim -replay %d -until %d -dump", v.Seed, v.Step)
 }
 
-// checkModel checks the rules that read one model: it serializes and
-// round-trips (serialize), and every unit's HP is within [0, max] (hp-bounds).
+// checkModel checks the data rule every step: every unit's HP is within
+// [0, max] (hp-bounds).
 func checkModel(m tea.Model) []Violation {
 	var vs []Violation
-	if detail := roundTrip(stripContent(m)); detail != "" {
-		vs = append(vs, Violation{Rule: "serialize", Detail: detail})
-	}
 	for _, group := range [][]entity.Unit{m.PlayerRoster, m.Combat.PlayerUnits, m.Combat.EnemyUnits} {
 		for _, u := range group {
 			hp, okH := u.Attributes["health"]
@@ -43,6 +40,63 @@ func checkModel(m tea.Model) []Violation {
 		}
 	}
 	return vs
+}
+
+// checkSerialize checks the Model's types hold nothing JSON can't carry and
+// that m round-trips (serialize). Run calls it at the run's start and end: the
+// types are fixed, so a per-step round trip would only repeat the answer.
+func checkSerialize(m tea.Model) []Violation {
+	var vs []Violation
+	for _, path := range unserializable(reflect.TypeOf(m)) {
+		vs = append(vs, Violation{Rule: "serialize", Detail: "Model." + path + " is not data"})
+	}
+	if detail := roundTrip(stripContent(m)); detail != "" {
+		vs = append(vs, Violation{Rule: "serialize", Detail: detail})
+	}
+	return vs
+}
+
+// unserializable lists the field paths under t whose types are funcs,
+// channels, pointers or sync types (CLAUDE.md: Model holds only data).
+// Interfaces pass: content params are map[string]any of plain values, and
+// the round trip checks what they hold.
+func unserializable(t reflect.Type) []string {
+	var out []string
+	var walk func(t reflect.Type, path string, seen map[reflect.Type]bool)
+	walk = func(t reflect.Type, path string, seen map[reflect.Type]bool) {
+		switch t.Kind() {
+		case reflect.Func, reflect.Chan, reflect.Pointer, reflect.UnsafePointer:
+			out = append(out, path)
+			return
+		}
+		if t.PkgPath() == "sync" || t.PkgPath() == "sync/atomic" {
+			out = append(out, path)
+			return
+		}
+		switch t.Kind() {
+		case reflect.Slice, reflect.Array:
+			walk(t.Elem(), path, seen)
+		case reflect.Map:
+			walk(t.Key(), path, seen)
+			walk(t.Elem(), path, seen)
+		case reflect.Struct:
+			if seen[t] {
+				return
+			}
+			seen[t] = true
+			defer delete(seen, t)
+			for i := range t.NumField() {
+				f := t.Field(i)
+				p := f.Name
+				if path != "" {
+					p = path + "." + f.Name
+				}
+				walk(f.Type, p, seen)
+			}
+		}
+	}
+	walk(t, "", map[reflect.Type]bool{})
+	return out
 }
 
 // stripContent drops the content snapshot, which RunStarted sets once and
