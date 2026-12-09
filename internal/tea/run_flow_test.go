@@ -189,7 +189,7 @@ func TestRewardOptionsDrawn_NothingEligibleReachesFight(t *testing.T) {
 	}
 	m.PlayerRoster = none
 	r := &Runtime{model: m}
-	r.Dispatch(model.RewardOptionsDrawn{})
+	r.dispatch(model.RewardOptionsDrawn{})
 	if r.model.ChoiceType != model.ChoiceFight || !r.model.HasNextFight {
 		t.Errorf("flow must reach the fight card, got choice=%d has=%v", r.model.ChoiceType, r.model.HasNextFight)
 	}
@@ -263,8 +263,8 @@ func TestRunLoop_RealContent(t *testing.T) {
 	}
 	last := content.Route.Length()
 
-	r := NewRuntime(0)
-	r.Dispatch(model.RunStarted{Seed: 21, Content: content, Roster: roster})
+	r := NewRuntime(Model{Version: 1, Phase: model.PhaseMenu})
+	r.dispatch(model.RunStarted{Seed: 21, Content: content, Roster: roster})
 	for n := 1; n <= last; n++ {
 		if r.model.Phase != model.PhaseInterCombat || !r.model.HasNextFight {
 			t.Fatalf("fight %d: no fight card (phase %d)", n, r.model.Phase)
@@ -274,11 +274,11 @@ func TestRunLoop_RealContent(t *testing.T) {
 		if card.Fight != n || card.Boss != boss || card.ZoneName != zone.Name {
 			t.Fatalf("fight %d card = %+v, want zone %s boss %v", n, card, zone.Name, boss)
 		}
-		r.Dispatch(model.ChoiceSelected{Index: 0})
+		r.dispatch(model.ChoiceSelected{Index: 0})
 		if r.model.Phase != model.PhaseCombat || r.model.FightNumber != n {
 			t.Fatalf("fight %d: phase=%d fight=%d", n, r.model.Phase, r.model.FightNumber)
 		}
-		r.Dispatch(model.CombatEnded{Victor: model.VictorPlayer})
+		r.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
 		if n == last {
 			break
 		}
@@ -292,7 +292,7 @@ func TestRunLoop_RealContent(t *testing.T) {
 		if got := r.model.RewardOptions[0].Kind; got != want {
 			t.Fatalf("after fight %d: reward kind %s, want %s", n, got, want)
 		}
-		r.Dispatch(model.ChoiceSelected{Index: 0})
+		r.dispatch(model.ChoiceSelected{Index: 0})
 	}
 	if r.model.HasNextFight || r.model.ChoiceType == model.ChoiceReward && r.model.Phase == model.PhaseInterCombat {
 		t.Error("the run must not continue past the last fight")
@@ -359,17 +359,17 @@ func TestTitleReturned_ReturnsToFreshTitle(t *testing.T) {
 func TestNewRunAfterEnd_NothingCarries(t *testing.T) {
 	start := model.RunStarted{Seed: 7, Content: testContent(), Roster: damagedRoster()}
 	r := &Runtime{model: titleModel()}
-	r.Dispatch(start)
-	r.Dispatch(model.ChoiceSelected{Index: 0})
-	r.Dispatch(model.CombatEnded{Victor: model.VictorEnemy})
+	r.dispatch(start)
+	r.dispatch(model.ChoiceSelected{Index: 0})
+	r.dispatch(model.CombatEnded{Victor: model.VictorEnemy})
 	if r.model.Phase != model.PhaseRunEnded {
 		t.Fatalf("phase %d after defeat, want PhaseRunEnded", r.model.Phase)
 	}
-	r.Dispatch(model.TitleReturned{})
-	r.Dispatch(start)
+	r.dispatch(model.TitleReturned{})
+	r.dispatch(start)
 
 	fresh := &Runtime{model: titleModel()}
-	fresh.Dispatch(start)
+	fresh.dispatch(start)
 	if !reflect.DeepEqual(r.model, fresh.model) {
 		t.Errorf("second run %+v\ndiffers from a first run %+v", r.model, fresh.model)
 	}
