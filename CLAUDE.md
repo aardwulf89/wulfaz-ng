@@ -137,22 +137,11 @@ This repo has a codebase-memory MCP index. Query it first, before grepping or re
 - After large edits, re-index (`index_repository`) if a query returns stale results.
 - Failure mode: a skill or plan says "read the file", "grep for X" or "read the brief's code", and you reach for `sed`, `grep` or Read on Go code. This rule wins over that wording. Get symbols, structs and handlers from the index. A skill that says "read" means "look at"; it does not choose the tool.
 
-## Go development
+## Go skills
 
-Before any Go coding, review, debugging, troubleshooting, or setup task, load the `samber/cc-skills-golang@golang-how-to` skill first — it routes to whichever other Go skills the task needs.
+Go skills come from `samber/cc-skills-golang`, invoked as `cc-skills-golang:<name>`. The router `cc-skills-golang:golang-how-to` picks which ones a task needs. Don't load the whole set.
 
-## Required Go skills
-
-The following Go skills from `samber/cc-skills-golang` MUST always be applied when working on this project. Load them at the start of every Go-related task, regardless of whether the user explicitly mentions them.
-
-- `samber/cc-skills-golang@golang-code-style`
-- `samber/cc-skills-golang@golang-data-structures`
-- `samber/cc-skills-golang@golang-design-patterns`
-- `samber/cc-skills-golang@golang-documentation`
-- `samber/cc-skills-golang@golang-error-handling`
-- `samber/cc-skills-golang@golang-modernize`
-- `samber/cc-skills-golang@golang-naming`
-- `samber/cc-skills-golang@golang-safety`
-- `samber/cc-skills-golang@golang-security`
-- `samber/cc-skills-golang@golang-testing`
-- `samber/cc-skills-golang@golang-troubleshooting`
+- Main session: load the router before any Go coding, review, debugging, troubleshooting or setup, and before brainstorming or writing-plans on Go work. Then load what it routes to.
+- writing-plans: put a `**Go skills:**` line inside every task section (beside Goal and Files), picked with the router, e.g. `**Go skills:** golang-testing, golang-safety`. Keep the list to 2–4 skills. Don't put it in the plan header: SDD's task brief copies only the task's section.
+- Subagents (implementers, reviewers): load only the Go skills your task brief names. Don't load the router. If the brief names none, load none.
+- Dispatching a reviewer (SDD task review, re-review, final review, requesting-code-review): reviewers skip CLAUDE.md skill rules, so put the rule in the dispatch prompt (in SDD, under Global constraints): `Before reading the diff, load with the Skill tool: <the brief's Go skills>, cc-skills-golang:golang-code-style, cc-skills-golang:golang-naming.`
