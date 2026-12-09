@@ -149,6 +149,10 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleRerollRequested(msg)
 	case model.FightWon:
 		return m.handleFightWon()
+	case model.HealthSet:
+		return m.handleHealthSet(msg)
+	case model.ItemGranted:
+		return m.handleItemGranted(msg)
 	case model.DieSelected:
 		return m.handleDieSelected(msg)
 	case model.DieDeselected:

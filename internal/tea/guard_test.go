@@ -167,6 +167,11 @@ var (
 	acDrop       = accepted{dragModel, model.ItemDropped{To: slot("player_2", 0)}}
 	acDragCancel = accepted{dragModel, model.ItemDragCancelled{}}
 
+	acHealthSet       = accepted{with(commandModel, damagedA), model.HealthSet{UnitID: "A", HP: 7}}
+	acHealthSetRoster = accepted{interReward, model.HealthSet{UnitID: "player_1", HP: 2}}
+	acItemGranted     = accepted{itemModel, model.ItemGranted{ItemID: "d_item"}}
+	acItemInCombat    = accepted{with(commandModel, func(m *Model) { m.Content = testContent() }), model.ItemGranted{ItemID: "a_item"}}
+
 	acPauseNav     = accepted{pausedModel, model.PauseMenuNavigated{Delta: 1}}
 	acSettingCycle = accepted{pausedModel, model.SettingValueCycled{Delta: 1}}
 )
@@ -238,6 +243,18 @@ var guardCases = []guardCase{
 
 	{"FightWon/not in combat", acFightWon, notInCombat, nil},
 	{"FightWon/paused", acFightWon, paused, nil},
+
+	{"HealthSet/paused", acHealthSet, paused, nil},
+	{"HealthSet/combat unit between fights", acHealthSet, notInCombat, nil},
+	{"HealthSet/no health", acHealthSet, noChange, model.HealthSet{UnitID: "pcmd", HP: 7}},
+	{"HealthSet/unknown unit", acHealthSet, noChange, model.HealthSet{UnitID: "zz", HP: 7}},
+	{"HealthSet/dead unit", acHealthSet, func(m *Model) { m.Combat.PlayerUnits = withHealth(m.Combat.PlayerUnits, "A", 0) }, nil},
+	{"HealthSet/roster unit on title", acHealthSetRoster, onTitle, nil},
+	{"HealthSet/roster unknown", acHealthSetRoster, noChange, model.HealthSet{UnitID: "zz", HP: 2}},
+	{"ItemGranted/unknown item", acItemGranted, noChange, model.ItemGranted{ItemID: "nope"}},
+	{"ItemGranted/on title", acItemGranted, onTitle, nil},
+	{"ItemGranted/run ended", acItemGranted, runEnded, nil},
+	{"ItemGranted/combat unknown item", acItemInCombat, noChange, model.ItemGranted{ItemID: "nope"}},
 
 	{"DieSelected/not player command", acSelected, inPreview, nil},
 	{"DieSelected/no rolled die", acSelected, noChange, model.DieSelected{UnitID: "pcmd"}},

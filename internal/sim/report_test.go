@@ -83,3 +83,14 @@ func TestReportText_Delta(t *testing.T) {
 		t.Error("a 5-point delta under threshold 6 is marked")
 	}
 }
+
+// Fights won by cheat are left out of win rates (J1.11).
+func TestAggregate_SkipsCheatedFights(t *testing.T) {
+	c := repoContent(t)
+	r := Aggregate([]RunLog{Run(c, Config{Seed: 1, RandomRate: 0.1, JumpTo: 3}, NewGreedy(0.1))}, c)
+	for _, f := range r.Fights {
+		if f.Fight < 3 && f.Entered != 0 {
+			t.Errorf("cheated fight %d counted: entered %d", f.Fight, f.Entered)
+		}
+	}
+}

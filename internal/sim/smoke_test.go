@@ -3,18 +3,22 @@ package sim
 import (
 	"os"
 	"runtime"
+	"sort"
 	"sync"
 	"testing"
 	"time"
 
+	"wulfaz/internal/model"
 	"wulfaz/internal/template"
 )
 
-// The smoke (spec J): 20 normal runs (seeds 1..20) and 10 chaos runs (seeds
-// 21..30), played once per test binary and shared by the backstops.
+// The smoke (spec J): 20 normal runs (seeds 1..20), 10 chaos runs (seeds
+// 21..30) and 2 cheat scenario runs (seeds 31..32), played once per test
+// binary and shared by the backstops.
 const (
-	smokeNormal = 20
-	smokeChaos  = 10
+	smokeNormal   = 20
+	smokeChaos    = 10
+	smokeScenario = 2
 )
 
 var smoke struct {
@@ -31,6 +35,7 @@ func smokeLogs(t *testing.T) (template.Content, []RunLog) {
 		start := time.Now()
 		logs := RunMany(c, Config{Seed: 1, RandomRate: 0.1}, smokeNormal, runtime.NumCPU(), func() Policy { return NewGreedy(0.1) })
 		logs = append(logs, chaosRuns(c)...)
+		logs = append(logs, scenarioRuns(c)...)
 		smoke.content, smoke.logs, smoke.elapsed = c, logs, time.Since(start)
 	})
 	if smoke.logs == nil {
@@ -43,6 +48,23 @@ func smokeLogs(t *testing.T) (template.Content, []RunLog) {
 // back a decision, so undo, cancel and settings are covered by the tour.
 func chaosRuns(c template.Content) []RunLog {
 	return RunMany(c, Config{Seed: 1 + smokeNormal, RandomRate: 0.3, Chaos: true}, smokeChaos, runtime.NumCPU(), func() Policy { return NewExplorer(0.3, NewGreedy(0.1)) })
+}
+
+// scenarioRuns use the cheats (J1.11): three items in the bag and a hurt
+// unit before fight 1, then a jump to fight 3, so the bag holds more than
+// one item and every cheat Msg is exercised.
+func scenarioRuns(c template.Content) []RunLog {
+	var ids []string
+	for id := range c.Items {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	cheats := []model.Msg{model.HealthSet{UnitID: "player_1", HP: 1}}
+	for _, id := range ids[:min(3, len(ids))] {
+		cheats = append(cheats, model.ItemGranted{ItemID: id})
+	}
+	cfg := Config{Seed: 1 + smokeNormal + smokeChaos, RandomRate: 0.1, JumpTo: 3, Cheats: cheats}
+	return RunMany(c, cfg, smokeScenario, runtime.NumCPU(), func() Policy { return NewGreedy(0.1) })
 }
 
 // Backstop 5 (live actions) is invariant (e): a dead-action is a violation,

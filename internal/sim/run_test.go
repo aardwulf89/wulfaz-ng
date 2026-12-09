@@ -3,6 +3,8 @@ package sim
 import (
 	"math/rand"
 	"reflect"
+	"slices"
+	"sort"
 	"testing"
 
 	"wulfaz/internal/model"
@@ -113,5 +115,64 @@ func TestRun_AbandonEndsTheRun(t *testing.T) {
 	}
 	if log.Final.Phase != model.PhaseMenu || !log.Abandoned {
 		t.Errorf("final phase %d abandoned %v, want PhaseMenu and abandoned", log.Final.Phase, log.Abandoned)
+	}
+}
+
+// -fight N (J1.11): the driver wins fights before N by cheat, the bot picks
+// their rewards as usual, and fight N is the first one played.
+func TestRun_JumpTo(t *testing.T) {
+	log := Run(repoContent(t), Config{Seed: 1, RandomRate: 0.1, JumpTo: 5}, NewGreedy(0.1))
+	if len(log.Violations) != 0 {
+		t.Fatalf("violations: %+v", log.Violations[0])
+	}
+	first := 0
+	for _, f := range log.Fights {
+		if f.Fight < 5 && !f.Cheated {
+			t.Errorf("fight %d played, want it won by cheat", f.Fight)
+		}
+		if !f.Cheated && first == 0 {
+			first = f.Fight
+		}
+	}
+	if first != 5 {
+		t.Errorf("first played fight %d, want 5", first)
+	}
+	rewarded := map[int]bool{}
+	for _, r := range log.Rewards {
+		rewarded[r.Fight] = true
+	}
+	for n := 1; n <= 4; n++ {
+		if !rewarded[n] {
+			t.Errorf("no reward recorded after cheated fight %d", n)
+		}
+	}
+}
+
+func firstItem(c template.Content) string {
+	var ids []string
+	for id := range c.Items {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	return ids[0]
+}
+
+// -cheat (J1.11): cheats apply at the first fight card, before fight 1.
+func TestRun_CheatsAtFirstFightCard(t *testing.T) {
+	c := repoContent(t)
+	item := firstItem(c)
+	log := Run(c, Config{Seed: 1, Cheats: []model.Msg{model.ItemGranted{ItemID: item}}}, NewGreedy(0.1))
+	if len(log.Violations) != 0 {
+		t.Fatalf("violations: %+v", log.Violations[0])
+	}
+	if len(log.Fights) == 0 || !slices.Contains(log.Fights[0].Items, item) {
+		t.Errorf("fight 1 items %v, want %s granted before it", log.Fights[0].Items, item)
+	}
+}
+
+func TestRun_RejectedCheatIsViolation(t *testing.T) {
+	log := Run(repoContent(t), Config{Seed: 1, Cheats: []model.Msg{model.ItemGranted{ItemID: "nope"}}}, NewGreedy(0.1))
+	if len(log.Violations) == 0 || log.Violations[0].Rule != "cheat" {
+		t.Errorf("violations %+v, want a cheat violation first", log.Violations)
 	}
 }

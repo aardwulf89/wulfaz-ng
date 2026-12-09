@@ -44,6 +44,7 @@ type FightRecord struct {
 	Won       bool
 	Items     []string // item IDs held (bag and slots) when the fight started
 	Roster    []string // roster template IDs when the fight started
+	Cheated   bool     // won by the FightWon cheat (-fight); left out of win rates
 }
 
 // RewardRecord is one reward screen and the pick.
@@ -110,6 +111,12 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 	if err != nil {
 		log.violate(0, "RunStarted", "serialize", "content: "+err.Error())
 	}
+	// Cheats apply at the first fight card, before fight 1 (J1.11).
+	for _, c := range cfg.Cheats {
+		if err := r.Cheat(c); err != nil {
+			log.violate(0, "cheat", "cheat", err.Error())
+		}
+	}
 	var now int64
 	for step = 1; !over(r.Model().Phase) && (cfg.Until == 0 || step <= cfg.Until); step++ {
 		if step > stepCap {
@@ -117,6 +124,23 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			break
 		}
 		m := r.Model()
+		if cfg.JumpTo > 0 && m.Phase == model.PhaseCombat && m.Combat.Phase == model.CombatActive && m.FightNumber < cfg.JumpTo {
+			// -fight N: win the way there; the bot still picks the rewards.
+			action = "cheat FightWon"
+			if err := r.Cheat(model.FightWon{}); err != nil {
+				log.violate(step, action, "cheat", err.Error())
+				break
+			}
+			log.Fights[len(log.Fights)-1].Cheated = true
+			log.Steps = append(log.Steps, Step{N: step, Label: action, Type: "FightWon", Now: now})
+			post := r.Model()
+			for _, f := range ChangedFields(m, post) {
+				log.Changed[f] = true
+			}
+			log.add(step, action, checkModel(post))
+			log.recordFight(m, post)
+			continue
+		}
 		acts := playable(tea.Actions(m, now), cfg.Chaos)
 		if len(acts) == 0 {
 			log.violate(step, "", "stuck", fmt.Sprintf("no actions in phase %d", m.Phase))

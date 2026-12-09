@@ -62,7 +62,15 @@ func (r *Runtime) Cheat(msg model.Msg) error {
 	if k := model.KindOf(msg); k != model.KindCheat {
 		return fmt.Errorf("runtime: Cheat takes cheat Msgs, got %T (%v)", msg, k)
 	}
-	r.dispatch(msg)
+	next, cmd, ok := accept(r.model, msg)
+	if !ok {
+		return fmt.Errorf("runtime: %T%+v rejected in this state", msg, msg)
+	}
+	if r.observe != nil {
+		r.observe(msg)
+	}
+	r.model = next
+	r.run(cmd)
 	return nil
 }
 

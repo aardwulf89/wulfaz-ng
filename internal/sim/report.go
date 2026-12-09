@@ -117,6 +117,9 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 			changed[f] = true
 		}
 		for i, f := range l.Fights {
+			if f.Cheated {
+				continue // won by -fight: not a played fight
+			}
 			row := fights[f.Fight]
 			if row == nil {
 				row = &FightRow{Fight: f.Fight}

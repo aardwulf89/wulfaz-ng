@@ -1,11 +1,12 @@
 // Command sim plays seeded Wulfaz runs headless with a simple bot, checks
-// invariants every step, and prints a balance report (spec J). Run it from
-// the repo root:
+// invariants (data rules every step, code rules per Msg type), and prints a
+// balance report (spec J). Run it from the repo root:
 //
 //	go run ./cmd/sim -runs 200
 //	go run ./cmd/sim -save-baseline /tmp/base.json   # before a change
 //	go run ./cmd/sim -baseline /tmp/base.json        # after: deltas ▲/▼
 //	go run ./cmd/sim -replay 42 -until 17 -dump      # one run, model at a step
+//	go run ./cmd/sim -fight 9 -cheat item=<id>       # start play at fight 9
 package main
 
 import (
@@ -16,9 +17,12 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strings"
 	"time"
 
+	"wulfaz/internal/model"
 	"wulfaz/internal/sim"
+	"wulfaz/internal/tea"
 	"wulfaz/internal/template"
 )
 
@@ -33,8 +37,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	runs := fs.Int("runs", 200, "number of seeded runs")
 	seed := fs.Int64("seed", 1, "first seed")
 	workers := fs.Int("workers", runtime.NumCPU(), "parallel runs")
-	random := fs.Float64("random", 0.1, "bot: chance of a random action (and of acting before a deadline)")
-	chaos := fs.Bool("chaos", false, "bot: also take meta actions (pause, settings, abandon)")
+	random := fs.Float64("random", 0.1, "bot: chance of a random action")
+	chaos := fs.Bool("chaos", false, "bot: also take meta actions (pause, settings, abandon) and tour action types")
+	fight := fs.Int("fight", 0, "win fights before this one by cheat; the bot picks their rewards")
+	var cheatArgs cheatList
+	fs.Var(&cheatArgs, "cheat", "apply at the first fight card (repeatable): "+cheatUsages())
 	stepCap := fs.Int("stepcap", 20000, "steps per run before a step-cap violation")
 	trace := fs.Bool("trace", false, "print each step as: seed step label")
 	replay := fs.Int64("replay", 0, "play this one seed (with -until, -dump, -trace)")
@@ -59,8 +66,21 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	c := reg.Snapshot()
-	cfg := sim.Config{Seed: *seed, RandomRate: *random, Chaos: *chaos, StepCap: *stepCap, Until: *until}
+	var cheats []model.Msg
+	for _, a := range cheatArgs {
+		msg, err := tea.ParseCheat(a)
+		if err != nil {
+			fmt.Fprintf(stderr, "sim: -cheat %s: %v\n", a, err)
+			return 2
+		}
+		cheats = append(cheats, msg)
+	}
+	cfg := sim.Config{Seed: *seed, RandomRate: *random, Chaos: *chaos, StepCap: *stepCap, Until: *until, JumpTo: *fight, Cheats: cheats}
 	newPolicy := func() sim.Policy { return sim.NewGreedy(*random) }
+	if *chaos {
+		newPolicy = func() sim.Policy { return sim.NewExplorer(*random, sim.NewGreedy(*random)) }
+	}
+	runFlags := shapingFlags(fs, cheatArgs)
 	n := *runs
 	if *replay != 0 {
 		cfg.Seed, n = *replay, 1
@@ -132,19 +152,55 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stderr, "wall %s\n", wall.Round(time.Millisecond))
 
-	violations := 0
+	violations, rejected := 0, false
 	for _, l := range logs {
 		for _, v := range l.Violations {
 			if violations < 10 {
-				fmt.Fprintf(stderr, "violation seed %d step %d [%s] %s: %s\n  replay: %s\n", v.Seed, v.Step, v.Rule, v.Action, v.Detail, v.Replay())
+				fmt.Fprintf(stderr, "violation seed %d step %d [%s] %s: %s\n  replay: %s%s\n", v.Seed, v.Step, v.Rule, v.Action, v.Detail, v.Replay(), runFlags)
 			}
 			violations++
+			rejected = rejected || v.Rule == "cheat"
 		}
 	}
-	if violations > 0 {
+	switch {
+	case rejected:
+		return 2 // a cheat the state refused: a usage error, not a game bug
+	case violations > 0:
 		return 1
 	}
 	return 0
+}
+
+// cheatList collects repeated -cheat flags.
+type cheatList []string
+
+func (c *cheatList) String() string     { return strings.Join(*c, " ") }
+func (c *cheatList) Set(s string) error { *c = append(*c, s); return nil }
+
+func cheatUsages() string {
+	var us []string
+	for _, s := range tea.Cheats() {
+		us = append(us, s.Usage)
+	}
+	return strings.Join(us, "; ")
+}
+
+// shapingFlags are the set flags that change what a run plays, as a suffix
+// for a violation's replay command: without them the replay is another run.
+func shapingFlags(fs *flag.FlagSet, cheats cheatList) string {
+	var b strings.Builder
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "random", "stepcap", "fight", "data":
+			fmt.Fprintf(&b, " -%s %s", f.Name, f.Value)
+		case "chaos":
+			b.WriteString(" -chaos")
+		}
+	})
+	for _, c := range cheats {
+		fmt.Fprintf(&b, " -cheat %s", c)
+	}
+	return b.String()
 }
 
 func labels(l sim.RunLog) []string {

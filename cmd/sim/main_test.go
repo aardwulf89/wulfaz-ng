@@ -53,3 +53,28 @@ func TestCLI_Twice(t *testing.T) {
 		t.Errorf("exit %d\n%s\n%s", code, out, errs)
 	}
 }
+
+func TestCLI_CheatUnknownExits2(t *testing.T) {
+	code, _, errs := runCLI(t, "-runs", "1", "-cheat", "nope")
+	if code != 2 || !strings.Contains(errs, "nope") {
+		t.Errorf("exit %d, stderr %q; want 2 naming the cheat", code, errs)
+	}
+}
+
+// A rejected cheat is reported on stderr, exits 2, and its replay line
+// carries the flags that shaped the run, so the replay is the same run.
+func TestCLI_CheatRejectedExits2(t *testing.T) {
+	code, _, errs := runCLI(t, "-runs", "1", "-chaos", "-cheat", "item=nope")
+	if code != 2 || !strings.Contains(errs, "rejected") {
+		t.Fatalf("exit %d, stderr %q; want 2 and the rejection", code, errs)
+	}
+	if !strings.Contains(errs, "-chaos") || !strings.Contains(errs, "-cheat item=nope") {
+		t.Errorf("replay line drops the run's flags:\n%s", errs)
+	}
+}
+
+func TestCLI_Fight(t *testing.T) {
+	if code, out, errs := runCLI(t, "-runs", "2", "-fight", "3", "-cheat", "hp=player_1:1"); code != 0 {
+		t.Errorf("exit %d\n%s\n%s", code, out, errs)
+	}
+}

@@ -12,7 +12,6 @@ import (
 func TestBackstop_MsgCoverage(t *testing.T) {
 	_, logs := smokeLogs(t)
 	allow := map[string]string{
-		"FightWon":    "cheat: not in normal play, covered by J1.11 tests",
 		"BatchedMsgs": "a container the runtime unpacks; the observer sees its Msgs",
 		// Unreachable (J1.10 finding, deferred to the user): the trigger
 		// cascade is a closed loop no input or result enters, and no content
@@ -56,8 +55,6 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		// UndoBase is the combat as of PreviewDone or RerollRequested.
 		"UndoBase.EndTurnConfirmPending": "no snapshot is taken while an end-turn prompt is open",
 		"UndoBase.Victor":                "no snapshot is taken after the fight ends",
-		// The bot equips each reward at once, so the bag rarely holds two.
-		"ItemDrag.From.BagIndex": "needs two bag items; J1.11's give-item scenario reaches it",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {
