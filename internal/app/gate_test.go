@@ -27,34 +27,35 @@ func TestFindUnit_PresentedAtGivenNow(t *testing.T) {
 	}
 }
 
-func TestPresentationDoneGate(t *testing.T) {
+// J1.13a: the rules end a fight at once; the app keeps showing the resolved
+// fight until its schedule has played, then the model's current screen.
+func TestPresenting_HoldsResolvedFightUntilScheduleEnds(t *testing.T) {
 	entry := model.ScheduledAction{Seq: 1, SourceUnitID: "A", PlayAt: 1e9}
-	gated := func(phase model.CombatPhase, schedule []model.ScheduledAction) tea.Model {
-		return tea.Model{
-			Version: 1,
-			Phase:   model.PhaseCombat,
-			Combat:  model.CombatModel{Phase: phase, Schedule: schedule},
-		}
+	held := tea.Model{Version: 1, Phase: model.PhaseCombat,
+		Combat: model.CombatModel{Phase: model.CombatResolved, Schedule: []model.ScheduledAction{entry}}}
+	after := tea.Model{Version: 1, Phase: model.PhaseInterCombat}
+	if got, ok := presenting(held, after, entry.End()-1); !ok || got.Phase != model.PhaseCombat {
+		t.Error("before the schedule ends: not holding the fight")
 	}
+	if got, ok := presenting(held, after, entry.End()); ok || got.Phase != model.PhaseInterCombat {
+		t.Error("at the schedule end: still holding")
+	}
+	next := tea.Model{Version: 1, Phase: model.PhaseCombat}
+	if _, ok := presenting(held, next, entry.End()-1); ok {
+		t.Error("holding over a combat in progress")
+	}
+	if _, ok := presenting(tea.Model{}, after, 0); ok {
+		t.Error("holding with nothing held")
+	}
+}
 
-	tests := []struct {
-		name string
-		m    tea.Model
-		now  int64
-		want bool
-	}{
-		{"empty schedule", gated(model.CombatActive, nil), entry.End(), false},
-		{"before end", gated(model.CombatActive, []model.ScheduledAction{entry}), entry.End() - 1, false},
-		{"paused", gated(model.CombatPaused, []model.ScheduledAction{entry}), entry.End(), false},
-		{"not in combat", tea.Model{Version: 1, Phase: model.PhaseInterCombat,
-			Combat: model.CombatModel{Phase: model.CombatActive, Schedule: []model.ScheduledAction{entry}}}, entry.End(), false},
-		{"at end", gated(model.CombatActive, []model.ScheduledAction{entry}), entry.End(), true},
+func TestScheduleDone(t *testing.T) {
+	entry := model.ScheduledAction{Seq: 1, SourceUnitID: "A", PlayAt: 1e9}
+	if !scheduleDone(model.CombatModel{}, 0) {
+		t.Error("empty schedule not done")
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := tea.PresentationDone(tt.m, tt.now); got != tt.want {
-				t.Errorf("PresentationDone = %v, want %v", got, tt.want)
-			}
-		})
+	c := model.CombatModel{Schedule: []model.ScheduledAction{entry}}
+	if scheduleDone(c, entry.End()-1) || !scheduleDone(c, entry.End()) {
+		t.Error("done must flip at the last entry's End")
 	}
 }

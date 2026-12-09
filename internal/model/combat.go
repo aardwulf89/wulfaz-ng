@@ -96,10 +96,6 @@ type CombatModel struct {
 	ScheduleTail  int64             // End() of the last scheduled action; 0 when idle
 	NextActionSeq int               // Last assigned Seq; increases per fight, never restored by undo
 
-	// CombatEndPending is set when a victor is decided while the schedule is
-	// still playing. Game input is frozen until PresentationFinished ends combat.
-	CombatEndPending bool
-
 	// Undo system
 	UndoStack      []UndoSnapshot // Snapshots for undo, cleared on phase exit
 	InitialRerolls int            // RerollsRemaining at phase entry (for display)

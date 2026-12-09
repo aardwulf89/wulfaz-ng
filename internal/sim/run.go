@@ -18,7 +18,7 @@ const (
 // Config is one simulated run.
 type Config struct {
 	Seed       int64
-	RandomRate float64 // chance to act before a deadline (the bot also gets it as its random rate); CLI default 0.1
+	RandomRate float64 // the bot's random-action rate; CLI default 0.1
 	Chaos      bool    // also take meta actions (pause, abandon, settings)
 	StepCap    int     // 0 = 20000
 	Until      int     // stop after this step (replay); 0 = run to the end
@@ -26,7 +26,7 @@ type Config struct {
 	Cheats     []model.Msg
 }
 
-// Step is one thing the driver did: an action, or a clock jump ("Tick").
+// Step is one action the driver took.
 type Step struct {
 	N     int
 	Label string
@@ -101,32 +101,23 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			break
 		}
 		m := r.Model()
-		deadline, timed := tea.NextDeadline(m)
 		acts := playable(tea.Actions(m, now), cfg.Chaos)
-		if timed && (len(acts) == 0 || rng.Float64() >= cfg.RandomRate) {
-			if deadline > now {
-				now = deadline
-			}
-			action = "Tick"
-			r.Tick(now)
-			log.Steps = append(log.Steps, Step{N: step, Label: action, Type: "Tick", Now: now})
-		} else if len(acts) == 0 {
-			log.violate(step, "", "stuck", fmt.Sprintf("no actions and no deadline in phase %d", m.Phase))
+		if len(acts) == 0 {
+			log.violate(step, "", "stuck", fmt.Sprintf("no actions in phase %d", m.Phase))
 			break
-		} else {
-			a := acts[p.Choose(m, acts, rng)]
-			action = a.Label()
-			log.recordReward(m, a)
-			r.Do(a)
-			log.Steps = append(log.Steps, Step{N: step, Label: action, Type: a.Key().Type, Meta: a.Category() == tea.CategoryMeta, Now: now})
-			now += 1_000_000 // 1 ms
 		}
+		a := acts[p.Choose(m, acts, rng)]
+		action = a.Label()
+		log.recordReward(m, a)
+		r.Do(a)
+		log.Steps = append(log.Steps, Step{N: step, Label: action, Type: a.Key().Type, Meta: a.Category() == tea.CategoryMeta, Now: now})
+		now += 1_000_000 // 1 ms: timestamps only stamp the presentation record
 		post := r.Model()
 		changed := ChangedFields(m, post)
 		for _, f := range changed {
 			log.Changed[f] = true
 		}
-		if len(changed) == 0 && action != "Tick" {
+		if len(changed) == 0 {
 			log.violate(step, action, "dead-action", "the action left the model unchanged")
 		}
 		log.add(step, action, checkModel(post))

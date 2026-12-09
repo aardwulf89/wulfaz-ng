@@ -175,11 +175,11 @@ func (a *App) runShotAction(act shotAction) (quit bool) {
 	case shotQuit:
 		return true
 	case shotLock:
-		if a.rt.Model().Phase == model.PhaseCombat && !tea.AllPlayerDiceLocked(a.rt.Model().Combat) {
+		if a.shown().Phase == model.PhaseCombat && !tea.AllPlayerDiceLocked(a.shown().Combat) {
 			a.do(tea.KeyFor[model.AllDiceLocked](tea.ActionKey{}))
 		}
 	case shotWin:
-		if a.rt.Model().Phase != model.PhaseCombat {
+		if a.shown().Phase != model.PhaseCombat {
 			shotSkip(act, "not in combat")
 			return false
 		}
@@ -189,11 +189,11 @@ func (a *App) runShotAction(act shotAction) (quit bool) {
 	case shotDrag:
 		a.shotDragToSlot(act)
 	case shotDrop:
-		if !a.rt.Model().ItemDrag.Active {
+		if !a.shown().ItemDrag.Active {
 			shotSkip(act, "no drag under way")
 			return false
 		}
-		a.do(tea.KeyFor[model.ItemDropped](tea.ActionKey{Loc: renderer.DropTarget(a.hitRegions, a.shots.dropAt, a.rt.Model().Equipped)}))
+		a.do(tea.KeyFor[model.ItemDropped](tea.ActionKey{Loc: renderer.DropTarget(a.hitRegions, a.shots.dropAt, a.shown().Equipped)}))
 	}
 	return false
 }
@@ -202,11 +202,11 @@ func (a *App) runShotAction(act shotAction) (quit bool) {
 // the screen is an item reward screen (spec H: after even fights).
 func (a *App) shotWinToItems(act shotAction) {
 	for range 8 {
-		if a.rt.Model().Phase == model.PhaseInterCombat && a.rt.Model().ChoiceType == model.ChoiceReward &&
-			len(a.rt.Model().RewardOptions) > 0 && a.rt.Model().RewardOptions[0].Kind == model.KindItem {
+		if a.shown().Phase == model.PhaseInterCombat && a.shown().ChoiceType == model.ChoiceReward &&
+			len(a.shown().RewardOptions) > 0 && a.shown().RewardOptions[0].Kind == model.KindItem {
 			return
 		}
-		switch a.rt.Model().Phase {
+		switch a.shown().Phase {
 		case model.PhaseInterCombat:
 			a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))
 		case model.PhaseCombat:
@@ -222,10 +222,10 @@ func (a *App) shotWinToItems(act shotAction) {
 // shotDragToSlot takes item card 0 into the bag and drags bag cell 0 over
 // the first regular unit's slot 0, leaving the drag under way.
 func (a *App) shotDragToSlot(act shotAction) {
-	if len(a.rt.Model().RewardOptions) > 0 && a.rt.Model().RewardOptions[0].Kind == model.KindItem {
+	if len(a.shown().RewardOptions) > 0 && a.shown().RewardOptions[0].Kind == model.KindItem {
 		a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))
 	}
-	if len(a.rt.Model().Bag) == 0 {
+	if len(a.shown().Bag) == 0 {
 		shotSkip(act, "the bag is empty")
 		return
 	}

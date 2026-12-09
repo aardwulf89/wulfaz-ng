@@ -352,14 +352,6 @@ type RoundEndClicked struct{}
 
 func (RoundEndClicked) msgKind() Kind { return KindInput }
 
-// PresentationFinished signals the action schedule has played out.
-// Timestamp is set by runtime (App layer) to maintain Update purity.
-type PresentationFinished struct {
-	Timestamp int64 // Unix nanoseconds
-}
-
-func (PresentationFinished) msgKind() Kind { return KindTimed }
-
 // ===== Settings Menu Messages =====
 
 // PauseMenuNavigated signals cursor moved in pause settings menu.

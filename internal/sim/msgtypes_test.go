@@ -8,7 +8,7 @@ import (
 
 // msgTypeCount is the number of Msg types in internal/model. Update it when
 // adding a Msg.
-const msgTypeCount = 44
+const msgTypeCount = 43
 
 func TestMsgKinds_Repo(t *testing.T) {
 	kinds, err := MsgKinds("../model")

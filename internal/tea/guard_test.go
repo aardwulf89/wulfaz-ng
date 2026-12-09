@@ -169,11 +169,6 @@ var (
 
 	acPauseNav     = accepted{pausedModel, model.PauseMenuNavigated{Delta: 1}}
 	acSettingCycle = accepted{pausedModel, model.SettingValueCycled{Delta: 1}}
-
-	// pendingEndModel has a killing blow on the last enemy regulars still presenting, so combat
-	// end waits for PresentationFinished.
-	pendingEndModel   = func() Model { m, _ := scheduleTestModel().Update(killEnemiesMsg(1e9)); return m }
-	acPresentationEnd = accepted{pendingEndModel, model.PresentationFinished{Timestamp: 1 << 62}}
 )
 
 // itemModel is the shared valid fixture for item drags: a reward screen with
@@ -243,7 +238,6 @@ var guardCases = []guardCase{
 
 	{"FightWon/not in combat", acFightWon, notInCombat, nil},
 	{"FightWon/paused", acFightWon, paused, nil},
-	{"FightWon/combat end pending", acFightWon, func(m *Model) { m.Combat.CombatEndPending = true }, nil},
 
 	{"DieSelected/not player command", acSelected, inPreview, nil},
 	{"DieSelected/no rolled die", acSelected, noChange, model.DieSelected{UnitID: "pcmd"}},
@@ -299,9 +293,6 @@ var guardCases = []guardCase{
 
 	{"ExecutionAdvanceClicked/not execution", acExecAdvance, inCommand, nil},
 	{"RoundEndClicked/not round end", acRoundEndClick, inExecution, nil},
-	{"RoundEndClicked/schedule still playing", acRoundEndClick, func(m *Model) {
-		m.Combat.Schedule = []model.ScheduledAction{{Seq: 1, SourceUnitID: "A"}}
-	}, nil},
 
 	{"PlayerPaused/not in combat", acPaused, notInCombat, nil},
 	{"PlayerResumed/not in combat", acResumed, notInCombat, nil},
@@ -352,9 +343,6 @@ var guardCases = []guardCase{
 	{"SettingValueCycled/not paused", acSettingCycle, func(m *Model) { m.Combat.Phase = model.CombatActive }, nil},
 	{"SettingValueCycled/not in combat", acSettingCycle, notInCombat, nil},
 	{"SettingValueCycled/quit row", acSettingCycle, func(m *Model) { m.Combat.PauseMenuCursor = 3 }, nil},
-
-	{"PresentationFinished/before last entry ends", acPresentationEnd, noChange, model.PresentationFinished{Timestamp: 0}},
-	{"PresentationFinished/paused", acPresentationEnd, paused, nil},
 }
 
 func TestUpdateGuards(t *testing.T) {
@@ -365,22 +353,6 @@ func TestUpdateGuards(t *testing.T) {
 				msg = gc.ac.msg
 			}
 			assertGuard(t, gc.ac, with(gc.ac.build, gc.breakModel), msg)
-		})
-	}
-}
-
-// frozenInputs are the game-input and chaining Msgs that the combat-end
-// freeze must drop (each with a fixture that accepts it when not frozen).
-var frozenInputs = []accepted{
-	acPreviewDone, acLockToggled, acReroll, acRerollClick, acSelected, acDeselected, acAttack,
-	acEffects, acCommandDone, acUndo, acUnlocked, acUnlockAll, acAllLocked,
-	acEndTurn, acEndConfirmed, acEndCanceled, acExecAdvance, acRoundEndClick,
-}
-
-func TestUpdateGuards_CombatEndFreeze(t *testing.T) {
-	for _, ac := range frozenInputs {
-		t.Run(reflect.TypeOf(ac.msg).Name(), func(t *testing.T) {
-			assertGuard(t, ac, with(ac.build, func(m *Model) { m.Combat.CombatEndPending = true }), ac.msg)
 		})
 	}
 }

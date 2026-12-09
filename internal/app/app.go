@@ -26,6 +26,7 @@ import (
 // App implements ebiten.Game and drives the TEA runtime
 type App struct {
 	rt              *tea.Runtime          // the only path to the model (spec J)
+	held            tea.Model             // the fight as it ended, shown while its schedule plays (J1.13a)
 	registry        *template.Registry    // Immutable after init; for shop/rewards later
 	hitRegions      []renderer.HitRegion  // Updated each frame for input handling
 	gameUI          *layout.GameUI        // 3-column UI layout
@@ -87,6 +88,13 @@ func New() *App {
 		diceTween:       renderer.NewDiceTweener(),
 		impact:          audio.NewImpact(),
 	}
+	// Keep the fight as it ended: the rules leave combat at once, the view
+	// plays its last actions from this copy.
+	a.rt.SetObserver(func(msg model.Msg) {
+		if _, ok := msg.(model.CombatEnded); ok {
+			a.held = a.rt.Model()
+		}
+	})
 	return a
 }
 
@@ -104,10 +112,12 @@ func (a *App) Update() error {
 	// Update ebitenui
 	a.gameUI.Update()
 
-	a.pollInput()
+	if _, holding := a.presentingNow(); !holding {
+		a.pollInput() // no input while the last fight's ending still plays
+	}
 	if a.shots != nil {
 		// Click through the enemy-intent preview, as a player would.
-		if a.rt.Model().Phase == model.PhaseCombat && a.rt.Model().Combat.DicePhase == model.DicePhasePreview {
+		if a.shown().Phase == model.PhaseCombat && a.shown().Combat.DicePhase == model.DicePhasePreview {
 			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
 		}
 		if a.runShotAction(a.shots.step()) {
@@ -115,13 +125,11 @@ func (a *App) Update() error {
 		}
 	}
 	now := time.Now().UnixNano()
-	// Impacts first: PresentationFinished may clear the schedule.
-	if a.rt.Model().Phase == model.PhaseCombat {
-		for range a.impacts.Due(a.rt.Model().FightNumber, a.rt.Model().Combat.Schedule, now) {
+	if a.shown().Phase == model.PhaseCombat {
+		for range a.impacts.Due(a.shown().FightNumber, a.shown().Combat.Schedule, now) {
 			a.impact.Play()
 		}
 	}
-	a.rt.Tick(now)
 	a.reconcileSettings()
 
 	if a.exit {
@@ -138,10 +146,10 @@ func (a *App) Draw(screen *ebiten.Image) {
 
 	// Then render game content in center area
 	now := time.Now().UnixNano()
-	diceOut := a.diceTween.Frame(a.rt.Model().FightNumber, a.rt.Model().Combat, now)
-	m := a.rt.Model()
-	m.Combat = renderer.PresentedCombat(a.rt.Model().Combat, now)
-	bump := renderer.BumpOffsets(a.rt.Model().Combat.Schedule, now)
+	diceOut := a.diceTween.Frame(a.shown().FightNumber, a.shown().Combat, now)
+	m := a.shown()
+	m.Combat = renderer.PresentedCombat(a.shown().Combat, now)
+	bump := renderer.BumpOffsets(a.shown().Combat.Schedule, now)
 	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll})
 	if a.shots != nil {
 		a.shots.take(screen)
@@ -175,7 +183,7 @@ func interCombatHint(m tea.Model) string {
 
 // syncUIState updates the sidebar UI widgets from the current model state
 func (a *App) syncUIState() {
-	switch a.rt.Model().Phase {
+	switch a.shown().Phase {
 	case model.PhaseMenu:
 		a.gameUI.SetRoundText("WULFAZ")
 		a.gameUI.SetKeysText("SPACE=Start  ESC=Quit")
@@ -183,18 +191,18 @@ func (a *App) syncUIState() {
 		a.gameUI.SetLogText("")
 
 	case model.PhaseInterCombat:
-		a.gameUI.SetRoundText(tea.FightLabel(a.rt.Model().Content, a.rt.Model().FightNumber+1))
+		a.gameUI.SetRoundText(tea.FightLabel(a.shown().Content, a.shown().FightNumber+1))
 
 		// The choices are cards in the party view (spec G Q8).
-		n := len(a.rt.Model().RewardOptions)
-		if a.rt.Model().ChoiceType == model.ChoiceFight {
+		n := len(a.shown().RewardOptions)
+		if a.shown().ChoiceType == model.ChoiceFight {
 			n = 0
-			if a.rt.Model().HasNextFight {
+			if a.shown().HasNextFight {
 				n = 1
 			}
 		}
 		a.gameUI.SetKeysText(interCombatKeysText(n))
-		a.gameUI.SetHintText(interCombatHint(a.rt.Model()))
+		a.gameUI.SetHintText(interCombatHint(a.shown()))
 		a.gameUI.SetLogText("")
 
 	case model.PhaseRunEnded:
@@ -204,8 +212,8 @@ func (a *App) syncUIState() {
 		a.gameUI.SetLogText("")
 
 	case model.PhaseCombat:
-		combat := a.rt.Model().Combat
-		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.rt.Model().Content, a.rt.Model().FightNumber), combat.Round))
+		combat := a.shown().Combat
+		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.shown().Content, a.shown().FightNumber), combat.Round))
 		if combat.Phase == model.CombatPaused {
 			a.gameUI.SetKeysText("ESC=Resume  UP/DN  L/R")
 		} else {
@@ -213,7 +221,7 @@ func (a *App) syncUIState() {
 		}
 
 		// Phase-specific hints
-		a.gameUI.SetHintText(combatHint(combat))
+		a.gameUI.SetHintText(combatHint(combat, time.Now().UnixNano()))
 
 		// Combat log - show last N lines that fit
 		logLines := visibleLogLines(combat.Log, time.Now().UnixNano())
@@ -225,10 +233,10 @@ func (a *App) syncUIState() {
 	}
 }
 
-// combatHint chooses the sidebar hint for the combat phase. Empty while combat
-// end is pending, since all game input is frozen then.
-func combatHint(combat model.CombatModel) string {
-	if combat.CombatEndPending {
+// combatHint chooses the sidebar hint for the combat phase at now. Empty once
+// the fight is resolved (its ending may still be playing; input waits).
+func combatHint(combat model.CombatModel, now int64) string {
+	if combat.Phase == model.CombatResolved {
 		return ""
 	}
 	hint := ""
@@ -253,7 +261,7 @@ func combatHint(combat model.CombatModel) string {
 			hint = activationHint(combat)
 		}
 	case model.DicePhaseRoundEnd:
-		if len(combat.Schedule) == 0 {
+		if scheduleDone(combat, now) {
 			hint = "Click to continue..."
 		}
 	case model.DicePhaseNone:
@@ -275,7 +283,7 @@ func visibleLogLines(log []model.LogLine, now int64) []string {
 
 // reconcileSettings applies any settings diffs to ebiten.
 func (a *App) reconcileSettings() {
-	s := a.rt.Model().Settings
+	s := a.shown().Settings
 	prev := a.appliedSettings
 	if s == prev {
 		return
@@ -315,8 +323,8 @@ func saveSettings(s model.Settings) error {
 func (a *App) pollInput() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		// Combat: ESC toggles pause
-		if a.rt.Model().Phase == model.PhaseCombat {
-			switch a.rt.Model().Combat.Phase {
+		if a.shown().Phase == model.PhaseCombat {
+			switch a.shown().Combat.Phase {
 			case model.CombatActive:
 				a.do(tea.KeyFor[model.PlayerPaused](tea.ActionKey{}))
 			case model.CombatPaused:
@@ -327,22 +335,22 @@ func (a *App) pollInput() {
 			return
 		}
 		// Title and end screens: ESC exits the game.
-		if a.rt.Model().Phase == model.PhaseMenu || a.rt.Model().Phase == model.PhaseRunEnded {
+		if a.shown().Phase == model.PhaseMenu || a.shown().Phase == model.PhaseRunEnded {
 			a.exit = true
 			return
 		}
 		// Between fights: cancel an item drag, else abandon the run.
-		a.do(escapeAction(a.rt.Model()))
+		a.do(escapeAction(a.shown()))
 		return
 	}
 
-	switch a.rt.Model().Phase {
+	switch a.shown().Phase {
 	case model.PhaseMenu:
 		if a.screenCardTriggered() {
 			a.startRun()
 		}
 	case model.PhaseCombat:
-		switch a.rt.Model().Combat.Phase {
+		switch a.shown().Combat.Phase {
 		case model.CombatActive:
 			a.pollCombatInput()
 		case model.CombatPaused:
@@ -387,7 +395,7 @@ func (a *App) pollPauseMenuInput() {
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyLeft) || inpututil.IsKeyJustPressed(ebiten.KeyRight) {
 		// Quit row: dispatch RunAbandoned directly
-		if a.rt.Model().Combat.PauseMenuCursor == model.PauseMenuItemCount-1 {
+		if a.shown().Combat.PauseMenuCursor == model.PauseMenuItemCount-1 {
 			a.do(tea.KeyFor[model.RunAbandoned](tea.ActionKey{}))
 			return
 		}
@@ -403,8 +411,8 @@ func (a *App) pollPauseMenuInput() {
 // keys 1/2/3 and card clicks pick a reward or the next fight; the mouse drags
 // items through ItemDrag* Msgs; the wheel scrolls the bag over its area.
 func (a *App) pollInterCombatInput() {
-	party := renderer.PartyLayout(a.gameUI.CenterRect, a.rt.Model().PlayerRoster)
-	a.bagScroll = renderer.ClampBagScroll(a.bagScroll, len(a.rt.Model().Bag), party.BagRows)
+	party := renderer.PartyLayout(a.gameUI.CenterRect, a.shown().PlayerRoster)
+	a.bagScroll = renderer.ClampBagScroll(a.bagScroll, len(a.shown().Bag), party.BagRows)
 
 	for i, key := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3} {
 		if inpututil.IsKeyJustPressed(key) {
@@ -420,16 +428,16 @@ func (a *App) pollInterCombatInput() {
 	pt := image.Pt(mx, my)
 	pressed := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && a.gameUI.IsMouseInGameArea(mx, my) {
-		if k, ok := pressAction(a.hitRegions, pt, a.rt.Model()); ok && a.do(k) && a.rt.Model().ItemDrag.Active {
+		if k, ok := pressAction(a.hitRegions, pt, a.shown()); ok && a.do(k) && a.shown().ItemDrag.Active {
 			a.send(model.ItemDragMoved{X: pt.X, Y: pt.Y}) // the ghost starts at the pointer
 		}
 	}
 	if pressed {
-		if msg, ok := moveAction(pt, a.rt.Model()); ok {
+		if msg, ok := moveAction(pt, a.shown()); ok {
 			a.send(msg)
 		}
 	}
-	if k, ok := releaseAction(a.hitRegions, pt, a.rt.Model(), pressed); ok {
+	if k, ok := releaseAction(a.hitRegions, pt, a.shown(), pressed); ok {
 		a.do(k)
 	}
 
@@ -440,12 +448,16 @@ func (a *App) pollInterCombatInput() {
 	_, yoff := ebiten.Wheel()
 	var rows int
 	rows, a.wheelAcc = wheelRows(a.wheelAcc, yoff)
-	a.bagScroll = renderer.ClampBagScroll(a.bagScroll-rows, len(a.rt.Model().Bag), party.BagRows)
+	a.bagScroll = renderer.ClampBagScroll(a.bagScroll-rows, len(a.shown().Bag), party.BagRows)
 }
 
 // pollCombatInput handles dice phase interactions
 func (a *App) pollCombatInput() {
-	combat := a.rt.Model().Combat
+	combat := a.shown().Combat
+
+	if combat.Phase == model.CombatResolved {
+		return
+	}
 
 	// PREVIEW PHASE: any click advances to PlayerCommand
 	if combat.DicePhase == model.DicePhasePreview {
@@ -465,7 +477,7 @@ func (a *App) pollCombatInput() {
 
 	// ROUND END PHASE: click to advance to next round
 	if combat.DicePhase == model.DicePhaseRoundEnd {
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && scheduleDone(combat, time.Now().UnixNano()) {
 			a.do(tea.KeyFor[model.RoundEndClicked](tea.ActionKey{}))
 		}
 		return
@@ -597,7 +609,7 @@ func (a *App) handleLeftClick(mx, my int) {
 		return
 	}
 
-	combat := a.rt.Model().Combat
+	combat := a.shown().Combat
 	pt := image.Point{mx, my}
 	allLocked := tea.AllPlayerDiceLocked(combat)
 
@@ -705,6 +717,33 @@ func playerUnit(combat model.CombatModel, id string) (entity.Unit, bool) {
 		}
 	}
 	return entity.Unit{}, false
+}
+
+// shown is the model the view shows and input reads: the last fight while
+// its ending still plays, else the runtime's model.
+func (a *App) shown() tea.Model {
+	m, _ := a.presentingNow()
+	return m
+}
+
+func (a *App) presentingNow() (tea.Model, bool) {
+	return presenting(a.held, a.rt.Model(), time.Now().UnixNano())
+}
+
+// presenting returns held while cur has left the fight held ended and held's
+// schedule has not played out at now (J1.13a: the rules end a fight at
+// once; only the view waits).
+func presenting(held, cur tea.Model, now int64) (tea.Model, bool) {
+	if held.Phase == model.PhaseCombat && cur.Phase != model.PhaseCombat && !scheduleDone(held.Combat, now) {
+		return held, true
+	}
+	return cur, false
+}
+
+// scheduleDone reports whether every scheduled action has played at now.
+func scheduleDone(c model.CombatModel, now int64) bool {
+	s := c.Schedule
+	return len(s) == 0 || now >= s[len(s)-1].End()
 }
 
 // do takes the listed action with key k, if there is one: the app can only

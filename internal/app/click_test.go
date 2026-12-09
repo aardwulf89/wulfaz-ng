@@ -106,25 +106,36 @@ func TestCombatHint_RollingNamesKeys(t *testing.T) {
 	combat.DicePhase = model.DicePhasePlayerCommand
 	combat.RerollsRemaining = 1
 	combat.InitialRerolls = 2
-	got := combatHint(combat)
+	got := combatHint(combat, 0)
 	want := "LClick unit or 1-5/` to lock/unlock\nR - Reroll unlocked (1/2)\nENTER - Done Rolling"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
 }
 
-func TestCombatHint_EmptyWhileCombatEndPending(t *testing.T) {
-	if got := combatHint(model.CombatModel{DicePhase: model.DicePhaseExecution}); got == "" {
-		t.Error("execution hint empty without CombatEndPending")
+func TestCombatHint_EmptyOnceResolved(t *testing.T) {
+	if got := combatHint(model.CombatModel{Phase: model.CombatActive, DicePhase: model.DicePhaseExecution}, 0); got == "" {
+		t.Error("execution hint empty in an active combat")
 	}
 	for _, dp := range []model.DicePhase{
 		model.DicePhaseExecution, model.DicePhasePreview,
 		model.DicePhasePlayerCommand, model.DicePhaseRoundEnd,
 	} {
-		combat := model.CombatModel{DicePhase: dp, CombatEndPending: true}
-		if got := combatHint(combat); got != "" {
+		combat := model.CombatModel{Phase: model.CombatResolved, DicePhase: dp}
+		if got := combatHint(combat, 0); got != "" {
 			t.Errorf("DicePhase %v: hint = %q, want empty", dp, got)
 		}
+	}
+}
+
+func TestCombatHint_RoundEndWaitsForSchedule(t *testing.T) {
+	entry := model.ScheduledAction{Seq: 1, SourceUnitID: "A", PlayAt: 1e9}
+	c := model.CombatModel{Phase: model.CombatActive, DicePhase: model.DicePhaseRoundEnd, Schedule: []model.ScheduledAction{entry}}
+	if got := combatHint(c, entry.End()-1); got != "" {
+		t.Errorf("hint %q while the schedule plays, want empty", got)
+	}
+	if got := combatHint(c, entry.End()); got == "" {
+		t.Error("no hint once the schedule played")
 	}
 }
 

@@ -8,8 +8,6 @@ const (
 	// KindInput is a player decision. Only tea.Actions lists it, and the
 	// runtime takes it only as an Action.
 	KindInput Kind = iota + 1
-	// KindTimed is produced by the clock (tea.Due).
-	KindTimed
 	// KindResult is returned by a Cmd.
 	KindResult
 	// KindSetup comes from the environment (a run's seed and content).
@@ -24,8 +22,6 @@ func (k Kind) String() string {
 	switch k {
 	case KindInput:
 		return "input"
-	case KindTimed:
-		return "timed"
 	case KindResult:
 		return "result"
 	case KindSetup:

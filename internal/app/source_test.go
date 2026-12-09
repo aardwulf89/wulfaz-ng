@@ -26,7 +26,7 @@ func TestAppBuildsNoGameMsgs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	forbidden := map[model.Kind]bool{model.KindInput: true, model.KindResult: true, model.KindTimed: true, model.KindCheat: true}
+	forbidden := map[model.Kind]bool{model.KindInput: true, model.KindResult: true, model.KindCheat: true}
 	paths, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)

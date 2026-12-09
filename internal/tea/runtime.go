@@ -50,13 +50,6 @@ func (r *Runtime) DoKey(k ActionKey, now int64) bool {
 	return false
 }
 
-// Tick dispatches the Timed Msgs due at now.
-func (r *Runtime) Tick(now int64) {
-	for _, msg := range Due(r.model, now) {
-		r.dispatch(msg)
-	}
-}
-
 // Cheat dispatches a Cheat Msg.
 func (r *Runtime) Cheat(msg model.Msg) error {
 	if k := model.KindOf(msg); k != model.KindCheat {

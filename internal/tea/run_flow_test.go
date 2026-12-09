@@ -378,7 +378,6 @@ func TestNewRunAfterEnd_NothingCarries(t *testing.T) {
 func TestStaleCombatMsgsAfterAbandon(t *testing.T) {
 	m, _ := combatModel(2).Update(model.RunAbandoned{})
 	for _, msg := range []model.Msg{
-		model.PresentationFinished{Timestamp: 1e18},
 		model.CombatEnded{Victor: model.VictorPlayer},
 		model.RoundStarted{Round: 2},
 	} {

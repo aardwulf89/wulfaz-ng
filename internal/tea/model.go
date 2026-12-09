@@ -51,11 +51,6 @@ func (m Model) fresh() Model {
 }
 
 func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
-	// Logic freeze (Q9): once a victor is decided, game input and chaining stop
-	// until PresentationFinished completes the combat end.
-	if m.Combat.CombatEndPending && isFrozenInput(msg) {
-		return m, nil
-	}
 	switch msg := msg.(type) {
 	case model.RunAbandoned:
 		if m.Phase != model.PhaseCombat && m.Phase != model.PhaseInterCombat {
@@ -192,8 +187,6 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleExecutionAdvanceClicked(msg)
 	case model.RoundEndClicked:
 		return m.handleRoundEndClicked(msg)
-	case model.PresentationFinished:
-		return m.handlePresentationFinished(msg)
 
 	// Settings menu messages
 	case model.PauseMenuNavigated:
@@ -760,9 +753,6 @@ func (m Model) handleFightWon() (Model, model.Cmd) {
 	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatActive {
 		return m, nil
 	}
-	if m.Combat.CombatEndPending {
-		return m, nil
-	}
 	return m, func() model.Msg { return model.CombatEnded{Victor: model.VictorPlayer} }
 }
 
@@ -1052,12 +1042,9 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 	m.Combat = combat
 
 	// Check if combat ended
+	// Combat ends now (J1.13a): rules never wait on the presentation, which
+	// the app plays from the schedule after the fact.
 	if victor := m.checkCombatEnd(); victor != model.VictorNone {
-		// Hold combat end until the schedule has played out; no chaining.
-		if len(m.Combat.Schedule) > 0 {
-			m.Combat.CombatEndPending = true
-			return m, nil
-		}
 		return m.applyCombatEnd()
 	}
 
@@ -1518,10 +1505,6 @@ func (m Model) handleRoundEndClicked(_ model.RoundEndClicked) (Model, model.Cmd)
 	if m.Combat.DicePhase != model.DicePhaseRoundEnd {
 		return m, nil
 	}
-	// Wait for the schedule to play out before continuing.
-	if len(m.Combat.Schedule) > 0 {
-		return m, nil
-	}
 	// Check victory before starting next round
 	if victor := m.checkCombatEnd(); victor != model.VictorNone {
 		return m.applyCombatEnd()
@@ -1531,60 +1514,6 @@ func (m Model) handleRoundEndClicked(_ model.RoundEndClicked) (Model, model.Cmd)
 	combat.FloatingTexts = nil
 	m.Combat = combat
 	return m, func() model.Msg { return model.ExecutionComplete{} }
-}
-
-// handlePresentationFinished clears a fully played schedule and completes a
-// pending combat end. Ignored while paused or before the last entry's End.
-func (m Model) handlePresentationFinished(msg model.PresentationFinished) (Model, model.Cmd) {
-	if !PresentationDone(m, msg.Timestamp) {
-		return m, nil
-	}
-	combat := m.Combat
-	combat.Schedule = nil // ScheduleTail is kept
-	pending := combat.CombatEndPending
-	combat.CombatEndPending = false
-	m.Combat = combat
-	if pending {
-		return m.applyCombatEnd()
-	}
-	return m, nil
-}
-
-// PresentationDone reports whether the schedule of an active combat has
-// fully played out at now.
-func PresentationDone(m Model, now int64) bool {
-	s := m.Combat.Schedule
-	return m.Phase == model.PhaseCombat &&
-		m.Combat.Phase == model.CombatActive &&
-		len(s) > 0 &&
-		now >= s[len(s)-1].End()
-}
-
-// isFrozenInput reports whether msg is a game input or chaining Msg that is
-// ignored while combat end is pending.
-func isFrozenInput(msg model.Msg) bool {
-	switch msg.(type) {
-	case model.PreviewDone,
-		model.DieLockToggled,
-		model.RerollClicked,
-		model.RerollRequested,
-		model.DieSelected,
-		model.DieDeselected,
-		model.DiceActivated,
-		model.UnitDiceEffectsApplied,
-		model.PlayerCommandDone,
-		model.UndoRequested,
-		model.DieUnlocked,
-		model.UnlockAllDiceRequested,
-		model.AllDiceLocked,
-		model.EndTurnRequested,
-		model.EndTurnConfirmed,
-		model.EndTurnCanceled,
-		model.ExecutionAdvanceClicked,
-		model.RoundEndClicked:
-		return true
-	}
-	return false
 }
 
 // computeAllPreviewArrows shows both player (solid) and enemy (dashed) arrows.

@@ -120,29 +120,6 @@ func TestRuntime_DoKey(t *testing.T) {
 	}
 }
 
-func TestNextDeadline(t *testing.T) {
-	m := commandModel()
-	m.Combat.Schedule = []model.ScheduledAction{{Seq: 1, SourceUnitID: "A", PlayAt: 1000}}
-	end := m.Combat.Schedule[0].End()
-	if got, ok := NextDeadline(m); !ok || got != end {
-		t.Fatalf("NextDeadline = %d,%v, want %d,true", got, ok, end)
-	}
-	r := NewRuntime(m)
-	r.Tick(end - 1)
-	if len(r.Model().Combat.Schedule) == 0 {
-		t.Error("Tick before the deadline cleared the schedule")
-	}
-	r.Tick(end)
-	if len(r.Model().Combat.Schedule) != 0 {
-		t.Error("Tick at the deadline left the schedule")
-	}
-	paused := m
-	paused.Combat.Phase = model.CombatPaused
-	if _, ok := NextDeadline(paused); ok {
-		t.Error("a paused combat has no deadline")
-	}
-}
-
 // Review focus 1 (plan J1): input during a presentation still works.
 func TestDoKey_DuringSchedule(t *testing.T) {
 	m := lockedModel()

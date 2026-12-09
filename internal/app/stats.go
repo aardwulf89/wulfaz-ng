@@ -19,9 +19,9 @@ import (
 func (a *App) updateHoveredUnit() {
 	mx, my := ebiten.CursorPosition()
 	pt := image.Point{mx, my}
-	if a.rt.Model().Phase == model.PhaseInterCombat {
-		a.hoveredUnitID, a.hoveredItemID = hoverInfo(a.hitRegions, pt, a.rt.Model())
-		if !a.gameUI.IsMouseInGameArea(mx, my) && !a.rt.Model().ItemDrag.Active {
+	if a.shown().Phase == model.PhaseInterCombat {
+		a.hoveredUnitID, a.hoveredItemID = hoverInfo(a.hitRegions, pt, a.shown())
+		if !a.gameUI.IsMouseInGameArea(mx, my) && !a.shown().ItemDrag.Active {
 			a.hoveredUnitID, a.hoveredItemID = "", ""
 		}
 		return
@@ -99,7 +99,7 @@ func (a *App) clearStats() {
 func (a *App) syncStatsDisplay(now int64) {
 	if a.hoveredItemID != "" {
 		a.clearStats()
-		if it, ok := a.rt.Model().Content.Items[a.hoveredItemID]; ok {
+		if it, ok := a.shown().Content.Items[a.hoveredItemID]; ok {
 			a.gameUI.SetNameText(it.Name)
 			a.gameUI.SetDescText(it.Description)
 		}
@@ -123,9 +123,9 @@ func (a *App) syncStatsDisplay(now int64) {
 // findUnit locates a unit by ID in the current phase's data. In combat it
 // returns a copy of the unit as presented at now.
 func (a *App) findUnit(unitID string, now int64) *entity.Unit {
-	switch a.rt.Model().Phase {
+	switch a.shown().Phase {
 	case model.PhaseCombat:
-		combat := a.rt.Model().Combat
+		combat := a.shown().Combat
 		for _, units := range [][]entity.Unit{combat.PlayerUnits, combat.EnemyUnits} {
 			for i := range units {
 				if units[i].ID == unitID {
@@ -137,7 +137,7 @@ func (a *App) findUnit(unitID string, now int64) *entity.Unit {
 	case model.PhaseInterCombat:
 		// The unit as it starts the next fight (spec G Q1): items folded in,
 		// next-fight HP. Commanders come back unfolded.
-		m := a.rt.Model()
+		m := a.shown()
 		for _, u := range m.PlayerRoster {
 			if u.ID == unitID {
 				eff := tea.NextFightUnit(u, m.Equipped[u.ID], m.Content.Items, m.DiedLastFight[u.ID])

@@ -19,7 +19,7 @@ import (
 // to enumerate Msgs without a hand-kept list.
 func MsgKinds(modelDir string) (map[string]model.Kind, error) {
 	byName := map[string]model.Kind{
-		"KindInput": model.KindInput, "KindTimed": model.KindTimed,
+		"KindInput":  model.KindInput,
 		"KindResult": model.KindResult, "KindSetup": model.KindSetup,
 		"KindCheat": model.KindCheat, "KindView": model.KindView,
 	}
