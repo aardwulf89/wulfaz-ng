@@ -2,7 +2,6 @@ package sim
 
 import (
 	"math/rand"
-	"reflect"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
@@ -62,92 +61,158 @@ func hpSum(units []entity.Unit) int {
 }
 
 type greedy struct {
-	rate    float64
-	fight   int
-	visited map[bucket][]tea.Model
+	rate float64
 }
 
-// NewGreedy returns the default bot: best-scoring action, a random one with
-// probability randomRate, never back into a state seen this fight.
+// NewGreedy returns the default bot (J1.13e). It decides like a player, from
+// the listed actions only: in the lock phase it keeps every unit whose dice
+// show no blank, then rerolls the rest or locks them; in the command phase
+// it takes the select-and-activate pair that scores best, then ends the
+// turn; between fights it equips bag items into empty slots and picks the
+// best-scoring choice. With probability randomRate it takes a random action.
 func NewGreedy(randomRate float64) Policy {
-	return &greedy{rate: randomRate, fight: -1}
+	return &greedy{rate: randomRate}
 }
 
 func (g *greedy) Choose(m tea.Model, acts []tea.Action, rng *rand.Rand) int {
-	if m.FightNumber != g.fight || g.visited == nil {
-		g.fight, g.visited = m.FightNumber, map[bucket][]tea.Model{}
-	}
-	if !g.seen(m) {
-		b := bucketOf(m)
-		g.visited[b] = append(g.visited[b], m)
-	}
 	if rng.Float64() < g.rate {
 		return rng.Intn(len(acts))
 	}
-	type cand struct {
-		i     int
-		score float64
+	if i, ok := g.decide(m, acts, rng); ok {
+		return i
 	}
-	var fresh, all []cand
-	for i, a := range acts {
-		r := tea.NewRuntime(m)
-		r.Do(a)
-		next := r.Model()
-		c := cand{i, Score(next)}
-		all = append(all, c)
-		if !g.seen(next) {
-			fresh = append(fresh, c)
-		}
-	}
-	if len(fresh) == 0 {
-		fresh = all
-	}
-	var best []cand
-	for _, c := range fresh {
-		switch {
-		case len(best) == 0 || c.score > best[0].score:
-			best = append(best[:0], c)
-		case c.score == best[0].score:
-			best = append(best, c)
-		}
-	}
-	return best[rng.Intn(len(best))].i
+	return best(m, acts, rng, func(tea.Action) bool { return true })
 }
 
-// seen reports whether a model deep-equal to m was visited this fight.
-func (g *greedy) seen(m tea.Model) bool {
-	for _, v := range g.visited[bucketOf(m)] {
-		if reflect.DeepEqual(v, m) {
-			return true
+func (g *greedy) decide(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bool) {
+	c := m.Combat
+	switch {
+	case m.Phase == model.PhaseCombat && c.DicePhase == model.DicePhasePlayerCommand:
+		if c.EndTurnConfirmPending {
+			return find(acts, "EndTurnConfirmed")
+		}
+		if !tea.AllPlayerDiceLocked(c) {
+			for i, a := range acts {
+				if u := a.Key().Unit; a.Key().Type == "DieLockToggled" && !entity.IsUnitLocked(c.RolledDice[u]) && keepable(c.RolledDice[u]) {
+					return i, true
+				}
+			}
+			if i, ok := find(acts, "RerollClicked"); ok {
+				return i, true
+			}
+			return find(acts, "AllDiceLocked")
+		}
+		if c.SelectedUnitID != "" {
+			if i := best(m, acts, rng, ofType("DiceActivated")); i >= 0 {
+				return i, true
+			}
+			return find(acts, "EndTurnRequested")
+		}
+		if i, ok := bestSelection(m, acts, rng); ok {
+			return i, true
+		}
+		return find(acts, "EndTurnRequested")
+	case m.Phase == model.PhaseInterCombat:
+		if m.ItemDrag.Active {
+			return bestOf(m, acts, rng, "ItemDropped")
+		}
+		if len(m.Bag) > 0 && hasEmptySlot(m) {
+			for i, a := range acts {
+				if k := a.Key(); k.Type == "ItemDragStarted" && k.Loc.Kind == model.ItemLocBag {
+					return i, true
+				}
+			}
+		}
+		return bestOf(m, acts, rng, "ChoiceSelected")
+	}
+	return -1, false // one-step phases: the best-scoring action is the only play
+}
+
+// keepable: no die of the unit shows a blank face.
+func keepable(dice []entity.RolledDie) bool {
+	for _, d := range dice {
+		if d.CurrentFace().Type == entity.DieBlank {
+			return false
+		}
+	}
+	return len(dice) > 0
+}
+
+func hasEmptySlot(m tea.Model) bool {
+	for _, slots := range m.Equipped {
+		for _, id := range slots {
+			if id == "" {
+				return true
+			}
 		}
 	}
 	return false
 }
 
-// bucket is a cheap coarse view of a model: deep-equal models share one, so
-// seen only deep-compares within a bucket.
-type bucket struct {
-	phase                       model.GamePhase
-	combat                      model.CombatPhase
-	dice                        model.DicePhase
-	round                       int
-	selected                    string
-	drag                        model.ItemDragState
-	bag, sched                  int
-	cursor                      int
-	choice                      model.ChoiceType
-	rerolls, activated, targets int
-	undo, log, seq              int
-	hp, foeHP                   int
+// bestSelection looks one step ahead: the DieSelected whose unit then has the
+// best-scoring activation.
+func bestSelection(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bool) {
+	pick, top := -1, 0.0
+	for i, a := range acts {
+		if a.Key().Type != "DieSelected" {
+			continue
+		}
+		next := a.Next()
+		for _, b := range tea.Actions(next, 0) {
+			if b.Key().Type != "DiceActivated" {
+				continue
+			}
+			if s := after(next, b); pick < 0 || s > top || (s == top && rng.Intn(2) == 0) {
+				pick, top = i, s
+			}
+		}
+	}
+	return pick, pick >= 0
 }
 
-func bucketOf(m tea.Model) bucket {
-	return bucket{
-		phase: m.Phase, combat: m.Combat.Phase, dice: m.Combat.DicePhase, round: m.Combat.Round,
-		selected: m.Combat.SelectedUnitID, drag: m.ItemDrag, bag: len(m.Bag), sched: len(m.Combat.Schedule),
-		cursor: m.Combat.PauseMenuCursor, choice: m.ChoiceType,
-		rerolls: m.Combat.RerollsRemaining, activated: len(m.Combat.ActivatedDice), targets: len(m.Combat.PlayerTargets),
-		undo: tea.UndoDepth(m), log: len(m.Combat.Log), seq: m.Combat.NextActionSeq,
-		hp: hpSum(m.Combat.PlayerUnits), foeHP: hpSum(m.Combat.EnemyUnits),
+func find(acts []tea.Action, typ string) (int, bool) {
+	for i, a := range acts {
+		if a.Key().Type == typ {
+			return i, true
+		}
 	}
+	return -1, false
+}
+
+func ofType(typ string) func(tea.Action) bool {
+	return func(a tea.Action) bool { return a.Key().Type == typ }
+}
+
+func bestOf(m tea.Model, acts []tea.Action, rng *rand.Rand, typ string) (int, bool) {
+	i := best(m, acts, rng, ofType(typ))
+	return i, i >= 0
+}
+
+// best is the index of the best-scoring action keep allows, ties broken at
+// random, or -1.
+func best(m tea.Model, acts []tea.Action, rng *rand.Rand, keep func(tea.Action) bool) int {
+	var top []int
+	var score float64
+	for i, a := range acts {
+		if !keep(a) {
+			continue
+		}
+		switch s := after(m, a); {
+		case len(top) == 0 || s > score:
+			top, score = append(top[:0], i), s
+		case s == score:
+			top = append(top, i)
+		}
+	}
+	if len(top) == 0 {
+		return -1
+	}
+	return top[rng.Intn(len(top))]
+}
+
+// after scores the Model once a and its Cmd chain have run.
+func after(m tea.Model, a tea.Action) float64 {
+	r := tea.NewRuntime(m)
+	r.Do(a)
+	return Score(r.Model())
 }

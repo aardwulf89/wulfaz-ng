@@ -1,11 +1,10 @@
 package sim
 
 import (
-	"math/rand"
-	"reflect"
 	"testing"
 
 	"wulfaz/internal/core"
+	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 )
 
@@ -34,34 +33,27 @@ func TestScore_PrefersEnemyDamage(t *testing.T) {
 	}
 }
 
-// The bot never steps back into a state it has seen this fight: after
-// locking A, unlocking A again would return to the visited start.
-func TestGreedy_AvoidsVisited(t *testing.T) {
-	r := combatAt(t, repoContent(t))
-	start := r.Model()
-	var lockA tea.Action
-	for _, a := range tea.Actions(start, 0) {
-		if a.Key().Type == "DieLockToggled" {
-			lockA = a
-			break
+// The bot decides like a player (J1.13e): it never takes back a lock, a
+// selection or an activation, and locks each unit's dice at most once per roll.
+func TestGreedy_NoChurn(t *testing.T) {
+	c := repoContent(t)
+	for seed := int64(1); seed <= 2; seed++ {
+		log := Run(c, Config{Seed: seed}, NewGreedy(0))
+		if log.Final.Phase != model.PhaseRunEnded {
+			t.Fatalf("seed %d: run did not end; violations %+v", seed, log.Violations)
 		}
-	}
-	if lockA.Key().Type == "" {
-		t.Fatal("no lock action at the start of the turn")
-	}
-	for seed := int64(0); seed < 30; seed++ {
-		g := NewGreedy(0)
-		rng := rand.New(rand.NewSource(seed))
-		g.Choose(start, []tea.Action{lockA}, rng) // visits start
-		rr := tea.NewRuntime(start)
-		rr.Do(lockA)
-		locked := rr.Model()
-		acts := tea.Actions(locked, 0)
-		i := g.Choose(locked, acts, rng)
-		next := tea.NewRuntime(locked)
-		next.Do(acts[i])
-		if reflect.DeepEqual(next.Model(), start) {
-			t.Fatalf("seed %d: bot returned to the visited start via %s", seed, acts[i].Label())
+		n := map[string]int{}
+		for _, s := range log.Steps {
+			n[s.Type]++
+		}
+		for _, typ := range []string{"DieUnlocked", "UnlockAllDiceRequested", "DieDeselected", "UndoRequested", "EndTurnCanceled"} {
+			if n[typ] > 0 {
+				t.Errorf("seed %d: %d %s steps", seed, n[typ], typ)
+			}
+		}
+		rolls := log.MsgCounts["RoundStarted"] + log.MsgCounts["RerollRequested"]
+		if limit := 5 * rolls; n["DieLockToggled"] > limit {
+			t.Errorf("seed %d: %d lock toggles over %d rolls, want at most %d", seed, n["DieLockToggled"], rolls, limit)
 		}
 	}
 }
