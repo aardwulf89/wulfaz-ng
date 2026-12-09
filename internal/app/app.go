@@ -41,6 +41,7 @@ type App struct {
 	pointer         image.Point           // the mouse between fights, which the drag ghost follows (J1.13c: view state)
 	wheelAcc        float64               // Wheel offset not yet scrolled (touchpads send fractions)
 	exit            bool                  // ESC on the title or end screen: Update ends the game
+	debug           debugState            // WULFAZ_DEBUG=1 cheat keys and overlay (J1.12)
 }
 
 // nextSeed is a new run's seed: WULFAZ_SEED when it parses as an int64,
@@ -88,6 +89,7 @@ func New() *App {
 		appliedSettings: settings,
 		diceTween:       renderer.NewDiceTweener(),
 		impact:          audio.NewImpact(),
+		debug:           newDebug(),
 	}
 	// Keep the fight as it ended: the rules leave combat at once, the view
 	// plays its last actions from this copy.
@@ -115,6 +117,7 @@ func (a *App) Update() error {
 
 	if _, holding := a.presentingNow(); !holding {
 		a.pollInput() // no input while the last fight's ending still plays
+		a.pollDebugKeys()
 	}
 	if a.shots != nil {
 		// Click through the enemy-intent preview, as a player would.
@@ -152,6 +155,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	m.Combat = renderer.PresentedCombat(a.shown().Combat, now)
 	bump := renderer.BumpOffsets(a.shown().Combat.Schedule, now)
 	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll, Pointer: a.pointer})
+	a.drawDebugOverlay(screen)
 	if a.shots != nil {
 		a.shots.take(screen)
 	}

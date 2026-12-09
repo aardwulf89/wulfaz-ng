@@ -14,9 +14,8 @@ import (
 
 // appMsgAllowlist names the game Msgs the app may build itself, as
 // "<file>: <Msg>", each with its reason.
-var appMsgAllowlist = map[string]string{
-	"shot.go: FightWon": "env-gated dev screenshot hook (WULFAZ_SHOT) wins fights to reach item screens",
-}
+// Empty: cheats (shot.go, debug.go) go through tea.ParseCheat (J1.12).
+var appMsgAllowlist = map[string]string{}
 
 // Backstop 1 (spec J): the app selects player input from tea.Actions and
 // never builds an Input, Result, Timed or Cheat Msg or calls Update itself,

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -183,7 +182,7 @@ func (a *App) runShotAction(act shotAction) (quit bool) {
 			shotSkip(act, "not in combat")
 			return false
 		}
-		a.cheat(model.FightWon{})
+		a.cheat("win")
 	case shotItems:
 		a.shotWinToItems(act)
 	case shotDrag:
@@ -210,7 +209,7 @@ func (a *App) shotWinToItems(act shotAction) {
 		case model.PhaseInterCombat:
 			a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))
 		case model.PhaseCombat:
-			a.cheat(model.FightWon{})
+			a.cheat("win")
 		case model.PhaseMenu, model.PhaseRunEnded:
 			shotSkip(act, "the run ended before an item screen")
 			return
@@ -242,8 +241,3 @@ func (a *App) shotDragToSlot(act shotAction) {
 }
 
 // cheat dispatches a cheat Msg for the dev screenshot hook.
-func (a *App) cheat(msg model.Msg) {
-	if err := a.rt.Cheat(msg); err != nil {
-		log.Printf("cheat: %v", err)
-	}
-}
