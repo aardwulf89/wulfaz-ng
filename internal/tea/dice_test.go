@@ -220,7 +220,6 @@ func TestUnlockAllDiceRequested_UnlocksAllDice(t *testing.T) {
 				"p2": {{Locked: true, Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}, FaceIndex: 0}},
 			},
 			ActivatedDice: map[string]bool{"p1": false, "p2": false},
-			UndoStack:     []model.UndoSnapshot{{RerollsRemaining: 2}}, // Initial snapshot
 		},
 	}
 
@@ -231,10 +230,6 @@ func TestUnlockAllDiceRequested_UnlocksAllDice(t *testing.T) {
 	}
 	if entity.IsUnitLocked(newM.Combat.RolledDice["p2"]) {
 		t.Error("p2 die should be unlocked")
-	}
-	// Undo stack should be unchanged
-	if len(newM.Combat.UndoStack) != 1 {
-		t.Errorf("undo stack should remain unchanged, got %d", len(newM.Combat.UndoStack))
 	}
 }
 
@@ -739,14 +734,14 @@ func undoTestModel() Model {
 			PlayerTargets:       map[string]string{},
 		},
 	}
-	m.Combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(m.Combat)}
+	m = m.startUndo()
 	return m
 }
 
 // undoActivate drives a real DiceActivated -> Cmd -> UnitDiceEffectsApplied round trip.
 func undoActivate(t *testing.T, m Model, src, tgt string) Model {
 	t.Helper()
-	m.Combat.SelectedUnitID = src
+	m, _ = m.Update(model.DieSelected{UnitID: src}) // through Update: undo replays the log
 	m, cmd := m.Update(model.DiceActivated{SourceUnitID: src, TargetUnitID: tgt, Timestamp: 1000})
 	if cmd == nil {
 		t.Fatalf("activation %s->%s produced no cmd", src, tgt)
@@ -781,7 +776,7 @@ func TestUndo_RevivedEnemyKeepsTargets(t *testing.T) {
 	// E: a second enemy regular keeps the fight going after e1 dies.
 	m.Combat.EnemyUnits = append(m.Combat.EnemyUnits, entity.CopyUnit(m.Combat.EnemyUnits[0], "e2"))
 	m.Combat.EnemyUnits[0].Attributes["health"] = core.Attribute{Name: "health", Base: 3}
-	m.Combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(m.Combat)}
+	m = m.startUndo()
 	m = undoActivate(t, m, "A", "e1")
 	if _, ok := m.Combat.EnemyTargets["e1"]; ok {
 		t.Fatal("expected dead e1 target to be pruned")

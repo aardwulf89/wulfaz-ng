@@ -42,6 +42,10 @@ type Model struct {
 	Settings model.Settings
 	// Result is how the run ended (PhaseRunEnded)
 	Result model.RunResult
+	// Undo (J1.13b, undo.go): the command phase's floor and the Msgs since, if HasUndo
+	UndoBase model.CombatModel
+	UndoLog  []UndoEntry
+	HasUndo  bool
 }
 
 // fresh is the title-screen model: everything but the version and the
@@ -394,27 +398,6 @@ func appendLogEntries(log []model.LogLine, entries []string) []model.LogLine {
 	return newLog
 }
 
-func createUndoSnapshot(combat model.CombatModel) model.UndoSnapshot {
-	return model.UndoSnapshot{
-		RolledDice:       entity.CopyRolledDiceMap(combat.RolledDice),
-		RerollsRemaining: combat.RerollsRemaining,
-		ActivatedDice:    maps.Clone(combat.ActivatedDice),
-		PlayerTargets:    maps.Clone(combat.PlayerTargets),
-		SelectedUnitID:   combat.SelectedUnitID,
-		PlayerUnits:      DeepCopyUnits(combat.PlayerUnits),
-		Log:              slices.Clone(combat.Log),
-		FloatingTexts:    slices.Clone(combat.FloatingTexts),
-		ActiveArrows:     model.CopyArrows(combat.ActiveArrows),
-
-		EnemyUnits:          DeepCopyUnits(combat.EnemyUnits),
-		EnemyTargets:        maps.Clone(combat.EnemyTargets),
-		EnemyDefenseTargets: maps.Clone(combat.EnemyDefenseTargets),
-
-		Schedule:     model.CopySchedule(combat.Schedule),
-		ScheduleTail: combat.ScheduleTail,
-	}
-}
-
 // DeepCopyUnits creates deep copies of units preserving their IDs.
 // Exported for use by app package when building combat from roster.
 func DeepCopyUnits(units []entity.Unit) []entity.Unit {
@@ -697,11 +680,9 @@ func (m Model) handlePreviewDone(_ model.PreviewDone) (Model, model.Cmd) {
 	// Announce new round in combat log
 	combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("--- Round %d ---", combat.Round), logShowAt(combat))
 
-	// Initialize undo system for this round
 	combat.InitialRerolls = combat.RerollsRemaining
-	combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(combat)}
-
 	m.Combat = combat
+	m = m.startUndo()
 
 	// Auto-advance if player has no actionable dice (all blank)
 	if allPlayerDiceActivated(m.Combat) {
@@ -727,7 +708,7 @@ func (m Model) handleDieLockToggled(msg model.DieLockToggled) (Model, model.Cmd)
 	}
 
 	m.Combat = combat
-	return m, nil
+	return m.logUndo(msg), nil
 }
 
 // handleRerollClicked answers a reroll press with the reroll Cmd (spec J).
@@ -796,10 +777,8 @@ func (m Model) handleRerollRequested(msg model.RerollRequested) (Model, model.Cm
 		}
 	}
 
-	// Reset undo stack - rerolls are not undoable, only activations are
-	combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(combat)}
-
 	m.Combat = combat
+	m = m.startUndo() // rerolls are not undoable: undo starts over from here
 
 	// Auto-advance if player has no actionable dice after rerolls exhausted
 	if m.Combat.RerollsRemaining == 0 && allPlayerDiceActivated(m.Combat) {
@@ -825,10 +804,10 @@ func (m Model) handleDieSelected(msg model.DieSelected) (Model, model.Cmd) {
 	combat := m.Combat
 	combat.SelectedUnitID = msg.UnitID
 	m.Combat = combat
-	return m, nil
+	return m.logUndo(msg), nil
 }
 
-func (m Model) handleDieDeselected(_ model.DieDeselected) (Model, model.Cmd) {
+func (m Model) handleDieDeselected(msg model.DieDeselected) (Model, model.Cmd) {
 	// Validate game and combat state
 	if m.Phase != model.PhaseCombat {
 		return m, nil
@@ -840,7 +819,7 @@ func (m Model) handleDieDeselected(_ model.DieDeselected) (Model, model.Cmd) {
 	combat := m.Combat
 	combat.SelectedUnitID = ""
 	m.Combat = combat
-	return m, nil
+	return m.logUndo(msg), nil
 }
 
 func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
@@ -875,9 +854,6 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 	}
 
 	combat := m.Combat
-	// Push undo snapshot before changes
-	combat.UndoStack = append(slices.Clone(combat.UndoStack), createUndoSnapshot(combat))
-
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
 	combat.ActivatedDice = maps.Clone(combat.ActivatedDice)
 	combat.PlayerTargets = maps.Clone(combat.PlayerTargets)
@@ -940,7 +916,7 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 	m.Combat = combat
 
 	// Apply compatible dice effects
-	return m, ApplyCompatibleDiceEffects(msg.SourceUnitID, msg.TargetUnitID, rolledDice, targetIsEnemy, m.Combat, msg.Timestamp)
+	return m.logUndo(msg), ApplyCompatibleDiceEffects(msg.SourceUnitID, msg.TargetUnitID, rolledDice, targetIsEnemy, m.Combat, msg.Timestamp)
 }
 
 func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (Model, model.Cmd) {
@@ -1040,6 +1016,7 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 	combat.EnemyDefenseTargets = pruneDeadTargets(combat.EnemyDefenseTargets, combat.EnemyUnits, combat.EnemyUnits)
 
 	m.Combat = combat
+	m = m.logUndo(msg)
 
 	// Check if combat ended
 	// Combat ends now (J1.13a): rules never wait on the presentation, which
@@ -1142,10 +1119,9 @@ func (m Model) handlePlayerCommandDone(_ model.PlayerCommandDone) (Model, model.
 	combat.SelectedUnitID = ""
 	combat.EndTurnConfirmPending = false
 	combat.UsableDiceRemaining = 0
-	// Clear undo stack when exiting phase
-	combat.UndoStack = nil
 	combat.InitialRerolls = 0
 	m.Combat = combat
+	m = m.clearUndo()
 
 	// Wait for player click to execute attacks
 	return m, nil
@@ -1158,7 +1134,7 @@ func (m Model) handleDicePhaseAdvanced(msg model.DicePhaseAdvanced) (Model, mode
 	return m, nil
 }
 
-func (m Model) handleAllDiceLocked(_ model.AllDiceLocked) (Model, model.Cmd) {
+func (m Model) handleAllDiceLocked(msg model.AllDiceLocked) (Model, model.Cmd) {
 	if m.Phase != model.PhaseCombat {
 		return m, nil
 	}
@@ -1188,7 +1164,7 @@ func (m Model) handleAllDiceLocked(_ model.AllDiceLocked) (Model, model.Cmd) {
 	}
 
 	m.Combat = combat
-	return m, nil
+	return m.logUndo(msg), nil
 }
 
 func (m Model) handleEndTurnRequested(msg model.EndTurnRequested) (Model, model.Cmd) {
@@ -1210,7 +1186,7 @@ func (m Model) handleEndTurnRequested(msg model.EndTurnRequested) (Model, model.
 		combat := m.Combat
 		combat.Log = appendLogEntryAt(combat.Log, "ended turn early (no usable dice)", logShowAt(combat))
 		m.Combat = combat
-		return m, func() model.Msg { return model.PlayerCommandDone{} }
+		return m.logUndo(msg), func() model.Msg { return model.PlayerCommandDone{} }
 	}
 
 	// Enter confirmation state
@@ -1218,7 +1194,7 @@ func (m Model) handleEndTurnRequested(msg model.EndTurnRequested) (Model, model.
 	combat.EndTurnConfirmPending = true
 	combat.UsableDiceRemaining = msg.UsableDiceCount
 	m.Combat = combat
-	return m, nil
+	return m.logUndo(msg), nil
 }
 
 func (m Model) handleEndTurnConfirmed(_ model.EndTurnConfirmed) (Model, model.Cmd) {
@@ -1241,7 +1217,7 @@ func (m Model) handleEndTurnConfirmed(_ model.EndTurnConfirmed) (Model, model.Cm
 	return m, func() model.Msg { return model.PlayerCommandDone{} }
 }
 
-func (m Model) handleEndTurnCanceled(_ model.EndTurnCanceled) (Model, model.Cmd) {
+func (m Model) handleEndTurnCanceled(msg model.EndTurnCanceled) (Model, model.Cmd) {
 	if !m.Combat.EndTurnConfirmPending {
 		return m, nil
 	}
@@ -1251,7 +1227,7 @@ func (m Model) handleEndTurnCanceled(_ model.EndTurnCanceled) (Model, model.Cmd)
 	combat.Log = appendLogEntryAt(combat.Log, "canceled end turn", logShowAt(combat))
 	combat.UsableDiceRemaining = 0
 	m.Combat = combat
-	return m, nil
+	return m.logUndo(msg), nil
 }
 
 // ===== AI Targeting and Execution Handlers =====
@@ -1328,67 +1304,6 @@ func (m Model) handleRoundEnded(_ model.RoundEnded) (Model, model.Cmd) {
 	return m, StartNextRound(m.FightSeed(), combat.Round, getAllUnits(m.Combat))
 }
 
-func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
-	if m.Phase != model.PhaseCombat {
-		return m, nil
-	}
-	if m.Combat.Phase != model.CombatActive {
-		return m, nil
-	}
-	if m.Combat.DicePhase != model.DicePhasePlayerCommand {
-		return m, nil
-	}
-	// Need at least one action to undo
-	if len(m.Combat.UndoStack) < 2 {
-		return m, nil
-	}
-
-	combat := m.Combat
-	// Pop the last snapshot (state before the last action) and restore it
-	snapshot := combat.UndoStack[len(combat.UndoStack)-1]
-	newStack := make([]model.UndoSnapshot, len(combat.UndoStack)-1)
-	copy(newStack, combat.UndoStack[:len(combat.UndoStack)-1])
-
-	combat.RolledDice = entity.CopyRolledDiceMap(snapshot.RolledDice)
-	combat.RerollsRemaining = snapshot.RerollsRemaining
-	combat.ActivatedDice = maps.Clone(snapshot.ActivatedDice)
-	combat.PlayerTargets = maps.Clone(snapshot.PlayerTargets)
-	combat.SelectedUnitID = snapshot.SelectedUnitID
-	combat.PlayerUnits = DeepCopyUnits(snapshot.PlayerUnits)
-	combat.Log = slices.Clone(snapshot.Log)
-	combat.FloatingTexts = slices.Clone(snapshot.FloatingTexts)
-	combat.ActiveArrows = model.CopyArrows(snapshot.ActiveArrows)
-	combat.EnemyUnits = DeepCopyUnits(snapshot.EnemyUnits)
-	combat.EnemyTargets = maps.Clone(snapshot.EnemyTargets)
-	combat.EnemyDefenseTargets = maps.Clone(snapshot.EnemyDefenseTargets)
-	combat.Schedule = unplayedSchedule(snapshot.Schedule, combat.Schedule)
-	combat.ScheduleTail = snapshot.ScheduleTail
-	// NextActionSeq is not restored: Seq stays unique across undo.
-	combat.UndoStack = newStack
-	combat.EndTurnConfirmPending = false
-
-	m.Combat = combat
-	return m, nil
-}
-
-// unplayedSchedule returns a copy of the snapshot entries that are still in
-// current. PresentationFinished clears the whole schedule once it has played,
-// so a snapshot entry missing from current has already played and must not
-// come back on undo.
-func unplayedSchedule(snapshot, current []model.ScheduledAction) []model.ScheduledAction {
-	live := make(map[int]bool, len(current))
-	for _, a := range current {
-		live[a.Seq] = true
-	}
-	var out []model.ScheduledAction
-	for _, a := range snapshot {
-		if live[a.Seq] {
-			out = append(out, a)
-		}
-	}
-	return model.CopySchedule(out)
-}
-
 func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
 	if !m.isValidDiceInteraction(msg.UnitID, model.DicePhasePlayerCommand) {
 		return m, nil
@@ -1410,10 +1325,10 @@ func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
 	}
 	combat.RolledDice[msg.UnitID] = newDice
 	m.Combat = combat
-	return m, nil
+	return m.logUndo(msg), nil
 }
 
-func (m Model) handleUnlockAllDiceRequested(_ model.UnlockAllDiceRequested) (Model, model.Cmd) {
+func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (Model, model.Cmd) {
 	if m.Phase != model.PhaseCombat {
 		return m, nil
 	}
@@ -1447,7 +1362,7 @@ func (m Model) handleUnlockAllDiceRequested(_ model.UnlockAllDiceRequested) (Mod
 	combat.SelectedUnitID = ""
 	combat.EndTurnConfirmPending = false
 	m.Combat = combat
-	return m, nil
+	return m.logUndo(msg), nil
 }
 
 // handleExecutionAdvanceClicked starts per-unit enemy execution on click.
@@ -1607,6 +1522,7 @@ func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
 	if m.Phase != model.PhaseCombat {
 		return m, nil
 	}
+	m = m.clearUndo() // a fight can end inside the command phase
 	zone, _, _ := m.Content.Route.FightAt(m.FightNumber)
 	if msg.Victor != model.VictorPlayer {
 		m.Phase = model.PhaseRunEnded

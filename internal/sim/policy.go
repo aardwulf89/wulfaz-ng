@@ -147,7 +147,7 @@ func bucketOf(m tea.Model) bucket {
 		selected: m.Combat.SelectedUnitID, drag: m.ItemDrag, bag: len(m.Bag), sched: len(m.Combat.Schedule),
 		cursor: m.Combat.PauseMenuCursor, choice: m.ChoiceType,
 		rerolls: m.Combat.RerollsRemaining, activated: len(m.Combat.ActivatedDice), targets: len(m.Combat.PlayerTargets),
-		undo: len(m.Combat.UndoStack), log: len(m.Combat.Log), seq: m.Combat.NextActionSeq,
+		undo: tea.UndoDepth(m), log: len(m.Combat.Log), seq: m.Combat.NextActionSeq,
 		hp: hpSum(m.Combat.PlayerUnits), foeHP: hpSum(m.Combat.EnemyUnits),
 	}
 }

@@ -45,7 +45,7 @@ func scheduleTestModel() Model {
 			PlayerTargets: map[string]string{},
 		},
 	}
-	m.Combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(m.Combat)}
+	m = m.startUndo()
 	return m
 }
 

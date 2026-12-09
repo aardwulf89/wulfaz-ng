@@ -44,26 +44,6 @@ type LogLine struct {
 	ShowAt int64
 }
 
-// UndoSnapshot stores state at an undo point during DicePhasePlayerCommand.
-type UndoSnapshot struct {
-	RolledDice       map[string][]entity.RolledDie
-	RerollsRemaining int
-	ActivatedDice    map[string]bool
-	PlayerTargets    map[string]string
-	SelectedUnitID   string
-	PlayerUnits      []entity.Unit
-	Log              []LogLine
-	FloatingTexts    []FloatingText
-	ActiveArrows     []TargetingArrow
-
-	EnemyUnits          []entity.Unit
-	EnemyTargets        map[string]string
-	EnemyDefenseTargets map[string]string
-
-	Schedule     []ScheduledAction
-	ScheduleTail int64
-}
-
 type CombatModel struct {
 	// Existing fields
 	PlayerUnits []entity.Unit
@@ -97,8 +77,7 @@ type CombatModel struct {
 	NextActionSeq int               // Last assigned Seq; increases per fight, never restored by undo
 
 	// Undo system
-	UndoStack      []UndoSnapshot // Snapshots for undo, cleared on phase exit
-	InitialRerolls int            // RerollsRemaining at phase entry (for display)
+	InitialRerolls int // RerollsRemaining at phase entry (for display; undo lives on tea.Model)
 
 	// Settings menu cursor (0=Resolution, 1=Fullscreen, 2=VSync, 3=Quit)
 	PauseMenuCursor int

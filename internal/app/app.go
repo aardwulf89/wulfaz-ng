@@ -221,7 +221,7 @@ func (a *App) syncUIState() {
 		}
 
 		// Phase-specific hints
-		a.gameUI.SetHintText(combatHint(combat, time.Now().UnixNano()))
+		a.gameUI.SetHintText(combatHint(combat, time.Now().UnixNano(), tea.UndoDepth(a.shown())))
 
 		// Combat log - show last N lines that fit
 		logLines := visibleLogLines(combat.Log, time.Now().UnixNano())
@@ -235,7 +235,7 @@ func (a *App) syncUIState() {
 
 // combatHint chooses the sidebar hint for the combat phase at now. Empty once
 // the fight is resolved (its ending may still be playing; input waits).
-func combatHint(combat model.CombatModel, now int64) string {
+func combatHint(combat model.CombatModel, now int64, undoDepth int) string {
 	if combat.Phase == model.CombatResolved {
 		return ""
 	}
@@ -258,7 +258,7 @@ func combatHint(combat model.CombatModel, now int64) string {
 			hint = fmt.Sprintf("LClick unit or 1-5/` to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
 				combat.RerollsRemaining, combat.InitialRerolls)
 		default:
-			hint = activationHint(combat)
+			hint = activationHint(combat, undoDepth)
 		}
 	case model.DicePhaseRoundEnd:
 		if scheduleDone(combat, now) {
@@ -525,7 +525,7 @@ func (a *App) pollCombatInput() {
 
 		// Backspace = Cancel selection, else Undo or Unlock All (only when all dice locked)
 		if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
-			if k, ok := backspaceAction(combat); ok {
+			if k, ok := backspaceAction(combat, tea.UndoDepth(a.shown())); ok {
 				a.do(k)
 			}
 		}
@@ -547,8 +547,8 @@ func (a *App) pollCombatInput() {
 }
 
 // activationHint builds the hint shown once all player dice are locked.
-func activationHint(combat model.CombatModel) string {
-	undoDepth := len(combat.UndoStack) - 1 // assignments made this round; never shown
+// undoDepth is how many activations undo can take back (tea.UndoDepth); never shown.
+func activationHint(combat model.CombatModel, undoDepth int) string {
 	lines := []string{"LClick unit or 1-5/` to select", "LClick unit or 1-5 to target"}
 	if combat.SelectedUnitID != "" {
 		lines = append(lines, "LShift - Target other side")
@@ -561,7 +561,7 @@ func activationHint(combat model.CombatModel) string {
 		lines = append(lines, "BKSP - Cancel")
 	case undoDepth > 0:
 		lines = append(lines, fmt.Sprintf("BKSP - Undo (%d/%d rolls)", combat.RerollsRemaining, combat.InitialRerolls))
-	case len(combat.UndoStack) >= 1 && combat.RerollsRemaining > 0:
+	case combat.RerollsRemaining > 0:
 		lines = append(lines, "BKSP - Unlock all")
 	}
 	lines = append(lines, "ENTER - End turn")

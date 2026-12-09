@@ -215,31 +215,27 @@ func TestSlotAction_IgnoredWhileEndTurnConfirmPending(t *testing.T) {
 func TestBackspaceAction_DeselectsBeforeUndo(t *testing.T) {
 	c := keyCombat(false)
 	c.SelectedUnitID = "a"
-	c.UndoStack = make([]model.UndoSnapshot, 3)
-	msg, ok := backspaceAction(c)
+	msg, ok := backspaceAction(c, 2)
 	assertMsg(t, msg, ok, model.DieDeselected{})
 }
 
 func TestBackspaceAction_UndoAndUnlock(t *testing.T) {
 	c := keyCombat(false)
-	c.UndoStack = make([]model.UndoSnapshot, 2)
-	msg, ok := backspaceAction(c)
+	msg, ok := backspaceAction(c, 1)
 	assertMsg(t, msg, ok, model.UndoRequested{})
 
-	c.UndoStack = make([]model.UndoSnapshot, 1)
 	c.RerollsRemaining = 1
-	msg, ok = backspaceAction(c)
+	msg, ok = backspaceAction(c, 0)
 	assertMsg(t, msg, ok, model.UnlockAllDiceRequested{})
 
 	c.RerollsRemaining = 0
-	msg, ok = backspaceAction(c)
+	msg, ok = backspaceAction(c, 0)
 	assertNoMsg(t, msg, ok)
 }
 
 func TestBackspaceAction_RollingDoesNothing(t *testing.T) {
 	c := keyCombat(true)
-	c.UndoStack = make([]model.UndoSnapshot, 2)
 	c.RerollsRemaining = 1
-	msg, ok := backspaceAction(c)
+	msg, ok := backspaceAction(c, 1)
 	assertNoMsg(t, msg, ok)
 }

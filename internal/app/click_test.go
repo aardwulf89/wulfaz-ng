@@ -66,9 +66,8 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 	combat := model.CombatModel{
 		RerollsRemaining: 0,
 		InitialRerolls:   2,
-		UndoStack:        make([]model.UndoSnapshot, 4), // 3 assignments made
 	}
-	got := activationHint(combat)
+	got := activationHint(combat, 3)
 	want := "LClick unit or 1-5/` to select\nLClick unit or 1-5 to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -79,9 +78,8 @@ func TestActivationHintRerollsShowUnlock(t *testing.T) {
 	combat := model.CombatModel{
 		RerollsRemaining: 1,
 		InitialRerolls:   2,
-		UndoStack:        make([]model.UndoSnapshot, 1),
 	}
-	if got := activationHint(combat); !strings.Contains(got, "RClick unit to unlock") {
+	if got := activationHint(combat, 0); !strings.Contains(got, "RClick unit to unlock") {
 		t.Fatalf("got\n%s\nwant an RClick unit to unlock line", got)
 	}
 }
@@ -89,10 +87,9 @@ func TestActivationHintRerollsShowUnlock(t *testing.T) {
 func TestActivationHintSelectedShowsCancel(t *testing.T) {
 	combat := model.CombatModel{
 		InitialRerolls: 2,
-		UndoStack:      make([]model.UndoSnapshot, 3),
 		SelectedUnitID: "a",
 	}
-	got := activationHint(combat)
+	got := activationHint(combat, 2)
 	if !strings.Contains(got, "BKSP - Cancel") || strings.Contains(got, "Undo") {
 		t.Fatalf("got\n%s\nwant a BKSP - Cancel line and no Undo line", got)
 	}
@@ -106,7 +103,7 @@ func TestCombatHint_RollingNamesKeys(t *testing.T) {
 	combat.DicePhase = model.DicePhasePlayerCommand
 	combat.RerollsRemaining = 1
 	combat.InitialRerolls = 2
-	got := combatHint(combat, 0)
+	got := combatHint(combat, 0, 0)
 	want := "LClick unit or 1-5/` to lock/unlock\nR - Reroll unlocked (1/2)\nENTER - Done Rolling"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
@@ -114,7 +111,7 @@ func TestCombatHint_RollingNamesKeys(t *testing.T) {
 }
 
 func TestCombatHint_EmptyOnceResolved(t *testing.T) {
-	if got := combatHint(model.CombatModel{Phase: model.CombatActive, DicePhase: model.DicePhaseExecution}, 0); got == "" {
+	if got := combatHint(model.CombatModel{Phase: model.CombatActive, DicePhase: model.DicePhaseExecution}, 0, 0); got == "" {
 		t.Error("execution hint empty in an active combat")
 	}
 	for _, dp := range []model.DicePhase{
@@ -122,7 +119,7 @@ func TestCombatHint_EmptyOnceResolved(t *testing.T) {
 		model.DicePhasePlayerCommand, model.DicePhaseRoundEnd,
 	} {
 		combat := model.CombatModel{Phase: model.CombatResolved, DicePhase: dp}
-		if got := combatHint(combat, 0); got != "" {
+		if got := combatHint(combat, 0, 0); got != "" {
 			t.Errorf("DicePhase %v: hint = %q, want empty", dp, got)
 		}
 	}
@@ -131,10 +128,10 @@ func TestCombatHint_EmptyOnceResolved(t *testing.T) {
 func TestCombatHint_RoundEndWaitsForSchedule(t *testing.T) {
 	entry := model.ScheduledAction{Seq: 1, SourceUnitID: "A", PlayAt: 1e9}
 	c := model.CombatModel{Phase: model.CombatActive, DicePhase: model.DicePhaseRoundEnd, Schedule: []model.ScheduledAction{entry}}
-	if got := combatHint(c, entry.End()-1); got != "" {
+	if got := combatHint(c, entry.End()-1, 0); got != "" {
 		t.Errorf("hint %q while the schedule plays, want empty", got)
 	}
-	if got := combatHint(c, entry.End()); got == "" {
+	if got := combatHint(c, entry.End(), 0); got == "" {
 		t.Error("no hint once the schedule played")
 	}
 }

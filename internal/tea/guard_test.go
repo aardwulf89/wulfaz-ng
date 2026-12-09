@@ -58,7 +58,7 @@ func commandModel() Model {
 			PlayerTargets:       map[string]string{},
 		},
 	}
-	m.Combat.UndoStack = []model.UndoSnapshot{createUndoSnapshot(m.Combat)}
+	m = m.startUndo()
 	return m
 }
 
@@ -122,9 +122,10 @@ var (
 	acEffects     = accepted{lockedModel, model.UnitDiceEffectsApplied{SourceUnitID: "A", Timestamp: 1,
 		Results: []model.DiceEffectResult{{TargetUnitID: "e1", Effect: entity.DieDamage, Value: 3, NewHealth: 7}}}}
 	acCommandDone = accepted{lockedModel, model.PlayerCommandDone{}}
-	acUndo        = accepted{with(lockedModel, func(m *Model) {
-		m.Combat.UndoStack = append(m.Combat.UndoStack, createUndoSnapshot(commandModel().Combat))
-	}), model.UndoRequested{}}
+	acUndo        = accepted{func() Model {
+		m, _ := selectedModel("A").Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
+		return m
+	}, model.UndoRequested{}}
 	acUnlocked     = accepted{lockedModel, model.DieUnlocked{UnitID: "A"}}
 	acUnlockAll    = accepted{lockedModel, model.UnlockAllDiceRequested{}}
 	acAllLocked    = accepted{commandModel, model.AllDiceLocked{}}
@@ -278,7 +279,7 @@ var guardCases = []guardCase{
 	{"UndoRequested/not in combat", acUndo, notInCombat, nil},
 	{"UndoRequested/paused", acUndo, paused, nil},
 	{"UndoRequested/not player command", acUndo, inPreview, nil},
-	{"UndoRequested/nothing to undo", acUndo, func(m *Model) { m.Combat.UndoStack = m.Combat.UndoStack[:1] }, nil},
+	{"UndoRequested/nothing to undo", acUndo, func(m *Model) { m.UndoLog = nil }, nil},
 
 	{"DieUnlocked/not player command", acUnlocked, inPreview, nil},
 	{"DieUnlocked/no rerolls", acUnlocked, noRerolls, nil},

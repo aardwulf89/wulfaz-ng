@@ -103,14 +103,14 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 
 // backspaceAction returns the Msg Backspace produces in the player-command
 // phase: cancel a selection first (Q5), else undo, else unlock all.
-func backspaceAction(combat model.CombatModel) (tea.ActionKey, bool) {
+func backspaceAction(combat model.CombatModel, undoDepth int) (tea.ActionKey, bool) {
 	if combat.SelectedUnitID != "" {
 		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 	}
 	if !tea.AllPlayerDiceLocked(combat) {
 		return tea.ActionKey{}, false
 	}
-	if len(combat.UndoStack) >= 2 {
+	if undoDepth > 0 {
 		return tea.KeyFor[model.UndoRequested](tea.ActionKey{}), true
 	}
 	if combat.RerollsRemaining > 0 {

@@ -1,0 +1,149 @@
+package tea
+
+import (
+	"fmt"
+	"slices"
+
+	"wulfaz/internal/model"
+)
+
+// Undo (J1.13b). Model.UndoBase is the combat as the command phase began, or
+// as the last reroll left it; Model.UndoLog holds every Msg Update accepted in
+// the phase since. Undo rebuilds the state before the last activation by
+// replaying the log up to it through Update, dropping the Cmds: the log keeps
+// each Cmd's Result Msg, so replay needs no Cmd. P4 lets UndoBase share
+// memory with Combat, and an entry its Msg's Results: nothing writes a
+// collection in place.
+
+// UndoEntry is one accepted command-phase Msg in a serializable form. Type
+// names the Msg; the other fields carry the data its type has.
+type UndoEntry struct {
+	Type         string
+	UnitID       string // the unit; DiceActivated and UnitDiceEffectsApplied: the source
+	TargetUnitID string
+	Count        int // EndTurnRequested.UsableDiceCount
+	Timestamp    int64
+	Results      []model.DiceEffectResult
+}
+
+func undoEntryOf(msg model.Msg) UndoEntry {
+	switch msg := msg.(type) {
+	case model.DieLockToggled:
+		return UndoEntry{Type: "DieLockToggled", UnitID: msg.UnitID}
+	case model.DieUnlocked:
+		return UndoEntry{Type: "DieUnlocked", UnitID: msg.UnitID}
+	case model.UnlockAllDiceRequested:
+		return UndoEntry{Type: "UnlockAllDiceRequested"}
+	case model.AllDiceLocked:
+		return UndoEntry{Type: "AllDiceLocked"}
+	case model.DieSelected:
+		return UndoEntry{Type: "DieSelected", UnitID: msg.UnitID}
+	case model.DieDeselected:
+		return UndoEntry{Type: "DieDeselected"}
+	case model.DiceActivated:
+		return UndoEntry{Type: "DiceActivated", UnitID: msg.SourceUnitID, TargetUnitID: msg.TargetUnitID, Timestamp: msg.Timestamp}
+	case model.UnitDiceEffectsApplied:
+		return UndoEntry{Type: "UnitDiceEffectsApplied", UnitID: msg.SourceUnitID, Timestamp: msg.Timestamp, Results: msg.Results}
+	case model.EndTurnRequested:
+		return UndoEntry{Type: "EndTurnRequested", Count: msg.UsableDiceCount}
+	case model.EndTurnCanceled:
+		return UndoEntry{Type: "EndTurnCanceled"}
+	}
+	panic(fmt.Sprintf("undo: %T is not a logged Msg", msg))
+}
+
+// Msg rebuilds the Msg e was made from.
+func (e UndoEntry) Msg() model.Msg {
+	switch e.Type {
+	case "DieLockToggled":
+		return model.DieLockToggled{UnitID: e.UnitID}
+	case "DieUnlocked":
+		return model.DieUnlocked{UnitID: e.UnitID}
+	case "UnlockAllDiceRequested":
+		return model.UnlockAllDiceRequested{}
+	case "AllDiceLocked":
+		return model.AllDiceLocked{}
+	case "DieSelected":
+		return model.DieSelected{UnitID: e.UnitID}
+	case "DieDeselected":
+		return model.DieDeselected{}
+	case "DiceActivated":
+		return model.DiceActivated{SourceUnitID: e.UnitID, TargetUnitID: e.TargetUnitID, Timestamp: e.Timestamp}
+	case "UnitDiceEffectsApplied":
+		return model.UnitDiceEffectsApplied{SourceUnitID: e.UnitID, Timestamp: e.Timestamp, Results: e.Results}
+	case "EndTurnRequested":
+		return model.EndTurnRequested{UsableDiceCount: e.Count}
+	case "EndTurnCanceled":
+		return model.EndTurnCanceled{}
+	}
+	panic("undo: unknown entry type " + e.Type)
+}
+
+// logUndo records msg, which Update has just accepted, when m is in the
+// command phase. A handler calls it on its accepting return.
+func (m Model) logUndo(msg model.Msg) Model {
+	if m.Phase != model.PhaseCombat || m.Combat.DicePhase != model.DicePhasePlayerCommand {
+		return m
+	}
+	m.UndoLog = append(slices.Clip(m.UndoLog), undoEntryOf(msg))
+	return m
+}
+
+// startUndo makes the current combat undo's floor.
+func (m Model) startUndo() Model {
+	m.UndoBase = m.Combat
+	m.UndoLog = nil
+	m.HasUndo = true
+	return m
+}
+
+// clearUndo drops the floor and the log when the command phase ends.
+func (m Model) clearUndo() Model {
+	m.UndoBase = model.CombatModel{}
+	m.UndoLog = nil
+	m.HasUndo = false
+	return m
+}
+
+// UndoDepth is the number of activations undo can take back.
+func UndoDepth(m Model) int {
+	n := 0
+	for _, e := range m.UndoLog {
+		if e.Type == "DiceActivated" {
+			n++
+		}
+	}
+	return n
+}
+
+func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
+	if m.Phase != model.PhaseCombat {
+		return m, nil
+	}
+	if m.Combat.Phase != model.CombatActive {
+		return m, nil
+	}
+	if m.Combat.DicePhase != model.DicePhasePlayerCommand {
+		return m, nil
+	}
+	last := -1
+	for i, e := range m.UndoLog {
+		if e.Type == "DiceActivated" {
+			last = i
+		}
+	}
+	if !m.HasUndo || last < 0 {
+		return m, nil
+	}
+
+	r := m
+	r.Combat = m.UndoBase
+	r.UndoLog = nil
+	for _, e := range m.UndoLog[:last] {
+		r, _ = r.Update(e.Msg())
+	}
+	// Seq stays unique across undo; the pause menu is not part of the play.
+	r.Combat.NextActionSeq = m.Combat.NextActionSeq
+	r.Combat.PauseMenuCursor = m.Combat.PauseMenuCursor
+	return r, nil
+}
