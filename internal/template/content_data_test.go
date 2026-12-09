@@ -22,6 +22,9 @@ func loadRealContent(t *testing.T) *Registry {
 	if err := LoadItemsFromDir("../../data/templates/items", reg); err != nil {
 		t.Fatalf("items: %v", err)
 	}
+	if err := LoadRoutesFromDir("../../data/templates/routes", reg); err != nil {
+		t.Fatalf("routes: %v", err)
+	}
 	return reg
 }
 
@@ -32,23 +35,37 @@ func TestRealContent(t *testing.T) {
 	}
 	snap := reg.Snapshot()
 
-	tiers := map[string]int{}
-	for _, e := range snap.Encounters {
-		tiers[e.Tier]++
+	wantZones := []Zone{
+		{ID: "marches", Name: "Borderlands", Fights: 4},
+		{ID: "barrows", Name: "Barrow Downs", Fights: 4},
+		{ID: "mire", Name: "Sunken Mire", Fights: 4},
+		{ID: "peaks", Name: "Frostpeaks", Fights: 4},
+		{ID: "keep", Name: "Black Keep", Fights: 4},
 	}
-	for _, tier := range []string{TierEasy, TierMedium, TierHard} {
-		if tiers[tier] != 2 {
-			t.Errorf("tier %s: want 2 encounters, got %d", tier, tiers[tier])
+	if !reflect.DeepEqual(snap.Route.Zones, wantZones) || snap.Route.Length() != 20 {
+		t.Errorf("route = %+v, want the five 4-fight zones of spec H", snap.Route)
+	}
+	normal, boss := map[string]int{}, map[string]int{}
+	for _, e := range snap.Encounters {
+		if e.Boss {
+			boss[e.Zone]++
+		} else {
+			normal[e.Zone]++
+		}
+	}
+	for _, z := range wantZones {
+		if normal[z.ID] < 1 || boss[z.ID] < 1 {
+			t.Errorf("zone %s: %d normal, %d boss encounters; want at least 1 of each", z.ID, normal[z.ID], boss[z.ID])
 		}
 	}
 
 	wantItems := map[string][]ItemEffect{
-		"padded_jerkin":  {{Kind: ItemMaxHP, Amount: 1}},
-		"tower_shield":    {{Kind: ItemSetSide, Side: "left", Type: "shield", Value: 4}},
-		"troll_heart":     {{Kind: ItemSetSide, Side: "middle", Type: "heal", Value: 7}},
-		"mandrake_root":   {{Kind: ItemSetSide, Match: "blank", Type: "heal", Value: 1}},
-		"amber_ring":  {{Kind: ItemAddPips, Side: "rightmost", Amount: 1}},
-		"bark_armour": {{Kind: ItemMaxHP, Amount: 2}, {Kind: ItemAddPips, Side: "all", Amount: -1}},
+		"padded_jerkin": {{Kind: ItemMaxHP, Amount: 1}},
+		"tower_shield":  {{Kind: ItemSetSide, Side: "left", Type: "shield", Value: 4}},
+		"troll_heart":   {{Kind: ItemSetSide, Side: "middle", Type: "heal", Value: 7}},
+		"mandrake_root": {{Kind: ItemSetSide, Match: "blank", Type: "heal", Value: 1}},
+		"amber_ring":    {{Kind: ItemAddPips, Side: "rightmost", Amount: 1}},
+		"bark_armour":   {{Kind: ItemMaxHP, Amount: 2}, {Kind: ItemAddPips, Side: "all", Amount: -1}},
 	}
 	if len(snap.Items) != len(wantItems) {
 		t.Errorf("want %d items, got %d", len(wantItems), len(snap.Items))
@@ -61,7 +78,7 @@ func TestRealContent(t *testing.T) {
 	}
 
 	heavy, ok := reg.GetEncounter("ogre_band")
-	if !ok || heavy.Name != "Ogre Band" || heavy.Tier != TierHard ||
+	if !ok || heavy.Name != "Ogre Band" || heavy.Zone == "" ||
 		len(heavy.Units) != 3 || heavy.Units[0] != "ogre" || heavy.Command != "warchief" {
 		t.Errorf("ogre_band mismatch: %+v", heavy)
 	}
@@ -115,11 +132,11 @@ func TestRealContent_RoleTemplates(t *testing.T) {
 	// One die per unit (spec G, G1): mixed roles take the main die's three
 	// highest faces, the secondary die's two highest, then a blank.
 	want := map[string][]entity.DieFace{
-		"warrior":  dmg,
-		"archer":   {face("D", 2), face("D", 3), face("D", 4), blank, blank, blank},
-		"knight": {face("S", 2), face("S", 2), face("S", 3), face("D", 2), face("D", 2), blank},
-		"cleric":    {face("H", 2), face("H", 2), face("H", 3), face("D", 2), face("D", 2), blank},
-		"rogue": {face("D", 2), face("D", 2), face("D", 3), face("S", 2), face("S", 2), blank},
+		"warrior": dmg,
+		"archer":  {face("D", 2), face("D", 3), face("D", 4), blank, blank, blank},
+		"knight":  {face("S", 2), face("S", 2), face("S", 3), face("D", 2), face("D", 2), blank},
+		"cleric":  {face("H", 2), face("H", 2), face("H", 3), face("D", 2), face("D", 2), blank},
+		"rogue":   {face("D", 2), face("D", 2), face("D", 3), face("S", 2), face("S", 2), blank},
 	}
 	reg := loadRealContent(t)
 	for id, faces := range want {

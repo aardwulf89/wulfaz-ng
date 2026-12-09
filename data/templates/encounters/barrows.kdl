@@ -1,0 +1,15 @@
+// Barrow Downs (spec H). KDL 1.0. filler_* encounters are placeholders until H1.6.
+
+encounter id="mixed_band" name="Mixed Band" zone="barrows" {
+    command template="warchief"
+    unit template="orc"
+    unit template="goblin"
+    unit template="goblin"
+}
+
+encounter id="filler_barrows_boss" name="Orc Warband" zone="barrows" boss=true {
+    command template="warchief"
+    unit template="orc"
+    unit template="orc"
+    unit template="goblin"
+}

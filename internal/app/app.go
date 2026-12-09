@@ -52,6 +52,9 @@ func New(seed int64) *App {
 	if err := template.LoadEncountersFromDir("data/templates/encounters", reg); err != nil {
 		log.Fatalf("load encounter templates: %v", err)
 	}
+	if err := template.LoadRoutesFromDir("data/templates/routes", reg); err != nil {
+		log.Fatalf("load route templates: %v", err)
+	}
 	if err := template.ValidateContent(reg); err != nil {
 		log.Fatalf("validate templates: %v", err)
 	}

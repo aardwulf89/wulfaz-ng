@@ -1,0 +1,14 @@
+// Frostpeaks (spec H). KDL 1.0. filler_* encounters are placeholders until H1.6.
+
+encounter id="ogre_band" name="Ogre Band" zone="peaks" {
+    command template="warchief"
+    unit template="ogre"
+    unit template="orc"
+    unit template="orc"
+}
+
+encounter id="filler_peaks_boss" name="Ogre and Orc" zone="peaks" boss=true {
+    command template="warchief"
+    unit template="ogre"
+    unit template="orc"
+}

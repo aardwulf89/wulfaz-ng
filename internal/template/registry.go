@@ -11,6 +11,7 @@ type Registry struct {
 	items      map[string]ItemTemplate
 	encounters map[string]EncounterTemplate
 	lines      map[string]UnitLine
+	routes     map[string]Route
 }
 
 func NewRegistry() *Registry {
@@ -19,6 +20,7 @@ func NewRegistry() *Registry {
 		items:      make(map[string]ItemTemplate),
 		encounters: make(map[string]EncounterTemplate),
 		lines:      make(map[string]UnitLine),
+		routes:     make(map[string]Route),
 	}
 }
 
@@ -59,7 +61,12 @@ func (r *Registry) GetEncounter(id string) (EncounterTemplate, bool) {
 	return e, ok
 }
 
-// Snapshot returns a serializable copy of unit, item, and encounter
+// RegisterRoute records a route template (spec H), replacing one with the same ID.
+func (r *Registry) RegisterRoute(rt Route) {
+	r.routes[rt.ID] = rt
+}
+
+// Snapshot returns a serializable copy of unit, item, encounter and route
 // templates, with encounters sorted by ID.
 func (r *Registry) Snapshot() Content {
 	return Content{
@@ -67,5 +74,18 @@ func (r *Registry) Snapshot() Content {
 		Items:      maps.Clone(r.items),
 		Encounters: sortedValues(r.encounters),
 		Lines:      maps.Clone(r.lines),
+		Route:      r.route(),
 	}
+}
+
+// route returns the only registered route, or the zero Route when there is
+// not exactly one (ValidateContent reports that).
+func (r *Registry) route() Route {
+	if len(r.routes) != 1 {
+		return Route{}
+	}
+	for _, rt := range r.routes {
+		return rt
+	}
+	return Route{}
 }

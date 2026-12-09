@@ -1,0 +1,15 @@
+// Black Keep (spec H). KDL 1.0. filler_* encounters are placeholders until H1.6.
+
+encounter id="ogre_raid" name="Ogre Raid" zone="keep" {
+    command template="warchief"
+    unit template="ogre"
+    unit template="ogre"
+    unit template="goblin"
+}
+
+encounter id="filler_keep_boss" name="Ogre Host" zone="keep" boss=true {
+    command template="warchief"
+    unit template="ogre"
+    unit template="ogre"
+    unit template="orc"
+}

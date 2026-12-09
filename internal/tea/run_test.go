@@ -295,6 +295,7 @@ func realContent(t *testing.T) template.Content {
 		"units":      template.LoadUnitsFromDir,
 		"encounters": template.LoadEncountersFromDir,
 		"items":      template.LoadItemsFromDir,
+		"routes":     template.LoadRoutesFromDir,
 	} {
 		if err := load("../../data/templates/"+dir, reg); err != nil {
 			t.Fatalf("load %s: %v", dir, err)

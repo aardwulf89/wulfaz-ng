@@ -1,0 +1,18 @@
+// Borderlands (spec H). KDL 1.0. filler_* encounters are placeholders until H1.6.
+
+encounter id="goblin_pair" name="Goblin Pair" zone="marches" {
+    command template="warchief"
+    unit template="goblin"
+    unit template="goblin"
+}
+
+encounter id="lone_orc" name="Lone Orc" zone="marches" {
+    command template="warchief"
+    unit template="orc"
+}
+
+encounter id="filler_marches_boss" name="Orc Patrol" zone="marches" boss=true {
+    command template="warchief"
+    unit template="orc"
+    unit template="goblin"
+}

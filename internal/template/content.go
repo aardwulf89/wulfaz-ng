@@ -28,7 +28,9 @@ const ColumnHeight = 10
 type EncounterTemplate struct {
 	ID      string
 	Name    string
-	Tier    string
+	Tier    string // unused since spec H; removed with the tier code in H1.3
+	Zone    string // the route zone the encounter belongs to (spec H)
+	Boss    bool   // a boss encounter, fought as its zone's last fight
 	Command string
 	Units   []string
 }
@@ -45,6 +47,7 @@ type Content struct {
 	Items      map[string]ItemTemplate // item ID → template (spec G Q10)
 	Encounters []EncounterTemplate     // sorted by ID
 	Lines      map[string]UnitLine     // template ID → role line; role templates only
+	Route      Route                   // the run's zones in order (spec H)
 }
 
 // Pool returns the sorted template IDs of the (role, level) pool, nil when empty.
@@ -98,10 +101,6 @@ func MissingHPAttribute(u entity.Unit) string {
 	return ""
 }
 
-func validTier(s string) bool {
-	return s == TierEasy || s == TierMedium || s == TierHard
-}
-
 func parseEncounter(node *document.Node, filename string) (EncounterTemplate, error) {
 	perr := func(field, msg string) error {
 		return &ParseError{File: filename, Node: "encounter", Field: field, Message: msg}
@@ -110,13 +109,18 @@ func parseEncounter(node *document.Node, filename string) (EncounterTemplate, er
 	if err != nil {
 		return EncounterTemplate{}, perr("id", err.Error())
 	}
+	if _, has := node.Properties["tier"]; has {
+		return EncounterTemplate{}, perr("tier", "tier is replaced by zone (spec H)")
+	}
+	zone := getOptStringProp(node, "zone", "")
+	if zone == "" {
+		return EncounterTemplate{}, perr("zone", "an encounter needs a zone")
+	}
 	enc := EncounterTemplate{
 		ID:   id,
 		Name: getOptStringProp(node, "name", id),
-		Tier: getOptStringProp(node, "tier", ""),
-	}
-	if !validTier(enc.Tier) {
-		return EncounterTemplate{}, perr("tier", fmt.Sprintf("unknown tier %q", enc.Tier))
+		Zone: zone,
+		Boss: getOptBoolProp(node, "boss", false),
 	}
 	cmdNode := findChild(node, "command")
 	if cmdNode == nil {
@@ -140,9 +144,7 @@ func parseEncounter(node *document.Node, filename string) (EncounterTemplate, er
 // templates (spec G). Call after all templates are loaded.
 func ValidateContent(reg *Registry) error {
 	var errs []string
-	tiers := map[string]int{}
 	for _, enc := range sortedValues(reg.encounters) {
-		tiers[enc.Tier]++
 		if cmd, ok := reg.GetUnit(enc.Command); !ok {
 			errs = append(errs, fmt.Sprintf("encounter %q: unknown command template %q", enc.ID, enc.Command))
 		} else if !cmd.IsCommand() {
@@ -169,11 +171,7 @@ func ValidateContent(reg *Registry) error {
 			errs = append(errs, fmt.Sprintf("encounter %q: column height %d exceeds %d", enc.ID, height, ColumnHeight))
 		}
 	}
-	for _, tier := range []string{TierEasy, TierMedium, TierHard} {
-		if tiers[tier] == 0 {
-			errs = append(errs, fmt.Sprintf("no %s encounter (each tier needs at least one)", tier))
-		}
-	}
+	errs = append(errs, validateRoute(reg)...)
 	for _, u := range sortedValues(reg.units) {
 		if len(u.Dice) != 1 {
 			errs = append(errs, fmt.Sprintf("unit template %q: %d dice, want 1", u.ID, len(u.Dice)))

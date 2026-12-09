@@ -1,0 +1,9 @@
+// The run's route (spec H). KDL 1.0.
+// Zones in order; a zone's last fight is its boss fight.
+route id="classic" {
+    zone id="marches" name="Borderlands" fights=4
+    zone id="barrows" name="Barrow Downs" fights=4
+    zone id="mire" name="Sunken Mire" fights=4
+    zone id="peaks" name="Frostpeaks" fights=4
+    zone id="keep" name="Black Keep" fights=4
+}
