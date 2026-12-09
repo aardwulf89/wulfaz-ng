@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -150,7 +151,7 @@ func writePNG(path string, img image.Image) error {
 func (a *App) EnableShots(prefix string) {
 	a.shots = newShooter(prefix)
 	a.startRun()
-	a.dispatch(model.ChoiceSelected{Index: 0})
+	a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))
 }
 
 // EnablePartyShots extends an enabled sequence with the party view stages.
@@ -174,25 +175,25 @@ func (a *App) runShotAction(act shotAction) (quit bool) {
 	case shotQuit:
 		return true
 	case shotLock:
-		if a.model.Phase == model.PhaseCombat && !tea.AllPlayerDiceLocked(a.model.Combat) {
-			a.dispatch(model.AllDiceLocked{})
+		if a.rt.Model().Phase == model.PhaseCombat && !tea.AllPlayerDiceLocked(a.rt.Model().Combat) {
+			a.do(tea.KeyFor[model.AllDiceLocked](tea.ActionKey{}))
 		}
 	case shotWin:
-		if a.model.Phase != model.PhaseCombat {
+		if a.rt.Model().Phase != model.PhaseCombat {
 			shotSkip(act, "not in combat")
 			return false
 		}
-		a.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
+		a.cheat(model.FightWon{})
 	case shotItems:
 		a.shotWinToItems(act)
 	case shotDrag:
 		a.shotDragToSlot(act)
 	case shotDrop:
-		if !a.model.ItemDrag.Active {
+		if !a.rt.Model().ItemDrag.Active {
 			shotSkip(act, "no drag under way")
 			return false
 		}
-		a.dispatch(model.ItemDropped{To: renderer.DropTarget(a.hitRegions, a.shots.dropAt, a.model.Equipped)})
+		a.do(tea.KeyFor[model.ItemDropped](tea.ActionKey{Loc: renderer.DropTarget(a.hitRegions, a.shots.dropAt, a.rt.Model().Equipped)}))
 	}
 	return false
 }
@@ -201,15 +202,15 @@ func (a *App) runShotAction(act shotAction) (quit bool) {
 // the screen is an item reward screen (spec H: after even fights).
 func (a *App) shotWinToItems(act shotAction) {
 	for range 8 {
-		if a.model.Phase == model.PhaseInterCombat && a.model.ChoiceType == model.ChoiceReward &&
-			len(a.model.RewardOptions) > 0 && a.model.RewardOptions[0].Kind == model.KindItem {
+		if a.rt.Model().Phase == model.PhaseInterCombat && a.rt.Model().ChoiceType == model.ChoiceReward &&
+			len(a.rt.Model().RewardOptions) > 0 && a.rt.Model().RewardOptions[0].Kind == model.KindItem {
 			return
 		}
-		switch a.model.Phase {
+		switch a.rt.Model().Phase {
 		case model.PhaseInterCombat:
-			a.dispatch(model.ChoiceSelected{Index: 0})
+			a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))
 		case model.PhaseCombat:
-			a.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
+			a.cheat(model.FightWon{})
 		case model.PhaseMenu, model.PhaseRunEnded:
 			shotSkip(act, "the run ended before an item screen")
 			return
@@ -221,10 +222,10 @@ func (a *App) shotWinToItems(act shotAction) {
 // shotDragToSlot takes item card 0 into the bag and drags bag cell 0 over
 // the first regular unit's slot 0, leaving the drag under way.
 func (a *App) shotDragToSlot(act shotAction) {
-	if len(a.model.RewardOptions) > 0 && a.model.RewardOptions[0].Kind == model.KindItem {
-		a.dispatch(model.ChoiceSelected{Index: 0})
+	if len(a.rt.Model().RewardOptions) > 0 && a.rt.Model().RewardOptions[0].Kind == model.KindItem {
+		a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))
 	}
-	if len(a.model.Bag) == 0 {
+	if len(a.rt.Model().Bag) == 0 {
 		shotSkip(act, "the bag is empty")
 		return
 	}
@@ -232,10 +233,17 @@ func (a *App) shotDragToSlot(act shotAction) {
 		if r.Type == "slot" && r.Loc.Slot == 0 {
 			c := r.Rect.Min.Add(r.Rect.Max).Div(2)
 			a.shots.dropAt = c
-			a.dispatch(model.ItemDragStarted{From: model.ItemLoc{Kind: model.ItemLocBag, BagIndex: 0}})
-			a.dispatch(model.ItemDragMoved{X: c.X, Y: c.Y})
+			a.do(tea.KeyFor[model.ItemDragStarted](tea.ActionKey{Loc: model.ItemLoc{Kind: model.ItemLocBag, BagIndex: 0}}))
+			a.send(model.ItemDragMoved{X: c.X, Y: c.Y})
 			return
 		}
 	}
 	shotSkip(act, "no slot region drawn")
+}
+
+// cheat dispatches a cheat Msg for the dev screenshot hook.
+func (a *App) cheat(msg model.Msg) {
+	if err := a.rt.Cheat(msg); err != nil {
+		log.Printf("cheat: %v", err)
+	}
 }

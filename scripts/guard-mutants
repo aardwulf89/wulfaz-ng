@@ -4,7 +4,7 @@
 # For each guard line in the given Go files (default: internal/tea and
 # internal/app/keys.go), delete that one line in a scratch copy of the working
 # tree and run `go test ./...`. Guard lines are early returns
-# (`return m, nil`, `return false`, `return nil, false`) and members of a
+# (`return m, nil`, `return false`, `return nil, false`, `return tea.ActionKey{}, false`) and members of a
 # multi-line `case model.X,` list. A deletion that still compiles and still
 # passes every test is a SURVIVOR: a guard that no test notices missing. The
 # fix is a row in internal/tea/guard_test.go (see assertGuard), not an
@@ -71,7 +71,7 @@ for f in "$@"; do
 		else
 			killed=$((killed + 1))
 		fi
-	done < <(grep -nE '^[[:space:]]*(return (m, nil|false|nil, false)([^A-Za-z0-9_]|$)|model\.[A-Z][A-Za-z]*,$)' "$tmp/.orig")
+	done < <(grep -nE '^[[:space:]]*(return (m, nil|false|nil, false|tea\.ActionKey\{\}, false)([^A-Za-z0-9_]|$)|model\.[A-Z][A-Za-z]*,$)' "$tmp/.orig")
 	cp "$tmp/.orig" "$src"
 done
 

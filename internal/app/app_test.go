@@ -43,13 +43,13 @@ func testRegistry(t *testing.T) *template.Registry {
 // Final review Important 1: a new run's fight 1 must not inherit the impact
 // count of the last run's fight 1, or its first impacts play no sound.
 func TestStartRun_ResetsImpactTracker(t *testing.T) {
-	a := &App{model: tea.Model{Version: 1, Phase: model.PhaseMenu}, registry: testRegistry(t)}
+	a := &App{rt: tea.NewRuntime(tea.Model{Version: 1, Phase: model.PhaseMenu}), registry: testRegistry(t)}
 	a.impacts = impactTracker{fight: 1, lastSeq: 40}
 	a.startRun()
 	if a.impacts != (impactTracker{}) {
 		t.Errorf("impacts = %+v after startRun, want reset", a.impacts)
 	}
-	if a.model.Phase != model.PhaseInterCombat {
-		t.Errorf("phase = %d, want the fight-1 card", a.model.Phase)
+	if a.rt.Model().Phase != model.PhaseInterCombat {
+		t.Errorf("phase = %d, want the fight-1 card", a.rt.Model().Phase)
 	}
 }

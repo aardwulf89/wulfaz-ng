@@ -6,6 +6,7 @@ import (
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/tea"
 )
 
 const testNow int64 = 42
@@ -52,17 +53,18 @@ func keyCombat(rolling bool) model.CombatModel {
 	}
 }
 
-func assertMsg(t *testing.T, got model.Msg, ok bool, want model.Msg) {
+// assertMsg checks the action key against want's key (timestamps aside).
+func assertMsg(t *testing.T, got tea.ActionKey, ok bool, want model.Msg) {
 	t.Helper()
 	if !ok {
-		t.Fatalf("got no msg, want %#v", want)
+		t.Fatalf("got no action, want %#v", want)
 	}
-	if got != want {
-		t.Fatalf("got %#v, want %#v", got, want)
+	if got != tea.KeyOf(want) {
+		t.Fatalf("got %#v, want %#v", got, tea.KeyOf(want))
 	}
 }
 
-func assertNoMsg(t *testing.T, got model.Msg, ok bool) {
+func assertNoMsg(t *testing.T, got tea.ActionKey, ok bool) {
 	t.Helper()
 	if ok {
 		t.Fatalf("got %#v, want no msg", got)

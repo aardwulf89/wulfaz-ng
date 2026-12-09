@@ -12,28 +12,28 @@ import (
 // Party view input (spec G Q9, Q12-Q14): pure functions from pointer state
 // and hit regions to Msgs. The App only polls Ebitengine and dispatches.
 
-// pressAction returns the Msgs a left press at pt sends between fights: an
-// item under the pointer is picked up (started, then moved to pt so the
-// ghost starts at the pointer); else a card is chosen. Nothing during a drag.
-func pressAction(regions []renderer.HitRegion, pt image.Point, m tea.Model) []model.Msg {
+// pressAction returns the action a left press at pt takes between fights:
+// an item under the pointer is picked up (the caller then moves the ghost
+// to pt); else a card is chosen. Nothing during a drag.
+func pressAction(regions []renderer.HitRegion, pt image.Point, m tea.Model) (tea.ActionKey, bool) {
 	if m.ItemDrag.Active {
-		return nil
+		return tea.ActionKey{}, false
 	}
 	for _, r := range regions {
 		if (r.Type != "slot" && r.Type != "bag") || !pt.In(r.Rect) {
 			continue
 		}
 		if !holdsItem(m, r.Loc) {
-			return nil
+			return tea.ActionKey{}, false
 		}
-		return []model.Msg{model.ItemDragStarted{From: r.Loc}, model.ItemDragMoved{X: pt.X, Y: pt.Y}}
+		return tea.KeyFor[model.ItemDragStarted](tea.ActionKey{Loc: r.Loc}), true
 	}
 	for _, r := range regions {
 		if r.Type == "card" && pt.In(r.Rect) {
-			return []model.Msg{model.ChoiceSelected{Index: r.Index}}
+			return tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: r.Index}), true
 		}
 	}
-	return nil
+	return tea.ActionKey{}, false
 }
 
 // holdsItem reports whether loc holds an item in m.
@@ -50,11 +50,11 @@ func holdsItem(m tea.Model, loc model.ItemLoc) bool {
 // releaseAction drops the dragged item at pt once the button is up. It keys
 // on the button state, not on a just-released edge, so a release the app
 // never saw (outside the window) still ends the drag.
-func releaseAction(regions []renderer.HitRegion, pt image.Point, m tea.Model, pressed bool) (model.Msg, bool) {
+func releaseAction(regions []renderer.HitRegion, pt image.Point, m tea.Model, pressed bool) (tea.ActionKey, bool) {
 	if !m.ItemDrag.Active || pressed {
-		return nil, false
+		return tea.ActionKey{}, false
 	}
-	return model.ItemDropped{To: renderer.DropTarget(regions, pt, m.Equipped)}, true
+	return tea.KeyFor[model.ItemDropped](tea.ActionKey{Loc: renderer.DropTarget(regions, pt, m.Equipped)}), true
 }
 
 // moveAction reports the pointer mid-drag when it has moved.
@@ -66,11 +66,11 @@ func moveAction(pt image.Point, m tea.Model) (model.Msg, bool) {
 }
 
 // escapeAction is ESC between fights: cancel a drag, else abandon the run.
-func escapeAction(m tea.Model) model.Msg {
+func escapeAction(m tea.Model) tea.ActionKey {
 	if m.Phase == model.PhaseInterCombat && m.ItemDrag.Active {
-		return model.ItemDragCancelled{}
+		return tea.KeyFor[model.ItemDragCancelled](tea.ActionKey{})
 	}
-	return model.RunAbandoned{}
+	return tea.KeyFor[model.RunAbandoned](tea.ActionKey{})
 }
 
 // wheelRows adds a wheel offset to the accumulator and returns the whole

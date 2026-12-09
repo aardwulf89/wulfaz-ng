@@ -53,31 +53,31 @@ func unitForSlot(units []entity.Unit, slot int) (string, bool) {
 // phase. shift is Left Shift held; now stamps DiceActivated. Target validity
 // is left to tea.Update, as for clicks. Slots count the units as drawn at now:
 // a unit dead in the model stays in the column until its hit lands.
-func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (model.Msg, bool) {
+func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.ActionKey, bool) {
 	drawn := renderer.PresentedCombat(combat, now)
 	// The end-turn y/n prompt takes only Y/N.
 	if combat.EndTurnConfirmPending {
-		return nil, false
+		return tea.ActionKey{}, false
 	}
 	// Rolling: toggle the lock. Shift has no effect.
 	if !tea.AllPlayerDiceLocked(combat) {
 		id, ok := unitForSlot(drawn.PlayerUnits, slot)
 		if !ok || combat.ActivatedDice[id] {
-			return nil, false
+			return tea.ActionKey{}, false
 		}
-		return model.DieLockToggled{UnitID: id}, true
+		return tea.KeyFor[model.DieLockToggled](tea.ActionKey{Unit: id}), true
 	}
 
 	// Dice use, nothing selected: select the unit's die.
 	if combat.SelectedUnitID == "" {
 		if shift {
-			return nil, false
+			return tea.ActionKey{}, false
 		}
 		id, ok := unitForSlot(drawn.PlayerUnits, slot)
 		if !ok || combat.ActivatedDice[id] || !entity.HasNonBlankDie(combat.RolledDice[id]) {
-			return nil, false
+			return tea.ActionKey{}, false
 		}
-		return model.DieSelected{UnitID: id}, true
+		return tea.KeyFor[model.DieSelected](tea.ActionKey{Unit: id}), true
 	}
 
 	// A die is selected: pick a target. Enemies by default while a damage die
@@ -92,29 +92,29 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (mode
 	}
 	// Commanders are never targets (spec E Q1), so ` aims at nothing.
 	if slot == commanderSlot {
-		return nil, false
+		return tea.ActionKey{}, false
 	}
 	target, ok := unitForSlot(side, slot)
 	if !ok {
-		return nil, false
+		return tea.ActionKey{}, false
 	}
-	return model.DiceActivated{SourceUnitID: combat.SelectedUnitID, TargetUnitID: target, Timestamp: now}, true
+	return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: combat.SelectedUnitID, Target: target}), true
 }
 
 // backspaceAction returns the Msg Backspace produces in the player-command
 // phase: cancel a selection first (Q5), else undo, else unlock all.
-func backspaceAction(combat model.CombatModel) (model.Msg, bool) {
+func backspaceAction(combat model.CombatModel) (tea.ActionKey, bool) {
 	if combat.SelectedUnitID != "" {
-		return model.DieDeselected{}, true
+		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 	}
 	if !tea.AllPlayerDiceLocked(combat) {
-		return nil, false
+		return tea.ActionKey{}, false
 	}
 	if len(combat.UndoStack) >= 2 {
-		return model.UndoRequested{}, true
+		return tea.KeyFor[model.UndoRequested](tea.ActionKey{}), true
 	}
 	if combat.RerollsRemaining > 0 {
-		return model.UnlockAllDiceRequested{}, true
+		return tea.KeyFor[model.UnlockAllDiceRequested](tea.ActionKey{}), true
 	}
-	return nil, false
+	return tea.ActionKey{}, false
 }

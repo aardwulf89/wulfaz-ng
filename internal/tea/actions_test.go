@@ -142,3 +142,23 @@ func TestNextDeadline(t *testing.T) {
 		t.Error("a paused combat has no deadline")
 	}
 }
+
+// Review focus 1 (plan J1): input during a presentation still works.
+func TestDoKey_DuringSchedule(t *testing.T) {
+	m := lockedModel()
+	m.Combat.Schedule = []model.ScheduledAction{{Seq: 1, SourceUnitID: "H", PlayAt: 1_000_000}}
+	r := NewRuntime(m)
+	if !r.DoKey(KeyFor[model.DieSelected](ActionKey{Unit: "A"}), 10) {
+		t.Fatal("DieSelected refused while the schedule plays")
+	}
+	if r.Model().Combat.SelectedUnitID != "A" {
+		t.Error("A not selected")
+	}
+}
+
+func TestKeyOf_MatchesListedKey(t *testing.T) {
+	want := KeyOf(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 99})
+	if _, ok := findAction(Actions(selectedModel("A"), 0), want); !ok {
+		t.Errorf("KeyOf %+v not listed", want)
+	}
+}

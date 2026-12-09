@@ -3,7 +3,6 @@ package app
 import (
 	"image"
 	"math"
-	"reflect"
 	"testing"
 
 	"wulfaz/internal/model"
@@ -38,28 +37,26 @@ func partyFixture() ([]renderer.HitRegion, tea.Model) {
 
 func TestPressAction(t *testing.T) {
 	regions, m := partyFixture()
-	drag := func(from model.ItemLoc, pt image.Point) []model.Msg {
-		return []model.Msg{model.ItemDragStarted{From: from}, model.ItemDragMoved{X: pt.X, Y: pt.Y}}
-	}
 	for _, tc := range []struct {
 		name string
 		pt   image.Point
-		want []model.Msg
+		want model.Msg // nil: no action
 	}{
-		{"card", image.Pt(50, 40), []model.Msg{model.ChoiceSelected{Index: 0}}},
-		{"filled slot", image.Pt(20, 120), drag(slotAt("p1", 0), image.Pt(20, 120))},
+		{"card", image.Pt(50, 40), model.ChoiceSelected{Index: 0}},
+		{"filled slot", image.Pt(20, 120), model.ItemDragStarted{From: slotAt("p1", 0)}},
 		{"empty slot", image.Pt(20, 180), nil},
-		{"filled bag cell", image.Pt(30, 230), drag(bagCell(0), image.Pt(30, 230))},
+		{"filled bag cell", image.Pt(30, 230), model.ItemDragStarted{From: bagCell(0)}},
 		{"empty bag cell", image.Pt(100, 230), nil},
 		{"tile body", image.Pt(70, 150), nil},
 	} {
-		if got := pressAction(regions, tc.pt, m); !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("%s: pressAction = %#v, want %#v", tc.name, got, tc.want)
+		got, ok := pressAction(regions, tc.pt, m)
+		if ok != (tc.want != nil) || (ok && got != tea.KeyOf(tc.want)) {
+			t.Errorf("%s: pressAction = %#v,%v, want %#v", tc.name, got, ok, tc.want)
 		}
 	}
 	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
-	if got := pressAction(regions, image.Pt(50, 40), m); got != nil {
-		t.Errorf("drag active: pressAction = %#v, want nil", got)
+	if got, ok := pressAction(regions, image.Pt(50, 40), m); ok {
+		t.Errorf("drag active: pressAction = %#v, want none", got)
 	}
 }
 
@@ -67,11 +64,11 @@ func TestReleaseAction_Drops(t *testing.T) {
 	regions, m := partyFixture()
 	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
 	msg, ok := releaseAction(regions, image.Pt(20, 180), m, false)
-	if !ok || msg != (model.ItemDropped{To: slotAt("p1", 1)}) {
+	if !ok || msg != tea.KeyOf(model.ItemDropped{To: slotAt("p1", 1)}) {
 		t.Errorf("over slot 1: %#v, %v", msg, ok)
 	}
 	msg, ok = releaseAction(regions, image.Pt(500, 500), m, false)
-	if !ok || msg != (model.ItemDropped{To: model.ItemLoc{Kind: model.ItemLocNone}}) {
+	if !ok || msg != tea.KeyOf(model.ItemDropped{To: model.ItemLoc{Kind: model.ItemLocNone}}) {
 		t.Errorf("empty space: %#v, %v", msg, ok)
 	}
 }
@@ -112,11 +109,11 @@ func TestMoveAction(t *testing.T) {
 // Review Focus 4: ESC mid-drag cancels and never quits.
 func TestEscapeAction(t *testing.T) {
 	_, m := partyFixture()
-	if got := escapeAction(m); got != (model.RunAbandoned{}) {
+	if got := escapeAction(m); got != tea.KeyOf(model.RunAbandoned{}) {
 		t.Errorf("no drag: %#v, want RunAbandoned", got)
 	}
 	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
-	if got := escapeAction(m); got != (model.ItemDragCancelled{}) {
+	if got := escapeAction(m); got != tea.KeyOf(model.ItemDragCancelled{}) {
 		t.Errorf("drag: %#v, want ItemDragCancelled", got)
 	}
 }

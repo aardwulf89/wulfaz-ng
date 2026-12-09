@@ -25,7 +25,7 @@ import (
 
 // App implements ebiten.Game and drives the TEA runtime
 type App struct {
-	model           tea.Model
+	rt              *tea.Runtime          // the only path to the model (spec J)
 	registry        *template.Registry    // Immutable after init; for shop/rewards later
 	hitRegions      []renderer.HitRegion  // Updated each frame for input handling
 	gameUI          *layout.GameUI        // 3-column UI layout
@@ -55,7 +55,9 @@ func nextSeed() int64 {
 // combat, so the last run's fight 1 count would silence this run's fight 1.
 func (a *App) startRun() {
 	a.impacts = impactTracker{}
-	a.dispatch(model.RunStarted{Seed: nextSeed(), Content: a.registry.Snapshot(), Roster: a.buildInitialRoster()})
+	if err := a.rt.Send(model.RunStarted{Seed: nextSeed(), Content: a.registry.Snapshot(), Roster: a.buildInitialRoster()}); err != nil {
+		log.Fatalf("start run: %v", err)
+	}
 }
 
 // New creates a new App with units loaded from templates
@@ -74,11 +76,11 @@ func New() *App {
 	ebiten.SetVsyncEnabled(settings.VSync)
 
 	a := &App{
-		model: tea.Model{
+		rt: tea.NewRuntime(tea.Model{
 			Version:  1,
 			Phase:    model.PhaseMenu,
 			Settings: settings,
-		},
+		}),
 		registry:        reg,
 		gameUI:          layout.NewGameUI(renderer.GetFace(), renderer.GetMonoFace(), w),
 		appliedSettings: settings,
@@ -105,8 +107,8 @@ func (a *App) Update() error {
 	a.pollInput()
 	if a.shots != nil {
 		// Click through the enemy-intent preview, as a player would.
-		if a.model.Phase == model.PhaseCombat && a.model.Combat.DicePhase == model.DicePhasePreview {
-			a.dispatch(model.PreviewDone{})
+		if a.rt.Model().Phase == model.PhaseCombat && a.rt.Model().Combat.DicePhase == model.DicePhasePreview {
+			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
 		}
 		if a.runShotAction(a.shots.step()) {
 			return ebiten.Termination
@@ -114,14 +116,12 @@ func (a *App) Update() error {
 	}
 	now := time.Now().UnixNano()
 	// Impacts first: PresentationFinished may clear the schedule.
-	if a.model.Phase == model.PhaseCombat {
-		for range a.impacts.Due(a.model.FightNumber, a.model.Combat.Schedule, now) {
+	if a.rt.Model().Phase == model.PhaseCombat {
+		for range a.impacts.Due(a.rt.Model().FightNumber, a.rt.Model().Combat.Schedule, now) {
 			a.impact.Play()
 		}
 	}
-	if tea.PresentationDone(a.model, now) {
-		a.dispatch(model.PresentationFinished{Timestamp: now})
-	}
+	a.rt.Tick(now)
 	a.reconcileSettings()
 
 	if a.exit {
@@ -138,10 +138,10 @@ func (a *App) Draw(screen *ebiten.Image) {
 
 	// Then render game content in center area
 	now := time.Now().UnixNano()
-	diceOut := a.diceTween.Frame(a.model.FightNumber, a.model.Combat, now)
-	m := a.model
-	m.Combat = renderer.PresentedCombat(a.model.Combat, now)
-	bump := renderer.BumpOffsets(a.model.Combat.Schedule, now)
+	diceOut := a.diceTween.Frame(a.rt.Model().FightNumber, a.rt.Model().Combat, now)
+	m := a.rt.Model()
+	m.Combat = renderer.PresentedCombat(a.rt.Model().Combat, now)
+	bump := renderer.BumpOffsets(a.rt.Model().Combat.Schedule, now)
 	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll})
 	if a.shots != nil {
 		a.shots.take(screen)
@@ -175,7 +175,7 @@ func interCombatHint(m tea.Model) string {
 
 // syncUIState updates the sidebar UI widgets from the current model state
 func (a *App) syncUIState() {
-	switch a.model.Phase {
+	switch a.rt.Model().Phase {
 	case model.PhaseMenu:
 		a.gameUI.SetRoundText("WULFAZ")
 		a.gameUI.SetKeysText("SPACE=Start  ESC=Quit")
@@ -183,18 +183,18 @@ func (a *App) syncUIState() {
 		a.gameUI.SetLogText("")
 
 	case model.PhaseInterCombat:
-		a.gameUI.SetRoundText(tea.FightLabel(a.model.Content, a.model.FightNumber+1))
+		a.gameUI.SetRoundText(tea.FightLabel(a.rt.Model().Content, a.rt.Model().FightNumber+1))
 
 		// The choices are cards in the party view (spec G Q8).
-		n := len(a.model.RewardOptions)
-		if a.model.ChoiceType == model.ChoiceFight {
+		n := len(a.rt.Model().RewardOptions)
+		if a.rt.Model().ChoiceType == model.ChoiceFight {
 			n = 0
-			if a.model.HasNextFight {
+			if a.rt.Model().HasNextFight {
 				n = 1
 			}
 		}
 		a.gameUI.SetKeysText(interCombatKeysText(n))
-		a.gameUI.SetHintText(interCombatHint(a.model))
+		a.gameUI.SetHintText(interCombatHint(a.rt.Model()))
 		a.gameUI.SetLogText("")
 
 	case model.PhaseRunEnded:
@@ -204,8 +204,8 @@ func (a *App) syncUIState() {
 		a.gameUI.SetLogText("")
 
 	case model.PhaseCombat:
-		combat := a.model.Combat
-		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.model.Content, a.model.FightNumber), combat.Round))
+		combat := a.rt.Model().Combat
+		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.rt.Model().Content, a.rt.Model().FightNumber), combat.Round))
 		if combat.Phase == model.CombatPaused {
 			a.gameUI.SetKeysText("ESC=Resume  UP/DN  L/R")
 		} else {
@@ -275,7 +275,7 @@ func visibleLogLines(log []model.LogLine, now int64) []string {
 
 // reconcileSettings applies any settings diffs to ebiten.
 func (a *App) reconcileSettings() {
-	s := a.model.Settings
+	s := a.rt.Model().Settings
 	prev := a.appliedSettings
 	if s == prev {
 		return
@@ -315,34 +315,34 @@ func saveSettings(s model.Settings) error {
 func (a *App) pollInput() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		// Combat: ESC toggles pause
-		if a.model.Phase == model.PhaseCombat {
-			switch a.model.Combat.Phase {
+		if a.rt.Model().Phase == model.PhaseCombat {
+			switch a.rt.Model().Combat.Phase {
 			case model.CombatActive:
-				a.dispatch(model.PlayerPaused{})
+				a.do(tea.KeyFor[model.PlayerPaused](tea.ActionKey{}))
 			case model.CombatPaused:
-				a.dispatch(model.PlayerResumed{})
+				a.do(tea.KeyFor[model.PlayerResumed](tea.ActionKey{}))
 			case model.CombatSetup, model.CombatResolved:
 				// ESC does nothing outside active or paused combat
 			}
 			return
 		}
 		// Title and end screens: ESC exits the game.
-		if a.model.Phase == model.PhaseMenu || a.model.Phase == model.PhaseRunEnded {
+		if a.rt.Model().Phase == model.PhaseMenu || a.rt.Model().Phase == model.PhaseRunEnded {
 			a.exit = true
 			return
 		}
 		// Between fights: cancel an item drag, else abandon the run.
-		a.dispatch(escapeAction(a.model))
+		a.do(escapeAction(a.rt.Model()))
 		return
 	}
 
-	switch a.model.Phase {
+	switch a.rt.Model().Phase {
 	case model.PhaseMenu:
 		if a.screenCardTriggered() {
 			a.startRun()
 		}
 	case model.PhaseCombat:
-		switch a.model.Combat.Phase {
+		switch a.rt.Model().Combat.Phase {
 		case model.CombatActive:
 			a.pollCombatInput()
 		case model.CombatPaused:
@@ -354,7 +354,7 @@ func (a *App) pollInput() {
 		a.pollInterCombatInput()
 	case model.PhaseRunEnded:
 		if a.screenCardTriggered() {
-			a.dispatch(model.TitleReturned{})
+			a.do(tea.KeyFor[model.TitleReturned](tea.ActionKey{}))
 		}
 	}
 }
@@ -380,22 +380,22 @@ func (a *App) screenCardTriggered() bool {
 // pollPauseMenuInput handles arrow-key navigation of the pause settings menu.
 func (a *App) pollPauseMenuInput() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyUp) {
-		a.dispatch(model.PauseMenuNavigated{Delta: -1})
+		a.do(tea.KeyFor[model.PauseMenuNavigated](tea.ActionKey{Delta: -1}))
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyDown) {
-		a.dispatch(model.PauseMenuNavigated{Delta: 1})
+		a.do(tea.KeyFor[model.PauseMenuNavigated](tea.ActionKey{Delta: 1}))
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyLeft) || inpututil.IsKeyJustPressed(ebiten.KeyRight) {
 		// Quit row: dispatch RunAbandoned directly
-		if a.model.Combat.PauseMenuCursor == model.PauseMenuItemCount-1 {
-			a.dispatch(model.RunAbandoned{})
+		if a.rt.Model().Combat.PauseMenuCursor == model.PauseMenuItemCount-1 {
+			a.do(tea.KeyFor[model.RunAbandoned](tea.ActionKey{}))
 			return
 		}
 		delta := 1
 		if inpututil.IsKeyJustPressed(ebiten.KeyLeft) {
 			delta = -1
 		}
-		a.dispatch(model.SettingValueCycled{Delta: delta})
+		a.do(tea.KeyFor[model.SettingValueCycled](tea.ActionKey{Delta: delta}))
 	}
 }
 
@@ -403,12 +403,12 @@ func (a *App) pollPauseMenuInput() {
 // keys 1/2/3 and card clicks pick a reward or the next fight; the mouse drags
 // items through ItemDrag* Msgs; the wheel scrolls the bag over its area.
 func (a *App) pollInterCombatInput() {
-	party := renderer.PartyLayout(a.gameUI.CenterRect, a.model.PlayerRoster)
-	a.bagScroll = renderer.ClampBagScroll(a.bagScroll, len(a.model.Bag), party.BagRows)
+	party := renderer.PartyLayout(a.gameUI.CenterRect, a.rt.Model().PlayerRoster)
+	a.bagScroll = renderer.ClampBagScroll(a.bagScroll, len(a.rt.Model().Bag), party.BagRows)
 
 	for i, key := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3} {
 		if inpututil.IsKeyJustPressed(key) {
-			a.dispatch(model.ChoiceSelected{Index: i})
+			a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: i}))
 			return
 		}
 	}
@@ -420,17 +420,17 @@ func (a *App) pollInterCombatInput() {
 	pt := image.Pt(mx, my)
 	pressed := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && a.gameUI.IsMouseInGameArea(mx, my) {
-		for _, msg := range pressAction(a.hitRegions, pt, a.model) {
-			a.dispatch(msg)
+		if k, ok := pressAction(a.hitRegions, pt, a.rt.Model()); ok && a.do(k) && a.rt.Model().ItemDrag.Active {
+			a.send(model.ItemDragMoved{X: pt.X, Y: pt.Y}) // the ghost starts at the pointer
 		}
 	}
 	if pressed {
-		if msg, ok := moveAction(pt, a.model); ok {
-			a.dispatch(msg)
+		if msg, ok := moveAction(pt, a.rt.Model()); ok {
+			a.send(msg)
 		}
 	}
-	if msg, ok := releaseAction(a.hitRegions, pt, a.model, pressed); ok {
-		a.dispatch(msg)
+	if k, ok := releaseAction(a.hitRegions, pt, a.rt.Model(), pressed); ok {
+		a.do(k)
 	}
 
 	if !pt.In(party.BagArea) {
@@ -440,17 +440,17 @@ func (a *App) pollInterCombatInput() {
 	_, yoff := ebiten.Wheel()
 	var rows int
 	rows, a.wheelAcc = wheelRows(a.wheelAcc, yoff)
-	a.bagScroll = renderer.ClampBagScroll(a.bagScroll-rows, len(a.model.Bag), party.BagRows)
+	a.bagScroll = renderer.ClampBagScroll(a.bagScroll-rows, len(a.rt.Model().Bag), party.BagRows)
 }
 
 // pollCombatInput handles dice phase interactions
 func (a *App) pollCombatInput() {
-	combat := a.model.Combat
+	combat := a.rt.Model().Combat
 
 	// PREVIEW PHASE: any click advances to PlayerCommand
 	if combat.DicePhase == model.DicePhasePreview {
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-			a.dispatch(model.PreviewDone{})
+			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
 		}
 		return
 	}
@@ -458,7 +458,7 @@ func (a *App) pollCombatInput() {
 	// EXECUTION PHASE: click to advance
 	if combat.DicePhase == model.DicePhaseExecution {
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-			a.dispatch(model.ExecutionAdvanceClicked{Timestamp: time.Now().UnixNano()})
+			a.do(tea.KeyFor[model.ExecutionAdvanceClicked](tea.ActionKey{}))
 		}
 		return
 	}
@@ -466,7 +466,7 @@ func (a *App) pollCombatInput() {
 	// ROUND END PHASE: click to advance to next round
 	if combat.DicePhase == model.DicePhaseRoundEnd {
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-			a.dispatch(model.RoundEndClicked{})
+			a.do(tea.KeyFor[model.RoundEndClicked](tea.ActionKey{}))
 		}
 		return
 	}
@@ -476,10 +476,10 @@ func (a *App) pollCombatInput() {
 		// Confirmation blocks all other input
 		if combat.EndTurnConfirmPending {
 			if inpututil.IsKeyJustPressed(ebiten.KeyY) {
-				a.dispatch(model.EndTurnConfirmed{})
+				a.do(tea.KeyFor[model.EndTurnConfirmed](tea.ActionKey{}))
 			}
 			if inpututil.IsKeyJustPressed(ebiten.KeyN) {
-				a.dispatch(model.EndTurnCanceled{})
+				a.do(tea.KeyFor[model.EndTurnCanceled](tea.ActionKey{}))
 			}
 			return
 		}
@@ -491,8 +491,8 @@ func (a *App) pollCombatInput() {
 				continue
 			}
 			shift := ebiten.IsKeyPressed(ebiten.KeyShiftLeft)
-			if msg, ok := slotAction(combat, sk.Slot, shift, time.Now().UnixNano()); ok {
-				a.dispatch(msg)
+			if k, ok := slotAction(combat, sk.Slot, shift, time.Now().UnixNano()); ok {
+				a.do(k)
 			}
 			return
 		}
@@ -500,22 +500,21 @@ func (a *App) pollCombatInput() {
 		// ENTER key = Done Rolling or End Turn
 		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
 			if !tea.AllPlayerDiceLocked(combat) {
-				a.dispatch(model.AllDiceLocked{})
+				a.do(tea.KeyFor[model.AllDiceLocked](tea.ActionKey{}))
 			} else {
-				count := tea.CountUsablePlayerDice(combat)
-				a.dispatch(model.EndTurnRequested{UsableDiceCount: count})
+				a.do(tea.KeyFor[model.EndTurnRequested](tea.ActionKey{}))
 			}
 		}
 
 		// R key = reroll all unlocked player dice
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
-			a.dispatch(model.RerollClicked{})
+			a.do(tea.KeyFor[model.RerollClicked](tea.ActionKey{}))
 		}
 
 		// Backspace = Cancel selection, else Undo or Unlock All (only when all dice locked)
 		if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
-			if msg, ok := backspaceAction(combat); ok {
-				a.dispatch(msg)
+			if k, ok := backspaceAction(combat); ok {
+				a.do(k)
 			}
 		}
 
@@ -528,8 +527,8 @@ func (a *App) pollCombatInput() {
 		// Right-click = cancel selection OR unlock die (depending on state)
 		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
 			mx, my := ebiten.CursorPosition()
-			if msg, ok := rightClickAction(a.hitRegions, image.Point{mx, my}, combat); ok {
-				a.dispatch(msg)
+			if k, ok := rightClickAction(a.hitRegions, image.Point{mx, my}, combat); ok {
+				a.do(k)
 			}
 		}
 	}
@@ -578,17 +577,17 @@ func lockToggleTarget(regions []renderer.HitRegion, pt image.Point, combat model
 // rightClickAction returns the Msg a right-click at pt sends in the
 // player-command phase: cancel a selection first, else unlock the player
 // unit whose box contains pt (spec F Q4).
-func rightClickAction(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (model.Msg, bool) {
+func rightClickAction(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (tea.ActionKey, bool) {
 	if combat.SelectedUnitID != "" {
-		return model.DieDeselected{}, true
+		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 	}
 	if !tea.AllPlayerDiceLocked(combat) || combat.RerollsRemaining <= 0 {
-		return nil, false
+		return tea.ActionKey{}, false
 	}
 	if id, ok := lockToggleTarget(regions, pt, combat); ok {
-		return model.DieUnlocked{UnitID: id}, true
+		return tea.KeyFor[model.DieUnlocked](tea.ActionKey{Unit: id}), true
 	}
-	return nil, false
+	return tea.ActionKey{}, false
 }
 
 // handleLeftClick processes left-click for lock toggle or selection/targeting
@@ -598,21 +597,21 @@ func (a *App) handleLeftClick(mx, my int) {
 		return
 	}
 
-	combat := a.model.Combat
+	combat := a.rt.Model().Combat
 	pt := image.Point{mx, my}
 	allLocked := tea.AllPlayerDiceLocked(combat)
 
 	// LOCK PHASE: click a player unit's die or card to toggle its lock
 	if !allLocked {
 		if unitID, ok := lockToggleTarget(a.hitRegions, pt, combat); ok {
-			a.dispatch(model.DieLockToggled{UnitID: unitID})
+			a.do(tea.KeyFor[model.DieLockToggled](tea.ActionKey{Unit: unitID}))
 		}
 		return
 	}
 
 	// DICE USE: the whole box selects, targets, switches or deselects (spec F)
-	if msg, ok := activationClick(a.hitRegions, pt, combat, time.Now().UnixNano()); ok {
-		a.dispatch(msg)
+	if k, ok := activationClick(a.hitRegions, pt, combat, time.Now().UnixNano()); ok {
+		a.do(k)
 	}
 }
 
@@ -621,26 +620,26 @@ func (a *App) handleLeftClick(mx, my int) {
 // its panel or its die: with nothing selected it selects (rule 1); with a die
 // selected it is targeted if the die can reach it (Q1), else it takes the
 // selection (Q2) or, being the selected unit, drops it (Q3).
-func activationClick(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel, now int64) (model.Msg, bool) {
+func activationClick(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel, now int64) (tea.ActionKey, bool) {
 	selected := combat.SelectedUnitID
 	if id := playerBoxAt(regions, pt, combat); id != "" {
 		switch {
 		case selected == "":
 			if selectable(combat, id) {
-				return model.DieSelected{UnitID: id}, true
+				return tea.KeyFor[model.DieSelected](tea.ActionKey{Unit: id}), true
 			}
-			return nil, false
+			return tea.ActionKey{}, false
 		case canAidTarget(combat, selected, id):
-			return model.DiceActivated{SourceUnitID: selected, TargetUnitID: id, Timestamp: now}, true
+			return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: selected, Target: id}), true
 		case id == selected:
-			return model.DieDeselected{}, true
+			return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 		case selectable(combat, id):
-			return model.DieSelected{UnitID: id}, true
+			return tea.KeyFor[model.DieSelected](tea.ActionKey{Unit: id}), true
 		}
 		return emptySpaceClick(combat)
 	}
 	if selected == "" {
-		return nil, false
+		return tea.ActionKey{}, false
 	}
 	// Enemy boxes: a selected unit with an unfired damage die targets them.
 	for _, region := range regions {
@@ -650,22 +649,22 @@ func activationClick(regions []renderer.HitRegion, pt image.Point, combat model.
 		if !entity.HasUnfiredDieOfType(combat.RolledDice[selected], entity.DieDamage) {
 			break
 		}
-		return model.DiceActivated{SourceUnitID: selected, TargetUnitID: region.UnitID, Timestamp: now}, true
+		return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: selected, Target: region.UnitID}), true
 	}
 	return emptySpaceClick(combat)
 }
 
 // emptySpaceClick deselects only once the selected unit has no unfired dice
 // left; mid-split activation keeps the selection.
-func emptySpaceClick(combat model.CombatModel) (model.Msg, bool) {
+func emptySpaceClick(combat model.CombatModel) (tea.ActionKey, bool) {
 	if combat.SelectedUnitID == "" {
-		return nil, false
+		return tea.ActionKey{}, false
 	}
 	rolledDice, exists := combat.RolledDice[combat.SelectedUnitID]
 	if !exists || entity.AllNonBlankFired(rolledDice) {
-		return model.DieDeselected{}, true
+		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 	}
-	return nil, false
+	return tea.ActionKey{}, false
 }
 
 // playerBoxAt returns the player unit whose panel or die contains pt, or "".
@@ -708,25 +707,16 @@ func playerUnit(combat model.CombatModel, id string) (entity.Unit, bool) {
 	return entity.Unit{}, false
 }
 
-// dispatch sends a message through the TEA update cycle
-func (a *App) dispatch(msg model.Msg) {
-	// Handle batched messages (matches runtime.go behavior)
-	if batch, ok := msg.(model.BatchedMsgs); ok {
-		for _, m := range batch.Msgs {
-			a.dispatch(m)
-		}
-		return
-	}
+// do takes the listed action with key k, if there is one: the app can only
+// send what tea.Actions lists (spec J). It reports whether one was taken.
+func (a *App) do(k tea.ActionKey) bool {
+	return a.rt.DoKey(k, time.Now().UnixNano())
+}
 
-	var cmd model.Cmd
-	a.model, cmd = a.model.Update(msg)
-
-	// Execute command if present
-	if cmd != nil {
-		result := cmd()
-		if result != nil {
-			a.dispatch(result)
-		}
+// send dispatches a setup or view Msg.
+func (a *App) send(msg model.Msg) {
+	if err := a.rt.Send(msg); err != nil {
+		log.Printf("send: %v", err)
 	}
 }
 

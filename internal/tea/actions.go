@@ -77,8 +77,8 @@ func locLabel(l model.ItemLoc) string {
 	return "none"
 }
 
-// keyOf derives an Input Msg's key.
-func keyOf(msg model.Msg) ActionKey {
+// KeyOf derives an Input Msg's key; timestamps are not part of it.
+func KeyOf(msg model.Msg) ActionKey {
 	k := ActionKey{Type: reflect.TypeOf(msg).Name()}
 	switch m := msg.(type) {
 	case model.DieLockToggled:
@@ -117,7 +117,7 @@ func Actions(m Model, now int64) []Action {
 	var out []Action
 	for _, c := range candidates(m, now) {
 		if Accepts(m, c.msg) {
-			out = append(out, Action{msg: c.msg, key: keyOf(c.msg), cat: c.cat})
+			out = append(out, Action{msg: c.msg, key: KeyOf(c.msg), cat: c.cat})
 		}
 	}
 	return out

@@ -77,7 +77,7 @@ func TestFindUnit_InterCombatEffective(t *testing.T) {
 			"vest": {ID: "vest", Name: "Vest", Effects: []template.ItemEffect{{Kind: template.ItemMaxHP, Amount: 1}}},
 		}},
 	}
-	a := &App{model: m}
+	a := &App{rt: tea.NewRuntime(m)}
 	got := a.findUnit("p1", 0)
 	if got == nil {
 		t.Fatal("findUnit = nil")
@@ -85,7 +85,7 @@ func TestFindUnit_InterCombatEffective(t *testing.T) {
 	if got.Attributes["max_health"].Base != 7 || got.Attributes["health"].Base != 3 {
 		t.Errorf("max %d health %d, want 7/3", got.Attributes["max_health"].Base, got.Attributes["health"].Base)
 	}
-	if a.model.PlayerRoster[0].Attributes["max_health"].Base != 6 {
+	if a.rt.Model().PlayerRoster[0].Attributes["max_health"].Base != 6 {
 		t.Error("findUnit changed the roster")
 	}
 }
