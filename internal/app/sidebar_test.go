@@ -13,13 +13,13 @@ import (
 )
 
 func TestInterCombatHint(t *testing.T) {
-	m := tea.Model{Phase: model.PhaseInterCombat, ChoiceType: model.ChoiceReward, PicksRemaining: 2,
+	m := tea.Model{Phase: model.PhaseInterCombat, ChoiceType: model.ChoiceReward,
 		RewardOptions: []model.RewardOption{{Label: "x"}, {Label: "y"}}}
-	if got, want := interCombatHint(m), "Picks left: 2\nDrag items between slots and bag"; got != want {
+	if got, want := interCombatHint(m), "Drag items between slots and bag"; got != want {
 		t.Errorf("reward hint = %q, want %q", got, want)
 	}
 	m.ChoiceType = model.ChoiceFight
-	m.FightOptions = []model.FightOption{{Label: "f"}}
+	m.NextFight, m.HasNextFight = model.FightOption{Name: "f"}, true
 	if got, want := interCombatHint(m), "Drag items between slots and bag"; got != want {
 		t.Errorf("fight hint = %q, want %q", got, want)
 	}

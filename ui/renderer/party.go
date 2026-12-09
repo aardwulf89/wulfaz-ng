@@ -114,18 +114,15 @@ func itemAbbrev(name string) string {
 	return strings.ToUpper(string([]rune(words[0])[0]) + string([]rune(words[1])[0]))
 }
 
-// fightCardLines is a fight card's text: tier, picks granted, then the
+// fightCardLines is the fight card's text (spec H): the fight's place in a
+// route of total fights, BOSS for a boss, the encounter's name, then the
 // non-command enemies grouped by template in first-appearance order.
-func fightCardLines(opt model.FightOption) []string {
-	tier := opt.Tier
-	if tier != "" {
-		tier = strings.ToUpper(tier[:1]) + tier[1:]
+func fightCardLines(opt model.FightOption, total int) []string {
+	lines := []string{fmt.Sprintf("Fight %d/%d — %s", opt.Fight, total, opt.ZoneName)}
+	if opt.Boss {
+		lines = append(lines, "BOSS")
 	}
-	noun := "picks"
-	if opt.Picks == 1 {
-		noun = "pick"
-	}
-	lines := []string{tier, fmt.Sprintf("%d %s", opt.Picks, noun)}
+	lines = append(lines, opt.Name)
 	var order []string
 	count := map[string]int{}
 	for _, u := range opt.EnemyUnits {
@@ -261,7 +258,7 @@ func drawCards(screen *ebiten.Image, p Party, m tea.Model) {
 		y += partyLineH
 		var lines []string
 		if m.ChoiceType == model.ChoiceFight {
-			lines = fightCardLines(m.FightOptions[i])
+			lines = fightCardLines(m.NextFight, m.Content.Route.Length())
 		} else {
 			opt := m.RewardOptions[i]
 			if opt.Kind == model.KindLevelUp {

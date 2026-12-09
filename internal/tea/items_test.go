@@ -119,8 +119,9 @@ func TestItemDrag_JSONMarshal(t *testing.T) {
 func TestCombatStarted_ClearsItemDrag(t *testing.T) {
 	m := dragModel()
 	m.ChoiceType = model.ChoiceFight
-	m.FightOptions = DrawFightOptions(m.Content, 1, 1, 1)().(model.FightOptionsDrawn).Options
-	started := model.CombatStarted{Combat: newCombat(m.PlayerRoster, m.FightOptions[0].EnemyUnits, nil, nil, nil), Tier: m.FightOptions[0].Tier}
+	f := DrawNextFight(m.Content, 1, 2, 1, "")().(model.NextFightDrawn).Fight
+	m.NextFight, m.HasNextFight = f, true
+	started := model.CombatStarted{Combat: newCombat(m.PlayerRoster, f.EnemyUnits, nil, nil, nil), EncounterID: f.EncounterID}
 	m, _ = m.Update(started)
 	if m.ItemDrag != (model.ItemDragState{}) {
 		t.Errorf("ItemDrag = %+v, want cleared by CombatStarted", m.ItemDrag)

@@ -47,7 +47,7 @@ const (
 	shotNone  shotAction = iota
 	shotLock             // lock every player die
 	shotWin              // party: win the fight (reward screen)
-	shotItems            // party: pick through to a hard fight, win it (item screen)
+	shotItems            // party: take cards and win fights until an item screen
 	shotDrag             // party: take the first item card, drag bag 0 over a slot
 	shotDrop             // party: drop it there
 	shotQuit             // exit
@@ -179,7 +179,7 @@ func (a *App) runShotAction(act shotAction) (quit bool) {
 		}
 		a.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
 	case shotItems:
-		a.shotPickToHardWin(act)
+		a.shotWinToItems(act)
 	case shotDrag:
 		a.shotDragToSlot(act)
 	case shotDrop:
@@ -192,34 +192,25 @@ func (a *App) runShotAction(act shotAction) (quit bool) {
 	return false
 }
 
-// shotPickToHardWin takes option 0 on every reward screen, picks the hard
-// fight, and wins it, so the run reaches its second reward screen (items).
-func (a *App) shotPickToHardWin(act shotAction) {
-	for range 5 {
-		if a.model.Phase != model.PhaseInterCombat || a.model.ChoiceType != model.ChoiceReward {
-			break
+// shotWinToItems takes card 0 on every screen and wins every fight until
+// the screen is an item reward screen (spec H: after even fights).
+func (a *App) shotWinToItems(act shotAction) {
+	for range 8 {
+		if a.model.Phase == model.PhaseInterCombat && a.model.ChoiceType == model.ChoiceReward &&
+			len(a.model.RewardOptions) > 0 && a.model.RewardOptions[0].Kind == model.KindItem {
+			return
 		}
-		a.dispatch(model.ChoiceSelected{Index: 0})
-	}
-	if a.model.Phase != model.PhaseInterCombat || a.model.ChoiceType != model.ChoiceFight {
-		shotSkip(act, "no fight choice")
-		return
-	}
-	hard := len(a.model.FightOptions) - 1
-	for i, o := range a.model.FightOptions {
-		if o.Tier == "hard" {
-			hard = i
+		switch a.model.Phase {
+		case model.PhaseInterCombat:
+			a.dispatch(model.ChoiceSelected{Index: 0})
+		case model.PhaseCombat:
+			a.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
+		case model.PhaseMenu, model.PhaseGameOver:
+			shotSkip(act, "the run ended before an item screen")
+			return
 		}
 	}
-	a.dispatch(model.ChoiceSelected{Index: hard})
-	if a.model.Phase != model.PhaseCombat {
-		shotSkip(act, "the fight did not start")
-		return
-	}
-	a.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
-	if len(a.model.RewardOptions) == 0 || a.model.RewardOptions[0].Kind != model.KindItem {
-		shotSkip(act, "the screen is not an item screen")
-	}
+	shotSkip(act, "no item screen")
 }
 
 // shotDragToSlot takes item card 0 into the bag and drags bag cell 0 over

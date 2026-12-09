@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -67,17 +68,17 @@ func TestDisplayName(t *testing.T) {
 }
 
 func TestFightCardLines(t *testing.T) {
-	opt := model.FightOption{Tier: "medium", Picks: 2, EnemyUnits: []entity.Unit{
-		{TemplateID: "enemy_command", Tags: []core.Tag{"command"}},
-		{TemplateID: "small_mech"}, {TemplateID: "small_mech"}, {TemplateID: "medium_mech"},
+	opt := model.FightOption{Name: "Goblin Chief", ZoneName: "Borderlands", Fight: 4, Boss: true, EnemyUnits: []entity.Unit{
+		{TemplateID: "warchief", Tags: []core.Tag{"command"}},
+		{TemplateID: "goblin"}, {TemplateID: "goblin"},
 	}}
-	want := []string{"Medium", "2 picks", "2× Small Mech", "1× Medium Mech"}
-	if got := fightCardLines(opt); !reflect.DeepEqual(got, want) {
+	want := []string{"Fight 4/20 — Borderlands", "BOSS", "Goblin Chief", "2× Goblin"}
+	if got := fightCardLines(opt, 20); !reflect.DeepEqual(got, want) {
 		t.Errorf("fightCardLines = %q, want %q", got, want)
 	}
-	opt.Picks = 1
-	if got := fightCardLines(opt)[1]; got != "1 pick" {
-		t.Errorf("picks line = %q, want 1 pick", got)
+	opt.Boss = false
+	if got := fightCardLines(opt, 20); slices.Contains(got, "BOSS") {
+		t.Errorf("normal fight lines %q contain BOSS", got)
 	}
 }
 

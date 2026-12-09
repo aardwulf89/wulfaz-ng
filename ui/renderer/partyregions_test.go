@@ -131,7 +131,7 @@ func TestPartyRegions_BagIndexUsesScroll(t *testing.T) {
 func TestPartyRegions_FightCards(t *testing.T) {
 	m := partyModel(0)
 	m.ChoiceType = model.ChoiceFight
-	m.FightOptions = []model.FightOption{{}, {}, {}}
+	m.NextFight, m.HasNextFight = model.FightOption{Fight: 1}, true
 	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster)
 	n := 0
 	for _, r := range PartyRegions(p, m, 0) {
@@ -142,8 +142,14 @@ func TestPartyRegions_FightCards(t *testing.T) {
 			n++
 		}
 	}
-	if n != 3 {
-		t.Errorf("%d fight cards, want 3", n)
+	if n != 1 {
+		t.Errorf("%d fight cards, want 1", n)
+	}
+	m.HasNextFight = false
+	for _, r := range PartyRegions(p, m, 0) {
+		if r.Type == "card" {
+			t.Error("a card region before the fight card is drawn")
+		}
 	}
 }
 

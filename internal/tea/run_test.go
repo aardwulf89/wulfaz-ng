@@ -50,18 +50,21 @@ func health(u entity.Unit) int { return u.Attributes["health"].Base }
 func testContent() template.Content {
 	return template.Content{
 		Units: map[string]entity.Unit{
-			"goblin":    runUnit("goblin", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
-			"orc":   runUnit("orc", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
-			"ogre":    runUnit("ogre", 3, 12, 12, false, dmgDie(3, 4, 4, 5, 0, 0)),
+			"goblin":   runUnit("goblin", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
+			"orc":      runUnit("orc", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
+			"ogre":     runUnit("ogre", 3, 12, 12, false, dmgDie(3, 4, 4, 5, 0, 0)),
 			"warchief": runUnit("warchief", 3, 12, 12, true, dmgDie(2, 3, 0, 0, 0, 0)),
 		},
+		Route: template.Route{ID: "t", Zones: []template.Zone{
+			{ID: "z1", Name: "Zone One", Fights: 2},
+			{ID: "z2", Name: "Zone Two", Fights: 2},
+		}},
 		Encounters: []template.EncounterTemplate{
-			{ID: "ogre_raid", Name: "Ogre Raid", Tier: "hard", Command: "warchief", Units: []string{"ogre", "ogre", "goblin"}},
-			{ID: "orc_pair", Name: "Orc Pair", Tier: "medium", Command: "warchief", Units: []string{"orc", "orc"}},
-			{ID: "ogre_band", Name: "Ogre Band", Tier: "hard", Command: "warchief", Units: []string{"ogre", "orc", "orc"}},
-			{ID: "lone_orc", Name: "Lone Orc", Tier: "easy", Command: "warchief", Units: []string{"orc"}},
-			{ID: "mixed_band", Name: "Mixed Band", Tier: "medium", Command: "warchief", Units: []string{"orc", "goblin", "goblin"}},
-			{ID: "goblin_pair", Name: "Goblin Pair", Tier: "easy", Command: "warchief", Units: []string{"goblin", "goblin"}},
+			{ID: "z1_a", Name: "Goblin Pair", Zone: "z1", Command: "warchief", Units: []string{"goblin", "goblin"}},
+			{ID: "z1_b", Name: "Lone Orc", Zone: "z1", Command: "warchief", Units: []string{"orc"}},
+			{ID: "z1_boss", Name: "Ogre Chief", Zone: "z1", Boss: true, Command: "warchief", Units: []string{"ogre", "goblin"}},
+			{ID: "z2_a", Name: "Orc Pair", Zone: "z2", Command: "warchief", Units: []string{"orc", "orc"}},
+			{ID: "z2_boss", Name: "Ogre Band", Zone: "z2", Boss: true, Command: "warchief", Units: []string{"ogre", "orc", "orc"}},
 		},
 		Items: map[string]template.ItemTemplate{
 			"a_item": {ID: "a_item", Name: "A Item", Description: "+1 max HP", Effects: []template.ItemEffect{{Kind: template.ItemMaxHP, Amount: 1}}},
@@ -91,12 +94,6 @@ func encounterByID(c template.Content, id string) template.EncounterTemplate {
 }
 
 // ===== Tests =====
-
-func TestPicksForTier(t *testing.T) {
-	if PicksForTier("easy") != 1 || PicksForTier("medium") != 2 || PicksForTier("hard") != 3 || PicksForTier("x") != 0 {
-		t.Error("picks per tier must be easy=1 medium=2 hard=3 unknown=0")
-	}
-}
 
 func TestDrawRewardOptions_Deterministic(t *testing.T) {
 	c := testContent()
@@ -179,47 +176,80 @@ func optionKinds(msg model.Msg) []string {
 	return kinds
 }
 
-func TestDrawFightOptions_OnePerTier(t *testing.T) {
-	msg := DrawFightOptions(testContent(), 9, 1, 2)().(model.FightOptionsDrawn)
-	if len(msg.Options) != 3 {
-		t.Fatalf("want 3 options, got %d", len(msg.Options))
+func nextFight(t *testing.T, cmd model.Cmd) model.FightOption {
+	t.Helper()
+	drawn, ok := cmd().(model.NextFightDrawn)
+	if !ok {
+		t.Fatalf("expected NextFightDrawn, got %T", cmd())
 	}
-	for i, tier := range []string{"easy", "medium", "hard"} {
-		o := msg.Options[i]
-		if o.Tier != tier || o.Picks != i+1 {
-			t.Errorf("option %d: want %s/%d, got %s/%d", i, tier, i+1, o.Tier, o.Picks)
+	return drawn.Fight
+}
+
+func TestDrawNextFight_NormalFight(t *testing.T) {
+	f := nextFight(t, DrawNextFight(testContent(), 9, 1, 1, ""))
+	if f.Fight != 1 || f.Boss || f.ZoneName != "Zone One" || (f.EncounterID != "z1_a" && f.EncounterID != "z1_b") {
+		t.Errorf("fight 1 = %+v, want a normal Zone One encounter", f)
+	}
+	if len(f.EnemyUnits) == 0 || f.EnemyUnits[0].ID != "enemy_cmd" || !f.EnemyUnits[0].IsCommand() {
+		t.Error("command must be first with ID enemy_cmd")
+	}
+	for j, u := range f.EnemyUnits[1:] {
+		if want := "enemy_" + string(rune('1'+j)); u.ID != want {
+			t.Errorf("unit %d: want %s, got %s", j, want, u.ID)
 		}
-		if len(o.EnemyUnits) == 0 || o.EnemyUnits[0].ID != "enemy_cmd" || !o.EnemyUnits[0].IsCommand() {
-			t.Errorf("option %d: command must be first with ID enemy_cmd", i)
+	}
+}
+
+func TestDrawNextFight_BossFight(t *testing.T) {
+	f := nextFight(t, DrawNextFight(testContent(), 9, 2, 1, "z1_a"))
+	if f.EncounterID != "z1_boss" || !f.Boss || f.ZoneName != "Zone One" || f.Name != "Ogre Chief" || f.Fight != 2 {
+		t.Errorf("fight 2 = %+v, want the Zone One boss", f)
+	}
+}
+
+func TestDrawNextFight_AvoidsPrevious(t *testing.T) {
+	for seed := int64(1); seed <= 50; seed++ {
+		if f := nextFight(t, DrawNextFight(testContent(), seed, 1, 1, "z1_a")); f.EncounterID != "z1_b" {
+			t.Fatalf("seed %d: got %s, want z1_b (z1_a was the previous fight)", seed, f.EncounterID)
 		}
-		for j, u := range o.EnemyUnits[1:] {
-			if want := "enemy_" + string(rune('1'+j)); u.ID != want {
-				t.Errorf("option %d unit %d: want %s, got %s", i, j, want, u.ID)
-			}
+	}
+}
+
+func TestDrawNextFight_SingleEncounterPoolRepeats(t *testing.T) {
+	if f := nextFight(t, DrawNextFight(testContent(), 3, 3, 1, "z2_a")); f.EncounterID != "z2_a" {
+		t.Errorf("got %s, want z2_a: a one-encounter pool repeats", f.EncounterID)
+	}
+}
+
+func TestDrawNextFight_Deterministic(t *testing.T) {
+	a := nextFight(t, DrawNextFight(testContent(), 7, 1, 4, ""))
+	b := nextFight(t, DrawNextFight(testContent(), 7, 1, 4, ""))
+	if !reflect.DeepEqual(a, b) {
+		t.Error("same seed, fight and draw must draw the same fight")
+	}
+}
+
+func TestRewardIsLevelUp(t *testing.T) {
+	for fight, want := range map[int]bool{1: true, 2: false, 3: true, 18: false, 19: true} {
+		if got := RewardIsLevelUp(fight); got != want {
+			t.Errorf("RewardIsLevelUp(%d) = %v, want %v", fight, got, want)
 		}
 	}
 }
 
 func TestFightLabel(t *testing.T) {
 	c := testContent()
-	if got := fightLabel(encounterByID(c, "ogre_band"), 3); got != "Hard — Ogre Band (ogre, orc, orc) → 3 picks" {
-		t.Errorf("got %q", got)
+	if got := FightLabel(c, 3); got != "Fight 3/4 — Zone Two" {
+		t.Errorf("FightLabel(3) = %q", got)
 	}
-	if got := fightLabel(encounterByID(c, "lone_orc"), 1); !strings.HasSuffix(got, "→ 1 pick") {
-		t.Errorf("got %q", got)
+	if got := FightLabel(c, 5); got != "" {
+		t.Errorf("FightLabel(5) = %q, want empty past the route", got)
 	}
 }
 
-func TestDrawFirstFight_Easy(t *testing.T) {
-	msg := DrawFirstFight(testContent(), 5, damagedRoster())().(model.CombatStarted)
-	if msg.Tier != "easy" {
-		t.Errorf("want easy, got %s", msg.Tier)
-	}
-	if len(msg.Combat.PlayerUnits) != 3 || msg.Combat.EnemyUnits[0].ID != "enemy_cmd" {
-		t.Error("combat not built from roster + easy encounter")
-	}
-	if msg.Combat.Phase != model.CombatActive {
-		t.Error("combat must be active")
+func TestFightLabel_RealRoute(t *testing.T) {
+	if got := FightLabel(realContent(t), 3); got != "Fight 3/20 — Borderlands" {
+		t.Errorf("got %q", got)
 	}
 }
 
@@ -357,7 +387,7 @@ func TestStartingRoster_RoleWithoutHP(t *testing.T) {
 func TestStartingRoster_NotLevelOne(t *testing.T) {
 	cases := map[string]func(map[string]template.UnitLine){
 		"archer": func(l map[string]template.UnitLine) { l["archer"] = template.UnitLine{Role: "archer", Level: 2} },
-		"cleric":  func(l map[string]template.UnitLine) { delete(l, "cleric") },
+		"cleric": func(l map[string]template.UnitLine) { delete(l, "cleric") },
 	}
 	for id, breakIt := range cases {
 		c := realContent(t)

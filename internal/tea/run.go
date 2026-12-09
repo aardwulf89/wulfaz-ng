@@ -5,7 +5,6 @@ import (
 	"maps"
 	"math/rand"
 	"slices"
-	"strings"
 
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
@@ -13,22 +12,22 @@ import (
 	"wulfaz/internal/template"
 )
 
-// Run structure (Wave 9): reward screens between fights and tiered fight choice.
-// Everything random happens in the Draw* Cmds; applying a drawn option is pure.
+// Run structure (spec H): a fixed route of zones; one reward screen after
+// each win but the last, then the next fight's card. Everything random
+// happens in the Draw* Cmds; applying a drawn option is pure.
 
-var tierOrder = []string{template.TierEasy, template.TierMedium, template.TierHard}
+// RewardIsLevelUp reports whether the reward screen after winning fight is a
+// level-up (odd fights) rather than items (even fights), as in Slice & Dice.
+func RewardIsLevelUp(fight int) bool { return fight%2 == 1 }
 
-// PicksForTier returns how many reward screens follow a win at tier.
-func PicksForTier(tier string) int {
-	switch tier {
-	case template.TierEasy:
-		return 1
-	case template.TierMedium:
-		return 2
-	case template.TierHard:
-		return 3
+// FightLabel is fight n's place in the route, "Fight 3/20 — Borderlands", or
+// "" when n is outside the route.
+func FightLabel(c template.Content, n int) string {
+	zone, _, ok := c.Route.FightAt(n)
+	if !ok {
+		return ""
 	}
-	return 0
+	return fmt.Sprintf("Fight %d/%d — %s", n, c.Route.Length(), zone.Name)
 }
 
 func drawSeed(seed int64, fight, draw int) int64 {
@@ -215,23 +214,12 @@ func instantiateEncounter(enc template.EncounterTemplate, c template.Content) []
 	return units
 }
 
-func fightLabel(enc template.EncounterTemplate, picks int) string {
-	names := make([]string, len(enc.Units))
-	for i, tid := range enc.Units {
-		names[i] = strings.ReplaceAll(tid, "_", " ")
-	}
-	tier := strings.ToUpper(enc.Tier[:1]) + enc.Tier[1:]
-	noun := "picks"
-	if picks == 1 {
-		noun = "pick"
-	}
-	return fmt.Sprintf("%s — %s (%s) → %d %s", tier, enc.Name, strings.Join(names, ", "), picks, noun)
-}
-
-func encountersOfTier(c template.Content, tier string) []template.EncounterTemplate {
+// encounterPool returns the encounters of zone with the given boss flag,
+// sorted by ID (Content.Encounters is sorted).
+func encounterPool(c template.Content, zone string, boss bool) []template.EncounterTemplate {
 	var out []template.EncounterTemplate
 	for _, e := range c.Encounters {
-		if e.Tier == tier {
+		if e.Zone == zone && e.Boss == boss {
 			out = append(out, e)
 		}
 	}
@@ -275,37 +263,32 @@ func DrawRewardOptions(c template.Content, seed int64, roster []entity.Unit, lev
 	}
 }
 
-// DrawFightOptions draws one encounter per tier (easy, medium, hard).
-func DrawFightOptions(c template.Content, seed int64, fight, draw int) model.Cmd {
+// DrawNextFight draws fight of the route (spec H): an encounter from its
+// zone's normal pool, or the boss pool for the zone's last fight. A pool of
+// more than one leaves out prevEncounterID, so a fight never repeats the one
+// before it when it can. RNG order: one Intn over the pool.
+func DrawNextFight(c template.Content, seed int64, fight, draw int, prevEncounterID string) model.Cmd {
 	return func() model.Msg {
-		rng := newRand(drawSeed(seed, fight, draw))
-		var opts []model.FightOption
-		for _, tier := range tierOrder {
-			pool := encountersOfTier(c, tier)
-			if len(pool) == 0 {
-				continue
-			}
-			enc := pool[rng.Intn(len(pool))]
-			picks := PicksForTier(tier)
-			opts = append(opts, model.FightOption{
-				EncounterID: enc.ID,
-				Label:       fightLabel(enc, picks),
-				Tier:        tier,
-				Picks:       picks,
-				EnemyUnits:  instantiateEncounter(enc, c),
-			})
+		zone, boss, ok := c.Route.FightAt(fight)
+		if !ok {
+			return nil
 		}
-		return model.FightOptionsDrawn{Options: opts}
-	}
-}
-
-// DrawFirstFight starts the run's first fight against a random easy encounter.
-func DrawFirstFight(c template.Content, seed int64, roster []entity.Unit) model.Cmd {
-	return func() model.Msg {
-		pool := encountersOfTier(c, template.TierEasy)
-		enc := pool[newRand(drawSeed(seed, 0, 0)).Intn(len(pool))]
-		// The run starts with empty slots: nothing to fold.
-		return model.CombatStarted{Combat: newCombat(roster, instantiateEncounter(enc, c), nil, c.Items, nil), Tier: enc.Tier}
+		pool := encounterPool(c, zone.ID, boss)
+		if len(pool) > 1 {
+			pool = slices.DeleteFunc(slices.Clone(pool), func(e template.EncounterTemplate) bool { return e.ID == prevEncounterID })
+		}
+		if len(pool) == 0 {
+			return nil
+		}
+		enc := pool[newRand(drawSeed(seed, fight, draw)).Intn(len(pool))]
+		return model.NextFightDrawn{Fight: model.FightOption{
+			EncounterID: enc.ID,
+			Name:        enc.Name,
+			ZoneName:    zone.Name,
+			Fight:       fight,
+			Boss:        boss,
+			EnemyUnits:  instantiateEncounter(enc, c),
+		}}
 	}
 }
 

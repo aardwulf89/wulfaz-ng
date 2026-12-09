@@ -98,8 +98,8 @@ func (CombatEnded) isMsg() {}
 
 // CombatStarted signals a new combat should begin (carries the combat state)
 type CombatStarted struct {
-	Combat CombatModel
-	Tier   string // encounter tier of this fight (drives event picks after a win)
+	Combat      CombatModel
+	EncounterID string // the encounter being fought (spec H: avoids an immediate repeat)
 }
 
 func (CombatStarted) isMsg() {}

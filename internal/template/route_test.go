@@ -112,7 +112,7 @@ func TestParseEncounter_ZoneAndBoss(t *testing.T) {
 	}
 }
 
-func TestParseEncounter_RejectsTier(t *testing.T) {
+func TestParseEncounter_RejectsLegacyDifficultyKey(t *testing.T) {
 	node := parseFirstNode(t, `encounter id="x" zone="a" tier="easy" {
 		command template="warchief"
 	}`)

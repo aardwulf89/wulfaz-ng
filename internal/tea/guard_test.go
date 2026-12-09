@@ -142,9 +142,10 @@ var (
 	acPaused        = accepted{commandModel, model.PlayerPaused{}}
 	acResumed       = accepted{with(commandModel, func(m *Model) { m.Combat.Phase = model.CombatPaused }), model.PlayerResumed{}}
 
-	interReward    = func() Model { return interModel(model.ChoiceReward, 1) }
+	interReward    = func() Model { return interModel(model.ChoiceReward) }
 	acRewardsDrawn = accepted{interReward, model.RewardOptionsDrawn{Options: []model.RewardOption{{}}}}
-	acFightsDrawn  = accepted{func() Model { return interModel(model.ChoiceFight, 0) }, model.FightOptionsDrawn{Options: []model.FightOption{{}}}}
+	acNextFight    = accepted{func() Model { return interModel(model.ChoiceFight) }, model.NextFightDrawn{Fight: model.FightOption{Fight: 2}}}
+	acFightCard    = accepted{fightCardModel, model.ChoiceSelected{Index: 0}}
 	acChoice       = accepted{with(interReward, func(m *Model) {
 		m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "a_item", Label: "x"}}
 	}), model.ChoiceSelected{Index: 0}}
@@ -166,7 +167,7 @@ var (
 // itemModel is the shared valid fixture for item drags: a reward screen with
 // a bag of 2 and player_1 wearing c_item in slot 0. player_cmd has no slots.
 func itemModel() Model {
-	m := interModel(model.ChoiceReward, 1)
+	m := interModel(model.ChoiceReward)
 	m.Bag = []string{"a_item", "b_item"}
 	m.Equipped = map[string][2]string{"player_1": {"c_item", ""}, "player_2": {"", ""}}
 	m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "d_item", Label: "x"}}
@@ -284,11 +285,13 @@ var guardCases = []guardCase{
 
 	{"RewardOptionsDrawn/not inter-combat", acRewardsDrawn, inCombatPhase, nil},
 	{"RewardOptionsDrawn/fight choice", acRewardsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceFight }, nil},
-	{"FightOptionsDrawn/not inter-combat", acFightsDrawn, inCombatPhase, nil},
-	{"FightOptionsDrawn/reward choice", acFightsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceReward }, nil},
+	{"NextFightDrawn/not inter-combat", acNextFight, inCombatPhase, nil},
+	{"NextFightDrawn/not fight choice", acNextFight, func(m *Model) { m.ChoiceType = model.ChoiceReward }, nil},
 
 	{"ChoiceSelected/not inter-combat", acChoice, inCombatPhase, nil},
 	{"ChoiceSelected/drag active", acChoice, dragActive, nil},
+	{"ChoiceSelected/fight card without next fight", acFightCard, func(m *Model) { m.HasNextFight = false }, nil},
+	{"ChoiceSelected/fight card index 1", acFightCard, noChange, model.ChoiceSelected{Index: 1}},
 
 	{"ItemDragStarted/not inter-combat", acDragStart, inCombatPhase, nil},
 	{"ItemDragStarted/drag active", acDragStart, dragActive, nil},

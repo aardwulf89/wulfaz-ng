@@ -84,13 +84,13 @@ func TestRunStarted_EquippedForRegularUnits(t *testing.T) {
 	}
 }
 
-// startPickedFight answers the fight choice that cmd draws with option 0 and
-// returns the CombatStarted it produces.
+// startPickedFight takes the fight card that cmd draws and returns the
+// CombatStarted it produces.
 func startPickedFight(t *testing.T, m Model, cmd model.Cmd) (Model, model.CombatStarted) {
 	t.Helper()
-	drawn, ok := cmd().(model.FightOptionsDrawn)
+	drawn, ok := cmd().(model.NextFightDrawn)
 	if !ok {
-		t.Fatalf("expected FightOptionsDrawn, got %T", cmd())
+		t.Fatalf("expected NextFightDrawn, got %T", cmd())
 	}
 	m, _ = m.Update(drawn)
 	m, cmd = m.Update(model.ChoiceSelected{Index: 0})
@@ -105,7 +105,7 @@ func startPickedFight(t *testing.T, m Model, cmd model.Cmd) (Model, model.Combat
 func TestLevelUp_KeepsEquippedItems(t *testing.T) {
 	c := lineContent()
 	c.Items = equipItems()
-	m := interModel(model.ChoiceReward, 1)
+	m := interModel(model.ChoiceReward)
 	m.Content = c
 	m.PlayerRoster = lineRoster(c, "alpha")
 	m.Equipped = map[string][2]string{"player_1": {"shield4", "vest"}}
@@ -130,10 +130,10 @@ func TestLevelUp_KeepsEquippedItems(t *testing.T) {
 
 // Spec G Q1: the roster never holds item effects.
 func TestCombatEnded_RosterHoldsNoItemEffects(t *testing.T) {
-	m := interModel(model.ChoiceFight, 0)
+	m := interModel(model.ChoiceFight)
 	m.Content.Items = equipItems()
 	m.Equipped = map[string][2]string{"player_2": {"shield4", "vest"}}
-	m, started := startPickedFight(t, m, DrawFightOptions(m.Content, m.Seed, m.FightNumber, 1))
+	m, started := startPickedFight(t, m, DrawNextFight(m.Content, m.Seed, m.FightNumber+1, 1, ""))
 	if maxHealth(unitByID(started.Combat.PlayerUnits, "player_2")) != 5 {
 		t.Fatal("the fight did not fold the equipped items")
 	}
@@ -146,7 +146,7 @@ func TestCombatEnded_RosterHoldsNoItemEffects(t *testing.T) {
 }
 
 func TestModel_JSONMarshal_BagAndEquipped(t *testing.T) {
-	m := interModel(model.ChoiceFight, 0)
+	m := interModel(model.ChoiceFight)
 	m.Bag = []string{"vest"}
 	m.Equipped = map[string][2]string{"player_1": {"shield4", ""}}
 	b, err := json.Marshal(m)

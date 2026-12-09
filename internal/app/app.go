@@ -169,11 +169,7 @@ func interCombatKeysText(n int) string {
 // interCombatHint is the left sidebar hint between fights: picks left on a
 // reward screen, and how to equip. The choices themselves are cards.
 func interCombatHint(m tea.Model) string {
-	hint := ""
-	if m.ChoiceType == model.ChoiceReward {
-		hint = fmt.Sprintf("Picks left: %d\n", m.PicksRemaining)
-	}
-	return hint + "Drag items between slots and bag"
+	return "Drag items between slots and bag"
 }
 
 // syncUIState updates the sidebar UI widgets from the current model state
@@ -186,12 +182,15 @@ func (a *App) syncUIState() {
 		a.gameUI.SetLogText("")
 
 	case model.PhaseInterCombat:
-		a.gameUI.SetRoundText(fmt.Sprintf("Fight %d Complete", a.model.FightNumber))
+		a.gameUI.SetRoundText(tea.FightLabel(a.model.Content, a.model.FightNumber+1))
 
 		// The choices are cards in the party view (spec G Q8).
 		n := len(a.model.RewardOptions)
 		if a.model.ChoiceType == model.ChoiceFight {
-			n = len(a.model.FightOptions)
+			n = 0
+			if a.model.HasNextFight {
+				n = 1
+			}
 		}
 		a.gameUI.SetKeysText(interCombatKeysText(n))
 		a.gameUI.SetHintText(interCombatHint(a.model))
@@ -205,7 +204,7 @@ func (a *App) syncUIState() {
 
 	case model.PhaseCombat:
 		combat := a.model.Combat
-		a.gameUI.SetRoundText(fmt.Sprintf("Round: %d", combat.Round))
+		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.model.Content, a.model.FightNumber), combat.Round))
 		if combat.Phase == model.CombatPaused {
 			a.gameUI.SetKeysText("ESC=Resume  UP/DN  L/R")
 		} else {

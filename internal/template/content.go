@@ -11,13 +11,6 @@ import (
 	"wulfaz/internal/entity"
 )
 
-// Encounter tiers.
-const (
-	TierEasy   = "easy"
-	TierMedium = "medium"
-	TierHard   = "hard"
-)
-
 // ColumnHeight is the enemy column's height budget: the sum of the
 // encounter's combat_width values (spec E Q4).
 const ColumnHeight = 10
@@ -28,7 +21,6 @@ const ColumnHeight = 10
 type EncounterTemplate struct {
 	ID      string
 	Name    string
-	Tier    string // unused since spec H; removed with the tier code in H1.3
 	Zone    string // the route zone the encounter belongs to (spec H)
 	Boss    bool   // a boss encounter, fought as its zone's last fight
 	Command string

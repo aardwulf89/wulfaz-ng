@@ -7,10 +7,14 @@ import (
 	"wulfaz/internal/tea"
 )
 
-// choiceCount is the number of options on the active choice screen.
+// choiceCount is the number of options on the active choice screen: the
+// one fight card once it is drawn, or the reward cards.
 func choiceCount(m tea.Model) int {
 	if m.ChoiceType == model.ChoiceFight {
-		return len(m.FightOptions)
+		if m.HasNextFight {
+			return 1
+		}
+		return 0
 	}
 	return len(m.RewardOptions)
 }

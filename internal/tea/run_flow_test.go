@@ -10,17 +10,36 @@ import (
 	"wulfaz/internal/model"
 )
 
-func interModel(choice model.ChoiceType, picks int) Model {
+// interModel is a between-fights model after fight 1 of testContent's
+// 4-fight route.
+func interModel(choice model.ChoiceType) Model {
 	return Model{
-		Version:        1,
-		Phase:          model.PhaseInterCombat,
-		Seed:           11,
-		FightNumber:    1,
-		Content:        testContent(),
-		PlayerRoster:   damagedRoster(),
-		ChoiceType:     choice,
-		PicksRemaining: picks,
+		Version:      1,
+		Phase:        model.PhaseInterCombat,
+		Seed:         11,
+		FightNumber:  1,
+		Content:      testContent(),
+		PlayerRoster: damagedRoster(),
+		ChoiceType:   choice,
 	}
+}
+
+// fightCardModel is interModel on the next-fight card for fight 2.
+func fightCardModel() Model {
+	m := interModel(model.ChoiceFight)
+	m.CurrentEncounterID = "z1_a"
+	m, _ = m.Update(DrawNextFight(m.Content, m.Seed, 2, 1, "z1_a")())
+	return m
+}
+
+// combatModel is a model fighting fight n of testContent.
+func combatModel(n int) Model {
+	m := interModel(model.ChoiceFight)
+	m.Phase = model.PhaseCombat
+	m.FightNumber = n
+	m.CurrentEncounterID = "z1_a"
+	m.Combat.PlayerUnits = damagedRoster()
+	return m
 }
 
 func setHealth(u entity.Unit, hp int) entity.Unit {
@@ -29,46 +48,84 @@ func setHealth(u entity.Unit, hp int) entity.Unit {
 	return withAttribute(u, "health", attr)
 }
 
-func TestRunStarted_StartsEasyFight(t *testing.T) {
+func TestRunStarted_DrawsFirstFightCard(t *testing.T) {
 	m := Model{Version: 1, Phase: model.PhaseMenu, Seed: 3}
 	m, cmd := m.Update(model.RunStarted{Content: testContent(), Roster: damagedRoster()})
-	if len(m.PlayerRoster) != 3 || len(m.Content.Encounters) != 6 {
+	if len(m.PlayerRoster) != 3 || len(m.Content.Encounters) != 5 {
 		t.Fatal("RunStarted must store roster and content")
 	}
+	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceFight || m.FightNumber != 0 {
+		t.Fatalf("got phase=%d choice=%d fight=%d, want the fight card before fight 1", m.Phase, m.ChoiceType, m.FightNumber)
+	}
+	f := nextFight(t, cmd)
+	if f.Fight != 1 || f.Boss || (f.EncounterID != "z1_a" && f.EncounterID != "z1_b") {
+		t.Errorf("first card = %+v, want a normal Zone One fight 1", f)
+	}
+}
+
+func TestNextFightDrawn_ThenChoiceStartsCombat(t *testing.T) {
+	m := fightCardModel()
+	if !m.HasNextFight || m.NextFight.Fight != 2 {
+		t.Fatalf("NextFight = %+v (has %v), want fight 2", m.NextFight, m.HasNextFight)
+	}
+	want := m.NextFight
+	m, cmd := m.Update(model.ChoiceSelected{Index: 0})
 	started, ok := cmd().(model.CombatStarted)
 	if !ok {
 		t.Fatalf("expected CombatStarted, got %T", cmd())
 	}
+	if started.EncounterID != want.EncounterID || len(started.Combat.EnemyUnits) != len(want.EnemyUnits) || len(started.Combat.PlayerUnits) != 3 {
+		t.Errorf("combat for %s with %d enemies, want %s with %d", started.EncounterID, len(started.Combat.EnemyUnits), want.EncounterID, len(want.EnemyUnits))
+	}
+	if m.HasNextFight {
+		t.Error("the fight card must be cleared")
+	}
 	m, _ = m.Update(started)
-	if m.Phase != model.PhaseCombat || m.CurrentTier != "easy" || m.FightNumber != 1 {
-		t.Errorf("got phase=%d tier=%q fight=%d", m.Phase, m.CurrentTier, m.FightNumber)
+	if m.FightNumber != 2 || m.CurrentEncounterID != want.EncounterID || m.Phase != model.PhaseCombat {
+		t.Errorf("got fight=%d encounter=%s phase=%d", m.FightNumber, m.CurrentEncounterID, m.Phase)
 	}
 }
 
-func TestCombatEnded_Win_PicksByTier(t *testing.T) {
-	m := interModel(model.ChoiceFight, 0)
-	m.Phase = model.PhaseCombat
-	m.CurrentTier = "medium"
-	m.Combat.PlayerUnits = damagedRoster()
+func TestChoiceSelected_FightCardOnlyIndex0(t *testing.T) {
+	m := fightCardModel()
+	for _, idx := range []int{1, 2, -1} {
+		if got, cmd := m.Update(model.ChoiceSelected{Index: idx}); !reflect.DeepEqual(got, m) || cmd != nil {
+			t.Errorf("index %d on the fight card must be a no-op", idx)
+		}
+	}
+}
 
+func TestCombatEnded_RewardParity(t *testing.T) {
+	for fight, want := range map[int]string{1: model.KindLevelUp, 2: model.KindItem} {
+		c := lineContent()
+		m := combatModel(fight)
+		m.Content = c
+		m.Content.Route = testContent().Route
+		m.PlayerRoster = lineRoster(c, "alpha", "beta")
+		m.Combat.PlayerUnits = m.PlayerRoster
+		m, cmd := m.Update(model.CombatEnded{Victor: model.VictorPlayer})
+		if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceReward {
+			t.Fatalf("fight %d: got phase=%d choice=%d", fight, m.Phase, m.ChoiceType)
+		}
+		if kinds := optionKinds(cmd()); len(kinds) == 0 || kinds[0] != want {
+			t.Errorf("fight %d: reward kinds %v, want %s", fight, kinds, want)
+		}
+	}
+}
+
+func TestCombatEnded_LastFightNoReward(t *testing.T) {
+	m := combatModel(4) // testContent's route has 4 fights
 	m, cmd := m.Update(model.CombatEnded{Victor: model.VictorPlayer})
-	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceReward || m.PicksRemaining != 2 {
-		t.Fatalf("got phase=%d choice=%d picks=%d", m.Phase, m.ChoiceType, m.PicksRemaining)
+	if cmd != nil {
+		t.Errorf("winning the last fight must draw nothing, got %T", cmd())
 	}
-	drawn, ok := cmd().(model.RewardOptionsDrawn)
-	if !ok {
-		t.Fatalf("expected RewardOptionsDrawn, got %T", cmd())
-	}
-	m, _ = m.Update(drawn)
-	if len(m.RewardOptions) != 3 {
-		t.Errorf("want 3 item options, got %d", len(m.RewardOptions))
+	if m.Phase != model.PhaseGameOver {
+		t.Errorf("phase = %d, want PhaseGameOver after the last fight", m.Phase)
 	}
 }
 
 func TestCombatEnded_Win_RestoresAllUnits(t *testing.T) {
-	m := interModel(model.ChoiceFight, 0)
-	m.Phase = model.PhaseCombat
-	m.CurrentTier = "easy"
+	m := combatModel(1)
 	r := damagedRoster()
 	m.Combat.PlayerUnits = []entity.Unit{r[0], setHealth(r[1], 0), setHealth(r[2], 1)}
 
@@ -87,46 +144,9 @@ func TestCombatEnded_Win_RestoresAllUnits(t *testing.T) {
 	}
 }
 
-// Spec E Q8: reward screens alternate across the whole run, starting with a
-// level-up: a hard win's 3 screens are level-up, face, level-up; the next
-// win's first screen is a face upgrade.
-func TestRewardScreens_Alternate(t *testing.T) {
-	c := lineContent()
-	m := interModel(model.ChoiceFight, 0)
-	m.Content = c
-	m.PlayerRoster = lineRoster(c, "alpha", "alpha", "beta", "beta")
-	m.Phase = model.PhaseCombat
-	m.CurrentTier = "hard"
-	m.Combat.PlayerUnits = m.PlayerRoster
-
-	var kinds []string
-	m, cmd := m.Update(model.CombatEnded{Victor: model.VictorPlayer})
-	for m.ChoiceType == model.ChoiceReward {
-		m, _ = m.Update(cmd())
-		if len(m.RewardOptions) == 0 {
-			t.Fatalf("screen %d: no options", len(kinds)+1)
-		}
-		kinds = append(kinds, m.RewardOptions[0].Kind)
-		m, cmd = m.Update(model.ChoiceSelected{Index: 0})
-	}
-	m, _ = m.Update(cmd())                            // FightOptionsDrawn
-	m, cmd = m.Update(model.ChoiceSelected{Index: 0}) // easy fight
-	m, _ = m.Update(cmd())                            // CombatStarted
-	m, cmd = m.Update(model.CombatEnded{Victor: model.VictorPlayer})
-	m, _ = m.Update(cmd())
-	if len(m.RewardOptions) == 0 {
-		t.Fatal("screen after the easy win: no options")
-	}
-	kinds = append(kinds, m.RewardOptions[0].Kind)
-
-	want := []string{model.KindLevelUp, model.KindItem, model.KindLevelUp, model.KindItem}
-	if !reflect.DeepEqual(kinds, want) || m.RewardScreens != 4 {
-		t.Errorf("screen kinds = %v (RewardScreens %d), want %v (4)", kinds, m.RewardScreens, want)
-	}
-}
-
-func TestChoiceSelected_ItemPickAppendsToBag(t *testing.T) {
-	m := interModel(model.ChoiceReward, 2)
+func TestRewardPicked_DrawsNextFight(t *testing.T) {
+	m := interModel(model.ChoiceReward)
+	m.CurrentEncounterID = "z1_a"
 	m.Bag = []string{"a_item"}
 	m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "b_item", Label: "B"}}
 	roster := DeepCopyUnits(m.PlayerRoster)
@@ -141,90 +161,42 @@ func TestChoiceSelected_ItemPickAppendsToBag(t *testing.T) {
 	if !reflect.DeepEqual(m2.PlayerRoster, roster) {
 		t.Error("an item pick changed the roster")
 	}
-	if m2.PicksRemaining != 1 || m2.RewardOptions != nil {
-		t.Errorf("want picks=1 and cleared options, got %d / %v", m2.PicksRemaining, m2.RewardOptions)
+	if m2.ChoiceType != model.ChoiceFight || m2.RewardOptions != nil || m2.HasNextFight {
+		t.Errorf("want the fight card pending, got choice=%d options=%v has=%v", m2.ChoiceType, m2.RewardOptions, m2.HasNextFight)
 	}
-	if _, ok := cmd().(model.RewardOptionsDrawn); !ok {
-		t.Errorf("expected RewardOptionsDrawn, got %T", cmd())
-	}
-}
-
-func TestChoiceSelected_LastPickDrawsFights(t *testing.T) {
-	m := interModel(model.ChoiceReward, 1)
-	m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "a_item", Label: "A Item — +1 max HP"}}
-
-	m, cmd := m.Update(model.ChoiceSelected{Index: 0})
-	if m.ChoiceType != model.ChoiceFight || m.PicksRemaining != 0 {
-		t.Fatalf("got choice=%d picks=%d", m.ChoiceType, m.PicksRemaining)
-	}
-	drawn, ok := cmd().(model.FightOptionsDrawn)
-	if !ok {
-		t.Fatalf("expected FightOptionsDrawn, got %T", cmd())
-	}
-	m, _ = m.Update(drawn)
-	if len(m.FightOptions) != 3 {
-		t.Errorf("want 3 fight options, got %d", len(m.FightOptions))
+	if f := nextFight(t, cmd); f.Fight != 2 || !f.Boss {
+		t.Errorf("next card = %+v, want fight 2, the Zone One boss", f)
 	}
 }
 
-func TestRewardOptionsDrawn_EmptySkips(t *testing.T) {
-	m := interModel(model.ChoiceReward, 2)
+func TestRewardSkip_GoesToNextFight(t *testing.T) {
+	m := interModel(model.ChoiceReward)
 	m, cmd := m.Update(model.RewardOptionsDrawn{})
-	if m.PicksRemaining != 1 {
-		t.Fatalf("empty screen must consume a pick, got %d", m.PicksRemaining)
+	if m.ChoiceType != model.ChoiceFight {
+		t.Fatalf("an empty reward screen must go to the fight card, got choice=%d", m.ChoiceType)
 	}
-	if _, ok := cmd().(model.RewardOptionsDrawn); !ok {
-		t.Fatalf("with picks left expected another reward draw, got %T", cmd())
-	}
-
-	m, cmd = m.Update(model.RewardOptionsDrawn{})
-	if m.PicksRemaining != 0 || m.ChoiceType != model.ChoiceFight {
-		t.Fatalf("got picks=%d choice=%d", m.PicksRemaining, m.ChoiceType)
-	}
-	if _, ok := cmd().(model.FightOptionsDrawn); !ok {
-		t.Errorf("expected FightOptionsDrawn, got %T", cmd())
+	if f := nextFight(t, cmd); f.Fight != 2 {
+		t.Errorf("next card fight = %d, want 2", f.Fight)
 	}
 }
 
 func TestRewardOptionsDrawn_NothingEligibleReachesFight(t *testing.T) {
-	m := interModel(model.ChoiceReward, 3)
+	m := interModel(model.ChoiceReward)
 	m.Content.Items = nil
 	none := []entity.Unit{runUnit("cmd", 3, 12, 12, true, dmgDie(0))}
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		none = append(none, runUnit("m", 2, 8, 8, false, dmgDie(0)))
 	}
 	m.PlayerRoster = none
 	r := &Runtime{model: m}
 	r.Dispatch(model.RewardOptionsDrawn{})
-	if r.model.ChoiceType != model.ChoiceFight || len(r.model.FightOptions) != 3 {
-		t.Errorf("flow must reach fight choice, got choice=%d fights=%d", r.model.ChoiceType, len(r.model.FightOptions))
-	}
-}
-
-func TestChoiceSelected_FightStartsCombat(t *testing.T) {
-	m := interModel(model.ChoiceFight, 0)
-	m.FightOptions = DrawFightOptions(m.Content, 1, 1, 1)().(model.FightOptionsDrawn).Options
-
-	m, cmd := m.Update(model.ChoiceSelected{Index: 2})
-	started, ok := cmd().(model.CombatStarted)
-	if !ok {
-		t.Fatalf("expected CombatStarted, got %T", cmd())
-	}
-	if started.Tier != "hard" || len(started.Combat.EnemyUnits) != 4 || len(started.Combat.PlayerUnits) != 3 {
-		t.Errorf("unexpected combat: tier=%s enemies=%d players=%d",
-			started.Tier, len(started.Combat.EnemyUnits), len(started.Combat.PlayerUnits))
-	}
-	if m.FightOptions != nil {
-		t.Error("fight options must be cleared")
-	}
-	m, _ = m.Update(started)
-	if m.FightNumber != 2 || m.CurrentTier != "hard" || m.Phase != model.PhaseCombat {
-		t.Errorf("got fight=%d tier=%s phase=%d", m.FightNumber, m.CurrentTier, m.Phase)
+	if r.model.ChoiceType != model.ChoiceFight || !r.model.HasNextFight {
+		t.Errorf("flow must reach the fight card, got choice=%d has=%v", r.model.ChoiceType, r.model.HasNextFight)
 	}
 }
 
 func TestChoiceSelected_IndexOutOfRange(t *testing.T) {
-	m := interModel(model.ChoiceReward, 2)
+	m := interModel(model.ChoiceReward)
 	m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "a_item", Label: "A Item — +1 max HP"}}
 	for _, idx := range []int{2, 1, -1} {
 		got, cmd := m.Update(model.ChoiceSelected{Index: idx})
@@ -232,15 +204,14 @@ func TestChoiceSelected_IndexOutOfRange(t *testing.T) {
 			t.Errorf("index %d must be a no-op", idx)
 		}
 	}
-	f := interModel(model.ChoiceFight, 0) // no fight options yet
+	f := interModel(model.ChoiceFight) // no fight card yet
 	if got, cmd := f.Update(model.ChoiceSelected{Index: 0}); !reflect.DeepEqual(got, f) || cmd != nil {
-		t.Error("selecting with an empty fight list must be a no-op")
+		t.Error("selecting before the fight card is drawn must be a no-op")
 	}
 }
 
 func TestModel_JSONMarshal(t *testing.T) {
-	m := interModel(model.ChoiceFight, 0)
-	m.FightOptions = DrawFightOptions(m.Content, 1, 1, 1)().(model.FightOptionsDrawn).Options
+	m := fightCardModel()
 	m.RewardOptions = DrawRewardOptions(m.Content, 1, m.PlayerRoster, false, 1, 2)().(model.RewardOptionsDrawn).Options
 	if _, err := json.Marshal(m); err != nil {
 		t.Errorf("json.Marshal(model): %v", err)
@@ -250,10 +221,10 @@ func TestModel_JSONMarshal(t *testing.T) {
 // Final review Important #1: each fight must roll differently for the same roster.
 func TestCombatStarted_RollsDifferPerFight(t *testing.T) {
 	c := testContent()
-	combat := newCombat(damagedRoster(), instantiateEncounter(encounterByID(c, "ogre_band"), c), nil, nil, nil)
+	combat := newCombat(damagedRoster(), instantiateEncounter(encounterByID(c, "z2_boss"), c), nil, nil, nil)
 	rolls := func(fightNumber int) model.RoundStarted {
 		m := Model{Version: 1, Seed: 5, FightNumber: fightNumber}
-		_, cmd := m.Update(model.CombatStarted{Combat: combat, Tier: "hard"})
+		_, cmd := m.Update(model.CombatStarted{Combat: combat, EncounterID: "z2_boss"})
 		return cmd().(model.RoundStarted)
 	}
 	if reflect.DeepEqual(rolls(0).UnitRolls, rolls(1).UnitRolls) {
@@ -266,9 +237,7 @@ func TestCombatStarted_RollsDifferPerFight(t *testing.T) {
 
 // Final review (declined item, ruled a finding): shields must not carry into the next fight.
 func TestCombatEnded_Win_ClearsShields(t *testing.T) {
-	m := interModel(model.ChoiceFight, 0)
-	m.Phase = model.PhaseCombat
-	m.CurrentTier = "easy"
+	m := combatModel(1)
 	r := damagedRoster()
 	sh := r[1].Attributes["shields"]
 	sh.Base = 3
@@ -283,66 +252,54 @@ func TestCombatEnded_Win_ClearsShields(t *testing.T) {
 }
 
 // TestRunLoop_RealContent drives the shipped templates through the Runtime
-// the way the app does: start → win easy → 1 pick → hard fight → win → 3 picks.
+// the way the app does, winning every fight of the route: each card is the
+// right fight and zone, bosses close each zone, rewards alternate level-up /
+// item, and the party is fully leveled before the final boss.
 func TestRunLoop_RealContent(t *testing.T) {
-	t.Skip("H1.2: the shipped data has zones, not tiers; H1.3 rewrites this test for the route")
 	content := realContent(t)
 	roster, err := StartingRoster(content)
 	if err != nil {
 		t.Fatal(err)
 	}
+	last := content.Route.Length()
 
 	r := NewRuntime(21)
 	r.Dispatch(model.RunStarted{Content: content, Roster: roster})
-	if r.model.Phase != model.PhaseCombat || r.model.CurrentTier != "easy" || r.model.FightNumber != 1 {
-		t.Fatalf("first fight: phase=%d tier=%s fight=%d", r.model.Phase, r.model.CurrentTier, r.model.FightNumber)
-	}
-
-	r.Dispatch(model.CombatEnded{Victor: model.VictorPlayer})
-	if r.model.PicksRemaining != 1 || len(r.model.RewardOptions) != 2 {
-		t.Fatalf("after easy win: picks=%d options=%d, want 1 pick of 2 level-ups", r.model.PicksRemaining, len(r.model.RewardOptions))
-	}
-	for _, o := range r.model.RewardOptions {
-		if o.Kind != model.KindLevelUp {
-			t.Fatalf("run's first screen: option kind %q, want %q (spec E Q8)", o.Kind, model.KindLevelUp)
+	for n := 1; n <= last; n++ {
+		if r.model.Phase != model.PhaseInterCombat || !r.model.HasNextFight {
+			t.Fatalf("fight %d: no fight card (phase %d)", n, r.model.Phase)
 		}
+		card := r.model.NextFight
+		zone, boss, _ := content.Route.FightAt(n)
+		if card.Fight != n || card.Boss != boss || card.ZoneName != zone.Name {
+			t.Fatalf("fight %d card = %+v, want zone %s boss %v", n, card, zone.Name, boss)
+		}
+		r.Dispatch(model.ChoiceSelected{Index: 0})
+		if r.model.Phase != model.PhaseCombat || r.model.FightNumber != n {
+			t.Fatalf("fight %d: phase=%d fight=%d", n, r.model.Phase, r.model.FightNumber)
+		}
+		r.Dispatch(model.CombatEnded{Victor: model.VictorPlayer})
+		if n == last {
+			break
+		}
+		if r.model.ChoiceType != model.ChoiceReward || len(r.model.RewardOptions) == 0 {
+			t.Fatalf("after fight %d: choice=%d options=%d, want a reward screen", n, r.model.ChoiceType, len(r.model.RewardOptions))
+		}
+		want := model.KindItem
+		if n%2 == 1 {
+			want = model.KindLevelUp
+		}
+		if got := r.model.RewardOptions[0].Kind; got != want {
+			t.Fatalf("after fight %d: reward kind %s, want %s", n, got, want)
+		}
+		r.Dispatch(model.ChoiceSelected{Index: 0})
 	}
-	leveled := r.model.RewardOptions[0].TargetUnitID
-	r.Dispatch(model.ChoiceSelected{Index: 0})
+	if r.model.HasNextFight || r.model.ChoiceType == model.ChoiceReward && r.model.Phase == model.PhaseInterCombat {
+		t.Error("the run must not continue past the last fight")
+	}
 	for _, u := range r.model.PlayerRoster {
-		if u.ID == leveled && !strings.HasSuffix(u.TemplateID, "_2") {
-			t.Errorf("%s: template %s after level-up, want a level-2 template", u.ID, u.TemplateID)
+		if !u.IsCommand() && !strings.HasSuffix(u.TemplateID, "_3") {
+			t.Errorf("%s ends the run as %s, want level 3", u.ID, u.TemplateID)
 		}
-	}
-	if r.model.ChoiceType != model.ChoiceFight || len(r.model.FightOptions) != 3 {
-		t.Fatalf("fight choice: type=%d options=%d", r.model.ChoiceType, len(r.model.FightOptions))
-	}
-	hardEnemies := len(r.model.FightOptions[2].EnemyUnits)
-
-	r.Dispatch(model.ChoiceSelected{Index: 2})
-	if r.model.Phase != model.PhaseCombat || r.model.CurrentTier != "hard" || r.model.FightNumber != 2 {
-		t.Fatalf("hard fight: phase=%d tier=%s fight=%d", r.model.Phase, r.model.CurrentTier, r.model.FightNumber)
-	}
-	if len(r.model.Combat.EnemyUnits) != hardEnemies {
-		t.Errorf("hard fight enemies: want %d, got %d", hardEnemies, len(r.model.Combat.EnemyUnits))
-	}
-
-	r.Dispatch(model.CombatEnded{Victor: model.VictorPlayer})
-	if r.model.PicksRemaining != 3 {
-		t.Errorf("after hard win want 3 picks, got %d", r.model.PicksRemaining)
-	}
-	if r.model.Phase == model.PhaseGameOver {
-		t.Error("run must continue past fight 2")
-	}
-	if len(r.model.RewardOptions) != 3 || r.model.RewardOptions[0].Kind != model.KindItem {
-		t.Fatalf("second screen: options %+v, want 3 items", r.model.RewardOptions)
-	}
-	picked := r.model.RewardOptions[0].ItemID
-	r.Dispatch(model.ChoiceSelected{Index: 0})
-	if !reflect.DeepEqual(r.model.Bag, []string{picked}) || len(r.model.RewardOptions) != 2 || r.model.RewardOptions[0].Kind != model.KindLevelUp {
-		t.Errorf("after an item pick: bag %v, next screen %+v (want [%s], 2 level-ups)", r.model.Bag, r.model.RewardOptions, picked)
-	}
-	if _, err := json.Marshal(r.model); err != nil {
-		t.Errorf("json.Marshal(model with real content): %v", err)
 	}
 }

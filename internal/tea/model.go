@@ -20,14 +20,14 @@ type Model struct {
 	// Run content (templates snapshot; set by RunStarted)
 	Content template.Content
 	// Choice phase state
-	ChoiceType     model.ChoiceType
-	RewardOptions  []model.RewardOption // active reward screen (ChoiceReward)
-	FightOptions   []model.FightOption  // active fight choice (ChoiceFight)
-	PicksRemaining int                  // reward screens left before the fight choice
+	ChoiceType    model.ChoiceType
+	RewardOptions []model.RewardOption // active reward screen (ChoiceReward)
+	NextFight     model.FightOption    // the fight card (ChoiceFight), if HasNextFight
+	HasNextFight  bool
 	// Run progression
-	FightNumber int
-	CurrentTier string // tier of the current/last fight
-	DrawCounter int    // increments per draw Cmd (seeds draws deterministically)
+	FightNumber        int    // the current/last fight's place in the route (1-based)
+	CurrentEncounterID string // the current/last fight's encounter
+	DrawCounter        int    // increments per draw Cmd (seeds draws deterministically)
 	// F-155/F-156: Persistent player roster (survives between fights)
 	PlayerRoster []entity.Unit
 	// E: unit ID → died in the last won fight (sets next-fight HP; read by E2 level-ups)
@@ -38,8 +38,6 @@ type Model struct {
 	Equipped map[string][2]string
 	// G: the item drag in progress, if Active (Q12)
 	ItemDrag model.ItemDragState
-	// E: reward screens drawn this run; even → a level-up is due (Q8)
-	RewardScreens int
 	// Settings (resolution, fullscreen, vsync)
 	Settings model.Settings
 }
@@ -78,16 +76,17 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 				m.Equipped[u.ID] = [2]string{}
 			}
 		}
-		return m, DrawFirstFight(m.Content, m.Seed, m.PlayerRoster)
+		m.Phase = model.PhaseInterCombat
+		return m.drawNextFight()
 	case model.RewardOptionsDrawn:
 		return m.handleRewardOptionsDrawn(msg)
-	case model.FightOptionsDrawn:
-		return m.handleFightOptionsDrawn(msg)
+	case model.NextFightDrawn:
+		return m.handleNextFightDrawn(msg)
 
 	case model.CombatStarted:
 		m.Phase = model.PhaseCombat
 		m.FightNumber++
-		m.CurrentTier = msg.Tier
+		m.CurrentEncounterID = msg.EncounterID
 		m.Combat = msg.Combat
 		m.ItemDrag = model.ItemDragState{} // a drag never carries into a fight (Q12)
 		// Trigger first round (Wave 3)
@@ -1618,26 +1617,30 @@ func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
 	}
 	// Spec E Q2: every unit returns; HP resets, half for units that died.
 	m.PlayerRoster, m.DiedLastFight = rosterAfterWin(m.PlayerRoster, m.Combat.PlayerUnits)
+	if m.FightNumber >= m.Content.Route.Length() {
+		// Spec H: winning the route's last fight ends the run, with no reward.
+		m.Phase = model.PhaseGameOver
+		return m, nil
+	}
 	m.Phase = model.PhaseInterCombat
-	m.ChoiceType = model.ChoiceReward
-	m.RewardOptions = nil
-	m.FightOptions = nil
-	m.PicksRemaining = PicksForTier(m.CurrentTier)
-	return m.nextChoiceDraw()
+	return m.drawReward()
 }
 
-// nextChoiceDraw requests the next reward screen, or the fight choice
-// once no picks remain.
-func (m Model) nextChoiceDraw() (Model, model.Cmd) {
+// drawReward requests the one reward screen after the fight just won: a
+// level-up after an odd fight, items after an even one (spec H).
+func (m Model) drawReward() (Model, model.Cmd) {
 	m.DrawCounter++
-	if m.PicksRemaining > 0 {
-		m.ChoiceType = model.ChoiceReward
-		levelUpDue := m.RewardScreens%2 == 0 // spec E Q8: alternate, level-up first
-		m.RewardScreens++
-		return m, DrawRewardOptions(m.Content, m.Seed, m.PlayerRoster, levelUpDue, m.FightNumber, m.DrawCounter)
-	}
+	m.ChoiceType = model.ChoiceReward
+	m.RewardOptions = nil
+	return m, DrawRewardOptions(m.Content, m.Seed, m.PlayerRoster, RewardIsLevelUp(m.FightNumber), m.FightNumber, m.DrawCounter)
+}
+
+// drawNextFight requests the card for the route's next fight.
+func (m Model) drawNextFight() (Model, model.Cmd) {
+	m.DrawCounter++
 	m.ChoiceType = model.ChoiceFight
-	return m, DrawFightOptions(m.Content, m.Seed, m.FightNumber, m.DrawCounter)
+	m.NextFight, m.HasNextFight = model.FightOption{}, false
+	return m, DrawNextFight(m.Content, m.Seed, m.FightNumber+1, m.DrawCounter, m.CurrentEncounterID)
 }
 
 func (m Model) handleRewardOptionsDrawn(msg model.RewardOptionsDrawn) (Model, model.Cmd) {
@@ -1645,19 +1648,20 @@ func (m Model) handleRewardOptionsDrawn(msg model.RewardOptionsDrawn) (Model, mo
 		return m, nil
 	}
 	if len(msg.Options) == 0 {
-		// D10: nothing eligible — skip the screen; it still consumes a pick.
-		m.PicksRemaining = max(0, m.PicksRemaining-1)
-		return m.nextChoiceDraw()
+		// D10: nothing eligible — skip the screen.
+		return m.drawNextFight()
 	}
 	m.RewardOptions = slices.Clone(msg.Options)
 	return m, nil
 }
 
-func (m Model) handleFightOptionsDrawn(msg model.FightOptionsDrawn) (Model, model.Cmd) {
+func (m Model) handleNextFightDrawn(msg model.NextFightDrawn) (Model, model.Cmd) {
 	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceFight {
 		return m, nil
 	}
-	m.FightOptions = slices.Clone(msg.Options)
+	f := msg.Fight
+	f.EnemyUnits = DeepCopyUnits(f.EnemyUnits)
+	m.NextFight, m.HasNextFight = f, true
 	return m, nil
 }
 
@@ -1677,16 +1681,15 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 		}
 		m.PlayerRoster, m.Bag = applyRewardOption(m.PlayerRoster, m.Bag, m.DiedLastFight, m.RewardOptions[msg.Index])
 		m.RewardOptions = nil
-		m.PicksRemaining = max(0, m.PicksRemaining-1)
-		return m.nextChoiceDraw()
+		return m.drawNextFight()
 	case model.ChoiceFight:
-		if msg.Index < 0 || msg.Index >= len(m.FightOptions) {
+		if !m.HasNextFight || msg.Index != 0 {
 			return m, nil
 		}
-		opt := m.FightOptions[msg.Index]
-		m.FightOptions = nil
+		opt := m.NextFight
+		m.NextFight, m.HasNextFight = model.FightOption{}, false
 		combat := newCombat(m.PlayerRoster, opt.EnemyUnits, m.Equipped, m.Content.Items, m.DiedLastFight)
-		return m, func() model.Msg { return model.CombatStarted{Combat: combat, Tier: opt.Tier} }
+		return m, func() model.Msg { return model.CombatStarted{Combat: combat, EncounterID: opt.EncounterID} }
 	}
 	return m, nil
 }

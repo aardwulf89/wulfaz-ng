@@ -24,12 +24,14 @@ const (
 	KindLevelUp = "level_up"
 )
 
-// FightOption is one offered encounter with its enemies already instantiated.
+// FightOption is the next fight of the route (spec H), drawn when its card
+// appears, with its enemies already instantiated.
 type FightOption struct {
 	EncounterID string
-	Label       string
-	Tier        string
-	Picks       int
+	Name        string // the encounter's name
+	ZoneName    string
+	Fight       int  // 1-based position in the route
+	Boss        bool // the zone's boss fight
 	EnemyUnits  []entity.Unit
 }
 
@@ -47,7 +49,7 @@ type RewardOptionsDrawn struct{ Options []RewardOption }
 
 func (RewardOptionsDrawn) isMsg() {}
 
-// FightOptionsDrawn carries one encounter per tier for the fight choice.
-type FightOptionsDrawn struct{ Options []FightOption }
+// NextFightDrawn carries the route's next fight for the fight card (spec H).
+type NextFightDrawn struct{ Fight FightOption }
 
-func (FightOptionsDrawn) isMsg() {}
+func (NextFightDrawn) isMsg() {}

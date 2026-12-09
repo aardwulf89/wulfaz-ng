@@ -309,10 +309,7 @@ func TestUpdate_TriggersCollected_ReEvaluatesSourceConditions(t *testing.T) {
 }
 
 func TestUpdate_CombatEnded_PlayerLoses(t *testing.T) {
-	m := Model{
-		Version: 1,
-		Phase:   model.PhaseCombat,
-	}
+	m := combatModel(1) // mid-route: a fall-through would open a reward screen
 
 	newModel, cmd := m.Update(model.CombatEnded{Victor: model.VictorEnemy})
 
@@ -325,10 +322,7 @@ func TestUpdate_CombatEnded_PlayerLoses(t *testing.T) {
 }
 
 func TestUpdate_CombatEnded_Draw(t *testing.T) {
-	m := Model{
-		Version: 1,
-		Phase:   model.PhaseCombat,
-	}
+	m := combatModel(1) // mid-route: a fall-through would open a reward screen
 
 	newModel, cmd := m.Update(model.CombatEnded{Victor: model.VictorDraw})
 
