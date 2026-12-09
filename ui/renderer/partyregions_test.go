@@ -180,3 +180,26 @@ func TestPartyRegions_NoSlotsWithoutEquippedEntry(t *testing.T) {
 		t.Errorf("slot regions = %d, want 8", slots)
 	}
 }
+
+// A drop on any visible bag cell is a listed action (J1 final review): a cell
+// past the last item drops at the end of the bag, as before J1; an unlisted
+// target left the drag stuck to the pointer with the button up.
+func TestPartyRegions_EveryBagCellIsAListedDrop(t *testing.T) {
+	m := partyModel(1)
+	m.ItemDrag = model.ItemDragState{Active: true, From: slotLoc("p1", 0)}
+	m.Equipped = map[string][2]string{}
+	for k := range partyModel(1).Equipped {
+		m.Equipped[k] = [2]string{}
+	}
+	m.Equipped["p1"] = [2]string{"a", ""}
+	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster)
+	for _, r := range PartyRegions(p, m, 0) {
+		if r.Type != "bag" {
+			continue
+		}
+		rt := tea.NewRuntime(m)
+		if !rt.DoKey(tea.KeyFor[model.ItemDropped](tea.ActionKey{Loc: r.Loc}), 0) {
+			t.Errorf("bag cell drop %+v is not a listed action", r.Loc)
+		}
+	}
+}

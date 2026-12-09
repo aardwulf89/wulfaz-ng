@@ -168,7 +168,6 @@ var (
 	acDragCancel = accepted{dragModel, model.ItemDragCancelled{}}
 
 	acHealthSet       = accepted{with(commandModel, damagedA), model.HealthSet{UnitID: "A", HP: 7}}
-	acHealthSetRoster = accepted{interReward, model.HealthSet{UnitID: "player_1", HP: 2}}
 	acItemGranted     = accepted{itemModel, model.ItemGranted{ItemID: "d_item"}}
 	acItemInCombat    = accepted{with(commandModel, func(m *Model) { m.Content = testContent() }), model.ItemGranted{ItemID: "a_item"}}
 
@@ -249,8 +248,6 @@ var guardCases = []guardCase{
 	{"HealthSet/no health", acHealthSet, noChange, model.HealthSet{UnitID: "pcmd", HP: 7}},
 	{"HealthSet/unknown unit", acHealthSet, noChange, model.HealthSet{UnitID: "zz", HP: 7}},
 	{"HealthSet/dead unit", acHealthSet, func(m *Model) { m.Combat.PlayerUnits = withHealth(m.Combat.PlayerUnits, "A", 0) }, nil},
-	{"HealthSet/roster unit on title", acHealthSetRoster, onTitle, nil},
-	{"HealthSet/roster unknown", acHealthSetRoster, noChange, model.HealthSet{UnitID: "zz", HP: 2}},
 	{"ItemGranted/unknown item", acItemGranted, noChange, model.ItemGranted{ItemID: "nope"}},
 	{"ItemGranted/on title", acItemGranted, onTitle, nil},
 	{"ItemGranted/run ended", acItemGranted, runEnded, nil},

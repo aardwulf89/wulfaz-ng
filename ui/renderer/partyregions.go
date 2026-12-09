@@ -39,8 +39,10 @@ func PartyRegions(p Party, m tea.Model, scroll int) []HitRegion {
 	}
 	first := ClampBagScroll(scroll, len(m.Bag), p.BagRows) * BagCols
 	for i, r := range p.BagCells {
+		// A cell past the last item drops at the end of the bag: the drop
+		// the action list offers there (tea.Actions lists bag 0..len(Bag)).
 		rs = append(rs, HitRegion{Rect: r, Type: "bag", DieIndex: -1,
-			Loc: model.ItemLoc{Kind: model.ItemLocBag, BagIndex: first + i}})
+			Loc: model.ItemLoc{Kind: model.ItemLocBag, BagIndex: min(first+i, len(m.Bag))}})
 	}
 	for _, id := range p.Order {
 		rs = append(rs, HitRegion{Rect: p.Tiles[id], Type: "unit", UnitID: id, DieIndex: -1})

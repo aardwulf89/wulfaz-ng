@@ -50,19 +50,20 @@ func chaosRuns(c template.Content) []RunLog {
 	return RunMany(c, Config{Seed: 1 + smokeNormal, RandomRate: 0.3, Chaos: true}, smokeChaos, runtime.NumCPU(), func() Policy { return NewExplorer(0.3, NewGreedy(0.1)) })
 }
 
-// scenarioRuns use the cheats (J1.11): three items in the bag and a hurt
-// unit before fight 1, then a jump to fight 3, so the bag holds more than
-// one item and every cheat Msg is exercised.
+// scenarioRuns use the cheats (J1.11): a jump to fight 3, three items in
+// the bag before it and a hurt unit once it is live, so the bag holds more
+// than one item and every cheat Msg is exercised.
 func scenarioRuns(c template.Content) []RunLog {
 	var ids []string
 	for id := range c.Items {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	cheats := []model.Msg{model.HealthSet{UnitID: "player_1", HP: 1}}
+	var cheats []model.Msg
 	for _, id := range ids[:min(3, len(ids))] {
 		cheats = append(cheats, model.ItemGranted{ItemID: id})
 	}
+	cheats = append(cheats, model.HealthSet{UnitID: "player_1", HP: 1})
 	cfg := Config{Seed: 1 + smokeNormal + smokeChaos, RandomRate: 0.1, JumpTo: 3, Cheats: cheats}
 	return RunMany(c, cfg, smokeScenario, runtime.NumCPU(), func() Policy { return NewGreedy(0.1) })
 }

@@ -41,7 +41,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	chaos := fs.Bool("chaos", false, "bot: also take meta actions (pause, settings, abandon) and tour action types")
 	fight := fs.Int("fight", 0, "win fights before this one by cheat; the bot picks their rewards")
 	var cheatArgs cheatList
-	fs.Var(&cheatArgs, "cheat", "apply at the first fight card (repeatable): "+cheatUsages())
+	fs.Var(&cheatArgs, "cheat", "apply in order, each at the first state that takes it (repeatable): "+cheatUsages())
 	stepCap := fs.Int("stepcap", 20000, "steps per run before a step-cap violation")
 	trace := fs.Bool("trace", false, "print each step as: seed step label")
 	replay := fs.Int64("replay", 0, "play this one seed (with -until, -dump, -trace)")

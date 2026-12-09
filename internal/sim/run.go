@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
+	"strings"
 
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
@@ -111,12 +112,11 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 	if err != nil {
 		log.violate(0, "RunStarted", "serialize", "content: "+err.Error())
 	}
-	// Cheats apply at the first fight card, before fight 1 (J1.11).
-	for _, c := range cfg.Cheats {
-		if err := r.Cheat(c); err != nil {
-			log.violate(0, "cheat", "cheat", err.Error())
-		}
-	}
+	// Cheats apply in order, each at the first state that accepts it, from
+	// the first fight card on, skipping fights -fight wins by cheat: items
+	// land before fight 1, HP once a played fight is live. One never
+	// accepted is a violation (J1.11, J1 final review).
+	pending := cfg.Cheats
 	var now int64
 	for step = 1; !over(r.Model().Phase) && (cfg.Until == 0 || step <= cfg.Until); step++ {
 		if step > stepCap {
@@ -124,6 +124,19 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			break
 		}
 		m := r.Model()
+		if len(pending) > 0 && !(m.Phase == model.PhaseCombat && m.FightNumber < cfg.JumpTo) && r.Cheat(pending[0]) == nil {
+			typ := strings.TrimPrefix(fmt.Sprintf("%T", pending[0]), "model.")
+			action = "cheat " + typ
+			pending = pending[1:]
+			log.Steps = append(log.Steps, Step{N: step, Label: action, Type: typ, Now: now})
+			post := r.Model()
+			for _, f := range ChangedFields(m, post) {
+				log.Changed[f] = true
+			}
+			log.add(step, action, checkModel(post))
+			log.recordFight(m, post)
+			continue
+		}
 		if cfg.JumpTo > 0 && m.Phase == model.PhaseCombat && m.Combat.Phase == model.CombatActive && m.FightNumber < cfg.JumpTo {
 			// -fight N: win the way there; the bot still picks the rewards.
 			action = "cheat FightWon"
@@ -164,6 +177,9 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		log.recordFight(m, post)
 	}
 	log.Final = r.Model()
+	if len(pending) > 0 && cfg.Until == 0 {
+		log.violate(step, "cheat", "cheat", fmt.Sprintf("rejected in every state of the run: %T%+v", pending[0], pending[0]))
+	}
 	log.add(step, "", checkSerialize(log.Final))
 	if log.Final.Phase == model.PhaseMenu {
 		// Abandoned: the menu drops the run's content by design, so the

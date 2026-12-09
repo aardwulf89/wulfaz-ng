@@ -26,7 +26,7 @@ func Cheats() []CheatSpec {
 			}
 			return model.FightWon{}, nil
 		}},
-		{Name: "hp", Usage: "hp=<unit>:<n>: set a unit's health", Build: func(args string) (model.Msg, error) {
+		{Name: "hp", Usage: "hp=<unit>:<n>: set a unit's health in a live fight", Build: func(args string) (model.Msg, error) {
 			unit, n, ok := strings.Cut(args, ":")
 			hp, err := strconv.Atoi(n)
 			if !ok || unit == "" || err != nil {
@@ -83,15 +83,9 @@ func (m Model) handleHealthSet(msg model.HealthSet) (Model, model.Cmd) {
 			return m.applyCombatEnd()
 		}
 		return m, nil
-	case model.PhaseInterCombat:
-		_, top, ok := unitHealth(m.PlayerRoster, msg.UnitID)
-		if !ok {
-			return m, nil
-		}
-		m.PlayerRoster = slices.Clone(m.PlayerRoster)
-		updateUnitHealth(m.PlayerRoster, msg.UnitID, min(max(msg.HP, 1), top))
-		return m, nil
 	}
+	// Between fights: refused. Every fight starts its units at full health,
+	// so a roster HP would never be seen.
 	return m, nil
 }
 

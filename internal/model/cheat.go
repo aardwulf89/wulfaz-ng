@@ -9,10 +9,9 @@ type FightWon struct{}
 
 func (FightWon) msgKind() Kind { return KindCheat }
 
-// HealthSet sets a unit's health. In a live fight it takes any unit with
-// health that is alive, clamped to [0, max], and a unit set to 0 dies as if
-// struck. Between fights it takes a roster unit, clamped to [1, max]: a unit
-// only dies in a fight.
+// HealthSet sets a unit's health in a live fight: any living unit with
+// health, clamped to [0, max]; a unit set to 0 dies as if struck. Between
+// fights it is refused: every fight starts its units at full health.
 type HealthSet struct {
 	UnitID string
 	HP     int

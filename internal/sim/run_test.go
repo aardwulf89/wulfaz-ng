@@ -176,3 +176,33 @@ func TestRun_RejectedCheatIsViolation(t *testing.T) {
 		t.Errorf("violations %+v, want a cheat violation first", log.Violations)
 	}
 }
+
+// An HP cheat waits for a live fight: every fight starts its units at full
+// health, so between fights it would do nothing (J1 final review).
+func TestRun_HealthCheatLandsInFight(t *testing.T) {
+	c := repoContent(t)
+	cfg := Config{Seed: 1, RandomRate: 0.1, JumpTo: 2, Cheats: []model.Msg{model.HealthSet{UnitID: "player_1", HP: 1}}}
+	log := Run(c, cfg, NewGreedy(0.1))
+	if len(log.Violations) != 0 {
+		t.Fatalf("violations: %+v", log.Violations[0])
+	}
+	at := 0
+	for _, s := range log.Steps {
+		if s.Label == "cheat HealthSet" {
+			at = s.N
+		}
+	}
+	if at == 0 {
+		t.Fatal("no cheat HealthSet step")
+	}
+	cfg.Until = at
+	m := Run(c, cfg, NewGreedy(0.1)).Final
+	if m.Phase != model.PhaseCombat || m.FightNumber != 2 {
+		t.Fatalf("cheat applied in phase %d fight %d, want fight 2 (the first played)", m.Phase, m.FightNumber)
+	}
+	for _, u := range m.Combat.PlayerUnits {
+		if u.ID == "player_1" && u.Attributes["health"].Base != 1 {
+			t.Errorf("player_1 at %d HP in the fight, want 1", u.Attributes["health"].Base)
+		}
+	}
+}

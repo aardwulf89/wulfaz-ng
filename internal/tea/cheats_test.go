@@ -60,10 +60,11 @@ func TestHealthSet_NoHealthRejected(t *testing.T) {
 	}
 }
 
-func TestHealthSet_BetweenFightsNeverZero(t *testing.T) {
-	got, _ := interModel(model.ChoiceFight).Update(model.HealthSet{UnitID: "player_1", HP: 0})
-	if hp := healthOf(got.PlayerRoster, "player_1"); hp != 1 {
-		t.Errorf("health %d, want 1: a unit only dies in a fight", hp)
+// Every fight starts its units at full health, so a roster HP between fights
+// is never seen: the cheat is refused there (J1 final review).
+func TestHealthSet_BetweenFightsRejected(t *testing.T) {
+	if Accepts(interModel(model.ChoiceFight), model.HealthSet{UnitID: "player_1", HP: 3}) {
+		t.Error("HealthSet between fights was accepted; the next fight would undo it")
 	}
 }
 
