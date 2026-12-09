@@ -82,3 +82,10 @@ func combatAt(t *testing.T, c template.Content) *tea.Runtime {
 	}
 	return r
 }
+
+func TestRun_Until(t *testing.T) {
+	log := Run(repoContent(t), Config{Seed: 1, Until: 5}, NewGreedy(0.1))
+	if len(log.Steps) != 5 || len(log.Violations) != 0 {
+		t.Errorf("%d steps, %d violations, want 5 and 0", len(log.Steps), len(log.Violations))
+	}
+}

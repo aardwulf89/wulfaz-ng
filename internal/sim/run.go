@@ -21,6 +21,7 @@ type Config struct {
 	RandomRate float64 // chance to act before a deadline (the bot also gets it as its random rate); CLI default 0.1
 	Chaos      bool    // also take meta actions (pause, abandon, settings)
 	StepCap    int     // 0 = 20000
+	Until      int     // stop after this step (replay); 0 = run to the end
 	JumpTo     int     // J1.11; 0 = off
 	Cheats     []model.Msg
 }
@@ -94,7 +95,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		log.violate(0, "RunStarted", "serialize", "content: "+err.Error())
 	}
 	var now int64
-	for step = 1; r.Model().Phase != model.PhaseRunEnded; step++ {
+	for step = 1; r.Model().Phase != model.PhaseRunEnded && (cfg.Until == 0 || step <= cfg.Until); step++ {
 		if step > stepCap {
 			log.violate(step, "", "step-cap", fmt.Sprintf("run not over after %d steps", stepCap))
 			break
