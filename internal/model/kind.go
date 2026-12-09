@@ -31,6 +31,8 @@ func (k Kind) String() string {
 }
 
 // Msg is the sealed set of messages Update takes.
+//
+//sumtype:decl
 type Msg interface {
 	msgKind() Kind
 }

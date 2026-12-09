@@ -33,9 +33,9 @@ func checkModel(m tea.Model) []Violation {
 	for _, group := range [][]entity.Unit{m.PlayerRoster, m.Combat.PlayerUnits, m.Combat.EnemyUnits} {
 		for _, u := range group {
 			hp, okH := u.Attributes["health"]
-			max, okM := u.Attributes["max_health"]
-			if okH && okM && (hp.Base < 0 || hp.Base > max.Base) {
-				vs = append(vs, Violation{Rule: "hp-bounds", Detail: fmt.Sprintf("%s health %d of max %d", u.ID, hp.Base, max.Base)})
+			top, okM := u.Attributes["max_health"]
+			if okH && okM && (hp.Base < 0 || hp.Base > top.Base) {
+				vs = append(vs, Violation{Rule: "hp-bounds", Detail: fmt.Sprintf("%s health %d of max %d", u.ID, hp.Base, top.Base)})
 			}
 		}
 	}
@@ -85,8 +85,7 @@ func unserializable(t reflect.Type) []string {
 			}
 			seen[t] = true
 			defer delete(seen, t)
-			for i := range t.NumField() {
-				f := t.Field(i)
+			for f := range t.Fields() {
 				p := f.Name
 				if path != "" {
 					p = path + "." + f.Name
@@ -115,7 +114,7 @@ func roundTrip[T any](m T) string {
 		return "marshal: " + err.Error()
 	}
 	var back T
-	if err := json.Unmarshal(b, &back); err != nil {
+	if err = json.Unmarshal(b, &back); err != nil {
 		return "unmarshal: " + err.Error()
 	}
 	b2, err := json.Marshal(back)

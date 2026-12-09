@@ -10,10 +10,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	kdl "github.com/sblinch/kdl-go"
-
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
@@ -21,6 +17,10 @@ import (
 	"wulfaz/ui/audio"
 	"wulfaz/ui/layout"
 	"wulfaz/ui/renderer"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	kdl "github.com/sblinch/kdl-go"
 )
 
 // App implements ebiten.Game and drives the TEA runtime

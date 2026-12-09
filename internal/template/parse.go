@@ -3,10 +3,10 @@ package template
 import (
 	"fmt"
 
-	"github.com/sblinch/kdl-go/document"
-
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
+
+	"github.com/sblinch/kdl-go/document"
 )
 
 // ParseError provides context for KDL parsing failures.

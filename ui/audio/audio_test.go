@@ -12,7 +12,7 @@ func toneWav() []byte {
 	const rate = 44100
 	n := rate / 10
 	var data bytes.Buffer
-	for i := 0; i < n; i++ {
+	for i := range n {
 		s := int16(math.Sin(2*math.Pi*440*float64(i)/rate) * 16000)
 		_ = binary.Write(&data, binary.LittleEndian, s)
 		_ = binary.Write(&data, binary.LittleEndian, s)

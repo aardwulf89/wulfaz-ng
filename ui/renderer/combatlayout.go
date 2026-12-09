@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"image"
+	"maps"
 
 	"wulfaz/internal/entity"
 )
@@ -134,9 +135,7 @@ func (c columns) place(l Layout, units []entity.Unit, player bool, rank map[stri
 		}
 	}
 
-	for id, r := range c.pack(living, player) {
-		l.Panels[id] = r
-	}
+	maps.Copy(l.Panels, c.pack(living, player))
 	for _, u := range living {
 		if a, ok := c.anchor(l.Panels[u.ID], len(u.Dice), player, false); ok {
 			l.Dice[u.ID] = a

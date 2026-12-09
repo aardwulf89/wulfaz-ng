@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sblinch/kdl-go"
-
 	"wulfaz/internal/core"
+
+	"github.com/sblinch/kdl-go"
 )
 
 // Unit tests for parsing helpers (inline KDL strings)
@@ -510,14 +510,10 @@ func TestLoadUnitsFromDir(t *testing.T) {
 
 func TestLoadUnitsFromDir_EmptyDir(t *testing.T) {
 	// Create empty temp directory
-	dir, err := os.MkdirTemp("", "empty_units")
-	if err != nil {
-		t.Fatalf("create temp dir: %v", err)
-	}
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	reg := NewRegistry()
-	err = LoadUnitsFromDir(dir, reg)
+	err := LoadUnitsFromDir(dir, reg)
 	if err != nil {
 		t.Errorf("LoadUnitsFromDir on empty dir: %v", err)
 	}
@@ -525,11 +521,7 @@ func TestLoadUnitsFromDir_EmptyDir(t *testing.T) {
 
 func TestLoadUnitsFromDir_InvalidKDL(t *testing.T) {
 	// Create temp directory with invalid KDL
-	dir, err := os.MkdirTemp("", "invalid_units")
-	if err != nil {
-		t.Fatalf("create temp dir: %v", err)
-	}
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	// Write invalid KDL file
 	invalidKDL := `unit id="broken" { this is not valid kdl!!!`
@@ -538,7 +530,7 @@ func TestLoadUnitsFromDir_InvalidKDL(t *testing.T) {
 	}
 
 	reg := NewRegistry()
-	err = LoadUnitsFromDir(dir, reg)
+	err := LoadUnitsFromDir(dir, reg)
 	if err == nil {
 		t.Error("expected error for invalid KDL, got nil")
 	}
@@ -546,11 +538,7 @@ func TestLoadUnitsFromDir_InvalidKDL(t *testing.T) {
 
 func TestLoadUnitsFromDir_MissingID(t *testing.T) {
 	// Create temp directory with KDL missing ID
-	dir, err := os.MkdirTemp("", "missing_id_units")
-	if err != nil {
-		t.Fatalf("create temp dir: %v", err)
-	}
-	defer os.RemoveAll(dir)
+	dir := t.TempDir()
 
 	// Write KDL file with missing ID
 	missingIDKDL := `unit {
@@ -561,7 +549,7 @@ func TestLoadUnitsFromDir_MissingID(t *testing.T) {
 	}
 
 	reg := NewRegistry()
-	err = LoadUnitsFromDir(dir, reg)
+	err := LoadUnitsFromDir(dir, reg)
 	if err == nil {
 		t.Error("expected error for missing ID, got nil")
 	}

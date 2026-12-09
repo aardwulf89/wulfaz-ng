@@ -7,13 +7,13 @@ import (
 	"os"
 	"slices"
 
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/inpututil"
-	"github.com/hajimehoshi/ebiten/v2/vector"
-
 	"wulfaz/internal/entity"
 	"wulfaz/internal/tea"
 	"wulfaz/ui/renderer"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/inpututil"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 // debugState is the env-gated debug keys' view state (J1.12). Every cheat

@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sblinch/kdl-go"
-	"github.com/sblinch/kdl-go/document"
-
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
+
+	"github.com/sblinch/kdl-go"
+	"github.com/sblinch/kdl-go/document"
 )
 
 func parseFirstNode(t *testing.T, src string) *document.Node {
@@ -118,8 +118,10 @@ func validationRegistry() *Registry {
 func validContent() *Registry {
 	reg := validationRegistry()
 	reg.RegisterRoute(Route{ID: "t", Zones: []Zone{{ID: "z", Name: "Zed", Fights: 2}}})
-	reg.RegisterEncounter(EncounterTemplate{ID: "ok", Name: "Ok", Zone: "z", Command: "enemy_command",
-		Units: []string{"large_mech", "large_mech", "large_mech", "small_mech"}}) // width 10
+	reg.RegisterEncounter(EncounterTemplate{
+		ID: "ok", Name: "Ok", Zone: "z", Command: "enemy_command",
+		Units: []string{"large_mech", "large_mech", "large_mech", "small_mech"},
+	}) // width 10
 	reg.RegisterEncounter(EncounterTemplate{ID: "med", Name: "Med", Zone: "z", Command: "enemy_command", Units: []string{"small_mech"}})
 	reg.RegisterEncounter(EncounterTemplate{ID: "hard", Name: "Hard", Zone: "z", Boss: true, Command: "enemy_command", Units: []string{"large_mech"}})
 	reg.RegisterItem(ItemTemplate{ID: "ok_item", Name: "Ok", Effects: []ItemEffect{{Kind: ItemMaxHP, Amount: 1}}})
@@ -164,15 +166,19 @@ func TestValidateContent(t *testing.T) {
 	}
 
 	tooWide := valid()
-	tooWide.RegisterEncounter(EncounterTemplate{ID: "wide", Name: "Wide", Zone: "z", Command: "enemy_command",
-		Units: []string{"large_mech", "large_mech", "large_mech", "large_mech"}}) // width 12
+	tooWide.RegisterEncounter(EncounterTemplate{
+		ID: "wide", Name: "Wide", Zone: "z", Command: "enemy_command",
+		Units: []string{"large_mech", "large_mech", "large_mech", "large_mech"},
+	}) // width 12
 	if err := ValidateContent(tooWide); err == nil || !strings.Contains(err.Error(), `encounter "wide": column height 12 exceeds 10`) {
 		t.Errorf("tooWide: got %v, want column height error", err)
 	}
 
 	ghostUnit := valid()
-	ghostUnit.RegisterEncounter(EncounterTemplate{ID: "g", Name: "G", Zone: "z", Command: "enemy_command",
-		Units: []string{"ghost_mech"}})
+	ghostUnit.RegisterEncounter(EncounterTemplate{
+		ID: "g", Name: "G", Zone: "z", Command: "enemy_command",
+		Units: []string{"ghost_mech"},
+	})
 	if err := ValidateContent(ghostUnit); err == nil {
 		t.Error("expected error for unknown unit template")
 	}
@@ -182,7 +188,6 @@ func TestValidateContent(t *testing.T) {
 	if err := ValidateContent(ghostCmd); err == nil {
 		t.Error("expected error for unknown command template")
 	}
-
 }
 
 func TestSnapshot_SortedAndMarshals(t *testing.T) {

@@ -110,8 +110,8 @@ func PartyLayout(center image.Rectangle, roster []entity.Unit) Party {
 	p.BagArea = image.Rect(left, y, right, center.Max.Y-m)
 	p.BagRows = max(1, (p.BagArea.Dy()+bagCellGap)/(bagCellH+bagCellGap))
 	cellW := (width - (BagCols-1)*bagCellGap) / BagCols
-	for r := 0; r < p.BagRows; r++ {
-		for c := 0; c < BagCols; c++ {
+	for r := range p.BagRows {
+		for c := range BagCols {
 			x := left + c*(cellW+bagCellGap)
 			cy := y + r*(bagCellH+bagCellGap)
 			p.BagCells = append(p.BagCells, image.Rect(x, cy, x+cellW, cy+bagCellH))

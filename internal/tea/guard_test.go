@@ -29,7 +29,7 @@ func commandModel() Model {
 	die := func(t entity.DieType) []entity.RolledDie {
 		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: t, Value: 3}}}}
 	}
-	unit := func(id string, pos int, hp int, tags ...core.Tag) entity.Unit {
+	unit := func(id string, pos, hp int, tags ...core.Tag) entity.Unit {
 		return entity.Unit{
 			ID: id, Position: pos, Tags: tags,
 			Attributes: map[string]core.Attribute{
@@ -119,8 +119,6 @@ var (
 	acDeselected  = accepted{func() Model { return selectedModel("A") }, model.DieDeselected{}}
 	acAttack      = accepted{func() Model { return selectedModel("A") }, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1}}
 	acHeal        = accepted{func() Model { return selectedModel("H") }, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "A", Timestamp: 1}}
-	acEffects     = accepted{lockedModel, model.UnitDiceEffectsApplied{SourceUnitID: "A", Timestamp: 1,
-		Results: []model.DiceEffectResult{{TargetUnitID: "e1", Effect: entity.DieDamage, Value: 3, NewHealth: 7}}}}
 	acCommandDone = accepted{lockedModel, model.PlayerCommandDone{}}
 	acUndo        = accepted{func() Model {
 		m, _ := selectedModel("A").Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
@@ -136,8 +134,10 @@ var (
 	})
 	acEndConfirmed = accepted{confirmPending, model.EndTurnConfirmed{}}
 	acEndCanceled  = accepted{confirmPending, model.EndTurnCanceled{}}
-	acExecAdvance  = accepted{with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseExecution }),
-		model.ExecutionAdvanceClicked{Timestamp: 1}}
+	acExecAdvance  = accepted{
+		with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseExecution }),
+		model.ExecutionAdvanceClicked{Timestamp: 1},
+	}
 	acExecComplete  = accepted{with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseExecution }), model.ExecutionComplete{}}
 	roundEndModel   = with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseRoundEnd })
 	acRoundEndClick = accepted{roundEndModel, model.RoundEndClicked{}}

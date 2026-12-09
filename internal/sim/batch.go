@@ -15,18 +15,16 @@ func RunMany(c template.Content, cfg Config, n, workers int, newPolicy func() Po
 	logs := make([]RunLog, n)
 	next := make(chan int)
 	var wg sync.WaitGroup
-	for w := 0; w < workers; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range workers {
+		wg.Go(func() {
 			for i := range next {
 				run := cfg
 				run.Seed = cfg.Seed + int64(i)
 				logs[i] = Run(c, run, newPolicy())
 			}
-		}()
+		})
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		next <- i
 	}
 	close(next)

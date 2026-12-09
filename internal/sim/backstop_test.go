@@ -85,9 +85,9 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 func TestBackstop_ContentCoverage(t *testing.T) {
 	c, logs := smokeLogs(t)
 	r := Aggregate(logs, c)
-	ct := reflect.TypeOf(template.Content{})
-	for i := range ct.NumField() {
-		name := ct.Field(i).Name
+	ct := reflect.TypeFor[template.Content]()
+	for field := range ct.Fields() {
+		name := field.Name
 		section, ok := ContentSections[name]
 		if !ok {
 			t.Errorf("Content.%s has no ContentSections entry: say which report section shows it", name)

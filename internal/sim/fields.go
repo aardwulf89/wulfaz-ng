@@ -12,12 +12,12 @@ type fieldPath struct {
 	index []int
 }
 
-var modelFields = leafFields(reflect.TypeOf(tea.Model{}), "", nil)
+var modelFields = leafFields(reflect.TypeFor[tea.Model](), "", nil)
 
 // leafFields lists t's leaf fields, recursing into struct fields only.
 func leafFields(t reflect.Type, prefix string, index []int) []fieldPath {
 	var out []fieldPath
-	for i := 0; i < t.NumField(); i++ {
+	for i := range t.NumField() {
 		f := t.Field(i)
 		if !f.IsExported() {
 			continue

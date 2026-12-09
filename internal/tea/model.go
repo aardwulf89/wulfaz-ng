@@ -223,6 +223,8 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		}
 		m.Settings = settings
 		return m, nil // the app writes settings.kdl when it sees the change (spec J)
+	case model.BatchedMsgs:
+		panic("tea.Update: BatchedMsgs reached Update; the runtime unpacks it")
 	}
 	panic(fmt.Sprintf("tea.Update: unhandled Msg type %T", msg))
 }
@@ -1439,6 +1441,7 @@ func blockedByEndTurnPrompt(msg model.Msg) bool {
 		model.PlayerPaused, model.PlayerResumed, model.PauseMenuNavigated, model.SettingValueCycled,
 		model.RunAbandoned:
 		return false
+	default: // every other Input Msg waits for the prompt
 	}
 	return true
 }

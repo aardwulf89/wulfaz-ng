@@ -13,8 +13,10 @@ import (
 )
 
 func TestInterCombatHint(t *testing.T) {
-	m := tea.Model{Phase: model.PhaseInterCombat, ChoiceType: model.ChoiceReward,
-		RewardOptions: []model.RewardOption{{Label: "x"}, {Label: "y"}}}
+	m := tea.Model{
+		Phase: model.PhaseInterCombat, ChoiceType: model.ChoiceReward,
+		RewardOptions: []model.RewardOption{{Label: "x"}, {Label: "y"}},
+	}
 	if got, want := interCombatHint(m), "Drag items between slots and bag"; got != want {
 		t.Errorf("reward hint = %q, want %q", got, want)
 	}
@@ -23,7 +25,7 @@ func TestInterCombatHint(t *testing.T) {
 	if got, want := interCombatHint(m), "Drag items between slots and bag"; got != want {
 		t.Errorf("fight hint = %q, want %q", got, want)
 	}
-	for _, line := range strings.Split(interCombatHint(m), "\n") {
+	for line := range strings.SplitSeq(interCombatHint(m), "\n") {
 		if strings.HasPrefix(line, "[") {
 			t.Errorf("choice line %q in hint", line)
 		}

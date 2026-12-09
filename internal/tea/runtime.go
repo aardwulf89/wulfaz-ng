@@ -27,13 +27,15 @@ func (r *Runtime) SetObserver(f func(model.Msg)) { r.observe = f }
 
 // Send dispatches a Setup Msg.
 func (r *Runtime) Send(msg model.Msg) error {
-	switch k := model.KindOf(msg); k {
+	k := model.KindOf(msg)
+	switch k {
 	case model.KindSetup:
 		r.dispatch(msg)
 		return nil
-	default:
-		return fmt.Errorf("runtime: Send takes setup Msgs, got %T (%v)", msg, k)
+	case model.KindInput, model.KindResult, model.KindCheat:
+		// Refused below: these arrive through Do, Cmds and Cheat.
 	}
+	return fmt.Errorf("runtime: Send takes setup Msgs, got %T (%v)", msg, k)
 }
 
 // Do takes a listed action: the Model Actions computed for it, then its

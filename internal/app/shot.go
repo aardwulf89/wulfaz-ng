@@ -8,11 +8,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 	"wulfaz/ui/renderer"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // Dev screenshot hook (spec E, E3 verification). With WULFAZ_SHOT=<prefix>

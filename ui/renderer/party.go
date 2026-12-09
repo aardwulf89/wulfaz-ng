@@ -8,13 +8,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
-
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 	"wulfaz/internal/template"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 // PartyView is the app-local view state the party view needs (spec G Q13):
@@ -52,7 +52,7 @@ func DisplayName(templateID string) string {
 func wrapText(s string, maxW int, measure func(string) int) []string {
 	var lines []string
 	cur := ""
-	for _, w := range strings.Fields(s) {
+	for w := range strings.FieldsSeq(s) {
 		next := w
 		if cur != "" {
 			next = cur + " " + w

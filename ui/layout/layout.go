@@ -4,13 +4,13 @@ import (
 	"image"
 	"image/color"
 
+	"wulfaz/internal/entity"
+
 	"github.com/ebitenui/ebitenui"
 	eimage "github.com/ebitenui/ebitenui/image"
 	"github.com/ebitenui/ebitenui/widget"
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
-
-	"wulfaz/internal/entity"
 )
 
 // SidebarWidth returns the width each sidebar should occupy for a given window width (20%).

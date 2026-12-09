@@ -70,7 +70,8 @@ func TestDisplayName(t *testing.T) {
 func TestFightCardLines(t *testing.T) {
 	opt := model.FightOption{Name: "Goblin Chief", ZoneName: "Borderlands", Fight: 4, Boss: true, EnemyUnits: []entity.Unit{
 		{TemplateID: "warchief", Tags: []core.Tag{"command"}},
-		{TemplateID: "goblin"}, {TemplateID: "goblin"},
+		{TemplateID: "goblin"},
+		{TemplateID: "goblin"},
 	}}
 	want := []string{"Fight 4/20 — Borderlands", "BOSS", "Goblin Chief", "2× Goblin"}
 	if got := fightCardLines(opt, 20); !reflect.DeepEqual(got, want) {

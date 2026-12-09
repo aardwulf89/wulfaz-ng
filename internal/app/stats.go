@@ -5,12 +5,12 @@ import (
 	"image"
 	"strings"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 	"wulfaz/ui/renderer"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // updateHoveredUnit polls the mouse and updates the hovered unit and item.
@@ -163,13 +163,7 @@ func formatHPBar(unit entity.Unit) string {
 	if maxHP <= 0 {
 		return ""
 	}
-	filled := hp
-	if filled < 0 {
-		filled = 0
-	}
-	if filled > maxHP {
-		filled = maxHP
-	}
+	filled := min(max(hp, 0), maxHP)
 	empty := maxHP - filled
 	return fmt.Sprintf("%s%s %d/%d",
 		strings.Repeat("■", filled),

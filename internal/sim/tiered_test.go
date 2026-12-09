@@ -11,7 +11,7 @@ import (
 
 // The Model's types are checked once for what JSON can't carry (J1.13f).
 func TestUnserializable_FlagsForbiddenKinds(t *testing.T) {
-	if got := unserializable(reflect.TypeOf(tea.Model{})); len(got) != 0 {
+	if got := unserializable(reflect.TypeFor[tea.Model]()); len(got) != 0 {
 		t.Errorf("tea.Model: %v", got)
 	}
 	type bad struct {
@@ -23,7 +23,7 @@ func TestUnserializable_FlagsForbiddenKinds(t *testing.T) {
 		Mu   sync.Mutex
 		Deep struct{ Inner []func() }
 	}
-	got := unserializable(reflect.TypeOf(bad{}))
+	got := unserializable(reflect.TypeFor[bad]())
 	want := []string{"Fn", "Ch", "Ptr", "Mu", "Deep.Inner"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("unserializable = %v, want %v", got, want)

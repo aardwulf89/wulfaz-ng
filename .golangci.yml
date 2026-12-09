@@ -1,5 +1,9 @@
 # golangci-lint configuration for Wulfaz (v2 format)
-# Tuned for TEA (The Elm Architecture) patterns
+# Tuned for TEA (The Elm Architecture) and the layer rules in CLAUDE.md.
+#
+#   golangci-lint run ./...        # lint
+#   golangci-lint run --fix ./...  # apply auto-fixes (modernize, intrange, ...)
+#   golangci-lint fmt ./...        # format
 
 version: "2"
 
@@ -9,37 +13,224 @@ run:
 linters:
   default: none
   enable:
-    # Essential - catch real bugs
-    - errcheck          # Unchecked errors (works with ok bool pattern)
-    - govet             # Go vet issues - catches common mistakes
-    - staticcheck       # Semantic analysis - strong static checker
-    - ineffassign       # Detects unused assignments (important for copy patterns)
+    # Correctness
+    - errcheck          # Unchecked errors
+    - govet             # Vet checks (shadow etc. via enable-all below)
+    - staticcheck       # Strong semantic analysis
+    - ineffassign       # Assignments never read (matters for copy-then-modify)
+    - wastedassign      # Wasted assignments ineffassign misses
+    - unused            # Dead code
+    - nilerr            # Returning nil error while err != nil
+    - nilnil            # `return nil, nil` with a pointer/interface result
+    - errorlint         # errors.Is/As and %w used correctly
+    - forcetypeassert   # Unchecked type assertions (panics in prod code)
+    - copyloopvar       # Redundant loop-var copies (Go 1.22+)
+    - durationcheck     # time.Duration * time.Duration
+    - reassign          # Reassigning another package's vars
+    - bodyclose         # HTTP response body not closed
 
-    # Dead code - maintain clean architecture
-    - unused            # Find unused code
-
-    # TEA enforcement
-    - exhaustive        # Ensure exhaustive enum/type switches (critical for Msg handling)
+    # Architecture / TEA enforcement
+    - depguard          # Layer rules + pure-layer stdlib bans (see settings)
+    - exhaustive        # Every enum case handled (Kind, Phase, ...)
+    - gochecksumtype    # Msg type switches handle every Msg (//sumtype:decl on model.Msg)
 
     # Code quality
+    - gocritic          # Diagnostic + performance checks
+    - unconvert         # Unneeded conversions
     - misspell          # Typos in comments/strings
-    - unconvert         # Unnecessary type conversions
-    - gocritic          # Opinionated but useful suggestions
+    - predeclared       # Shadowing builtins (len, max, ...)
+    - errname           # ErrFoo / FooError naming
+    - asciicheck        # Non-ASCII identifiers
+    - bidichk           # Trojan-source bidi characters
+    - nolintlint        # //nolint must name a linter and give a reason
 
-    # Bug prevention
-    - nilerr            # Return nil error with non-nil value
-    - bodyclose         # HTTP response body not closed
-    - copyloopvar       # Loop variable captured by closure (Go 1.22+ fixes this but good to have)
+    # Modernization (go 1.26; mostly auto-fixable with --fix)
+    - modernize         # slices.Contains, maps.Copy, min/max, ...
+    - intrange          # for i := range n
+    - usestdlibvars     # http.MethodGet etc. over literals
+
+    # Tests
+    - thelper           # Helpers call t.Helper()
+    - usetesting        # t.TempDir / t.Setenv over os equivalents
 
   settings:
+    depguard:
+      # A package may import only strictly lower layers or core.
+      # Permitted same-layer edge: resolve -> model. app/ui are unconstrained.
+      # Deny entries match by import-path prefix.
+      rules:
+        layer-core:
+          files: ["**/internal/core/*.go"]
+          deny:
+            - pkg: wulfaz/internal/entity
+              desc: "layer violation: core is the foundation and imports no layer"
+            - pkg: wulfaz/internal/event
+              desc: "layer violation: core is the foundation and imports no layer"
+            - pkg: wulfaz/internal/effect
+              desc: "layer violation: core is the foundation and imports no layer"
+            - pkg: wulfaz/internal/template
+              desc: "layer violation: core is the foundation and imports no layer"
+            - pkg: wulfaz/internal/model
+              desc: "layer violation: core is the foundation and imports no layer"
+            - pkg: wulfaz/internal/resolve
+              desc: "layer violation: core is the foundation and imports no layer"
+            - pkg: wulfaz/internal/tea
+              desc: "layer violation: core is the foundation and imports no layer"
+            - pkg: wulfaz/internal/sim
+              desc: "layer violation: core is the foundation and imports no layer"
+            - pkg: wulfaz/internal/app
+              desc: "layer violation: app sits above all layers"
+            - pkg: wulfaz/ui
+              desc: "layer violation: ui sits above all layers"
+        layer-0-entity:
+          files: ["**/internal/entity/*.go"]
+          deny:
+            - pkg: wulfaz/internal/event
+              desc: "layer violation: entity (L0) may import only core"
+            - pkg: wulfaz/internal/effect
+              desc: "layer violation: entity (L0) may import only core"
+            - pkg: wulfaz/internal/template
+              desc: "layer violation: entity (L0) may import only core"
+            - pkg: wulfaz/internal/model
+              desc: "layer violation: entity (L0) may import only core"
+            - pkg: wulfaz/internal/resolve
+              desc: "layer violation: entity (L0) may import only core"
+            - pkg: wulfaz/internal/tea
+              desc: "layer violation: entity (L0) may import only core"
+            - pkg: wulfaz/internal/sim
+              desc: "layer violation: entity (L0) may import only core"
+            - pkg: wulfaz/internal/app
+              desc: "layer violation: app sits above all layers"
+            - pkg: wulfaz/ui
+              desc: "layer violation: ui sits above all layers"
+        layer-1-event:
+          files: ["**/internal/event/*.go"]
+          deny:
+            - pkg: wulfaz/internal/effect
+              desc: "layer violation: event (L1) may import entity, core"
+            - pkg: wulfaz/internal/template
+              desc: "layer violation: event (L1) may import entity, core"
+            - pkg: wulfaz/internal/model
+              desc: "layer violation: event (L1) may import entity, core"
+            - pkg: wulfaz/internal/resolve
+              desc: "layer violation: event (L1) may import entity, core"
+            - pkg: wulfaz/internal/tea
+              desc: "layer violation: event (L1) may import entity, core"
+            - pkg: wulfaz/internal/sim
+              desc: "layer violation: event (L1) may import entity, core"
+            - pkg: wulfaz/internal/app
+              desc: "layer violation: app sits above all layers"
+            - pkg: wulfaz/ui
+              desc: "layer violation: ui sits above all layers"
+        layer-2-effect-template:
+          files: ["**/internal/effect/*.go", "**/internal/template/*.go"]
+          deny:
+            - pkg: wulfaz/internal/effect
+              desc: "layer violation: effect and template are both L2 (no same-layer edge)"
+            - pkg: wulfaz/internal/template
+              desc: "layer violation: effect and template are both L2 (no same-layer edge)"
+            - pkg: wulfaz/internal/model
+              desc: "layer violation: L2 may import event, entity, core"
+            - pkg: wulfaz/internal/resolve
+              desc: "layer violation: L2 may import event, entity, core"
+            - pkg: wulfaz/internal/tea
+              desc: "layer violation: L2 may import event, entity, core"
+            - pkg: wulfaz/internal/sim
+              desc: "layer violation: L2 may import event, entity, core"
+            - pkg: wulfaz/internal/app
+              desc: "layer violation: app sits above all layers"
+            - pkg: wulfaz/ui
+              desc: "layer violation: ui sits above all layers"
+        layer-3-model:
+          files: ["**/internal/model/*.go"]
+          deny:
+            - pkg: wulfaz/internal/resolve
+              desc: "layer violation: only resolve -> model is permitted within L3"
+            - pkg: wulfaz/internal/tea
+              desc: "layer violation: model (L3) may import L0-L2 and core"
+            - pkg: wulfaz/internal/sim
+              desc: "layer violation: model (L3) may import L0-L2 and core"
+            - pkg: wulfaz/internal/app
+              desc: "layer violation: app sits above all layers"
+            - pkg: wulfaz/ui
+              desc: "layer violation: ui sits above all layers"
+        layer-3-resolve:
+          files: ["**/internal/resolve/*.go"]
+          deny:
+            - pkg: wulfaz/internal/tea
+              desc: "layer violation: resolve (L3) may import model, L0-L2 and core"
+            - pkg: wulfaz/internal/sim
+              desc: "layer violation: resolve (L3) may import model, L0-L2 and core"
+            - pkg: wulfaz/internal/app
+              desc: "layer violation: app sits above all layers"
+            - pkg: wulfaz/ui
+              desc: "layer violation: ui sits above all layers"
+        layer-4-tea:
+          files: ["**/internal/tea/*.go"]
+          deny:
+            - pkg: wulfaz/internal/sim
+              desc: "layer violation: tea (L4) may import L0-L3 and core"
+            - pkg: wulfaz/internal/app
+              desc: "layer violation: app sits above all layers"
+            - pkg: wulfaz/ui
+              desc: "layer violation: ui sits above all layers"
+        layer-5-sim:
+          files: ["**/internal/sim/*.go"]
+          deny:
+            - pkg: wulfaz/internal/app
+              desc: "layer violation: app sits above all layers"
+            - pkg: wulfaz/ui
+              desc: "layer violation: ui sits above all layers"
+        # Pure layers hold data and pure functions: no IO, clocks, randomness,
+        # logging or concurrency (TEA P1-P4). Randomness and IO belong in tea Cmds.
+        pure-layers:
+          files:
+            - "**/internal/core/*.go"
+            - "**/internal/entity/*.go"
+            - "**/internal/event/*.go"
+            - "**/internal/effect/*.go"
+            - "**/internal/model/*.go"
+            - "**/internal/resolve/*.go"
+            - "!$test"
+          deny:
+            - pkg: os
+              desc: "pure layer: IO belongs in a tea Cmd"
+            - pkg: io
+              desc: "pure layer: IO belongs in a tea Cmd"
+            - pkg: net
+              desc: "pure layer: IO belongs in a tea Cmd"
+            - pkg: log
+              desc: "pure layer: no logging (TEA Update rules)"
+            - pkg: math/rand
+              desc: "pure layer: randomness arrives as Msg data from a tea Cmd"
+            - pkg: crypto/rand
+              desc: "pure layer: randomness arrives as Msg data from a tea Cmd"
+            - pkg: time
+              desc: "pure layer: time is events (P2)"
+            - pkg: sync
+              desc: "pure layer: Model holds no mutexes; no shared mutable state"
+            - pkg: unsafe
+              desc: "pure layer: no pointer tricks"
+
     exhaustive:
-      # Require all enum cases in switches - critical for Msg handling
+      # Require all enum cases in switches; a default doesn't count.
       default-signifies-exhaustive: false
+      # Foreign enums where listing every member is meaningless.
+      ignore-types:
+        - '^reflect\.Kind$'
+        - '^github\.com/hajimehoshi/ebiten/v2\.Key$'
+
+    gochecksumtype:
+      # A deliberately partial switch says so with an explicit default.
+      default-signifies-exhaustive: true
+
+    errcheck:
+      check-type-assertions: true
 
     govet:
       enable-all: true
       disable:
-        - fieldalignment  # We prioritize readability over struct packing
+        - fieldalignment  # Readability over struct packing
 
     staticcheck:
       checks: ["all"]
@@ -49,12 +240,16 @@ linters:
         - diagnostic
         - performance
       disabled-checks:
-        - hugeParam        # Value receivers on Model are intentional (TEA pattern)
+        - hugeParam        # Value receivers on Model are intentional (TEA)
         - rangeValCopy     # Intentional value copies for immutability
-        - appendAssign     # We use defensive copy patterns
+        - appendAssign     # Defensive copy patterns
 
     misspell:
       locale: US
+
+    nolintlint:
+      require-explanation: true
+      require-specific: true
 
   exclusions:
     generated: lax
@@ -64,18 +259,14 @@ linters:
       - legacy
       - std-error-handling
     rules:
-      # Test files can be more relaxed
+      # Tests may be looser: a failed assertion or unchecked error fails the test anyway.
       - path: _test\.go
         linters:
           - errcheck
+          - forcetypeassert
           - gocritic
 
-      # Allow unused parameters in interface implementations
-      - linters:
-          - unused
-        text: unused-parameter
-
-      # The Copy* functions intentionally duplicate structure
+      # The Copy* functions intentionally duplicate structure.
       - path: copy\.go
         linters:
           - gocritic
@@ -83,12 +274,18 @@ linters:
 
 formatters:
   enable:
-    - gofmt             # Formatting consistency
+    - gofumpt           # Stricter superset of gofmt
     - goimports         # Import organization
+  settings:
+    gofumpt:
+      # Dotless module path: without this gofumpt files wulfaz/... with std.
+      module-path: wulfaz
+      extra:
+        group-params: true # (a, b int) over (a int, b int)
+    goimports:
+      local-prefixes:
+        - wulfaz
 
 issues:
-  # Don't limit issues per linter
   max-issues-per-linter: 0
   max-same-issues: 0
-  # Show all issues, not just new ones
-  new: false

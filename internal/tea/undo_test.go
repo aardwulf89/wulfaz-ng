@@ -51,6 +51,7 @@ func TestUndo_RestoresPreActivationModel(t *testing.T) {
 						t.Fatalf("%s seed %d step %d: undo differs in %v", name, seed, step, diffFields(got, want))
 					}
 					continue
+				default: // any other action just plays
 				}
 				r.Do(a)
 			}
@@ -81,9 +82,16 @@ func diffFields(a, b Model) []string {
 // dropped from the undo log unnoticed.
 func TestUndoEntry_RoundTrips(t *testing.T) {
 	for _, msg := range []model.Msg{
-		model.DieLockToggled{}, model.DieUnlocked{}, model.UnlockAllDiceRequested{}, model.AllDiceLocked{},
-		model.DieSelected{}, model.DieDeselected{}, model.DiceActivated{}, model.UnitDiceEffectsApplied{},
-		model.EndTurnRequested{}, model.EndTurnCanceled{},
+		model.DieLockToggled{},
+		model.DieUnlocked{},
+		model.UnlockAllDiceRequested{},
+		model.AllDiceLocked{},
+		model.DieSelected{},
+		model.DieDeselected{},
+		model.DiceActivated{},
+		model.UnitDiceEffectsApplied{},
+		model.EndTurnRequested{},
+		model.EndTurnCanceled{},
 	} {
 		v := reflect.New(reflect.TypeOf(msg)).Elem()
 		fill(v)
@@ -104,8 +112,8 @@ func fill(v reflect.Value) {
 	case reflect.Bool:
 		v.SetBool(true)
 	case reflect.Struct:
-		for i := range v.NumField() {
-			fill(v.Field(i))
+		for _, field := range v.Fields() {
+			fill(field)
 		}
 	case reflect.Slice:
 		s := reflect.MakeSlice(v.Type(), 1, 1)

@@ -13,7 +13,7 @@ import (
 // faces parses "D1 S4 H7 -" into die faces (D damage, S shield, H heal, - blank 0).
 func faces(s string) []entity.DieFace {
 	var out []entity.DieFace
-	for _, f := range strings.Fields(s) {
+	for f := range strings.FieldsSeq(s) {
 		if f == "-" {
 			out = append(out, entity.DieFace{Type: entity.DieBlank})
 			continue

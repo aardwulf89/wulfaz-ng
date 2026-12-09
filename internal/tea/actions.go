@@ -107,6 +107,7 @@ func KeyOf(msg model.Msg) ActionKey {
 		k.Loc = m.From
 	case model.ItemDropped:
 		k.Loc = m.To
+	default: // the type name alone keys the action
 	}
 	return k
 }
@@ -242,6 +243,8 @@ func candidates(m Model, now int64) []candidate {
 			meta(model.SettingValueCycled{Delta: -1})
 			meta(model.SettingValueCycled{Delta: 1})
 			meta(model.RunAbandoned{})
+		case model.CombatSetup, model.CombatResolved:
+			// No actions listed: the player can't act in these phases.
 		}
 	}
 	return out

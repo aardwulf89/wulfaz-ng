@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"maps"
 	"math/rand"
 	"testing"
 
@@ -14,9 +15,7 @@ func withEnemyHealth(m tea.Model, hp int) tea.Model {
 	for i, u := range enemies {
 		if a, ok := u.Attributes["health"]; ok {
 			attrs := map[string]core.Attribute{}
-			for k, v := range u.Attributes {
-				attrs[k] = v
-			}
+			maps.Copy(attrs, u.Attributes)
 			a.Base = hp
 			attrs["health"] = a
 			enemies[i].Attributes = attrs

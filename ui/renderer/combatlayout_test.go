@@ -37,16 +37,20 @@ func cmdUnit(id string, dice int) entity.Unit {
 }
 
 func fivePlayers() []entity.Unit {
-	return []entity.Unit{cmdUnit("pcmd", 1),
+	return []entity.Unit{
+		cmdUnit("pcmd", 1),
 		unit("p1", 2, 2, true), unit("p2", 2, 2, true), unit("p3", 2, 2, true),
-		unit("p4", 2, 2, true), unit("p5", 2, 2, true)}
+		unit("p4", 2, 2, true), unit("p5", 2, 2, true),
+	}
 }
 
 // fullEnemies is a 10-height enemy set (the whole budget).
 func fullEnemies() []entity.Unit {
-	return []entity.Unit{cmdUnit("ecmd", 1),
+	return []entity.Unit{
+		cmdUnit("ecmd", 1),
 		unit("e1", 3, 3, true), unit("e2", 3, 3, true), unit("e3", 2, 2, true),
-		unit("e4", 1, 1, true), unit("e5", 1, 1, true)}
+		unit("e4", 1, 1, true), unit("e5", 1, 1, true),
+	}
 }
 
 func rows(l Layout) []image.Rectangle {
@@ -186,7 +190,7 @@ func TestCombatLayout_DiceAnchors(t *testing.T) {
 	if a.In.Y != a.Out.Y {
 		t.Errorf("p1 dice In.Y %d != Out.Y %d", a.In.Y, a.Out.Y)
 	}
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		out := dieRect(a.At(i, 1))
 		if out.Min.X < p1.Max.X {
 			t.Errorf("p1 die %d out %v overlaps panel %v", i, out, p1)
@@ -216,7 +220,7 @@ func TestCombatLayout_DiceAnchors(t *testing.T) {
 	if e.In.X != e1.Min.X+DieGap {
 		t.Errorf("enemy dice X %d, want panel left + DieGap %d", e.In.X, e1.Min.X+DieGap)
 	}
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if r := dieRect(e.At(i, 0)); !r.In(e1) {
 			t.Errorf("enemy die %d %v outside panel %v", i, r, e1)
 		}
@@ -252,7 +256,7 @@ func TestCombatLayout_FitsWindows(t *testing.T) {
 					n = len(u.Dice)
 				}
 			}
-			for i := 0; i < n; i++ {
+			for i := range n {
 				for _, out := range []float32{0, 1} {
 					r := dieRect(a.At(i, out))
 					if !r.In(center) {

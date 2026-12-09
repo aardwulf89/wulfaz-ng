@@ -3,12 +3,12 @@ package layout
 import (
 	"image/color"
 
+	"wulfaz/internal/entity"
+	"wulfaz/ui/renderer"
+
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
-
-	"wulfaz/internal/entity"
-	"wulfaz/ui/renderer"
 )
 
 // Dice net rendering constants
@@ -59,7 +59,7 @@ func RenderDiceNet(faces []entity.DieFace, font *text.Face) *ebiten.Image {
 	img.Fill(colorDiceNetBg)
 
 	// Draw cell backgrounds first (inset to leave room for edge strokes)
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		cell := diceNetCells[i]
 		x := float32(cell.col*diceNetCellSize + diceNetInset)
 		y := float32(cell.row*diceNetCellSize + diceNetInset)
@@ -70,7 +70,7 @@ func RenderDiceNet(faces []entity.DieFace, font *text.Face) *ebiten.Image {
 	drawDiceNetGridLines(img)
 
 	// Draw face labels
-	for i := 0; i < 6; i++ {
+	for i := range 6 {
 		cell := diceNetCells[i]
 		x := float32(cell.col * diceNetCellSize)
 		y := float32(cell.row * diceNetCellSize)

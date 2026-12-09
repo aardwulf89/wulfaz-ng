@@ -2,6 +2,8 @@
 // All functions in this package are pure: same input → same output, no side effects.
 package core
 
+import "slices"
+
 // EvaluateConditions returns true if all conditions pass against the given tags/attributes.
 // Returns true if conditions slice is empty or nil.
 func EvaluateConditions(conditions []Condition, tags []Tag, attributes map[string]Attribute) bool {
@@ -39,12 +41,7 @@ func EvaluateCondition(cond Condition, tags []Tag, attributes map[string]Attribu
 
 // HasTag checks if a tag slice contains a specific tag. Exported for reuse.
 func HasTag(tags []Tag, target Tag) bool {
-	for _, t := range tags {
-		if t == target {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(tags, target)
 }
 
 func evalAttrComparison(params map[string]any, attributes map[string]Attribute, compare func(val, threshold int) bool) bool {

@@ -10,8 +10,10 @@ import (
 )
 
 func TestFindUnit_PresentedAtGivenNow(t *testing.T) {
-	entry := model.ScheduledAction{Seq: 1, SourceUnitID: "p1", PlayAt: 1e9,
-		Targets: []model.ActionTarget{{UnitID: "e1", HealthBefore: 10}}}
+	entry := model.ScheduledAction{
+		Seq: 1, SourceUnitID: "p1", PlayAt: 1e9,
+		Targets: []model.ActionTarget{{UnitID: "e1", HealthBefore: 10}},
+	}
 	a := &App{rt: tea.NewRuntime(tea.Model{Version: 1, Phase: model.PhaseCombat, Combat: model.CombatModel{
 		EnemyUnits: []entity.Unit{{ID: "e1", Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 4}}}},
 		Schedule:   []model.ScheduledAction{entry},
@@ -31,8 +33,10 @@ func TestFindUnit_PresentedAtGivenNow(t *testing.T) {
 // fight until its schedule has played, then the model's current screen.
 func TestPresenting_HoldsResolvedFightUntilScheduleEnds(t *testing.T) {
 	entry := model.ScheduledAction{Seq: 1, SourceUnitID: "A", PlayAt: 1e9}
-	held := tea.Model{Version: 1, Phase: model.PhaseCombat,
-		Combat: model.CombatModel{Phase: model.CombatResolved, Schedule: []model.ScheduledAction{entry}}}
+	held := tea.Model{
+		Version: 1, Phase: model.PhaseCombat,
+		Combat: model.CombatModel{Phase: model.CombatResolved, Schedule: []model.ScheduledAction{entry}},
+	}
 	after := tea.Model{Version: 1, Phase: model.PhaseInterCombat}
 	if got, ok := presenting(held, after, entry.End()-1); !ok || got.Phase != model.PhaseCombat {
 		t.Error("before the schedule ends: not holding the fight")

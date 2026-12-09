@@ -48,6 +48,7 @@ func undoEntryOf(msg model.Msg) UndoEntry {
 		return UndoEntry{Type: "EndTurnRequested", Count: msg.UsableDiceCount}
 	case model.EndTurnCanceled:
 		return UndoEntry{Type: "EndTurnCanceled"}
+	default: // not logged: panics below
 	}
 	panic(fmt.Sprintf("undo: %T is not a logged Msg", msg))
 }

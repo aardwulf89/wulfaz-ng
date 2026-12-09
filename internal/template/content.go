@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sblinch/kdl-go/document"
-
 	"wulfaz/internal/entity"
+
+	"github.com/sblinch/kdl-go/document"
 )
 
 // ColumnHeight is the enemy column's height budget: the sum of the

@@ -219,10 +219,8 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 // on purpose (ScoreIgnores).
 func scoreReads(f string) bool {
 	under := func(p string) bool { return f == p || strings.HasPrefix(f, p+".") }
-	for _, p := range ScoreReads {
-		if under(p) {
-			return true
-		}
+	if slices.ContainsFunc(ScoreReads, under) {
+		return true
 	}
 	for p := range ScoreIgnores {
 		if under(p) {
@@ -255,7 +253,7 @@ func pct(n, of int) float64 {
 }
 
 // delta formats cur against base's rate: " +5.0▲" past the threshold.
-func delta(cur float64, base float64, hasBase bool, threshold float64) string {
+func delta(cur, base float64, hasBase bool, threshold float64) string {
 	if !hasBase {
 		return ""
 	}

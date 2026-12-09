@@ -1,12 +1,12 @@
 package app
 
 import (
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 	"wulfaz/ui/renderer"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // commanderSlot is the slot of a side's command unit (the backquote key).
@@ -21,8 +21,16 @@ type slotKey struct {
 
 var slotKeys = []slotKey{
 	{ebiten.KeyBackquote, commanderSlot},
-	{ebiten.KeyDigit1, 1}, {ebiten.KeyDigit2, 2}, {ebiten.KeyDigit3, 3}, {ebiten.KeyDigit4, 4}, {ebiten.KeyDigit5, 5},
-	{ebiten.KeyNumpad1, 1}, {ebiten.KeyNumpad2, 2}, {ebiten.KeyNumpad3, 3}, {ebiten.KeyNumpad4, 4}, {ebiten.KeyNumpad5, 5},
+	{ebiten.KeyDigit1, 1},
+	{ebiten.KeyDigit2, 2},
+	{ebiten.KeyDigit3, 3},
+	{ebiten.KeyDigit4, 4},
+	{ebiten.KeyDigit5, 5},
+	{ebiten.KeyNumpad1, 1},
+	{ebiten.KeyNumpad2, 2},
+	{ebiten.KeyNumpad3, 3},
+	{ebiten.KeyNumpad4, 4},
+	{ebiten.KeyNumpad5, 5},
 }
 
 // unitForSlot returns the ID of the unit a slot names on one side: the living

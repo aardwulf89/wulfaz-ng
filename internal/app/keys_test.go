@@ -191,8 +191,10 @@ func TestSlotAction_BacktickHasNoTarget(t *testing.T) {
 func TestSlotAction_CountsDrawnUnits(t *testing.T) {
 	c := keyCombat(false)
 	c.EnemyUnits = []entity.Unit{commander(alive("ecmd")), dead("e1"), alive("e2"), alive("e3")}
-	c.Schedule = []model.ScheduledAction{{Seq: 1, SourceUnitID: "a", PlayAt: testNow + 1e9,
-		Targets: []model.ActionTarget{{UnitID: "e1", HealthBefore: 5}}}}
+	c.Schedule = []model.ScheduledAction{{
+		Seq: 1, SourceUnitID: "a", PlayAt: testNow + 1e9,
+		Targets: []model.ActionTarget{{UnitID: "e1", HealthBefore: 5}},
+	}}
 	c.SelectedUnitID = "a"
 	msg, ok := slotAction(c, 2, false, testNow)
 	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "e2", Timestamp: testNow})

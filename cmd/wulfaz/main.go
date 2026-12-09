@@ -4,9 +4,9 @@ import (
 	"log"
 	"os"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"wulfaz/internal/app"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 func main() {

@@ -6,9 +6,9 @@ import (
 	"image/color"
 	"strings"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"wulfaz/internal/tea"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // EndScreenLines is the end screen's text (spec H): the outcome, where the

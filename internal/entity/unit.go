@@ -1,6 +1,10 @@
 package entity
 
-import "wulfaz/internal/core"
+import (
+	"slices"
+
+	"wulfaz/internal/core"
+)
 
 type Unit struct {
 	ID         string
@@ -18,12 +22,7 @@ type Unit struct {
 
 // IsCommand returns true if this unit has the "command" tag.
 func (u Unit) IsCommand() bool {
-	for _, tag := range u.Tags {
-		if tag == "command" {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(u.Tags, "command")
 }
 
 // IsAlive returns true if unit has health > 0, or has no health attribute.

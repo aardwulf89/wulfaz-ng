@@ -336,7 +336,7 @@ func TestHandle_DealDamage_DeterministicEnemySelection(t *testing.T) {
 	}
 
 	// Run multiple times to verify determinism
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		result := Handle("deal_damage", params, ctx)
 
 		// Should always target "alpha" (alphabetically first)

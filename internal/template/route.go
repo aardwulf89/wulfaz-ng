@@ -31,7 +31,7 @@ func (r Route) Length() int {
 
 // FightAt returns the zone of fight n (1-based) and whether n is that zone's
 // boss fight (its last). ok is false when n is outside 1..Length.
-func (r Route) FightAt(n int) (zone Zone, boss bool, ok bool) {
+func (r Route) FightAt(n int) (zone Zone, boss, ok bool) {
 	if n < 1 {
 		return Zone{}, false, false
 	}

@@ -3,9 +3,9 @@ package template
 import (
 	"fmt"
 
-	"github.com/sblinch/kdl-go/document"
-
 	"wulfaz/internal/entity"
+
+	"github.com/sblinch/kdl-go/document"
 )
 
 // Item effect kinds (spec G Q10).

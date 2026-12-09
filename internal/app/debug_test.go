@@ -4,13 +4,13 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/hajimehoshi/ebiten/v2"
-
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 	"wulfaz/internal/template"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 func debugUnit(id string, hp, top int) entity.Unit {

@@ -103,7 +103,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		log.Final = r.Model()
 		return log
 	}
-	if err := r.Send(model.RunStarted{Seed: cfg.Seed, Content: c, Roster: roster}); err != nil {
+	if err = r.Send(model.RunStarted{Seed: cfg.Seed, Content: c, Roster: roster}); err != nil {
 		log.violate(0, "", "setup", err.Error())
 	}
 	log.add(0, "RunStarted", checkModel(r.Model()))
@@ -124,7 +124,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			break
 		}
 		m := r.Model()
-		if len(pending) > 0 && !(m.Phase == model.PhaseCombat && m.FightNumber < cfg.JumpTo) && r.Cheat(pending[0]) == nil {
+		if len(pending) > 0 && (m.Phase != model.PhaseCombat || m.FightNumber >= cfg.JumpTo) && r.Cheat(pending[0]) == nil {
 			typ := strings.TrimPrefix(fmt.Sprintf("%T", pending[0]), "model.")
 			action = "cheat " + typ
 			pending = pending[1:]

@@ -362,7 +362,7 @@ func TestDispatch_DeterministicPartOrder(t *testing.T) {
 
 	// Run multiple times to verify determinism
 	var firstOrder []string
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		collected := Dispatch(ctx)
 
 		if len(collected) != 3 {

@@ -12,11 +12,11 @@ import (
 	"wulfaz/internal/template"
 )
 
-func repoContent(t testing.TB) template.Content {
-	t.Helper()
+func repoContent(tb testing.TB) template.Content {
+	tb.Helper()
 	reg, err := template.LoadContentDir("../../data/templates")
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return reg.Snapshot()
 }

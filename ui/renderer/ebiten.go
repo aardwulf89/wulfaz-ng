@@ -7,12 +7,12 @@ import (
 	"math"
 	"time"
 
-	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/vector"
-
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
 const (
@@ -287,7 +287,7 @@ func panelTextInset(unit entity.Unit, player bool) int {
 // diceOut is per-player-unit dice lock tween position from DiceTweener.Frame.
 // bump is per-unit action bump magnitude from BumpOffsets. view is the
 // party view's app-local state (bag scroll).
-func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut map[string]float32, bump map[string]float32, view PartyView) []HitRegion {
+func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut, bump map[string]float32, view PartyView) []HitRegion {
 	// Skip rendering if center rect not yet laid out (first frame)
 	if centerRect.Dx() == 0 || centerRect.Dy() == 0 {
 		return nil
@@ -314,7 +314,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 
 // renderCombat draws the vertical columns (spec E, E3). Dead units are not
 // drawn: they leave the column at once and the survivors close up.
-func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, settings model.Settings, diceOut map[string]float32, bump map[string]float32) []HitRegion {
+func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, settings model.Settings, diceOut, bump map[string]float32) []HitRegion {
 	l := CombatLayout(center, combat.PlayerUnits, combat.EnemyUnits, deathOrder(combat.Schedule)...)
 	ps := placeCombat(l, combat, diceOut, bump)
 
@@ -373,7 +373,7 @@ func renderPausedOverlay(screen *ebiten.Image, settings model.Settings, cursor i
 	}
 
 	rowY := startY + 30
-	for i := 0; i < model.PauseMenuItemCount; i++ {
+	for i := range model.PauseMenuItemCount {
 		prefix := "  "
 		if i == cursor {
 			prefix = "> "
@@ -444,7 +444,7 @@ func drawCombatText(screen *ebiten.Image, s string, x, y float32, rgba uint32, a
 		R: uint8((rgba >> 24) & 0xFF),
 		G: uint8((rgba >> 16) & 0xFF),
 		B: uint8((rgba >> 8) & 0xFF),
-		A: uint8(float32((rgba)&0xFF) * alpha),
+		A: uint8(float32(rgba&0xFF) * alpha),
 	}
 	DrawTextCenteredColor(screen, s, int(x), int(y), c)
 }

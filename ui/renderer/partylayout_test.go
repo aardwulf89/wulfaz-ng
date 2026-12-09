@@ -12,9 +12,12 @@ import (
 // the tile order (commander first) is not the slice order.
 func partyRoster() []entity.Unit {
 	return []entity.Unit{
-		{ID: "p1"}, {ID: "p2"},
+		{ID: "p1"},
+		{ID: "p2"},
 		{ID: "cmd", Tags: []core.Tag{"command"}},
-		{ID: "p3"}, {ID: "p4"}, {ID: "p5"},
+		{ID: "p3"},
+		{ID: "p4"},
+		{ID: "p5"},
 	}
 }
 

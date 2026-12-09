@@ -71,7 +71,7 @@ func TestReportText_Delta(t *testing.T) {
 	base := Report{Runs: 20, RunWins: 6}
 	cur := Report{Runs: 20, RunWins: 7}
 	var line string
-	for _, l := range strings.Split(cur.Text(&base, 2), "\n") {
+	for l := range strings.SplitSeq(cur.Text(&base, 2), "\n") {
 		if strings.HasPrefix(l, "run win rate") {
 			line = l
 		}

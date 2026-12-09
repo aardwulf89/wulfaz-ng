@@ -364,7 +364,8 @@ func TestComputeAITargets_NeverTargetsCommand(t *testing.T) {
 	}
 	reg := func(id string) entity.Unit {
 		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{
-			"health": {Name: "health", Base: 5}, "max_health": {Name: "max_health", Base: 8}}}
+			"health": {Name: "health", Base: 5}, "max_health": {Name: "max_health", Base: 8},
+		}}
 	}
 	cmd := func(id string) entity.Unit { return entity.Unit{ID: id, Tags: []core.Tag{"command"}, Position: -1} }
 	withDice := func(u entity.Unit, n int) entity.Unit {
@@ -379,7 +380,7 @@ func TestComputeAITargets_NeverTargetsCommand(t *testing.T) {
 			"ecmd": rolled(entity.DieDamage, entity.DieHeal),
 		},
 	}
-	for seed := int64(0); seed < 20; seed++ {
+	for seed := range int64(20) {
 		msg := ComputeAITargets(combat, seed)().(model.AITargetsComputed)
 		for src, dst := range msg.Targets {
 			if dst == "pcmd" || dst == "ecmd" {

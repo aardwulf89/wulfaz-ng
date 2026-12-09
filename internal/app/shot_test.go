@@ -17,7 +17,7 @@ func TestParseShotSize(t *testing.T) {
 // stepN calls s.step n times and fails on any action.
 func stepN(t *testing.T, s *shooter, n int) {
 	t.Helper()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if act := s.step(); act != shotNone {
 			t.Fatalf("step %d: action %v, want none", i, act)
 		}

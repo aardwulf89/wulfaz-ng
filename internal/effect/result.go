@@ -1,6 +1,8 @@
 package effect
 
 import (
+	"maps"
+
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 )
@@ -25,9 +27,7 @@ func (r *EffectResult) Merge(other EffectResult) {
 	if r.ModifiedUnits == nil {
 		r.ModifiedUnits = make(map[string]entity.Unit)
 	}
-	for k, v := range other.ModifiedUnits {
-		r.ModifiedUnits[k] = v
-	}
+	maps.Copy(r.ModifiedUnits, other.ModifiedUnits)
 	r.FollowUpEvents = append(r.FollowUpEvents, other.FollowUpEvents...)
 	r.LogEntries = append(r.LogEntries, other.LogEntries...)
 }

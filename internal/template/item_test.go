@@ -20,10 +20,14 @@ item id="wooden_armour" name="Wooden Armour" {
     effect kind="add_pips" side="all" amount=-1
 }`
 	want := []ItemTemplate{
-		{ID: "big_shield", Name: "Big Shield", Description: "Left side becomes Shield 4",
-			Effects: []ItemEffect{{Kind: "set_side", Side: "left", Type: "shield", Value: 4}}},
-		{ID: "wooden_armour", Name: "Wooden Armour", Description: "+2 max HP, all sides -1",
-			Effects: []ItemEffect{{Kind: "max_hp", Amount: 2}, {Kind: "add_pips", Side: "all", Amount: -1}}},
+		{
+			ID: "big_shield", Name: "Big Shield", Description: "Left side becomes Shield 4",
+			Effects: []ItemEffect{{Kind: "set_side", Side: "left", Type: "shield", Value: 4}},
+		},
+		{
+			ID: "wooden_armour", Name: "Wooden Armour", Description: "+2 max HP, all sides -1",
+			Effects: []ItemEffect{{Kind: "max_hp", Amount: 2}, {Kind: "add_pips", Side: "all", Amount: -1}},
+		},
 	}
 	for i, chunk := range strings.SplitAfter(src, "\n}") {
 		if strings.TrimSpace(chunk) == "" {
@@ -43,8 +47,7 @@ func TestParseItem_MissingID(t *testing.T) {
 	_, err := parseItem(parseFirstNode(t, `item name="X" {
     effect kind="max_hp" amount=1
 }`), "test.kdl")
-	var pe *ParseError
-	if !errors.As(err, &pe) {
+	if _, ok := errors.AsType[*ParseError](err); !ok {
 		t.Fatalf("expected *ParseError, got %v", err)
 	}
 }

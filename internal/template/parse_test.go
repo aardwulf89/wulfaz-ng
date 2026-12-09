@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	kdl "github.com/sblinch/kdl-go"
-
 	"wulfaz/internal/entity"
+
+	kdl "github.com/sblinch/kdl-go"
 )
 
 func TestParseDieType(t *testing.T) {
