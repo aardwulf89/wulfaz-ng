@@ -36,8 +36,15 @@ func (r *Runtime) Send(msg model.Msg) error {
 	}
 }
 
-// Do dispatches a listed action.
-func (r *Runtime) Do(a Action) { r.dispatch(a.msg) }
+// Do takes a listed action: the Model Actions computed for it, then its
+// Cmd chain. a must be listed from the runtime's current Model.
+func (r *Runtime) Do(a Action) {
+	if r.observe != nil {
+		r.observe(a.msg)
+	}
+	r.model = a.next
+	r.run(a.cmd)
+}
 
 // DoKey dispatches the action with key k if Actions lists it at now.
 func (r *Runtime) DoKey(k ActionKey, now int64) bool {
@@ -71,6 +78,11 @@ func (r *Runtime) dispatch(msg model.Msg) {
 	}
 	var cmd model.Cmd
 	r.model, cmd = r.model.Update(msg)
+	r.run(cmd)
+}
+
+// run executes cmd and dispatches its result.
+func (r *Runtime) run(cmd model.Cmd) {
 	if cmd != nil {
 		if result := cmd(); result != nil {
 			r.dispatch(result)

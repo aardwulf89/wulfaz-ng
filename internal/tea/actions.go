@@ -40,9 +40,17 @@ type Action struct {
 	msg model.Msg
 	key ActionKey
 	cat Category
+	// next and cmd are what Update returned for msg when Actions listed it
+	// (J1.13d): Runtime.Do installs next and runs cmd instead of calling
+	// Update again.
+	next Model
+	cmd  model.Cmd
 }
 
 func (a Action) Msg() model.Msg     { return a.msg }
+
+// Next is the Model Update returns for the action's Msg, before its Cmd runs.
+func (a Action) Next() Model { return a.next }
 func (a Action) Key() ActionKey     { return a.key }
 func (a Action) Category() Category { return a.cat }
 
@@ -106,8 +114,47 @@ func KeyOf(msg model.Msg) ActionKey {
 // Accepts reports whether Update acts on msg: the model changes or a Cmd
 // is returned. A guard's rejection is `return m, nil`.
 func Accepts(m Model, msg model.Msg) bool {
+	_, _, ok := accept(m, msg)
+	return ok
+}
+
+func accept(m Model, msg model.Msg) (Model, model.Cmd, bool) {
 	got, cmd := m.Update(msg)
-	return cmd != nil || !reflect.DeepEqual(got, m)
+	return got, cmd, cmd != nil || changed(got, m)
+}
+
+// changed reports !reflect.DeepEqual(a, b) for an Update result a and its
+// input b, cheaply when nothing changed: a rejecting handler returns its
+// receiver, so every slice and map header is the one it was given. A header
+// that is the same shares its memory, and P4 means nothing wrote it in
+// place; only a field whose header differs is compared deeply.
+func changed(a, b Model) bool {
+	return fieldsDiffer(reflect.ValueOf(a), reflect.ValueOf(b))
+}
+
+func fieldsDiffer(a, b reflect.Value) bool {
+	for i := range a.NumField() {
+		x, y := a.Field(i), b.Field(i)
+		switch x.Kind() {
+		case reflect.Slice:
+			if x.Len() == y.Len() && x.IsNil() == y.IsNil() && (x.Len() == 0 || x.Pointer() == y.Pointer()) {
+				continue
+			}
+		case reflect.Map:
+			if x.Pointer() == y.Pointer() {
+				continue
+			}
+		case reflect.Struct:
+			if fieldsDiffer(x, y) {
+				return true
+			}
+			continue
+		}
+		if !reflect.DeepEqual(x.Interface(), y.Interface()) {
+			return true
+		}
+	}
+	return false
 }
 
 // Actions lists every player input Update accepts in m, in a fixed order.
@@ -116,8 +163,8 @@ func Accepts(m Model, msg model.Msg) bool {
 func Actions(m Model, now int64) []Action {
 	var out []Action
 	for _, c := range candidates(m, now) {
-		if Accepts(m, c.msg) {
-			out = append(out, Action{msg: c.msg, key: KeyOf(c.msg), cat: c.cat})
+		if next, cmd, ok := accept(m, c.msg); ok {
+			out = append(out, Action{msg: c.msg, key: KeyOf(c.msg), cat: c.cat, next: next, cmd: cmd})
 		}
 	}
 	return out
