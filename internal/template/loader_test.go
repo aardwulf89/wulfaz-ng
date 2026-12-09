@@ -639,3 +639,14 @@ func TestLoadUnits_RoleLineErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadContentDir_Repo(t *testing.T) {
+	reg, err := LoadContentDir("../../data/templates")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := reg.Snapshot()
+	if len(c.Route.Zones) != 5 || len(c.Encounters) == 0 {
+		t.Errorf("route zones=%d encounters=%d, want 5 and >0", len(c.Route.Zones), len(c.Encounters))
+	}
+}

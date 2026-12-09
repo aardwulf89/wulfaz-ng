@@ -11,6 +11,31 @@ import (
 	"github.com/sblinch/kdl-go/document"
 )
 
+// LoadContentDir loads every template kind under root (units, items,
+// encounters, routes) and validates the result. The app and the simulator
+// both load content this way (spec J).
+func LoadContentDir(root string) (*Registry, error) {
+	reg := NewRegistry()
+	loads := []struct {
+		dir  string
+		load func(string, *Registry) error
+	}{
+		{"units", LoadUnitsFromDir},
+		{"items", LoadItemsFromDir},
+		{"encounters", LoadEncountersFromDir},
+		{"routes", LoadRoutesFromDir},
+	}
+	for _, l := range loads {
+		if err := l.load(filepath.Join(root, l.dir), reg); err != nil {
+			return nil, fmt.Errorf("load %s templates: %w", l.dir, err)
+		}
+	}
+	if err := ValidateContent(reg); err != nil {
+		return nil, fmt.Errorf("validate templates: %w", err)
+	}
+	return reg, nil
+}
+
 // LoadUnitsFromDir loads KDL unit template files from a directory and
 // registers them with a Registry. Each .kdl file may contain multiple units.
 

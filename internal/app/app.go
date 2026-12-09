@@ -60,22 +60,9 @@ func (a *App) startRun() {
 
 // New creates a new App with units loaded from templates
 func New() *App {
-	// Load templates
-	reg := template.NewRegistry()
-	if err := template.LoadUnitsFromDir("data/templates/units", reg); err != nil {
-		log.Fatalf("load unit templates: %v", err)
-	}
-	if err := template.LoadItemsFromDir("data/templates/items", reg); err != nil {
-		log.Fatalf("load item templates: %v", err)
-	}
-	if err := template.LoadEncountersFromDir("data/templates/encounters", reg); err != nil {
-		log.Fatalf("load encounter templates: %v", err)
-	}
-	if err := template.LoadRoutesFromDir("data/templates/routes", reg); err != nil {
-		log.Fatalf("load route templates: %v", err)
-	}
-	if err := template.ValidateContent(reg); err != nil {
-		log.Fatalf("validate templates: %v", err)
+	reg, err := template.LoadContentDir("data/templates")
+	if err != nil {
+		log.Fatal(err)
 	}
 
 	settings := loadSettings()

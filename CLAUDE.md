@@ -5,7 +5,8 @@ Fantasy dice autobattler roguelike in Go using TEA (The Elm Architecture).
 ## Project Structure
 
 ```
-Layer 4 (top):    tea
+Layer 5 (top):    sim
+Layer 4:          tea
 Layer 3:          model   resolve
 Layer 2:          effect  template
 Layer 1:          event
