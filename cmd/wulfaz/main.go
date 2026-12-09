@@ -3,7 +3,6 @@ package main
 import (
 	"log"
 	"os"
-	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
@@ -11,13 +10,11 @@ import (
 )
 
 func main() {
-	seed := time.Now().UnixNano()
-
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
 	ebiten.SetWindowSizeLimits(1120, 630, -1, -1)
 	ebiten.SetWindowTitle("Wulfaz")
 
-	a := app.New(seed)
+	a := app.New()
 	// Dev screenshot hook (spec E, E3): WULFAZ_SHOT=<path prefix>,
 	// optional WULFAZ_SHOT_SIZE=<W>x<H> window size.
 	if prefix := os.Getenv("WULFAZ_SHOT"); prefix != "" {

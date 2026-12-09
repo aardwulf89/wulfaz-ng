@@ -6,6 +6,7 @@ import (
 	"image"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,10 +38,26 @@ type App struct {
 	shots           *shooter              // Dev screenshot sequence; nil unless WULFAZ_SHOT is set
 	bagScroll       int                   // Party view bag scroll, in rows (spec G Q13: view state, not Model)
 	wheelAcc        float64               // Wheel offset not yet scrolled (touchpads send fractions)
+	exit            bool                  // ESC on the title or end screen: Update ends the game
+}
+
+// nextSeed is a new run's seed: WULFAZ_SEED when it parses as an int64,
+// else the clock.
+func nextSeed() int64 {
+	if s, err := strconv.ParseInt(os.Getenv("WULFAZ_SEED"), 10, 64); err == nil {
+		return s
+	}
+	return time.Now().UnixNano()
+}
+
+// startRun starts a run with a fresh seed, the loaded content and the
+// starting roster.
+func (a *App) startRun() {
+	a.dispatch(model.RunStarted{Seed: nextSeed(), Content: a.registry.Snapshot(), Roster: a.buildInitialRoster()})
 }
 
 // New creates a new App with units loaded from templates
-func New(seed int64) *App {
+func New() *App {
 	// Load templates
 	reg := template.NewRegistry()
 	if err := template.LoadUnitsFromDir("data/templates/units", reg); err != nil {
@@ -69,11 +86,9 @@ func New(seed int64) *App {
 
 	a := &App{
 		model: tea.Model{
-			Version:     1,
-			Phase:       model.PhaseMenu,
-			Seed:        seed,
-			FightNumber: 0,
-			Settings:    settings,
+			Version:  1,
+			Phase:    model.PhaseMenu,
+			Settings: settings,
 		},
 		registry:        reg,
 		gameUI:          layout.NewGameUI(renderer.GetFace(), renderer.GetMonoFace(), w),
@@ -81,9 +96,6 @@ func New(seed int64) *App {
 		diceTween:       renderer.NewDiceTweener(),
 		impact:          audio.NewImpact(),
 	}
-
-	// Start the run: Update stores seed, content and roster and draws fight 1.
-	a.dispatch(model.RunStarted{Seed: seed, Content: reg.Snapshot(), Roster: a.buildInitialRoster()})
 	return a
 }
 
@@ -123,7 +135,7 @@ func (a *App) Update() error {
 	}
 	a.reconcileSettings()
 
-	if a.model.Phase == model.PhaseRunEnded {
+	if a.exit {
 		return ebiten.Termination
 	}
 
@@ -161,9 +173,9 @@ func interCombatKeysText(n int) string {
 		keys[i] = fmt.Sprint(i + 1)
 	}
 	if n == 0 {
-		return "ESC=Quit"
+		return "ESC=Abandon"
 	}
-	return strings.Join(keys, "/") + "=Select  ESC=Quit"
+	return strings.Join(keys, "/") + "=Select  ESC=Abandon"
 }
 
 // interCombatHint is the left sidebar hint between fights: picks left on a
@@ -197,8 +209,8 @@ func (a *App) syncUIState() {
 		a.gameUI.SetLogText("")
 
 	case model.PhaseRunEnded:
-		a.gameUI.SetRoundText("GAME OVER")
-		a.gameUI.SetKeysText("ESC=Quit")
+		a.gameUI.SetRoundText("RUN OVER")
+		a.gameUI.SetKeysText("SPACE=Title  ESC=Quit")
 		a.gameUI.SetHintText("")
 		a.gameUI.SetLogText("")
 
@@ -314,14 +326,21 @@ func (a *App) pollInput() {
 			}
 			return
 		}
-		// All other phases: cancel an item drag, else quit
+		// Title and end screens: ESC exits the game.
+		if a.model.Phase == model.PhaseMenu || a.model.Phase == model.PhaseRunEnded {
+			a.exit = true
+			return
+		}
+		// Between fights: cancel an item drag, else abandon the run.
 		a.dispatch(escapeAction(a.model))
 		return
 	}
 
 	switch a.model.Phase {
 	case model.PhaseMenu:
-		// Menu input handled elsewhere
+		if a.screenCardTriggered() {
+			a.startRun()
+		}
 	case model.PhaseCombat:
 		switch a.model.Combat.Phase {
 		case model.CombatActive:
@@ -334,8 +353,28 @@ func (a *App) pollInput() {
 	case model.PhaseInterCombat:
 		a.pollInterCombatInput()
 	case model.PhaseRunEnded:
-		// ESC handled above
+		if a.screenCardTriggered() {
+			a.dispatch(model.TitleReturned{})
+		}
 	}
+}
+
+// screenCardTriggered reports SPACE, Enter, or a click on the title or end
+// screen's one card.
+func (a *App) screenCardTriggered() bool {
+	if inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+		return true
+	}
+	if !inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		return false
+	}
+	pt := image.Pt(ebiten.CursorPosition())
+	for _, r := range a.hitRegions {
+		if r.Type == "card" && pt.In(r.Rect) {
+			return true
+		}
+	}
+	return false
 }
 
 // pollPauseMenuInput handles arrow-key navigation of the pause settings menu.

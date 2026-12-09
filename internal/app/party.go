@@ -65,7 +65,7 @@ func moveAction(pt image.Point, m tea.Model) (model.Msg, bool) {
 	return model.ItemDragMoved{X: pt.X, Y: pt.Y}, true
 }
 
-// escapeAction is ESC outside combat: cancel a drag, else quit.
+// escapeAction is ESC between fights: cancel a drag, else abandon the run.
 func escapeAction(m tea.Model) model.Msg {
 	if m.Phase == model.PhaseInterCombat && m.ItemDrag.Active {
 		return model.ItemDragCancelled{}

@@ -299,33 +299,17 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 
 	switch m.Phase {
 	case model.PhaseMenu:
-		renderMenu(screen, centerRect)
-		return nil
+		return renderTitle(screen, centerRect)
 	case model.PhaseCombat:
 		return renderCombat(screen, centerRect, m.Combat, m.Settings, diceOut, bump)
 	case model.PhaseInterCombat:
 		return renderParty(screen, centerRect, m, view)
 	case model.PhaseRunEnded:
-		renderGameOver(screen, centerRect)
-		return nil
+		return renderRunEnded(screen, centerRect, m)
 	default:
 		DrawText(screen, "Unknown phase", 0, 0)
 		return nil
 	}
-}
-
-func renderMenu(screen *ebiten.Image, center image.Rectangle) {
-	cx := center.Min.X + center.Dx()/2
-	cy := center.Min.Y + center.Dy()/2
-	DrawTextCentered(screen, "=== WULFAZ ===", cx, cy-20)
-	DrawTextCentered(screen, "Press SPACE to start", cx, cy+10)
-}
-
-func renderGameOver(screen *ebiten.Image, center image.Rectangle) {
-	cx := center.Min.X + center.Dx()/2
-	cy := center.Min.Y + center.Dy()/2
-	DrawTextCentered(screen, "=== GAME OVER ===", cx, cy-10)
-	DrawTextCentered(screen, "Press ESC to quit", cx, cy+20)
 }
 
 // renderCombat draws the vertical columns (spec E, E3). Dead units are not

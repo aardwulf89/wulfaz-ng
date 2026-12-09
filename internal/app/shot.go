@@ -146,7 +146,12 @@ func writePNG(path string, img image.Image) error {
 }
 
 // EnableShots turns on the screenshot sequence with the given path prefix.
-func (a *App) EnableShots(prefix string) { a.shots = newShooter(prefix) }
+// It starts a run and takes the fight-1 card, so the sequence begins in combat.
+func (a *App) EnableShots(prefix string) {
+	a.shots = newShooter(prefix)
+	a.startRun()
+	a.dispatch(model.ChoiceSelected{Index: 0})
+}
 
 // EnablePartyShots extends an enabled sequence with the party view stages.
 func (a *App) EnablePartyShots() {
