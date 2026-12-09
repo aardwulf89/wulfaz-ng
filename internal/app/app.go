@@ -180,8 +180,8 @@ func interCombatKeysText(n int) string {
 	return strings.Join(keys, "/") + "=Select  ESC=Abandon"
 }
 
-// interCombatHint is the left sidebar hint between fights: picks left on a
-// reward screen, and how to equip. The choices themselves are cards.
+// interCombatHint is the left sidebar hint between fights: how to equip.
+// The choices themselves are cards.
 func interCombatHint(m tea.Model) string {
 	return "Drag items between slots and bag"
 }

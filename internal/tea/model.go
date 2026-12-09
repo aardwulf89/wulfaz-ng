@@ -104,6 +104,9 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleNextFightDrawn(msg)
 
 	case model.CombatStarted:
+		if m.Phase != model.PhaseInterCombat {
+			return m, nil // only the fight card starts a fight
+		}
 		m.Phase = model.PhaseCombat
 		m.FightNumber++
 		m.CurrentEncounterID = msg.EncounterID
@@ -632,6 +635,9 @@ func CountUsablePlayerDice(combat model.CombatModel) int {
 // ===== Dice Phase Handlers (Wave 2) =====
 
 func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
+	if m.Phase != model.PhaseCombat {
+		return m, nil
+	}
 	combat := m.Combat
 	combat.Round = msg.Round
 	combat.DicePhase = model.DicePhasePreview
@@ -1233,6 +1239,9 @@ func (m Model) handleEndTurnCanceled(_ model.EndTurnCanceled) (Model, model.Cmd)
 // ===== AI Targeting and Execution Handlers =====
 
 func (m Model) handleAITargetsComputed(msg model.AITargetsComputed) (Model, model.Cmd) {
+	if m.Phase != model.PhaseCombat {
+		return m, nil
+	}
 	combat := m.Combat
 	combat.EnemyTargets = maps.Clone(msg.Targets)
 	combat.EnemyDefenseTargets = maps.Clone(msg.DefenseTargets)

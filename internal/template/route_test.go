@@ -157,6 +157,7 @@ func TestValidateContent_Route(t *testing.T) {
 			delete(r.encounters, "med")
 		}, `zone "z": no normal encounter`},
 		"no boss encounter": {func(r *Registry) { delete(r.encounters, "hard") }, `zone "z": no boss encounter`},
+		"no zones":          {func(r *Registry) { r.RegisterRoute(Route{ID: "t"}) }, `route "t": no zones`},
 	}
 	for name, c := range cases {
 		reg := validContent()
@@ -176,5 +177,16 @@ func TestValidateContent_OneFightZoneNeedsNoNormal(t *testing.T) {
 	delete(reg.encounters, "med")
 	if err := ValidateContent(reg); err != nil {
 		t.Errorf("got %v, want valid", err)
+	}
+}
+
+// Final review minor: a snapshot's route must not share its zones with the
+// registry or with other snapshots (P4).
+func TestSnapshot_RouteZonesNotShared(t *testing.T) {
+	reg := validContent()
+	a := reg.Snapshot()
+	a.Route.Zones[0].Name = "changed"
+	if b := reg.Snapshot(); b.Route.Zones[0].Name != "Zed" {
+		t.Errorf("second snapshot zone name = %q, want Zed", b.Route.Zones[0].Name)
 	}
 }

@@ -93,6 +93,9 @@ func validateRoute(reg *Registry) []string {
 		r = only
 	}
 	var errs []string
+	if len(r.Zones) == 0 {
+		errs = append(errs, fmt.Sprintf("route %q: no zones", r.ID))
+	}
 	zones := map[string]Zone{}
 	for _, z := range r.Zones {
 		if _, dup := zones[z.ID]; dup {

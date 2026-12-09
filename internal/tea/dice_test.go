@@ -11,6 +11,7 @@ import (
 func TestHandleRoundStarted(t *testing.T) {
 	m := Model{
 		Version: 1,
+		Phase:   model.PhaseCombat,
 		Combat: model.CombatModel{
 			PlayerUnits: []entity.Unit{{
 				ID: "unit1",

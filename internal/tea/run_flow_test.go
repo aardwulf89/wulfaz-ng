@@ -223,7 +223,7 @@ func TestCombatStarted_RollsDifferPerFight(t *testing.T) {
 	c := testContent()
 	combat := newCombat(damagedRoster(), instantiateEncounter(encounterByID(c, "z2_boss"), c), nil, nil, nil)
 	rolls := func(fightNumber int) model.RoundStarted {
-		m := Model{Version: 1, Seed: 5, FightNumber: fightNumber}
+		m := Model{Version: 1, Phase: model.PhaseInterCombat, Seed: 5, FightNumber: fightNumber}
 		_, cmd := m.Update(model.CombatStarted{Combat: combat, EncounterID: "z2_boss"})
 		return cmd().(model.RoundStarted)
 	}
@@ -263,8 +263,8 @@ func TestRunLoop_RealContent(t *testing.T) {
 	}
 	last := content.Route.Length()
 
-	r := NewRuntime(21)
-	r.Dispatch(model.RunStarted{Content: content, Roster: roster})
+	r := NewRuntime(0)
+	r.Dispatch(model.RunStarted{Seed: 21, Content: content, Roster: roster})
 	for n := 1; n <= last; n++ {
 		if r.model.Phase != model.PhaseInterCombat || !r.model.HasNextFight {
 			t.Fatalf("fight %d: no fight card (phase %d)", n, r.model.Phase)

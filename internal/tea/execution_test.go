@@ -79,7 +79,7 @@ func TestRoundEnded_ShieldExpiration(t *testing.T) {
 func TestCombatStarted_TriggersFirstRound(t *testing.T) {
 	m := Model{
 		Version: 1,
-		Phase:   model.PhaseMenu,
+		Phase:   model.PhaseInterCombat,
 		Seed:    42,
 	}
 

@@ -154,6 +154,9 @@ var (
 	acAbandoned   = accepted{commandModel, model.RunAbandoned{}}
 	acTitle       = accepted{with(commandModel, func(m *Model) { m.Phase = model.PhaseRunEnded }), model.TitleReturned{}}
 	acCombatEnded = accepted{commandModel, model.CombatEnded{Victor: model.VictorEnemy}}
+	acCombatStart = accepted{fightCardModel, model.CombatStarted{Combat: model.CombatModel{Phase: model.CombatActive}, EncounterID: "z1_a"}}
+	acRoundStart  = accepted{commandModel, model.RoundStarted{Round: 2}}
+	acAITargets   = accepted{commandModel, model.AITargetsComputed{Targets: map[string]string{"e1": "A"}}}
 	onTitle       = func(m *Model) { m.Phase = model.PhaseMenu }
 	runEnded      = func(m *Model) { m.Phase = model.PhaseRunEnded }
 
@@ -305,6 +308,12 @@ var guardCases = []guardCase{
 	{"RunAbandoned/run ended", acAbandoned, runEnded, nil},
 	{"TitleReturned/not run ended", acTitle, inCombatPhase, nil},
 	{"CombatEnded/not in combat", acCombatEnded, notInCombat, nil},
+	{"CombatStarted/on title", acCombatStart, onTitle, nil},
+	{"CombatStarted/in combat", acCombatStart, inCombatPhase, nil},
+	{"RoundStarted/on title", acRoundStart, onTitle, nil},
+	{"RoundStarted/between fights", acRoundStart, notInCombat, nil},
+	{"AITargetsComputed/on title", acAITargets, onTitle, nil},
+	{"AITargetsComputed/between fights", acAITargets, notInCombat, nil},
 
 	{"ItemDragStarted/not inter-combat", acDragStart, inCombatPhase, nil},
 	{"ItemDragStarted/drag active", acDragStart, dragActive, nil},
