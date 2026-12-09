@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"encoding/json"
 	"fmt"
 	"math/rand"
 	"reflect"
@@ -50,15 +51,6 @@ type RewardRecord struct {
 	Picked  int
 }
 
-// Violation is a broken rule at a step.
-type Violation struct {
-	Seed   int64
-	Step   int
-	Action string
-	Rule   string
-	Detail string
-}
-
 // RunLog is everything one run did.
 type RunLog struct {
 	Seed       int64
@@ -67,6 +59,7 @@ type RunLog struct {
 	Rewards    []RewardRecord
 	MsgCounts  map[string]int
 	Violations []Violation
+	Changed    map[string]bool // Model leaf paths any step changed
 	Final      tea.Model
 }
 
@@ -77,10 +70,15 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 	if stepCap <= 0 {
 		stepCap = defaultStepCap
 	}
-	log := RunLog{Seed: cfg.Seed, MsgCounts: map[string]int{}}
+	log := RunLog{Seed: cfg.Seed, MsgCounts: map[string]int{}, Changed: map[string]bool{}}
 	rng := rand.New(rand.NewSource(cfg.Seed ^ 0x5eed))
-	r := tea.NewRuntime(tea.Model{Version: 1, Phase: model.PhaseMenu})
-	r.SetObserver(func(msg model.Msg) { log.MsgCounts[reflect.TypeOf(msg).Name()]++ })
+	fresh := tea.Model{Version: 1, Phase: model.PhaseMenu}
+	r := tea.NewRuntime(fresh)
+	step, action := 0, ""
+	r.SetObserver(func(msg model.Msg) {
+		log.MsgCounts[reflect.TypeOf(msg).Name()]++
+		log.add(step, action, checkMsg(r.Model(), msg))
+	})
 	roster, err := tea.StartingRoster(c)
 	if err != nil {
 		log.violate(0, "", "setup", err.Error())
@@ -90,10 +88,15 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 	if err := r.Send(model.RunStarted{Seed: cfg.Seed, Content: c, Roster: roster}); err != nil {
 		log.violate(0, "", "setup", err.Error())
 	}
+	log.add(0, "RunStarted", checkModel(r.Model()))
+	contentBytes, err := json.Marshal(r.Model().Content)
+	if err != nil {
+		log.violate(0, "RunStarted", "serialize", "content: "+err.Error())
+	}
 	var now int64
-	for n := 1; r.Model().Phase != model.PhaseRunEnded; n++ {
-		if n > stepCap {
-			log.violate(n, "", "step-cap", fmt.Sprintf("run not over after %d steps", stepCap))
+	for step = 1; r.Model().Phase != model.PhaseRunEnded; step++ {
+		if step > stepCap {
+			log.violate(step, "", "step-cap", fmt.Sprintf("run not over after %d steps", stepCap))
 			break
 		}
 		m := r.Model()
@@ -103,21 +106,43 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			if deadline > now {
 				now = deadline
 			}
+			action = "Tick"
 			r.Tick(now)
-			log.Steps = append(log.Steps, Step{N: n, Label: "Tick", Type: "Tick", Now: now})
+			log.Steps = append(log.Steps, Step{N: step, Label: action, Type: "Tick", Now: now})
 		} else if len(acts) == 0 {
-			log.violate(n, "", "stuck", fmt.Sprintf("no actions and no deadline in phase %d", m.Phase))
+			log.violate(step, "", "stuck", fmt.Sprintf("no actions and no deadline in phase %d", m.Phase))
 			break
 		} else {
 			a := acts[p.Choose(m, acts, rng)]
+			action = a.Label()
 			log.recordReward(m, a)
 			r.Do(a)
-			log.Steps = append(log.Steps, Step{N: n, Label: a.Label(), Type: a.Key().Type, Meta: a.Category() == tea.CategoryMeta, Now: now})
+			log.Steps = append(log.Steps, Step{N: step, Label: action, Type: a.Key().Type, Meta: a.Category() == tea.CategoryMeta, Now: now})
 			now += 1_000_000 // 1 ms
 		}
-		log.recordFight(m, r.Model())
+		post := r.Model()
+		changed := ChangedFields(m, post)
+		for _, f := range changed {
+			log.Changed[f] = true
+		}
+		if len(changed) == 0 && action != "Tick" {
+			log.violate(step, action, "dead-action", "the action left the model unchanged")
+		}
+		log.add(step, action, checkModel(post))
+		log.recordFight(m, post)
 	}
 	log.Final = r.Model()
+	log.add(step, "", checkContent(contentBytes, log.Final.Content))
+	if log.Final.Phase == model.PhaseRunEnded {
+		action = "TitleReturned"
+		if r.DoKey(tea.KeyFor[model.TitleReturned](tea.ActionKey{}), now) {
+			if diff := leaked(r.Model(), fresh); len(diff) > 0 {
+				log.violate(step, action, "leak", fmt.Sprintf("the title after the run differs from a fresh one in %v", diff))
+			}
+		} else {
+			log.violate(step, action, "leak", "TitleReturned not listed after the run ended")
+		}
+	}
 	return log
 }
 
@@ -133,6 +158,13 @@ func playable(acts []tea.Action, chaos bool) []tea.Action {
 		}
 	}
 	return out
+}
+
+// add records vs at step and action.
+func (l *RunLog) add(step int, action string, vs []Violation) {
+	for _, v := range vs {
+		l.violate(step, action, v.Rule, v.Detail)
+	}
 }
 
 func (l *RunLog) violate(step int, action, rule, detail string) {

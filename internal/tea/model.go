@@ -1598,7 +1598,8 @@ func computeAllPreviewArrows(combat model.CombatModel) []model.TargetingArrow {
 func computePlayerPreviewArrows(combat model.CombatModel) []model.TargetingArrow {
 	var arrows []model.TargetingArrow
 
-	for sourceID, targetID := range combat.PlayerTargets {
+	for _, sourceID := range slices.Sorted(maps.Keys(combat.PlayerTargets)) { // sorted: map order would make Update non-deterministic
+		targetID := combat.PlayerTargets[sourceID]
 		rolledDice, exists := combat.RolledDice[sourceID]
 		if !exists {
 			continue
@@ -1618,7 +1619,8 @@ func computeEnemyPreviewArrows(combat model.CombatModel) []model.TargetingArrow 
 	var arrows []model.TargetingArrow
 
 	// Damage arrows from EnemyTargets
-	for sourceID, targetID := range combat.EnemyTargets {
+	for _, sourceID := range slices.Sorted(maps.Keys(combat.EnemyTargets)) { // sorted: map order would make Update non-deterministic
+		targetID := combat.EnemyTargets[sourceID]
 		rolledDice, exists := combat.RolledDice[sourceID]
 		if !exists {
 			continue
@@ -1643,7 +1645,8 @@ func computeEnemyPreviewArrows(combat model.CombatModel) []model.TargetingArrow 
 	}
 
 	// Defense arrows from EnemyDefenseTargets
-	for sourceID, allyID := range combat.EnemyDefenseTargets {
+	for _, sourceID := range slices.Sorted(maps.Keys(combat.EnemyDefenseTargets)) { // sorted: map order would make Update non-deterministic
+		allyID := combat.EnemyDefenseTargets[sourceID]
 		rolledDice, exists := combat.RolledDice[sourceID]
 		if !exists {
 			continue
