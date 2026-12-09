@@ -212,7 +212,13 @@ type DieLockToggled struct {
 
 func (DieLockToggled) msgKind() Kind { return KindInput }
 
-// RerollRequested signals player wants to reroll all unlocked player dice.
+// RerollClicked: the player asked to reroll every unlocked die. Update
+// answers with the reroll Cmd (spec J).
+type RerollClicked struct{}
+
+func (RerollClicked) msgKind() Kind { return KindInput }
+
+// RerollRequested carries the reroll results for all unlocked player dice.
 // Carries pre-rolled results (RNG in Cmd, not Update).
 type RerollRequested struct {
 	Results map[string][]int // UnitID -> new face indices (one per die, only unlocked units)

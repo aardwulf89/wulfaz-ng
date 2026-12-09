@@ -1,6 +1,7 @@
 package tea
 
 import (
+	"reflect"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -816,5 +817,39 @@ func TestUndo_OneActionPerUndo(t *testing.T) {
 	}
 	if got := undoEnemyHP(m, "e1"); got != 10 {
 		t.Errorf("e1 HP after second undo = %d, want 10", got)
+	}
+}
+
+// Spec J: each reroll in a round is seeded by the rerolls used, so a second
+// reroll with the same dice unlocked doesn't repeat the first.
+func TestRerollClicked_SuccessiveRerollsDiffer(t *testing.T) {
+	six := func(dt entity.DieType) []entity.RolledDie {
+		faces := make([]entity.DieFace, 6)
+		for i := range faces {
+			faces[i] = entity.DieFace{Type: dt, Value: i + 1}
+		}
+		return []entity.RolledDie{{Faces: faces}}
+	}
+	m := commandModel()
+	m.Combat.RolledDice = map[string][]entity.RolledDie{"A": six(entity.DieDamage), "H": six(entity.DieHeal)}
+	m.Combat.RerollsRemaining, m.Combat.InitialRerolls = 3, 3
+
+	reroll := func(m Model) (Model, model.RerollRequested) {
+		t.Helper()
+		m, cmd := m.Update(model.RerollClicked{})
+		if cmd == nil {
+			t.Fatal("RerollClicked returned no Cmd")
+		}
+		r, ok := cmd().(model.RerollRequested)
+		if !ok {
+			t.Fatalf("got %T, want RerollRequested", cmd())
+		}
+		m, _ = m.Update(r)
+		return m, r
+	}
+	m, first := reroll(m)
+	_, second := reroll(m)
+	if reflect.DeepEqual(first.Results, second.Results) {
+		t.Errorf("second reroll repeated the first: %v", first.Results)
 	}
 }

@@ -311,6 +311,17 @@ func (a *App) reconcileSettings() {
 	}
 
 	a.appliedSettings = s
+	if err := saveSettings(s); err != nil {
+		log.Printf("save settings: %v", err)
+	}
+}
+
+// saveSettings writes s to settings.kdl. The app does this on a change it
+// applies, so Update does no file IO (spec J).
+func saveSettings(s model.Settings) error {
+	w, h := s.WindowSize()
+	content := fmt.Sprintf("resolution %d %d\nfullscreen %t\nvsync %t\n", w, h, s.Fullscreen, s.VSync)
+	return os.WriteFile("settings.kdl", []byte(content), 0o644)
 }
 
 // pollInput checks for player input and dispatches appropriate messages
@@ -510,11 +521,8 @@ func (a *App) pollCombatInput() {
 		}
 
 		// R key = reroll all unlocked player dice
-		if inpututil.IsKeyJustPressed(ebiten.KeyR) && combat.RerollsRemaining > 0 {
-			if !tea.AllPlayerDiceLocked(combat) {
-				cmd := tea.RerollAllUnlockedDice(a.model.FightSeed()+int64(combat.Round)*100, combat)
-				a.dispatch(cmd())
-			}
+		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
+			a.dispatch(model.RerollClicked{})
 		}
 
 		// Backspace = Cancel selection, else Undo or Unlock All (only when all dice locked)

@@ -394,3 +394,15 @@ func TestRunEndedModel_Marshals(t *testing.T) {
 		t.Errorf("json.Marshal(model): %v", err)
 	}
 }
+
+func TestFightWon_EndsFightAsWin(t *testing.T) {
+	m := combatModel(1)
+	m.Combat.Phase = model.CombatActive
+	_, cmd := m.Update(model.FightWon{})
+	if cmd == nil {
+		t.Fatal("FightWon returned no Cmd")
+	}
+	if got, ok := cmd().(model.CombatEnded); !ok || got.Victor != model.VictorPlayer {
+		t.Errorf("got %+v, want CombatEnded{VictorPlayer}", cmd())
+	}
+}

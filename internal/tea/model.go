@@ -146,8 +146,12 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handlePreviewDone(msg)
 	case model.DieLockToggled:
 		return m.handleDieLockToggled(msg)
+	case model.RerollClicked:
+		return m.handleRerollClicked()
 	case model.RerollRequested:
 		return m.handleRerollRequested(msg)
+	case model.FightWon:
+		return m.handleFightWon()
 	case model.DieSelected:
 		return m.handleDieSelected(msg)
 	case model.DieDeselected:
@@ -214,11 +218,9 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 			settings.Fullscreen = !settings.Fullscreen
 		case 2: // VSync
 			settings.VSync = !settings.VSync
-		case 3: // Quit — handled in pollPauseMenuInput, no-op here
-			return m, nil
 		}
 		m.Settings = settings
-		return m, SaveSettings(m.Settings)
+		return m, nil // the app writes settings.kdl when it sees the change (spec J)
 	}
 	panic(fmt.Sprintf("tea.Update: unhandled Msg type %T", msg))
 }
@@ -733,6 +735,35 @@ func (m Model) handleDieLockToggled(msg model.DieLockToggled) (Model, model.Cmd)
 
 	m.Combat = combat
 	return m, nil
+}
+
+// handleRerollClicked answers a reroll press with the reroll Cmd (spec J).
+// The seed adds the rerolls used this round, so successive rerolls differ.
+func (m Model) handleRerollClicked() (Model, model.Cmd) {
+	c := m.Combat
+	if m.Phase != model.PhaseCombat || c.Phase != model.CombatActive {
+		return m, nil
+	}
+	if c.DicePhase != model.DicePhasePlayerCommand || c.EndTurnConfirmPending {
+		return m, nil
+	}
+	if c.RerollsRemaining <= 0 || AllPlayerDiceLocked(c) {
+		return m, nil
+	}
+	used := int64(c.InitialRerolls - c.RerollsRemaining)
+	return m, RerollAllUnlockedDice(m.FightSeed()+int64(c.Round)*100+used*7_907, c)
+}
+
+// handleFightWon is the win cheat (spec J): the fight ends as a player win
+// through the same CombatEnded path a real win takes.
+func (m Model) handleFightWon() (Model, model.Cmd) {
+	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatActive {
+		return m, nil
+	}
+	if m.Combat.CombatEndPending {
+		return m, nil
+	}
+	return m, func() model.Msg { return model.CombatEnded{Victor: model.VictorPlayer} }
 }
 
 func (m Model) handleRerollRequested(msg model.RerollRequested) (Model, model.Cmd) {
@@ -1535,6 +1566,7 @@ func isFrozenInput(msg model.Msg) bool {
 	switch msg.(type) {
 	case model.PreviewDone,
 		model.DieLockToggled,
+		model.RerollClicked,
 		model.RerollRequested,
 		model.DieSelected,
 		model.DieDeselected,

@@ -475,8 +475,8 @@ func TestSettingValueCycled_ResolutionCycles(t *testing.T) {
 	if m.Settings.ResolutionIndex != 1 {
 		t.Errorf("expected resolution index 1, got %d", m.Settings.ResolutionIndex)
 	}
-	if cmd == nil {
-		t.Error("expected SaveSettings command")
+	if cmd != nil {
+		t.Error("Update must not save settings (spec J); the app writes the file")
 	}
 }
 

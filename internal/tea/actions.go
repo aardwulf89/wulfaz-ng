@@ -161,6 +161,7 @@ func candidates(m Model, now int64) []candidate {
 			play(model.EndTurnCanceled{})
 			play(model.AllDiceLocked{})
 			play(model.EndTurnRequested{UsableDiceCount: CountUsablePlayerDice(c)})
+			play(model.RerollClicked{})
 			play(model.UndoRequested{})
 			play(model.UnlockAllDiceRequested{})
 			play(model.DieDeselected{})

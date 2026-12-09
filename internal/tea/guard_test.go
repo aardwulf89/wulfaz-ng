@@ -114,6 +114,8 @@ var (
 	acLockToggled = accepted{commandModel, model.DieLockToggled{UnitID: "A"}}
 	acReroll      = accepted{commandModel, model.RerollRequested{Results: map[string][]int{"A": {0}}}}
 	acSelected    = accepted{lockedModel, model.DieSelected{UnitID: "A"}}
+	acRerollClick = accepted{commandModel, model.RerollClicked{}}
+	acFightWon    = accepted{commandModel, model.FightWon{}}
 	acDeselected  = accepted{func() Model { return selectedModel("A") }, model.DieDeselected{}}
 	acAttack      = accepted{func() Model { return selectedModel("A") }, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1}}
 	acHeal        = accepted{func() Model { return selectedModel("H") }, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "A", Timestamp: 1}}
@@ -231,6 +233,17 @@ var guardCases = []guardCase{
 	{"RerollRequested/paused", acReroll, paused, nil},
 	{"RerollRequested/not player command", acReroll, inPreview, nil},
 	{"RerollRequested/no rerolls", acReroll, noRerolls, nil},
+
+	{"RerollClicked/not in combat", acRerollClick, notInCombat, nil},
+	{"RerollClicked/paused", acRerollClick, paused, nil},
+	{"RerollClicked/not player command", acRerollClick, inPreview, nil},
+	{"RerollClicked/no rerolls", acRerollClick, noRerolls, nil},
+	{"RerollClicked/all locked", acRerollClick, func(m *Model) { setLocked(m, "A", true); setLocked(m, "H", true) }, nil},
+	{"RerollClicked/end turn pending", acRerollClick, func(m *Model) { m.Combat.EndTurnConfirmPending = true }, nil},
+
+	{"FightWon/not in combat", acFightWon, notInCombat, nil},
+	{"FightWon/paused", acFightWon, paused, nil},
+	{"FightWon/combat end pending", acFightWon, func(m *Model) { m.Combat.CombatEndPending = true }, nil},
 
 	{"DieSelected/not player command", acSelected, inPreview, nil},
 	{"DieSelected/no rolled die", acSelected, noChange, model.DieSelected{UnitID: "pcmd"}},
@@ -359,7 +372,7 @@ func TestUpdateGuards(t *testing.T) {
 // frozenInputs are the game-input and chaining Msgs that the combat-end
 // freeze must drop (each with a fixture that accepts it when not frozen).
 var frozenInputs = []accepted{
-	acPreviewDone, acLockToggled, acReroll, acSelected, acDeselected, acAttack,
+	acPreviewDone, acLockToggled, acReroll, acRerollClick, acSelected, acDeselected, acAttack,
 	acEffects, acCommandDone, acUndo, acUnlocked, acUnlockAll, acAllLocked,
 	acEndTurn, acEndConfirmed, acEndCanceled, acExecAdvance, acRoundEndClick,
 }
