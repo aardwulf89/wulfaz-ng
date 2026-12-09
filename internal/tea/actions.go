@@ -161,8 +161,20 @@ func fieldsDiffer(a, b reflect.Value) bool {
 // now stamps the Msgs that carry a timestamp. Legality is Update's alone:
 // this only enumerates candidates per phase.
 func Actions(m Model, now int64) []Action {
+	return ActionsWhere(m, now, nil)
+}
+
+// ActionsWhere is Actions limited to the keys keep allows (nil keeps all).
+// It drops candidates before probing them: each probe runs Update, so a
+// caller that wants one kind of action skips the cost of the rest (J1.13g:
+// the bot's look-ahead spent 901MB of a run's 2.3GB listing actions it
+// threw away).
+func ActionsWhere(m Model, now int64, keep func(ActionKey) bool) []Action {
 	var out []Action
 	for _, c := range candidates(m, now) {
+		if keep != nil && !keep(KeyOf(c.msg)) {
+			continue
+		}
 		if next, cmd, ok := accept(m, c.msg); ok {
 			out = append(out, Action{msg: c.msg, key: KeyOf(c.msg), cat: c.cat, next: next, cmd: cmd})
 		}

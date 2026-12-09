@@ -139,3 +139,30 @@ func TestKeyOf_MatchesListedKey(t *testing.T) {
 		t.Errorf("KeyOf %+v not listed", want)
 	}
 }
+
+// ActionsWhere is Actions narrowed by key before any probe runs (J1.13g):
+// same actions, same order, for every guard fixture.
+func TestActionsWhere_IsFilteredActions(t *testing.T) {
+	isActivate := func(k ActionKey) bool { return k.Type == "DiceActivated" }
+	seen := 0
+	for _, gc := range guardCases {
+		m := gc.ac.build()
+		var want []ActionKey
+		for _, a := range Actions(m, 0) {
+			if isActivate(a.Key()) {
+				want = append(want, a.Key())
+			}
+		}
+		var got []ActionKey
+		for _, a := range ActionsWhere(m, 0, isActivate) {
+			got = append(got, a.Key())
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: ActionsWhere = %v, want %v", gc.name, got, want)
+		}
+		seen += len(want)
+	}
+	if seen == 0 {
+		t.Fatal("no fixture lists a DiceActivated action: the test checks nothing")
+	}
+}

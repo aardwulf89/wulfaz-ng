@@ -158,10 +158,7 @@ func bestSelection(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bool) {
 			continue
 		}
 		next := a.Next()
-		for _, b := range tea.Actions(next, 0) {
-			if b.Key().Type != "DiceActivated" {
-				continue
-			}
+		for _, b := range tea.ActionsWhere(next, 0, isActivation) {
 			if s := after(next, b); pick < 0 || s > top || (s == top && rng.Intn(2) == 0) {
 				pick, top = i, s
 			}
@@ -169,6 +166,10 @@ func bestSelection(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bool) {
 	}
 	return pick, pick >= 0
 }
+
+// isActivation keeps the look-ahead's listing to the actions it scores:
+// probing the rest cost 901MB of a 2.3GB run (J1.13g).
+func isActivation(k tea.ActionKey) bool { return k.Type == "DiceActivated" }
 
 func find(acts []tea.Action, typ string) (int, bool) {
 	for i, a := range acts {
