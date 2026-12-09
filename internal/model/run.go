@@ -51,15 +51,15 @@ type RunStarted struct {
 	Roster  []entity.Unit
 }
 
-func (RunStarted) isMsg() {}
+func (RunStarted) msgKind() Kind { return KindSetup }
 
 // RewardOptionsDrawn carries the options for one reward screen.
 // An empty Options means nothing was eligible (the screen is skipped).
 type RewardOptionsDrawn struct{ Options []RewardOption }
 
-func (RewardOptionsDrawn) isMsg() {}
+func (RewardOptionsDrawn) msgKind() Kind { return KindResult }
 
 // NextFightDrawn carries the route's next fight for the fight card (spec H).
 type NextFightDrawn struct{ Fight FightOption }
 
-func (NextFightDrawn) isMsg() {}
+func (NextFightDrawn) msgKind() Kind { return KindResult }

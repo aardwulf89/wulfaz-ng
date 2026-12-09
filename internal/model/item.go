@@ -27,19 +27,19 @@ type ItemDragState struct {
 // ItemDragStarted: the player picked up the item at From.
 type ItemDragStarted struct{ From ItemLoc }
 
-func (ItemDragStarted) isMsg() {}
+func (ItemDragStarted) msgKind() Kind { return KindInput }
 
 // ItemDragMoved: the pointer moved to (X, Y) mid-drag.
 type ItemDragMoved struct{ X, Y int }
 
-func (ItemDragMoved) isMsg() {}
+func (ItemDragMoved) msgKind() Kind { return KindView }
 
 // ItemDropped: the player released the dragged item over To.
 type ItemDropped struct{ To ItemLoc }
 
-func (ItemDropped) isMsg() {}
+func (ItemDropped) msgKind() Kind { return KindInput }
 
 // ItemDragCancelled: the drag ended with no move (Escape).
 type ItemDragCancelled struct{}
 
-func (ItemDragCancelled) isMsg() {}
+func (ItemDragCancelled) msgKind() Kind { return KindInput }

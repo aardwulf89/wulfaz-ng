@@ -5,10 +5,6 @@ import (
 	"wulfaz/internal/entity"
 )
 
-type Msg interface {
-	isMsg() // sealed
-}
-
 type Cmd func() Msg
 
 func None() Cmd { return nil }
@@ -94,7 +90,7 @@ func (v Victor) String() string {
 // CombatEnded signals combat has concluded with a victor
 type CombatEnded struct{ Victor Victor }
 
-func (CombatEnded) isMsg() {}
+func (CombatEnded) msgKind() Kind { return KindResult }
 
 // CombatStarted signals a new combat should begin (carries the combat state)
 type CombatStarted struct {
@@ -102,36 +98,36 @@ type CombatStarted struct {
 	EncounterID string // the encounter being fought (spec H: avoids an immediate repeat)
 }
 
-func (CombatStarted) isMsg() {}
+func (CombatStarted) msgKind() Kind { return KindResult }
 
 // ChoiceSelected signals the player selected a choice option
 type ChoiceSelected struct{ Index int }
 
-func (ChoiceSelected) isMsg() {}
+func (ChoiceSelected) msgKind() Kind { return KindInput }
 
 // Player control messages
 type PlayerPaused struct{}
 
-func (PlayerPaused) isMsg() {}
+func (PlayerPaused) msgKind() Kind { return KindInput }
 
 type PlayerResumed struct{}
 
-func (PlayerResumed) isMsg() {}
+func (PlayerResumed) msgKind() Kind { return KindInput }
 
 // RunAbandoned signals the player left the run for the title screen.
 type RunAbandoned struct{}
 
-func (RunAbandoned) isMsg() {}
+func (RunAbandoned) msgKind() Kind { return KindInput }
 
 // TitleReturned signals the player left the end screen for the title screen.
 type TitleReturned struct{}
 
-func (TitleReturned) isMsg() {}
+func (TitleReturned) msgKind() Kind { return KindInput }
 
 // BatchedMsgs wraps multiple messages for batch command execution
 type BatchedMsgs struct{ Msgs []Msg }
 
-func (BatchedMsgs) isMsg() {}
+func (BatchedMsgs) msgKind() Kind { return KindResult }
 
 // TriggersCollected is sent after dispatching an event and collecting matching triggers
 type TriggersCollected struct {
@@ -141,7 +137,7 @@ type TriggersCollected struct {
 	Depth    int                // cascade depth for loop prevention
 }
 
-func (TriggersCollected) isMsg() {}
+func (TriggersCollected) msgKind() Kind { return KindResult }
 
 // CollectedTrigger pairs a trigger with its owner (mirrors event.CollectedTrigger for serialization)
 type CollectedTrigger struct {
@@ -184,7 +180,7 @@ type AttributeValue struct {
 	Max  int
 }
 
-func (EffectsResolved) isMsg() {}
+func (EffectsResolved) msgKind() Kind { return KindResult }
 
 // FollowUpEvent represents a cascading event (mirrors effect.FollowUpEvent)
 type FollowUpEvent struct {
@@ -202,19 +198,19 @@ type RoundStarted struct {
 	UnitRolls map[string][]int // UnitID -> []faceIndex
 }
 
-func (RoundStarted) isMsg() {}
+func (RoundStarted) msgKind() Kind { return KindResult }
 
 // PreviewDone signals player acknowledged preview, ready for command phase.
 type PreviewDone struct{}
 
-func (PreviewDone) isMsg() {}
+func (PreviewDone) msgKind() Kind { return KindInput }
 
 // DieLockToggled signals the unit's die lock state was toggled.
 type DieLockToggled struct {
 	UnitID string
 }
 
-func (DieLockToggled) isMsg() {}
+func (DieLockToggled) msgKind() Kind { return KindInput }
 
 // RerollRequested signals player wants to reroll all unlocked player dice.
 // Carries pre-rolled results (RNG in Cmd, not Update).
@@ -222,19 +218,19 @@ type RerollRequested struct {
 	Results map[string][]int // UnitID -> new face indices (one per die, only unlocked units)
 }
 
-func (RerollRequested) isMsg() {}
+func (RerollRequested) msgKind() Kind { return KindResult }
 
 // DieSelected signals player selected a unit's die for activation.
 type DieSelected struct {
 	UnitID string
 }
 
-func (DieSelected) isMsg() {}
+func (DieSelected) msgKind() Kind { return KindInput }
 
 // DieDeselected signals player deselected the current die.
 type DieDeselected struct{}
 
-func (DieDeselected) isMsg() {}
+func (DieDeselected) msgKind() Kind { return KindInput }
 
 // DiceActivated signals a die activation on a target (split-activation: compatible dice fire).
 type DiceActivated struct {
@@ -243,7 +239,7 @@ type DiceActivated struct {
 	Timestamp    int64 // Unix nanoseconds from App layer
 }
 
-func (DiceActivated) isMsg() {}
+func (DiceActivated) msgKind() Kind { return KindInput }
 
 // DiceEffectResult records one die's effect resolution.
 type DiceEffectResult struct {
@@ -262,19 +258,19 @@ type UnitDiceEffectsApplied struct {
 	Timestamp    int64 // Unix nanoseconds for floating text
 }
 
-func (UnitDiceEffectsApplied) isMsg() {}
+func (UnitDiceEffectsApplied) msgKind() Kind { return KindResult }
 
 // PlayerCommandDone signals player finished their command phase.
 type PlayerCommandDone struct{}
 
-func (PlayerCommandDone) isMsg() {}
+func (PlayerCommandDone) msgKind() Kind { return KindResult }
 
 // DicePhaseAdvanced signals transition to next dice phase.
 type DicePhaseAdvanced struct {
 	NewPhase DicePhase
 }
 
-func (DicePhaseAdvanced) isMsg() {}
+func (DicePhaseAdvanced) msgKind() Kind { return KindResult }
 
 // ===== AI Targeting Messages =====
 
@@ -284,56 +280,56 @@ type AITargetsComputed struct {
 	DefenseTargets map[string]string // EnemyUnitID -> AllyTargetID (shield/heal)
 }
 
-func (AITargetsComputed) isMsg() {}
+func (AITargetsComputed) msgKind() Kind { return KindResult }
 
 // ExecutionComplete signals all positions resolved.
 type ExecutionComplete struct{}
 
-func (ExecutionComplete) isMsg() {}
+func (ExecutionComplete) msgKind() Kind { return KindResult }
 
 // RoundEnded signals round cleanup complete.
 type RoundEnded struct{}
 
-func (RoundEnded) isMsg() {}
+func (RoundEnded) msgKind() Kind { return KindResult }
 
 // UndoRequested signals player wants to undo the last action.
 type UndoRequested struct{}
 
-func (UndoRequested) isMsg() {}
+func (UndoRequested) msgKind() Kind { return KindInput }
 
 // DieUnlocked signals a specific die was unlocked via right-click.
 type DieUnlocked struct {
 	UnitID string
 }
 
-func (DieUnlocked) isMsg() {}
+func (DieUnlocked) msgKind() Kind { return KindInput }
 
 // UnlockAllDiceRequested signals player wants to unlock all dice to return to lock phase.
 type UnlockAllDiceRequested struct{}
 
-func (UnlockAllDiceRequested) isMsg() {}
+func (UnlockAllDiceRequested) msgKind() Kind { return KindInput }
 
 // AllDiceLocked signals player pressed ENTER to lock all remaining dice.
 type AllDiceLocked struct{}
 
-func (AllDiceLocked) isMsg() {}
+func (AllDiceLocked) msgKind() Kind { return KindInput }
 
 // EndTurnRequested signals player pressed ENTER to request ending their turn.
 type EndTurnRequested struct {
 	UsableDiceCount int // Pre-computed count of usable dice remaining
 }
 
-func (EndTurnRequested) isMsg() {}
+func (EndTurnRequested) msgKind() Kind { return KindInput }
 
 // EndTurnConfirmed signals player confirmed ending turn (pressed 'y').
 type EndTurnConfirmed struct{}
 
-func (EndTurnConfirmed) isMsg() {}
+func (EndTurnConfirmed) msgKind() Kind { return KindInput }
 
 // EndTurnCanceled signals player canceled ending turn (pressed 'n').
 type EndTurnCanceled struct{}
 
-func (EndTurnCanceled) isMsg() {}
+func (EndTurnCanceled) msgKind() Kind { return KindInput }
 
 // ===== Wave 7: Click-through Messages =====
 
@@ -343,12 +339,12 @@ type ExecutionAdvanceClicked struct {
 	Timestamp int64 // Unix nanoseconds
 }
 
-func (ExecutionAdvanceClicked) isMsg() {}
+func (ExecutionAdvanceClicked) msgKind() Kind { return KindInput }
 
 // RoundEndClicked signals player clicked to advance past round end.
 type RoundEndClicked struct{}
 
-func (RoundEndClicked) isMsg() {}
+func (RoundEndClicked) msgKind() Kind { return KindInput }
 
 // PresentationFinished signals the action schedule has played out.
 // Timestamp is set by runtime (App layer) to maintain Update purity.
@@ -356,16 +352,16 @@ type PresentationFinished struct {
 	Timestamp int64 // Unix nanoseconds
 }
 
-func (PresentationFinished) isMsg() {}
+func (PresentationFinished) msgKind() Kind { return KindTimed }
 
 // ===== Settings Menu Messages =====
 
 // PauseMenuNavigated signals cursor moved in pause settings menu.
 type PauseMenuNavigated struct{ Delta int } // -1=up, +1=down
 
-func (PauseMenuNavigated) isMsg() {}
+func (PauseMenuNavigated) msgKind() Kind { return KindInput }
 
 // SettingValueCycled signals a setting value was cycled.
 type SettingValueCycled struct{ Delta int } // -1=left, +1=right
 
-func (SettingValueCycled) isMsg() {}
+func (SettingValueCycled) msgKind() Kind { return KindInput }
