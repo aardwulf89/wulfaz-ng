@@ -48,3 +48,6 @@ ascii-renderer/uv.lock
 # Worktrees
 .worktrees/
 .superpowers/
+
+# Local notes
+ROADMAP.md
