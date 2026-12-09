@@ -1,32 +1,32 @@
 // First item set (spec G). KDL 1.0.
 // Sides: top left middle right rightmost bottom all. Match: blank damage shield heal.
 
-item id="leather_vest" name="Leather Vest" {
+item id="padded_jerkin" name="Padded Jerkin" {
     description "+1 max HP"
     effect kind="max_hp" amount=1
 }
 
-item id="big_shield" name="Big Shield" {
+item id="tower_shield" name="Tower Shield" {
     description "Left side becomes Shield 4"
     effect kind="set_side" side="left" type="shield" value=4
 }
 
-item id="big_heart" name="Big Heart" {
+item id="troll_heart" name="Troll Heart" {
     description "Middle side becomes Heal 7"
     effect kind="set_side" side="middle" type="heal" value=7
 }
 
-item id="castor_root" name="Castor Root" {
+item id="mandrake_root" name="Mandrake Root" {
     description "Blank sides become Heal 1"
     effect kind="set_side" match="blank" type="heal" value=1
 }
 
-item id="citrine_ring" name="Citrine Ring" {
+item id="amber_ring" name="Amber Ring" {
     description "+1 to the rightmost side"
     effect kind="add_pips" side="rightmost" amount=1
 }
 
-item id="wooden_armour" name="Wooden Armour" {
+item id="bark_armour" name="Bark Armour" {
     description "+2 max HP, all sides -1"
     effect kind="max_hp" amount=2
     effect kind="add_pips" side="all" amount=-1

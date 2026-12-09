@@ -1,12 +1,12 @@
-encounter id="mixed_lance" name="Mixed Lance" tier="medium" {
-    command template="enemy_command"
-    unit template="medium_mech"
-    unit template="small_mech"
-    unit template="small_mech"
+encounter id="mixed_band" name="Mixed Band" tier="medium" {
+    command template="warchief"
+    unit template="orc"
+    unit template="goblin"
+    unit template="goblin"
 }
 
-encounter id="brawler_pair" name="Brawler Pair" tier="medium" {
-    command template="enemy_command"
-    unit template="medium_mech"
-    unit template="medium_mech"
+encounter id="orc_pair" name="Orc Pair" tier="medium" {
+    command template="warchief"
+    unit template="orc"
+    unit template="orc"
 }

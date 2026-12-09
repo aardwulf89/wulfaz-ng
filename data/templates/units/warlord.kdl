@@ -1,4 +1,4 @@
-unit id="enemy_command" {
+unit id="warlord" {
     tags "command" "large"
     attributes {
         attribute name="combat_width" base=3

@@ -1,5 +1,5 @@
-unit id="medic" role="medic" level=1 {
-    tags "mech" "medium"
+unit id="cleric" role="cleric" level=1 {
+    tags "medium"
     attributes {
         attribute name="combat_width" base=2
         attribute name="health" base=8 min=0
@@ -18,8 +18,8 @@ unit id="medic" role="medic" level=1 {
     }
 }
 
-unit id="medic_2" role="medic" level=2 {
-    tags "mech" "medium"
+unit id="cleric_2" role="cleric" level=2 {
+    tags "medium"
     attributes {
         attribute name="combat_width" base=2
         attribute name="health" base=10 min=0
@@ -38,8 +38,8 @@ unit id="medic_2" role="medic" level=2 {
     }
 }
 
-unit id="medic_3" role="medic" level=3 {
-    tags "mech" "medium"
+unit id="cleric_3" role="cleric" level=3 {
+    tags "medium"
     attributes {
         attribute name="combat_width" base=2
         attribute name="health" base=12 min=0

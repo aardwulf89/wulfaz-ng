@@ -1,13 +1,13 @@
-encounter id="heavy_lance" name="Heavy Lance" tier="hard" {
-    command template="enemy_command"
-    unit template="large_mech"
-    unit template="medium_mech"
-    unit template="medium_mech"
+encounter id="ogre_band" name="Ogre Band" tier="hard" {
+    command template="warchief"
+    unit template="ogre"
+    unit template="orc"
+    unit template="orc"
 }
 
-encounter id="assault_wing" name="Assault Wing" tier="hard" {
-    command template="enemy_command"
-    unit template="large_mech"
-    unit template="large_mech"
-    unit template="small_mech"
+encounter id="ogre_raid" name="Ogre Raid" tier="hard" {
+    command template="warchief"
+    unit template="ogre"
+    unit template="ogre"
+    unit template="goblin"
 }

@@ -1,5 +1,5 @@
-unit id="brawler" role="brawler" level=1 {
-    tags "mech" "medium"
+unit id="warrior" role="warrior" level=1 {
+    tags "medium"
     attributes {
         attribute name="combat_width" base=2
         attribute name="health" base=8 min=0
@@ -18,8 +18,8 @@ unit id="brawler" role="brawler" level=1 {
     }
 }
 
-unit id="brawler_2" role="brawler" level=2 {
-    tags "mech" "medium"
+unit id="warrior_2" role="warrior" level=2 {
+    tags "medium"
     attributes {
         attribute name="combat_width" base=2
         attribute name="health" base=10 min=0
@@ -38,8 +38,8 @@ unit id="brawler_2" role="brawler" level=2 {
     }
 }
 
-unit id="brawler_3" role="brawler" level=3 {
-    tags "mech" "medium"
+unit id="warrior_3" role="warrior" level=3 {
+    tags "medium"
     attributes {
         attribute name="combat_width" base=2
         attribute name="health" base=12 min=0

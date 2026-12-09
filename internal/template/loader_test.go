@@ -465,45 +465,45 @@ func TestLoadUnitsFromDir(t *testing.T) {
 		t.Fatalf("LoadUnitsFromDir: %v", err)
 	}
 
-	// Check small_mech loaded
-	small, smallOK := reg.GetUnit("small_mech")
+	// Check goblin loaded
+	small, smallOK := reg.GetUnit("goblin")
 	if !smallOK {
-		t.Error("small_mech not registered")
+		t.Error("goblin not registered")
 	} else {
-		if small.ID != "small_mech" {
-			t.Errorf("small_mech ID: got %q, want %q", small.ID, "small_mech")
+		if small.ID != "goblin" {
+			t.Errorf("goblin ID: got %q, want %q", small.ID, "goblin")
 		}
 		if cw, cwOK := small.Attributes["combat_width"]; !cwOK || cw.Base != 1 {
-			t.Errorf("small_mech combat_width: got %+v", small.Attributes["combat_width"])
+			t.Errorf("goblin combat_width: got %+v", small.Attributes["combat_width"])
 		}
 	}
 
-	// Check medium_mech loaded
-	medium, mediumOK := reg.GetUnit("medium_mech")
+	// Check orc loaded
+	medium, mediumOK := reg.GetUnit("orc")
 	if !mediumOK {
-		t.Error("medium_mech not registered")
+		t.Error("orc not registered")
 	} else {
-		if medium.ID != "medium_mech" {
-			t.Errorf("medium_mech ID: got %q, want %q", medium.ID, "medium_mech")
+		if medium.ID != "orc" {
+			t.Errorf("orc ID: got %q, want %q", medium.ID, "orc")
 		}
 		if cw, cwOK := medium.Attributes["combat_width"]; !cwOK || cw.Base != 2 {
-			t.Errorf("medium_mech combat_width: got %+v", medium.Attributes["combat_width"])
+			t.Errorf("orc combat_width: got %+v", medium.Attributes["combat_width"])
 		}
 	}
 
-	// Check large_mech loaded
-	large, ok := reg.GetUnit("large_mech")
+	// Check ogre loaded
+	large, ok := reg.GetUnit("ogre")
 	if !ok {
-		t.Error("large_mech not registered")
+		t.Error("ogre not registered")
 	} else {
-		if large.ID != "large_mech" {
-			t.Errorf("large_mech ID: got %q, want %q", large.ID, "large_mech")
+		if large.ID != "ogre" {
+			t.Errorf("ogre ID: got %q, want %q", large.ID, "ogre")
 		}
 		if cw, ok := large.Attributes["combat_width"]; !ok || cw.Base != 3 {
-			t.Errorf("large_mech combat_width: got %+v", large.Attributes["combat_width"])
+			t.Errorf("ogre combat_width: got %+v", large.Attributes["combat_width"])
 		}
-		if len(large.Parts) != 7 {
-			t.Errorf("large_mech parts: got %d, want 7", len(large.Parts))
+		if len(large.Parts) != 0 {
+			t.Errorf("ogre parts: got %d, want 0 (spec H: no mech parts)", len(large.Parts))
 		}
 	}
 }

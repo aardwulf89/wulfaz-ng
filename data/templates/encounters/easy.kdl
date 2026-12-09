@@ -1,10 +1,10 @@
-encounter id="scout_pair" name="Scout Pair" tier="easy" {
-    command template="enemy_command"
-    unit template="small_mech"
-    unit template="small_mech"
+encounter id="goblin_pair" name="Goblin Pair" tier="easy" {
+    command template="warchief"
+    unit template="goblin"
+    unit template="goblin"
 }
 
-encounter id="lone_brawler" name="Lone Brawler" tier="easy" {
-    command template="enemy_command"
-    unit template="medium_mech"
+encounter id="lone_orc" name="Lone Orc" tier="easy" {
+    command template="warchief"
+    unit template="orc"
 }

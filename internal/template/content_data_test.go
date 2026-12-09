@@ -43,12 +43,12 @@ func TestRealContent(t *testing.T) {
 	}
 
 	wantItems := map[string][]ItemEffect{
-		"leather_vest":  {{Kind: ItemMaxHP, Amount: 1}},
-		"big_shield":    {{Kind: ItemSetSide, Side: "left", Type: "shield", Value: 4}},
-		"big_heart":     {{Kind: ItemSetSide, Side: "middle", Type: "heal", Value: 7}},
-		"castor_root":   {{Kind: ItemSetSide, Match: "blank", Type: "heal", Value: 1}},
-		"citrine_ring":  {{Kind: ItemAddPips, Side: "rightmost", Amount: 1}},
-		"wooden_armour": {{Kind: ItemMaxHP, Amount: 2}, {Kind: ItemAddPips, Side: "all", Amount: -1}},
+		"padded_jerkin":  {{Kind: ItemMaxHP, Amount: 1}},
+		"tower_shield":    {{Kind: ItemSetSide, Side: "left", Type: "shield", Value: 4}},
+		"troll_heart":     {{Kind: ItemSetSide, Side: "middle", Type: "heal", Value: 7}},
+		"mandrake_root":   {{Kind: ItemSetSide, Match: "blank", Type: "heal", Value: 1}},
+		"amber_ring":  {{Kind: ItemAddPips, Side: "rightmost", Amount: 1}},
+		"bark_armour": {{Kind: ItemMaxHP, Amount: 2}, {Kind: ItemAddPips, Side: "all", Amount: -1}},
 	}
 	if len(snap.Items) != len(wantItems) {
 		t.Errorf("want %d items, got %d", len(wantItems), len(snap.Items))
@@ -60,13 +60,13 @@ func TestRealContent(t *testing.T) {
 		}
 	}
 
-	heavy, ok := reg.GetEncounter("heavy_lance")
-	if !ok || heavy.Name != "Heavy Lance" || heavy.Tier != TierHard ||
-		len(heavy.Units) != 3 || heavy.Units[0] != "large_mech" || heavy.Command != "enemy_command" {
-		t.Errorf("heavy_lance mismatch: %+v", heavy)
+	heavy, ok := reg.GetEncounter("ogre_band")
+	if !ok || heavy.Name != "Ogre Band" || heavy.Tier != TierHard ||
+		len(heavy.Units) != 3 || heavy.Units[0] != "ogre" || heavy.Command != "warchief" {
+		t.Errorf("ogre_band mismatch: %+v", heavy)
 	}
 
-	for _, id := range []string{"player_command", "enemy_command"} {
+	for _, id := range []string{"warlord", "warchief"} {
 		u, found := reg.GetUnit(id)
 		if !found {
 			t.Errorf("%s missing", id)
@@ -82,15 +82,15 @@ func TestRealContent(t *testing.T) {
 		}
 	}
 
-	// medium_mech keeps its first die only (spec G, G1).
-	mm, ok := reg.GetUnit("medium_mech")
+	// orc keeps its first die only (spec G, G1).
+	mm, ok := reg.GetUnit("orc")
 	if !ok {
-		t.Fatal("medium_mech missing")
+		t.Fatal("orc missing")
 	}
 	if len(mm.Dice) != 1 {
-		t.Errorf("medium_mech: %d dice, want 1", len(mm.Dice))
+		t.Errorf("orc: %d dice, want 1", len(mm.Dice))
 	} else {
-		checkFaces(t, "medium_mech", mm.Dice[0],
+		checkFaces(t, "orc", mm.Dice[0],
 			[]entity.DieFace{face("D", 1), face("D", 2), face("D", 2), face("D", 3), face("-", 0), face("-", 0)})
 	}
 }
@@ -115,11 +115,11 @@ func TestRealContent_RoleTemplates(t *testing.T) {
 	// One die per unit (spec G, G1): mixed roles take the main die's three
 	// highest faces, the secondary die's two highest, then a blank.
 	want := map[string][]entity.DieFace{
-		"brawler":  dmg,
-		"gunner":   {face("D", 2), face("D", 3), face("D", 4), blank, blank, blank},
-		"guardian": {face("S", 2), face("S", 2), face("S", 3), face("D", 2), face("D", 2), blank},
-		"medic":    {face("H", 2), face("H", 2), face("H", 3), face("D", 2), face("D", 2), blank},
-		"vanguard": {face("D", 2), face("D", 2), face("D", 3), face("S", 2), face("S", 2), blank},
+		"warrior":  dmg,
+		"archer":   {face("D", 2), face("D", 3), face("D", 4), blank, blank, blank},
+		"knight": {face("S", 2), face("S", 2), face("S", 3), face("D", 2), face("D", 2), blank},
+		"cleric":    {face("H", 2), face("H", 2), face("H", 3), face("D", 2), face("D", 2), blank},
+		"rogue": {face("D", 2), face("D", 2), face("D", 3), face("S", 2), face("S", 2), blank},
 	}
 	reg := loadRealContent(t)
 	for id, faces := range want {
@@ -128,8 +128,8 @@ func TestRealContent_RoleTemplates(t *testing.T) {
 			t.Errorf("%s: missing", id)
 			continue
 		}
-		if !core.HasTag(u.Tags, "mech") || !core.HasTag(u.Tags, "medium") || u.IsCommand() {
-			t.Errorf("%s: tags = %v, want mech, medium", id, u.Tags)
+		if core.HasTag(u.Tags, "mech") || !core.HasTag(u.Tags, "medium") || u.IsCommand() {
+			t.Errorf("%s: tags = %v, want medium and no mech", id, u.Tags)
 		}
 		for attr, v := range map[string]int{"combat_width": 2, "health": 8, "max_health": 8, "shields": 0} {
 			if a, has := u.Attributes[attr]; !has || a.Base != v {
@@ -194,7 +194,7 @@ func nextLevel2(d entity.Die) entity.Die {
 func TestRealContent_RoleLines(t *testing.T) {
 	reg := loadRealContent(t)
 	snap := reg.Snapshot()
-	for _, role := range []string{"brawler", "gunner", "guardian", "medic", "vanguard"} {
+	for _, role := range []string{"warrior", "archer", "knight", "cleric", "rogue"} {
 		ids := []string{role, role + "_2", role + "_3"}
 		for i, id := range ids {
 			if got := snap.Pool(role, i+1); !reflect.DeepEqual(got, []string{id}) {

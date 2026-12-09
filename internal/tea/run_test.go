@@ -50,18 +50,18 @@ func health(u entity.Unit) int { return u.Attributes["health"].Base }
 func testContent() template.Content {
 	return template.Content{
 		Units: map[string]entity.Unit{
-			"small_mech":    runUnit("small_mech", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
-			"medium_mech":   runUnit("medium_mech", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
-			"large_mech":    runUnit("large_mech", 3, 12, 12, false, dmgDie(3, 4, 4, 5, 0, 0)),
-			"enemy_command": runUnit("enemy_command", 3, 12, 12, true, dmgDie(2, 3, 0, 0, 0, 0)),
+			"goblin":    runUnit("goblin", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
+			"orc":   runUnit("orc", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
+			"ogre":    runUnit("ogre", 3, 12, 12, false, dmgDie(3, 4, 4, 5, 0, 0)),
+			"warchief": runUnit("warchief", 3, 12, 12, true, dmgDie(2, 3, 0, 0, 0, 0)),
 		},
 		Encounters: []template.EncounterTemplate{
-			{ID: "assault_wing", Name: "Assault Wing", Tier: "hard", Command: "enemy_command", Units: []string{"large_mech", "large_mech", "small_mech"}},
-			{ID: "brawler_pair", Name: "Brawler Pair", Tier: "medium", Command: "enemy_command", Units: []string{"medium_mech", "medium_mech"}},
-			{ID: "heavy_lance", Name: "Heavy Lance", Tier: "hard", Command: "enemy_command", Units: []string{"large_mech", "medium_mech", "medium_mech"}},
-			{ID: "lone_brawler", Name: "Lone Brawler", Tier: "easy", Command: "enemy_command", Units: []string{"medium_mech"}},
-			{ID: "mixed_lance", Name: "Mixed Lance", Tier: "medium", Command: "enemy_command", Units: []string{"medium_mech", "small_mech", "small_mech"}},
-			{ID: "scout_pair", Name: "Scout Pair", Tier: "easy", Command: "enemy_command", Units: []string{"small_mech", "small_mech"}},
+			{ID: "ogre_raid", Name: "Ogre Raid", Tier: "hard", Command: "warchief", Units: []string{"ogre", "ogre", "goblin"}},
+			{ID: "orc_pair", Name: "Orc Pair", Tier: "medium", Command: "warchief", Units: []string{"orc", "orc"}},
+			{ID: "ogre_band", Name: "Ogre Band", Tier: "hard", Command: "warchief", Units: []string{"ogre", "orc", "orc"}},
+			{ID: "lone_orc", Name: "Lone Orc", Tier: "easy", Command: "warchief", Units: []string{"orc"}},
+			{ID: "mixed_band", Name: "Mixed Band", Tier: "medium", Command: "warchief", Units: []string{"orc", "goblin", "goblin"}},
+			{ID: "goblin_pair", Name: "Goblin Pair", Tier: "easy", Command: "warchief", Units: []string{"goblin", "goblin"}},
 		},
 		Items: map[string]template.ItemTemplate{
 			"a_item": {ID: "a_item", Name: "A Item", Description: "+1 max HP", Effects: []template.ItemEffect{{Kind: template.ItemMaxHP, Amount: 1}}},
@@ -202,10 +202,10 @@ func TestDrawFightOptions_OnePerTier(t *testing.T) {
 
 func TestFightLabel(t *testing.T) {
 	c := testContent()
-	if got := fightLabel(encounterByID(c, "heavy_lance"), 3); got != "Hard — Heavy Lance (large mech, medium mech, medium mech) → 3 picks" {
+	if got := fightLabel(encounterByID(c, "ogre_band"), 3); got != "Hard — Ogre Band (ogre, orc, orc) → 3 picks" {
 		t.Errorf("got %q", got)
 	}
-	if got := fightLabel(encounterByID(c, "lone_brawler"), 1); !strings.HasSuffix(got, "→ 1 pick") {
+	if got := fightLabel(encounterByID(c, "lone_orc"), 1); !strings.HasSuffix(got, "→ 1 pick") {
 		t.Errorf("got %q", got)
 	}
 }
@@ -309,7 +309,7 @@ func TestStartingRoster(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantIDs := []string{"player_cmd", "player_1", "player_2", "player_3", "player_4", "player_5"}
-	wantTmpl := []string{"player_command", "brawler", "gunner", "guardian", "medic", "vanguard"}
+	wantTmpl := []string{"warlord", "warrior", "archer", "knight", "cleric", "rogue"}
 	wantPos := []int{-1, 0, 2, 4, 6, 8}
 	if len(roster) != len(wantIDs) {
 		t.Fatalf("len = %d, want %d", len(roster), len(wantIDs))
@@ -327,10 +327,10 @@ func TestStartingRoster(t *testing.T) {
 func TestStartingRoster_MissingTemplate(t *testing.T) {
 	c := realContent(t)
 	units := maps.Clone(c.Units)
-	delete(units, "vanguard")
+	delete(units, "rogue")
 	c.Units = units
-	if _, err := StartingRoster(c); err == nil || !strings.Contains(err.Error(), "vanguard") {
-		t.Errorf("err = %v, want an error naming vanguard", err)
+	if _, err := StartingRoster(c); err == nil || !strings.Contains(err.Error(), "rogue") {
+		t.Errorf("err = %v, want an error naming rogue", err)
 	}
 }
 
@@ -340,13 +340,13 @@ func TestStartingRoster_RoleWithoutHP(t *testing.T) {
 	for _, attr := range []string{"health", "max_health"} {
 		c := realContent(t)
 		units := maps.Clone(c.Units)
-		g := units["gunner"]
+		g := units["archer"]
 		g.Attributes = maps.Clone(g.Attributes)
 		delete(g.Attributes, attr)
-		units["gunner"] = g
+		units["archer"] = g
 		c.Units = units
-		if _, err := StartingRoster(c); err == nil || !strings.Contains(err.Error(), "gunner") || !strings.Contains(err.Error(), attr) {
-			t.Errorf("%s: err = %v, want an error naming gunner and %s", attr, err, attr)
+		if _, err := StartingRoster(c); err == nil || !strings.Contains(err.Error(), "archer") || !strings.Contains(err.Error(), attr) {
+			t.Errorf("%s: err = %v, want an error naming archer and %s", attr, err, attr)
 		}
 	}
 }
@@ -355,8 +355,8 @@ func TestStartingRoster_RoleWithoutHP(t *testing.T) {
 // must be a level-1 role template (spec E Q7).
 func TestStartingRoster_NotLevelOne(t *testing.T) {
 	cases := map[string]func(map[string]template.UnitLine){
-		"gunner": func(l map[string]template.UnitLine) { l["gunner"] = template.UnitLine{Role: "gunner", Level: 2} },
-		"medic":  func(l map[string]template.UnitLine) { delete(l, "medic") },
+		"archer": func(l map[string]template.UnitLine) { l["archer"] = template.UnitLine{Role: "archer", Level: 2} },
+		"cleric":  func(l map[string]template.UnitLine) { delete(l, "cleric") },
 	}
 	for id, breakIt := range cases {
 		c := realContent(t)

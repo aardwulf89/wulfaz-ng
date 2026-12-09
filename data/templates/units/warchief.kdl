@@ -1,4 +1,4 @@
-unit id="player_command" {
+unit id="warchief" {
     tags "command" "large"
     attributes {
         attribute name="combat_width" base=3

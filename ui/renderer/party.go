@@ -31,8 +31,8 @@ var (
 	colorSlot     = color.RGBA{25, 35, 75, 255} // slot boxes read apart from die faces
 )
 
-// DisplayName converts a template ID to a display name: "small_mech" to
-// "Small Mech".
+// DisplayName converts a template ID to a display name: "warrior_2" to
+// "Warrior 2".
 func DisplayName(templateID string) string {
 	words := strings.Split(templateID, "_")
 	for i, word := range words {

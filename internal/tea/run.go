@@ -174,16 +174,16 @@ func instantiate(c template.Content, templateID, instanceID string) entity.Unit 
 
 // StartingRoles are the template IDs of the player's five level-1 role units,
 // in roster order (spec E Q3).
-var StartingRoles = []string{"brawler", "gunner", "guardian", "medic", "vanguard"}
+var StartingRoles = []string{"warrior", "archer", "knight", "cleric", "rogue"}
 
 // StartingRoster builds the run's fixed party: the player command unit
 // (player_cmd, off-board), then player_1..player_5 from StartingRoles at board
 // positions 0, 2, 4, 6, 8. No equipment. Errors name a missing template.
 func StartingRoster(c template.Content) ([]entity.Unit, error) {
-	if _, ok := c.Units["player_command"]; !ok {
-		return nil, fmt.Errorf("starting roster: unknown unit template %q", "player_command")
+	if _, ok := c.Units["warlord"]; !ok {
+		return nil, fmt.Errorf("starting roster: unknown unit template %q", "warlord")
 	}
-	cmd := instantiate(c, "player_command", "player_cmd")
+	cmd := instantiate(c, "warlord", "player_cmd")
 	cmd.Position = -1
 	roster := []entity.Unit{cmd}
 	for i, tid := range StartingRoles {
