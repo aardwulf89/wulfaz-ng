@@ -1,70 +1,48 @@
-# Wulfaz
+# CLAUDE.md
 
-Fantasy dice autobattler roguelike in Go using TEA (The Elm Architecture).
+<!-- Keep under 200 lines. If removing a line wouldn't cause mistakes, cut it -->
+<!-- .golangci.yml depguard rules mirror the layer table under Architecture; change both together -->
 
-## Project Structure
+## Project Overview
 
-```
-Layer 5 (top):    sim
-Layer 4:          tea
-Layer 3:          model   resolve
-Layer 2:          effect  template
-Layer 1:          event
-Layer 0 (bottom): entity
-Foundation:       core
-```
+- Name: Wulfaz
+- Stack: Go 1.26, Ebitengine v2.10.6, Ebitenui v0.7.3, kdl-go
+- Description: Fantasy dice autobattler roguelike, built on TEA (The Elm Architecture)
+- Entry: `cmd/wulfaz/main.go` (game), `cmd/sim/main.go` (headless seeded runs + balance report)
 
-A package may only import from strictly lower layers or `core`.
-Permitted same-layer edge: `resolve → model`.
-`app` and `ui` sit above all layers and are unconstrained.
-New `internal/` packages must be assigned a layer here before use.
-Templates in `data/templates/` as KDL 1.0 *NOT* 2.0.
+## Build, Test & Verify
 
-## Reference Docs
+- Run game: `go run ./cmd/wulfaz`
+- Build: `go build ./...`
+- Test (all): `go test ./...`
+- Test (single): `go test ./internal/tea -run TestName`
+- Lint: `golangci-lint run ./...` (`--fix` applies auto-fixes)
+- Format: `golangci-lint fmt ./...`
+- Sim: `go run ./cmd/sim -runs 200` (from repo root)
+  - Balance deltas: `-save-baseline /tmp/base.json` before a change, `-baseline /tmp/base.json` after
+  - Debug one run: `-replay 42 -until 17 -dump`
 
-UI widgets, layouts, and visual components use Ebitenui. The Go module cache source, at the versions pinned in `go.mod`, is the source of truth for both. Do not rely on training data.
+### Verify Before Completing
 
-Before writing or modifying UI code, glob the module source for the relevant widget/layout/API and read it. `$MOD` is `$(go env GOMODCACHE)`.
+- [ ] Model: no pointers, has Version, value receivers
+- [ ] Msgs: past-tense, serializable, carry results
+- [ ] Update: pure, exhaustive switch, copies collections
+- [ ] Sequential effects: Task Pattern
+- [ ] `json.Marshal(model)` works
+- [ ] Imports: every `internal/` import targets a lower layer or permitted same-layer edge
+- [ ] Ebitengine/Ebitenui calls verified against module cache source
 
-- Widget/layout source: `$MOD/github.com/ebitenui/ebitenui@v0.7.3/widget/`; check `<Widget>Options` for opts
-- Working examples: `$MOD/github.com/ebitenui/ebitenui@v0.7.3/_examples/widget_demos/`
-- Ebitengine source (incl. `audio/`) + examples: `$MOD/github.com/hajimehoshi/ebiten/v2@v2.10.6/`
+## Code Style
 
-When `go.mod` bumps a version, use the new version's path.
+### TEA Principles
 
-If no ref exists, ask before proceeding.
+- **State is Data**: serialize it, compare it, copy it. `fmt.Printf("%+v", state)` shows everything.
+- **Time is Events**: same initial state + same Msg sequence = same result. Always.
+- **Effects are Described**: Update returns Cmd descriptions. Runtime executes them.
+- **No Mutation**: if anyone else can change what you hold, you have a bug. Clone slices and maps before modifying.
+- **Explicit Over Implicit**: trace any action to its effects by reading linearly.
 
-## Code Navigation
-
-This repo has a codebase-memory MCP index. Query it first, before grepping or reading files:
-
-- Find symbols with `search_graph`, callers and callees with `trace_path`, source with `get_code_snippet`, and file structure with `get_file_outline`.
-- Grep or read files only when the index doesn't have what you need: literals, comments, non-code files, or a gap that `check_index_coverage` reports.
-- After large edits, re-index (`index_repository`) if a query returns stale results.
-- Failure mode: a skill or plan says "read the file", "grep for X" or "read the brief's code", and you reach for `sed`, `grep` or Read on Go code. This rule wins over that wording. Get symbols, structs and handlers from the index. A skill that says "read" means "look at"; it does not choose the tool.
-
----
-
-## TEA Principles
-
-### P1: State is Data
-Serialize it, compare it, copy it. `fmt.Printf("%+v", state)` shows everything.
-
-### P2: Time is Events
-Same initial state + same Msg sequence = same result. Always.
-
-### P3: Effects are Described
-Update returns Cmd descriptions. Runtime executes them.
-
-### P4: No Mutation
-If anyone else can change what you hold, you have a bug. Clone slices and maps before modifying.
-
-### P5: Explicit Over Implicit
-Trace any action to its effects by reading linearly.
-
----
-
-## Core Types
+### Core Types
 
 ```go
 type Model struct { Version int; /* all state */ }  // Value type, serializable
@@ -77,10 +55,6 @@ func (m Model) Update(msg Msg) (Model, Cmd)          // PURE
 func (m Model) View() UI                             // PURE
 func (m Model) Subscriptions() []Sub
 ```
-
----
-
-## Rules
 
 ### Model
 - Struct with `Version` first field
@@ -106,15 +80,9 @@ func (m Model) Subscriptions() []Sub
 - Thunk `func() Msg`, executed only by runtime
 - No ordering when batched
 
-### Rejection tests
-- A test that Update ignores a Msg is a row in `internal/tea/guard_test.go`: an `accepted` fixture plus one break. `assertGuard` checks that the fixture is accepted first, so the test can't pass because an earlier guard fired.
-- Build combat fixtures from `commandModel()` (and `lockedModel`, `selectedModel`). Don't hand-build a Model for a rejection test.
+### Task Pattern
 
----
-
-## Task Pattern
-
-Sequential effects use intermediate Msgs:
+Sequential effects use intermediate Msgs, not chained Cmds (that breaks testability, visibility, replay):
 
 ```go
 case LoadRequested:
@@ -126,16 +94,65 @@ case Parsed:
     return m, nil
 ```
 
-Not chained in Cmd — breaks testability, visibility, replay.
+### Rejection tests
+- A test that Update ignores a Msg is a row in `internal/tea/guard_test.go`: an `accepted` fixture plus one break. `assertGuard` checks that the fixture is accepted first, so the test can't pass because an earlier guard fired.
+- Build combat fixtures from `commandModel()` (and `lockedModel`, `selectedModel`). Don't hand-build a Model for a rejection test.
 
----
+### Data
+- Templates in `data/templates/` are KDL 1.0, *NOT* 2.0.
 
-## Verify Before Completing
+## Architecture
 
-- [ ] Model: no pointers, has Version, value receivers
-- [ ] Msgs: past-tense, serializable, carry results
-- [ ] Update: pure, exhaustive switch, copies collections
-- [ ] Sequential effects: Task Pattern
-- [ ] `json.Marshal(model)` works
-- [ ] Imports: every `internal/` import targets a lower layer or permitted same-layer edge (see Project Structure)
-- [ ] Ebitengine/Ebitenui calls verified against module cache source (see Reference Docs)
+```
+Layer 5 (top):    sim
+Layer 4:          tea
+Layer 3:          model   resolve
+Layer 2:          effect  template
+Layer 1:          event
+Layer 0 (bottom): entity
+Foundation:       core
+```
+
+- A package may only import from strictly lower layers or `core`.
+- Permitted same-layer edge: `resolve → model`.
+- `internal/app` and `ui/` (`audio`, `layout`, `renderer`) sit above all layers and are unconstrained.
+- New `internal/` packages must be assigned a layer here before use.
+
+### UI (Ebitenui / Ebitengine)
+
+The Go module cache source, at the versions pinned in `go.mod`, is the source of truth. Do not rely on training data. Before writing or modifying UI code, glob the module source for the relevant widget/layout/API and read it. `$MOD` is `$(go env GOMODCACHE)`.
+
+- Widget/layout source: `$MOD/github.com/ebitenui/ebitenui@v0.7.3/widget/`; check `<Widget>Options` for opts
+- Working examples: `$MOD/github.com/ebitenui/ebitenui@v0.7.3/_examples/widget_demos/`
+- Ebitengine source (incl. `audio/`) + examples: `$MOD/github.com/hajimehoshi/ebiten/v2@v2.10.6/`
+
+When `go.mod` bumps a version, use the new version's path. If no ref exists, ask before proceeding.
+
+### Code Navigation
+
+This repo has a codebase-memory MCP index. Query it first, before grepping or reading files:
+
+- Find symbols with `search_graph`, callers and callees with `trace_path`, source with `get_code_snippet`, and file structure with `get_file_outline`.
+- Grep or read files only when the index doesn't have what you need: literals, comments, non-code files, or a gap that `check_index_coverage` reports.
+- After large edits, re-index (`index_repository`) if a query returns stale results.
+- Failure mode: a skill or plan says "read the file", "grep for X" or "read the brief's code", and you reach for `sed`, `grep` or Read on Go code. This rule wins over that wording. Get symbols, structs and handlers from the index. A skill that says "read" means "look at"; it does not choose the tool.
+
+## Go development
+
+Before any Go coding, review, debugging, troubleshooting, or setup task, load the `samber/cc-skills-golang@golang-how-to` skill first — it routes to whichever other Go skills the task needs.
+
+## Required Go skills
+
+The following Go skills from `samber/cc-skills-golang` MUST always be applied when working on this project. Load them at the start of every Go-related task, regardless of whether the user explicitly mentions them.
+
+- `samber/cc-skills-golang@golang-code-style`
+- `samber/cc-skills-golang@golang-data-structures`
+- `samber/cc-skills-golang@golang-design-patterns`
+- `samber/cc-skills-golang@golang-documentation`
+- `samber/cc-skills-golang@golang-error-handling`
+- `samber/cc-skills-golang@golang-modernize`
+- `samber/cc-skills-golang@golang-naming`
+- `samber/cc-skills-golang@golang-safety`
+- `samber/cc-skills-golang@golang-security`
+- `samber/cc-skills-golang@golang-testing`
+- `samber/cc-skills-golang@golang-troubleshooting`
