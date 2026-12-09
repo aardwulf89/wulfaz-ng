@@ -21,7 +21,7 @@ func MsgKinds(modelDir string) (map[string]model.Kind, error) {
 	byName := map[string]model.Kind{
 		"KindInput":  model.KindInput,
 		"KindResult": model.KindResult, "KindSetup": model.KindSetup,
-		"KindCheat": model.KindCheat, "KindView": model.KindView,
+		"KindCheat": model.KindCheat,
 	}
 	fset := token.NewFileSet()
 	paths, err := filepath.Glob(filepath.Join(modelDir, "*.go"))

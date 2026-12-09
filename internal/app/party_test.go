@@ -90,22 +90,6 @@ func TestReleaseAction_ButtonUpWithoutJustReleased(t *testing.T) {
 	}
 }
 
-func TestMoveAction(t *testing.T) {
-	_, m := partyFixture()
-	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0), X: 5, Y: 6}
-	if _, ok := moveAction(image.Pt(5, 6), m); ok {
-		t.Error("same point: moved")
-	}
-	msg, ok := moveAction(image.Pt(7, 8), m)
-	if !ok || msg != (model.ItemDragMoved{X: 7, Y: 8}) {
-		t.Errorf("new point: %#v, %v", msg, ok)
-	}
-	m.ItemDrag = model.ItemDragState{}
-	if _, ok := moveAction(image.Pt(7, 8), m); ok {
-		t.Error("no drag: moved")
-	}
-}
-
 // Review Focus 4: ESC mid-drag cancels and never quits.
 func TestEscapeAction(t *testing.T) {
 	_, m := partyFixture()

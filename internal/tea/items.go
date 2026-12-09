@@ -110,17 +110,6 @@ func (m Model) handleItemDragStarted(msg model.ItemDragStarted) (Model, model.Cm
 	return m, nil
 }
 
-func (m Model) handleItemDragMoved(msg model.ItemDragMoved) (Model, model.Cmd) {
-	if m.Phase != model.PhaseInterCombat {
-		return m, nil
-	}
-	if !m.ItemDrag.Active {
-		return m, nil
-	}
-	m.ItemDrag.X, m.ItemDrag.Y = msg.X, msg.Y
-	return m, nil
-}
-
 func (m Model) handleItemDropped(msg model.ItemDropped) (Model, model.Cmd) {
 	if m.Phase != model.PhaseInterCombat {
 		return m, nil

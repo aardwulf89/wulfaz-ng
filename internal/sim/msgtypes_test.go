@@ -8,7 +8,7 @@ import (
 
 // msgTypeCount is the number of Msg types in internal/model. Update it when
 // adding a Msg.
-const msgTypeCount = 43
+const msgTypeCount = 42
 
 func TestMsgKinds_Repo(t *testing.T) {
 	kinds, err := MsgKinds("../model")
@@ -16,10 +16,9 @@ func TestMsgKinds_Repo(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]model.Kind{
-		"DieSelected":   model.KindInput,
-		"ItemDragMoved": model.KindView,
-		"RunStarted":    model.KindSetup,
-		"FightWon":      model.KindCheat,
+		"DieSelected": model.KindInput,
+		"RunStarted":  model.KindSetup,
+		"FightWon":    model.KindCheat,
 	} {
 		if kinds[name] != want {
 			t.Errorf("%s = %v, want %v", name, kinds[name], want)

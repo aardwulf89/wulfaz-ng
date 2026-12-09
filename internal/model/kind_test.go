@@ -8,7 +8,6 @@ func TestKindOf(t *testing.T) {
 		want Kind
 	}{
 		{DieSelected{}, KindInput},
-		{ItemDragMoved{}, KindView},
 		{RunStarted{}, KindSetup},
 		{RerollRequested{}, KindResult},
 		{BatchedMsgs{}, KindResult},

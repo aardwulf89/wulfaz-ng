@@ -19,7 +19,10 @@ import (
 
 // PartyView is the app-local view state the party view needs (spec G Q13):
 // the bag's scroll offset in rows.
-type PartyView struct{ BagScroll int }
+type PartyView struct {
+	BagScroll int
+	Pointer   image.Point // the mouse, which a drag ghost follows
+}
 
 var (
 	colorCard     = color.RGBA{45, 45, 70, 255}
@@ -208,7 +211,7 @@ func renderParty(screen *ebiten.Image, center image.Rectangle, m tea.Model, view
 	regions := PartyRegions(p, m, scroll)
 	target := model.ItemLoc{Kind: model.ItemLocNone}
 	if m.ItemDrag.Active {
-		target = DropTarget(regions, image.Pt(m.ItemDrag.X, m.ItemDrag.Y), m.Equipped)
+		target = DropTarget(regions, view.Pointer, m.Equipped)
 	}
 	eq := previewSlots(m, target)
 
@@ -219,7 +222,7 @@ func renderParty(screen *ebiten.Image, center image.Rectangle, m tea.Model, view
 	}
 	drawBag(screen, p, m, scroll, bagLanding(m, target))
 	if m.ItemDrag.Active {
-		drawGhost(screen, m)
+		drawGhost(screen, m, view.Pointer)
 	}
 	return regions
 }
@@ -384,7 +387,7 @@ func drawBag(screen *ebiten.Image, p Party, m tea.Model, scroll int, target mode
 }
 
 // drawGhost draws the dragged item's name at the pointer.
-func drawGhost(screen *ebiten.Image, m tea.Model) {
+func drawGhost(screen *ebiten.Image, m tea.Model, pointer image.Point) {
 	var id string
 	switch from := m.ItemDrag.From; from.Kind {
 	case model.ItemLocSlot:
@@ -398,7 +401,7 @@ func drawGhost(screen *ebiten.Image, m tea.Model) {
 		return
 	}
 	name := itemName(m, id)
-	x, y := m.ItemDrag.X+10, m.ItemDrag.Y+10
+	x, y := pointer.X+10, pointer.Y+10
 	r := image.Rect(x, y, x+MeasureTextWidth(name)+2*textPadding, y+partyLineH+textPadding)
 	fillRect(screen, r, colorGhost)
 	strokeRect(screen, r, 1, colorTarget)

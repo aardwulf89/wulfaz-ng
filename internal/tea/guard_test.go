@@ -164,7 +164,6 @@ var (
 	runEnded      = func(m *Model) { m.Phase = model.PhaseRunEnded }
 
 	acDragStart  = accepted{itemModel, model.ItemDragStarted{From: bagAt(0)}}
-	acDragMove   = accepted{dragModel, model.ItemDragMoved{X: 5, Y: 7}}
 	acDrop       = accepted{dragModel, model.ItemDropped{To: slot("player_2", 0)}}
 	acDragCancel = accepted{dragModel, model.ItemDragCancelled{}}
 
@@ -329,8 +328,6 @@ var guardCases = []guardCase{
 	{"ItemDragStarted/unit without slots", acDragStart, noChange, model.ItemDragStarted{From: slot("player_cmd", 0)}},
 	{"ItemDragStarted/slot out of range", acDragStart, noChange, model.ItemDragStarted{From: slot("player_1", 2)}},
 	{"ItemDragStarted/empty slot", acDragStart, noChange, model.ItemDragStarted{From: slot("player_1", 1)}},
-	{"ItemDragMoved/not inter-combat", acDragMove, inCombatPhase, nil},
-	{"ItemDragMoved/no drag", acDragMove, noDrag, nil},
 	{"ItemDropped/not inter-combat", acDrop, inCombatPhase, nil},
 	{"ItemDropped/no drag", acDrop, noDrag, nil},
 	{"ItemDropped/unknown kind", acDrop, noChange, model.ItemDropped{To: model.ItemLoc{Kind: "shelf"}}},

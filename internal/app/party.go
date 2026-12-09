@@ -57,14 +57,6 @@ func releaseAction(regions []renderer.HitRegion, pt image.Point, m tea.Model, pr
 	return tea.KeyFor[model.ItemDropped](tea.ActionKey{Loc: renderer.DropTarget(regions, pt, m.Equipped)}), true
 }
 
-// moveAction reports the pointer mid-drag when it has moved.
-func moveAction(pt image.Point, m tea.Model) (model.Msg, bool) {
-	if !m.ItemDrag.Active || (pt.X == m.ItemDrag.X && pt.Y == m.ItemDrag.Y) {
-		return nil, false
-	}
-	return model.ItemDragMoved{X: pt.X, Y: pt.Y}, true
-}
-
 // escapeAction is ESC between fights: cancel a drag, else abandon the run.
 func escapeAction(m tea.Model) tea.ActionKey {
 	if m.Phase == model.PhaseInterCombat && m.ItemDrag.Active {

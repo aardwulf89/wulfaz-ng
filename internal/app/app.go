@@ -38,6 +38,7 @@ type App struct {
 	impacts         impactTracker         // Counts newly passed action impacts
 	shots           *shooter              // Dev screenshot sequence; nil unless WULFAZ_SHOT is set
 	bagScroll       int                   // Party view bag scroll, in rows (spec G Q13: view state, not Model)
+	pointer         image.Point           // the mouse between fights, which the drag ghost follows (J1.13c: view state)
 	wheelAcc        float64               // Wheel offset not yet scrolled (touchpads send fractions)
 	exit            bool                  // ESC on the title or end screen: Update ends the game
 }
@@ -150,7 +151,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	m := a.shown()
 	m.Combat = renderer.PresentedCombat(a.shown().Combat, now)
 	bump := renderer.BumpOffsets(a.shown().Combat.Schedule, now)
-	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll})
+	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll, Pointer: a.pointer})
 	if a.shots != nil {
 		a.shots.take(screen)
 	}
@@ -428,15 +429,11 @@ func (a *App) pollInterCombatInput() {
 	pt := image.Pt(mx, my)
 	pressed := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && a.gameUI.IsMouseInGameArea(mx, my) {
-		if k, ok := pressAction(a.hitRegions, pt, a.shown()); ok && a.do(k) && a.shown().ItemDrag.Active {
-			a.send(model.ItemDragMoved{X: pt.X, Y: pt.Y}) // the ghost starts at the pointer
+		if k, ok := pressAction(a.hitRegions, pt, a.shown()); ok {
+			a.do(k)
 		}
 	}
-	if pressed {
-		if msg, ok := moveAction(pt, a.shown()); ok {
-			a.send(msg)
-		}
-	}
+	a.pointer = pt // the drag ghost follows it
 	if k, ok := releaseAction(a.hitRegions, pt, a.shown(), pressed); ok {
 		a.do(k)
 	}

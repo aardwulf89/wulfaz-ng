@@ -71,13 +71,6 @@ func TestItemDragStarted_SetsState(t *testing.T) {
 	}
 }
 
-func TestItemDragMoved_TracksPointer(t *testing.T) {
-	m, _ := dragModel().Update(model.ItemDragMoved{X: 5, Y: 7})
-	if want := (model.ItemDragState{Active: true, From: bagAt(0), X: 5, Y: 7}); m.ItemDrag != want {
-		t.Errorf("ItemDrag = %+v, want %+v", m.ItemDrag, want)
-	}
-}
-
 func TestItemDropped_AppliesMoveAndClearsDrag(t *testing.T) {
 	in := dragModel()
 	m, _ := in.Update(model.ItemDropped{To: slot("player_2", 0)})
@@ -109,7 +102,6 @@ func TestItemDragCancelled_LeavesItems(t *testing.T) {
 
 func TestItemDrag_JSONMarshal(t *testing.T) {
 	m := dragModel()
-	m.ItemDrag.X, m.ItemDrag.Y = 3, 4
 	if _, err := json.Marshal(m); err != nil {
 		t.Errorf("json.Marshal(model): %v", err)
 	}

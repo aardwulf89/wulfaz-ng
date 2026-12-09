@@ -234,7 +234,7 @@ func (a *App) shotDragToSlot(act shotAction) {
 			c := r.Rect.Min.Add(r.Rect.Max).Div(2)
 			a.shots.dropAt = c
 			a.do(tea.KeyFor[model.ItemDragStarted](tea.ActionKey{Loc: model.ItemLoc{Kind: model.ItemLocBag, BagIndex: 0}}))
-			a.send(model.ItemDragMoved{X: c.X, Y: c.Y})
+			a.pointer = c
 			return
 		}
 	}

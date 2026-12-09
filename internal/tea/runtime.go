@@ -25,14 +25,14 @@ func (r *Runtime) Model() Model { return r.model }
 // SetObserver calls f for every Msg dispatched, Results included.
 func (r *Runtime) SetObserver(f func(model.Msg)) { r.observe = f }
 
-// Send dispatches a Setup or View Msg.
+// Send dispatches a Setup Msg.
 func (r *Runtime) Send(msg model.Msg) error {
 	switch k := model.KindOf(msg); k {
-	case model.KindSetup, model.KindView:
+	case model.KindSetup:
 		r.dispatch(msg)
 		return nil
 	default:
-		return fmt.Errorf("runtime: Send takes setup and view Msgs, got %T (%v)", msg, k)
+		return fmt.Errorf("runtime: Send takes setup Msgs, got %T (%v)", msg, k)
 	}
 }
 

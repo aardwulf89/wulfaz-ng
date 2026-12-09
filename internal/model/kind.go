@@ -14,8 +14,6 @@ const (
 	KindSetup
 	// KindCheat is debug only, never in tea.Actions.
 	KindCheat
-	// KindView changes presentation state only.
-	KindView
 )
 
 func (k Kind) String() string {
@@ -28,8 +26,6 @@ func (k Kind) String() string {
 		return "setup"
 	case KindCheat:
 		return "cheat"
-	case KindView:
-		return "view"
 	}
 	return "invalid"
 }

@@ -74,8 +74,6 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleChoiceSelected(msg)
 	case model.ItemDragStarted:
 		return m.handleItemDragStarted(msg)
-	case model.ItemDragMoved:
-		return m.handleItemDragMoved(msg)
 	case model.ItemDropped:
 		return m.handleItemDropped(msg)
 	case model.ItemDragCancelled:
