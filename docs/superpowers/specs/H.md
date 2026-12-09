@@ -35,9 +35,12 @@ This spec closes the loop, the way Slice & Dice 3.3.14 Classic mode does
   restarting the program.
 - Pause-menu Quit ends the run and goes to the title screen. ESC on the title
   screen exits the program.
-- Five zones of content: tweaked existing enemy mechs, about 6–8 new enemy
-  unit types, 5 bosses, and 3–4 normal encounters per zone, getting harder from
-  zone to zone.
+- Five zones of content: tweaked existing enemies, about 6–8 new enemy unit
+  types, 5 bosses, and 3–4 normal encounters per zone, getting harder from zone
+  to zone.
+- The game's theme changes from mechs to generic fantasy. All new content is
+  fantasy, and the existing content (player roles, enemies, commanders,
+  encounters, tags) is re-themed to match.
 
 ## Non-goals
 
@@ -58,7 +61,12 @@ This spec closes the loop, the way Slice & Dice 3.3.14 Classic mode does
 - No second way of choosing an encounter (no leftover tier code next to
   zones).
 - Enemy stats are never multiplied by fight or zone number.
-- Zone, boss, unit and item names aren't copied from Slice & Dice.
+- No Slice & Dice proper names or distinctive coined names (bosses such as
+  Magrat or Hexia, zone names Forest/Dungeon/Catacombs/Lair/Pit, item names
+  such as Big Heart or Castor Root). Common fantasy nouns (goblin, wolf, archer,
+  knight) are fine, even where S&D also uses them.
+- No mech theming left in data or player-facing text (`mech` tags, mech part
+  names, "lance"/"wing" encounter names).
 - Nothing from one run carries into the next (roster, bag, slots, died flags,
   fight number, draw counter, combat state). Only Settings survive.
 
@@ -127,6 +135,8 @@ choice with a final boss, or a hybrid with forced bosses).
   differentiate new enemies, bosses and encounters with the data format that
   exists today. This is in scope for this spec.
 - End screen: plain, with nothing saved between sessions (option A).
+- Theme: strip the mech theming and use generic fantasy, both for new content
+  and for the current content.
 - One spec, one plan (no phases).
 - Balance checking doesn't matter at this stage: the builder's on-paper check
   is enough. No playtest gate, no automated balance test.
@@ -138,11 +148,11 @@ choice with a final boss, or a hybrid with forced bosses).
 ```kdl
 // data/templates/routes/classic.kdl — KDL 1.0
 route id="classic" {
-    zone id="outskirts" name="Outskirts" fights=4
-    zone id="foundry"   name="Foundry"   fights=4
-    zone id="wastes"    name="Wastes"    fights=4
-    zone id="citadel"   name="Citadel"   fights=4
-    zone id="core"      name="Core"      fights=4
+    zone id="marches"  name="Borderlands"     fights=4
+    zone id="barrows"  name="Barrow Downs"    fights=4
+    zone id="mire"     name="Sunken Mire"     fights=4
+    zone id="peaks"    name="Frostpeaks"      fights=4
+    zone id="keep"     name="Black Keep"      fights=4
 }
 ```
 
@@ -151,7 +161,7 @@ route id="classic" {
   others are normal fights.
 - The zone names are placeholders. They mustn't be S&D's (Forest, Dungeon,
   Catacombs, Lair, Pit).
-- Encounter syntax: `encounter id="…" name="…" zone="foundry" boss=true { … }`.
+- Encounter syntax: `encounter id="…" name="…" zone="barrows" boss=true { … }`.
   `boss` defaults to false. `tier` is removed (an encounter that still has it
   is an error).
 - `ValidateContent` also checks that:
@@ -206,10 +216,10 @@ route id="classic" {
 - The end screen (one screen; the outcome decides the title and color):
   ```
   ===== VICTORY =====          ===== DEFEAT =====
-  Fight 20/20 — Core            Fight 13/20 — Citadel
-                                Lost to: Heavy Lance
+  Fight 20/20 — Black Keep      Fight 13/20 — Frostpeaks
+                                Lost to: Ogre Warband
   Final party:
-    Brawler L3  Guardian L3  Medic L3  Vanguard L3  Gunner L3
+    Warrior L3  Knight L3  Cleric L3  Rogue L3  Archer L3
   Seed: 1733750400123
   SPACE / click: back to title      ESC: quit
   ```
@@ -231,18 +241,52 @@ route id="classic" {
   won (for defeat). The app returns `ebiten.Termination` only on an explicit
   exit from the title or end screen.
 
+### Re-theme (existing content)
+
+Theming lives only in the data files and in tests that load the real data. Go
+identifiers and UI text have no mech terms. What changes:
+
+- **Player roles** (IDs, file names, and the `role=` lines, with `_2`/`_3`
+  levels):
+  - brawler → warrior
+  - guardian → knight
+  - medic → cleric
+  - vanguard → rogue
+  - gunner → archer
+  - The dice stay as they are: this is a rename, not a rebalance.
+- **Commanders:** `player_command` → a fantasy commander, e.g. `warlord`.
+  `enemy_command` → e.g. `warchief`. The `command` tag stays, because code
+  depends on it.
+- **Enemies:** `small_mech`, `medium_mech` and `large_mech` become fantasy
+  creatures (e.g. goblin, orc, ogre) as part of the content tweak below.
+- **Tags:** drop `mech`, `light` and `heavy`. Keep `small`/`medium`/`large` and
+  `command`.
+- **Parts and mounts:** remove the inert `parts` blocks (arms, torsos) from the
+  enemy templates. The parts code itself is untouched (it's a non-goal).
+- **Encounters:** renamed as they're reworked into zones ("Heavy Lance",
+  "Assault Wing" and the rest go away).
+- **Starter items:** keep their effects, and give the six S&D-named items
+  (Leather Vest, Big Shield, Big Heart, Castor Root, Citrine Ring, Wooden
+  Armour) original fantasy names, per the anti-goal.
+- **Tests:** tests that load `data/templates` follow the new IDs. Tests with
+  their own fixtures that happen to say "mech" can stay as they are.
+- **Player-facing text:** keep "WULFAZ" as the title.
+- The final names above are suggestions. The builder may choose others within
+  the anti-goals.
+
 ### Content
 
 - Target: each zone feels different, and difficulty rises from zone to zone.
   Content uses only what the format can say: die faces (damage/shield/heal/
   blank and their values), HP, combat_width 1–3, tags, and the encounter's
   commander.
-- **Tweak** `small_mech`, `medium_mech` and `large_mech` so that each plays
-  differently (not just bigger), e.g. small swarm units with low damage, a
-  large unit with shield faces.
-- **About 6–8 new regular enemies** with clear roles, e.g. a shielder that
-  shields allies, an enemy medic, a glass-cannon gunner (high damage, low HP),
-  a blank-heavy heavy hitter, a cheap filler swarm unit.
+- **Tweak** the three re-themed generic enemies (from `small_mech`,
+  `medium_mech` and `large_mech`) so that each plays differently (not just
+  bigger), e.g. a goblin swarm unit with low damage, an ogre with shield faces.
+- **About 6–8 new regular fantasy enemies** with clear roles, e.g. a shield
+  bearer that shields allies, a shaman that heals, a glass-cannon archer (high
+  damage, low HP), a blank-heavy troll, a cheap filler such as rats or
+  skeletons.
 - **5 bosses**, one per zone, each its own unit template, plus escorts of a set
   kind, in the S&D style. Each zone's boss is stronger than the previous
   zone's.
