@@ -1,13 +1,37 @@
-// Sunken Mire (spec H). KDL 1.0. filler_* encounters are placeholders until H1.6.
+// Sunken Mire (spec H). KDL 1.0.
 
-encounter id="orc_pair" name="Orc Pair" zone="mire" {
+encounter id="hulk_bridge" name="Hulk Bridge" zone="mire" {
     command template="warchief"
-    unit template="orc"
-    unit template="orc"
+    unit template="goblin"
+    unit template="bog_hulk"
+    unit template="goblin"
 }
 
-encounter id="filler_mire_boss" name="Ogre and Goblin" zone="mire" boss=true {
+encounter id="bog_rites" name="Bog Rites" zone="mire" {
     command template="warchief"
-    unit template="ogre"
-    unit template="goblin"
+    unit template="orc"
+    unit template="bog_shaman"
+    unit template="orc"
+    unit template="bog_shaman"
+}
+
+encounter id="bog_hulks" name="Bog Hulks" zone="mire" {
+    command template="warchief"
+    unit template="bog_hulk"
+    unit template="bog_hulk"
+}
+
+encounter id="drowned_band" name="Drowned Band" zone="mire" {
+    command template="warchief"
+    unit template="wight"
+    unit template="bog_shaman"
+    unit template="wight"
+    unit template="bog_shaman"
+}
+
+encounter id="hag_hollow" name="Mire Hag" zone="mire" boss=true {
+    command template="warchief"
+    unit template="bog_shaman"
+    unit template="hag"
+    unit template="bog_shaman"
 }

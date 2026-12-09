@@ -1,0 +1,20 @@
+// Goblin King: zone 1 boss.
+unit id="goblin_king" {
+    tags "medium"
+    attributes {
+        attribute name="combat_width" base=2
+        attribute name="health" base=12 min=0
+        attribute name="max_health" base=12
+        attribute name="shields" base=0 min=0
+    }
+    dice {
+        die {
+            face "damage" 2
+            face "damage" 2
+            face "damage" 3
+            face "damage" 3
+            face "shield" 2
+            face "blank"
+        }
+    }
+}

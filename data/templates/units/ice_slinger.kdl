@@ -1,0 +1,20 @@
+// Ice Slinger: glass-cannon archer.
+unit id="ice_slinger" {
+    tags "small"
+    attributes {
+        attribute name="combat_width" base=1
+        attribute name="health" base=4 min=0
+        attribute name="max_health" base=4
+        attribute name="shields" base=0 min=0
+    }
+    dice {
+        die {
+            face "damage" 3
+            face "damage" 4
+            face "damage" 5
+            face "blank"
+            face "blank"
+            face "blank"
+        }
+    }
+}

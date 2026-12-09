@@ -3,6 +3,7 @@ package template
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -54,9 +55,25 @@ func TestRealContent(t *testing.T) {
 		}
 	}
 	for _, z := range wantZones {
-		if normal[z.ID] < 1 || boss[z.ID] < 1 {
-			t.Errorf("zone %s: %d normal, %d boss encounters; want at least 1 of each", z.ID, normal[z.ID], boss[z.ID])
+		if normal[z.ID] < 3 || normal[z.ID] > 4 || boss[z.ID] < 1 {
+			t.Errorf("zone %s: %d normal, %d boss encounters; want 3-4 normal and at least 1 boss", z.ID, normal[z.ID], boss[z.ID])
 		}
+	}
+	enemies := map[string]bool{}
+	for _, e := range snap.Encounters {
+		if strings.HasPrefix(e.ID, "filler_") {
+			t.Errorf("encounter %s: H1.2 filler left in", e.ID)
+		}
+		for _, tid := range append([]string{e.Command}, e.Units...) {
+			switch tid {
+			case "goblin", "orc", "ogre", "warchief":
+			default:
+				enemies[tid] = true
+			}
+		}
+	}
+	if len(enemies) < 6 {
+		t.Errorf("%d enemy templates beyond goblin/orc/ogre/warchief, want at least 6", len(enemies))
 	}
 
 	wantItems := map[string][]ItemEffect{
@@ -79,11 +96,11 @@ func TestRealContent(t *testing.T) {
 
 	heavy, ok := reg.GetEncounter("ogre_band")
 	if !ok || heavy.Name != "Ogre Band" || heavy.Zone == "" ||
-		len(heavy.Units) != 3 || heavy.Units[0] != "ogre" || heavy.Command != "warchief" {
+		len(heavy.Units) != 4 || heavy.Units[0] != "ogre" || heavy.Command != "dark_priest" {
 		t.Errorf("ogre_band mismatch: %+v", heavy)
 	}
 
-	for _, id := range []string{"warlord", "warchief"} {
+	for _, id := range []string{"warlord", "warchief", "dark_priest"} {
 		u, found := reg.GetUnit(id)
 		if !found {
 			t.Errorf("%s missing", id)
@@ -99,7 +116,7 @@ func TestRealContent(t *testing.T) {
 		}
 	}
 
-	// orc keeps its first die only (spec G, G1).
+	// orc: one die, a brute with a shield face (spec H, H1.6).
 	mm, ok := reg.GetUnit("orc")
 	if !ok {
 		t.Fatal("orc missing")
@@ -108,7 +125,7 @@ func TestRealContent(t *testing.T) {
 		t.Errorf("orc: %d dice, want 1", len(mm.Dice))
 	} else {
 		checkFaces(t, "orc", mm.Dice[0],
-			[]entity.DieFace{face("D", 1), face("D", 2), face("D", 2), face("D", 3), face("-", 0), face("-", 0)})
+			[]entity.DieFace{face("D", 2), face("D", 2), face("D", 3), face("S", 2), face("-", 0), face("-", 0)})
 	}
 }
 

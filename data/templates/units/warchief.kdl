@@ -1,3 +1,4 @@
+// Warchief: enemy commander, zones 1-3.
 unit id="warchief" {
     tags "command" "large"
     attributes {

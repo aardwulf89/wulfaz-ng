@@ -1,14 +1,41 @@
-// Frostpeaks (spec H). KDL 1.0. filler_* encounters are placeholders until H1.6.
+// Frostpeaks (spec H). KDL 1.0.
 
-encounter id="ogre_band" name="Ogre Band" zone="peaks" {
-    command template="warchief"
+encounter id="ice_slingers" name="Ice Slingers" zone="peaks" {
+    command template="dark_priest"
     unit template="ogre"
-    unit template="orc"
-    unit template="orc"
+    unit template="ice_slinger"
+    unit template="ice_slinger"
+    unit template="ice_slinger"
 }
 
-encounter id="filler_peaks_boss" name="Ogre and Orc" zone="peaks" boss=true {
-    command template="warchief"
+encounter id="ogre_band" name="Ogre Band" zone="peaks" {
+    command template="dark_priest"
     unit template="ogre"
-    unit template="orc"
+    unit template="warg"
+    unit template="ogre"
+    unit template="warg"
+}
+
+encounter id="frost_wargs" name="Frost Wargs" zone="peaks" {
+    command template="dark_priest"
+    unit template="warg"
+    unit template="warg"
+    unit template="ice_slinger"
+    unit template="warg"
+    unit template="warg"
+    unit template="ice_slinger"
+}
+
+encounter id="stone_hulks" name="Stone Hulks" zone="peaks" {
+    command template="dark_priest"
+    unit template="bog_hulk"
+    unit template="ice_slinger"
+    unit template="bog_hulk"
+}
+
+encounter id="giant_hall" name="Frost Giant" zone="peaks" boss=true {
+    command template="dark_priest"
+    unit template="ice_slinger"
+    unit template="frost_giant"
+    unit template="ice_slinger"
 }

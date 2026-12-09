@@ -1,3 +1,4 @@
+// Goblin: cheap filler: weak hits, a third blank.
 unit id="goblin" {
     tags "small"
     attributes {
@@ -9,9 +10,9 @@ unit id="goblin" {
     dice {
         die {
             face "damage" 1
+            face "damage" 1
             face "damage" 2
             face "damage" 2
-            face "damage" 3
             face "blank"
             face "blank"
         }

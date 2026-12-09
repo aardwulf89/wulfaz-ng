@@ -1,15 +1,32 @@
-// Black Keep (spec H). KDL 1.0. filler_* encounters are placeholders until H1.6.
+// Black Keep (spec H). KDL 1.0.
 
-encounter id="ogre_raid" name="Ogre Raid" zone="keep" {
-    command template="warchief"
-    unit template="ogre"
-    unit template="ogre"
-    unit template="goblin"
+encounter id="dark_knights" name="Dark Knights" zone="keep" {
+    command template="dark_priest"
+    unit template="dark_knight"
+    unit template="dark_knight"
+    unit template="dark_knight"
 }
 
-encounter id="filler_keep_boss" name="Ogre Host" zone="keep" boss=true {
-    command template="warchief"
+encounter id="keep_garrison" name="Keep Garrison" zone="keep" {
+    command template="dark_priest"
+    unit template="dark_knight"
     unit template="ogre"
-    unit template="ogre"
-    unit template="orc"
+    unit template="skeleton"
+    unit template="skeleton"
+}
+
+encounter id="keep_cult" name="Keep Cult" zone="keep" {
+    command template="dark_priest"
+    unit template="wight"
+    unit template="bog_shaman"
+    unit template="wight"
+    unit template="bog_shaman"
+    unit template="ice_slinger"
+}
+
+encounter id="throne_room" name="Dread Lord" zone="keep" boss=true {
+    command template="dark_priest"
+    unit template="dark_knight"
+    unit template="dread_lord"
+    unit template="dark_knight"
 }

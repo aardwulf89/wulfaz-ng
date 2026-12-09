@@ -1,0 +1,20 @@
+// Wight: drainer: hits and mends its own.
+unit id="wight" {
+    tags "medium"
+    attributes {
+        attribute name="combat_width" base=2
+        attribute name="health" base=8 min=0
+        attribute name="max_health" base=8
+        attribute name="shields" base=0 min=0
+    }
+    dice {
+        die {
+            face "damage" 2
+            face "damage" 3
+            face "damage" 3
+            face "heal" 2
+            face "heal" 2
+            face "blank"
+        }
+    }
+}

@@ -1,0 +1,20 @@
+// Frost Giant: zone 4 boss.
+unit id="frost_giant" {
+    tags "large"
+    attributes {
+        attribute name="combat_width" base=3
+        attribute name="health" base=28 min=0
+        attribute name="max_health" base=28
+        attribute name="shields" base=0 min=0
+    }
+    dice {
+        die {
+            face "damage" 4
+            face "damage" 5
+            face "damage" 6
+            face "damage" 6
+            face "blank"
+            face "blank"
+        }
+    }
+}

@@ -1,3 +1,4 @@
+// Orc: brute with a shield face.
 unit id="orc" {
     tags "medium"
     attributes {
@@ -8,10 +9,10 @@ unit id="orc" {
     }
     dice {
         die {
-            face "damage" 1
             face "damage" 2
             face "damage" 2
             face "damage" 3
+            face "shield" 2
             face "blank"
             face "blank"
         }
