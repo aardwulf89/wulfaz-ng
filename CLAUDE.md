@@ -1,6 +1,6 @@
 # Wulfaz
 
-Mech autobattler roguelike in Go using TEA (The Elm Architecture).
+Fantasy dice autobattler roguelike in Go using TEA (The Elm Architecture).
 
 ## Project Structure
 
