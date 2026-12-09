@@ -104,7 +104,8 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 				r.FirstViolations = append(r.FirstViolations, v)
 			}
 		}
-		if l.Final.Phase == model.PhaseRunEnded && l.Final.Result.Victory {
+		cheatedEnd := len(l.Fights) > 0 && l.Fights[len(l.Fights)-1].Cheated
+		if l.Final.Phase == model.PhaseRunEnded && l.Final.Result.Victory && !cheatedEnd { // -fight past the route: not a win
 			r.RunWins++
 		}
 		for _, s := range l.Steps {
@@ -119,6 +120,9 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 		for i, f := range l.Fights {
 			if f.Cheated {
 				continue // won by -fight: not a played fight
+			}
+			if l.Abandoned && i == len(l.Fights)-1 && !f.Won {
+				continue // abandoned mid-fight: neither won nor lost
 			}
 			row := fights[f.Fight]
 			if row == nil {
@@ -211,10 +215,17 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 	return r
 }
 
-// scoreReads reports whether Score reads the leaf path f.
+// scoreReads reports whether Score reads the leaf path f, or leaves it out
+// on purpose (ScoreIgnores).
 func scoreReads(f string) bool {
+	under := func(p string) bool { return f == p || strings.HasPrefix(f, p+".") }
 	for _, p := range ScoreReads {
-		if f == p || strings.HasPrefix(f, p+".") {
+		if under(p) {
+			return true
+		}
+	}
+	for p := range ScoreIgnores {
+		if under(p) {
 			return true
 		}
 	}

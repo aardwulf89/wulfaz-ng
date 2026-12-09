@@ -7,8 +7,8 @@ import (
 )
 
 // Runtime owns the model and is the only way to dispatch (spec J): player
-// input only as a listed Action, cheats only through Cheat, setup and view
-// Msgs through Send, timed Msgs through Tick. Results come only from Cmds.
+// input only as a listed Action, cheats only through Cheat, setup Msgs
+// through Send. Results come only from Cmds.
 type Runtime struct {
 	model   Model
 	observe func(model.Msg)

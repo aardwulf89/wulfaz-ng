@@ -68,7 +68,7 @@ Trace any action to its effects by reading linearly.
 
 ```go
 type Model struct { Version int; /* all state */ }  // Value type, serializable
-type Msg interface { isMsg() }                       // Sealed, past-tense
+type Msg interface { msgKind() Kind }                // Sealed, past-tense
 type Cmd func() Msg                                  // Effect thunk
 type Sub struct { ID string; Run func(context.Context) <-chan Msg }
 
@@ -91,7 +91,7 @@ func (m Model) Subscriptions() []Sub
 
 ### Msg
 - Past-tense: `DiceRolled`, `CombatStarted` — not `RollDice`
-- Sealed: unexported `isMsg()` method
+- Sealed: unexported `msgKind() Kind` method (the Kind says who may send it)
 - Carry results: `DiceRolled{Values: []int}` not `{Count: int}`
 - Serializable: no `error` type, use `Code int, Message string`
 - Defined in `model` package; `tea` consumes Msgs but must not define them (would force upward imports)

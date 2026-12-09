@@ -78,3 +78,18 @@ func TestCLI_Fight(t *testing.T) {
 		t.Errorf("exit %d\n%s\n%s", code, out, errs)
 	}
 }
+
+func TestCLI_ReplaySeedZero(t *testing.T) {
+	code, out, errs := runCLI(t, "-replay", "0", "-until", "3", "-dump")
+	if code != 0 || !strings.Contains(out, `"FightNumber"`) {
+		t.Errorf("exit %d, no dump of seed 0\n%.300s\n%s", code, out, errs)
+	}
+}
+
+func TestCLI_UntilAndDumpNeedReplay(t *testing.T) {
+	for _, args := range [][]string{{"-runs", "1", "-until", "3"}, {"-runs", "1", "-dump"}} {
+		if code, _, _ := runCLI(t, args...); code != 2 {
+			t.Errorf("%v: exit %d, want 2 (needs -replay)", args, code)
+		}
+	}
+}

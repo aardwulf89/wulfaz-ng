@@ -94,3 +94,78 @@ func TestAggregate_SkipsCheatedFights(t *testing.T) {
 		}
 	}
 }
+
+// The fight a run was abandoned in was neither won nor lost: chaos reports
+// left it in as entered-not-won (J1 final review).
+func TestAggregate_SkipsAbandonedFight(t *testing.T) {
+	logs := []RunLog{{Seed: 1, Abandoned: true, Fights: []FightRecord{{Fight: 1, Won: true}, {Fight: 2}}}}
+	r := Aggregate(logs, smallContent())
+	for _, f := range r.Fights {
+		if f.Fight == 2 && f.Entered != 0 {
+			t.Errorf("abandoned fight 2 counted: entered %d", f.Entered)
+		}
+		if f.Fight == 1 && (f.Entered != 1 || f.Won != 1) {
+			t.Errorf("fight 1 entered %d won %d, want 1 1", f.Entered, f.Won)
+		}
+	}
+}
+
+// -fight past the route wins the run by cheat: not a run win (J1 final review).
+func TestAggregate_CheatedRunWinNotCounted(t *testing.T) {
+	c := repoContent(t)
+	l := Run(c, Config{Seed: 1, RandomRate: 0.1, JumpTo: 999}, NewGreedy(0.1))
+	if !l.Final.Result.Victory {
+		t.Fatal("setup: -fight 999 should cheat to a run win")
+	}
+	if r := Aggregate([]RunLog{l}, c); r.RunWins != 0 {
+		t.Errorf("run wins %d, want 0: every fight was won by cheat", r.RunWins)
+	}
+}
+
+// Review focus 4 end to end: with nothing eligible, every reward screen is
+// skipped; the bot neither sticks nor counts a pick.
+func TestRun_NothingEligibleSkipsRewards(t *testing.T) {
+	c := repoContent(t)
+	c.Items = map[string]template.ItemTemplate{}
+	lines := map[string]template.UnitLine{}
+	for id, l := range c.Lines {
+		if l.Level == 1 {
+			lines[id] = l
+		}
+	}
+	c.Lines = lines
+	l := Run(c, Config{Seed: 1, RandomRate: 0.1}, NewGreedy(0.1))
+	if len(l.Violations) != 0 {
+		t.Fatalf("violations: %+v", l.Violations[0])
+	}
+	if len(l.Fights) < 2 {
+		t.Fatalf("run reached %d fights, want past the first reward screen", len(l.Fights))
+	}
+	for _, rw := range l.Rewards {
+		if len(rw.Options) != 0 || rw.Picked >= 0 {
+			t.Errorf("fight %d: reward %+v recorded, want none (nothing eligible)", rw.Fight, rw)
+		}
+	}
+}
+
+// The score-coverage warning names only fields neither read nor listed as
+// ignored with a reason, so a new mechanic stands out (J1 final review).
+func TestSmoke_ScoreWarningEmpty(t *testing.T) {
+	c, logs := smokeLogs(t)
+	if w := Aggregate(logs, c).ScoreWarning; len(w) != 0 {
+		t.Errorf("score warning %v: read it in Score or list it in ScoreIgnores", w)
+	}
+}
+
+func TestScoreIgnores_NotStale(t *testing.T) {
+	paths := FieldPaths()
+	for p := range ScoreIgnores {
+		ok := false
+		for _, f := range paths {
+			ok = ok || f == p || strings.HasPrefix(f, p+".")
+		}
+		if !ok {
+			t.Errorf("ScoreIgnores %q names no Model field", p)
+		}
+	}
+}

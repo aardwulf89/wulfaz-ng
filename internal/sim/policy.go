@@ -17,6 +17,45 @@ type Policy interface {
 // field it names still exists.
 var ScoreReads = []string{"Phase", "FightNumber", "Result", "Bag", "Equipped", "PlayerRoster", "Combat.PlayerUnits", "Combat.EnemyUnits"}
 
+// ScoreIgnores names the Model fields (or prefixes) Score leaves out on
+// purpose, each with its reason. The report warns about a changed field in
+// neither list: a new mechanic the bot's Score cannot see (J1 final review).
+var ScoreIgnores = map[string]string{
+	"ChoiceType":                   "run flow: Score reads where the run got to, not the screens on the way",
+	"RewardOptions":                "run flow: Score reads where the run got to, not the screens on the way",
+	"NextFight":                    "run flow: Score reads where the run got to, not the screens on the way",
+	"HasNextFight":                 "run flow: Score reads where the run got to, not the screens on the way",
+	"CurrentEncounterID":           "run flow: Score reads where the run got to, not the screens on the way",
+	"DrawCounter":                  "run flow: Score reads where the run got to, not the screens on the way",
+	"DiedLastFight":                "run flow: Score reads where the run got to, not the screens on the way",
+	"ItemDrag":                     "a drag in progress: the drop changes Bag/Equipped, which Score reads",
+	"Combat.ActivatedDice":         "turn state: Score reads its outcome in unit health",
+	"Combat.DicePhase":             "turn state: Score reads its outcome in unit health",
+	"Combat.EndTurnConfirmPending": "turn state: Score reads its outcome in unit health",
+	"Combat.EnemyDefenseTargets":   "turn state: Score reads its outcome in unit health",
+	"Combat.EnemyTargets":          "turn state: Score reads its outcome in unit health",
+	"Combat.PlayerTargets":         "turn state: Score reads its outcome in unit health",
+	"Combat.InitialRerolls":        "turn state: Score reads its outcome in unit health",
+	"Combat.RerollsRemaining":      "turn state: Score reads its outcome in unit health",
+	"Combat.RolledDice":            "turn state: Score reads its outcome in unit health",
+	"Combat.Round":                 "turn state: Score reads its outcome in unit health",
+	"Combat.SelectedUnitID":        "turn state: Score reads its outcome in unit health",
+	"Combat.UsableDiceRemaining":   "turn state: Score reads its outcome in unit health",
+	"Combat.Phase":                 "turn state: Score reads its outcome in unit health",
+	"Combat.Victor":                "turn state: Score reads its outcome in unit health",
+	"Combat.Log":                   "presentation record: the view's, not the game state",
+	"Combat.NextActionSeq":         "presentation record: the view's, not the game state",
+	"Combat.Schedule":              "presentation record: the view's, not the game state",
+	"Combat.ScheduleTail":          "presentation record: the view's, not the game state",
+	"UndoBase":                     "undo bookkeeping: a copy of the round start and the Msgs since",
+	"UndoLog":                      "undo bookkeeping: a copy of the round start and the Msgs since",
+	"HasUndo":                      "undo bookkeeping: a copy of the round start and the Msgs since",
+	"Combat.PauseMenuCursor":       "meta (chaos runs): pause menu, settings, setup; not play",
+	"Settings":                     "meta (chaos runs): pause menu, settings, setup; not play",
+	"Seed":                         "meta (chaos runs): pause menu, settings, setup; not play",
+	"Content":                      "meta (chaos runs): pause menu, settings, setup; not play",
+}
+
 // Score is how good m looks to the greedy bot: a won run beats everything
 // and a lost one loses to everything; else the further fight, then the HP
 // race, then items and role levels.

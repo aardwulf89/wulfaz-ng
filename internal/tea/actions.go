@@ -47,10 +47,10 @@ type Action struct {
 	cmd  model.Cmd
 }
 
-func (a Action) Msg() model.Msg     { return a.msg }
+func (a Action) Msg() model.Msg { return a.msg }
 
 // Next is the Model Update returns for the action's Msg, before its Cmd runs.
-func (a Action) Next() Model { return a.next }
+func (a Action) Next() Model        { return a.next }
 func (a Action) Key() ActionKey     { return a.key }
 func (a Action) Category() Category { return a.cat }
 

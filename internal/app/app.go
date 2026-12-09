@@ -753,13 +753,6 @@ func (a *App) do(k tea.ActionKey) bool {
 	return a.rt.DoKey(k, time.Now().UnixNano())
 }
 
-// send dispatches a setup or view Msg.
-func (a *App) send(msg model.Msg) {
-	if err := a.rt.Send(msg); err != nil {
-		log.Printf("send: %v", err)
-	}
-}
-
 // buildInitialRoster creates the fixed starting party (spec E Q3): the
 // player command unit plus one unit of each level-1 role, unequipped.
 func (a *App) buildInitialRoster() []entity.Unit {

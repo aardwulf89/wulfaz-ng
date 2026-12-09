@@ -60,6 +60,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "sim: bad arguments %v\n", fs.Args())
 		return 2
 	}
+	set := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	replaying := set["replay"] // -replay 0 replays seed 0
+	if !replaying && (set["until"] || set["dump"]) {
+		fmt.Fprintln(stderr, "sim: -until and -dump need -replay <seed>")
+		return 2
+	}
 	reg, err := template.LoadContentDir(*data)
 	if err != nil {
 		fmt.Fprintf(stderr, "sim: load %s: %v\n", *data, err)
@@ -82,7 +89,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	runFlags := shapingFlags(fs, cheatArgs)
 	n := *runs
-	if *replay != 0 {
+	if replaying {
 		cfg.Seed, n = *replay, 1
 	}
 	start := time.Now()
@@ -107,7 +114,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	}
-	if *replay != 0 {
+	if replaying {
 		if *dump {
 			b, err := json.MarshalIndent(logs[0].Final, "", "  ")
 			if err != nil {
@@ -147,7 +154,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 2
 		}
 		fmt.Fprintln(stdout, string(b))
-	} else if *replay == 0 || !*dump {
+	} else if !replaying || !*dump {
 		fmt.Fprint(stdout, report.Text(base, *threshold))
 	}
 	fmt.Fprintf(stderr, "wall %s\n", wall.Round(time.Millisecond))

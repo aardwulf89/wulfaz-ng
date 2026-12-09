@@ -167,9 +167,9 @@ var (
 	acDrop       = accepted{dragModel, model.ItemDropped{To: slot("player_2", 0)}}
 	acDragCancel = accepted{dragModel, model.ItemDragCancelled{}}
 
-	acHealthSet       = accepted{with(commandModel, damagedA), model.HealthSet{UnitID: "A", HP: 7}}
-	acItemGranted     = accepted{itemModel, model.ItemGranted{ItemID: "d_item"}}
-	acItemInCombat    = accepted{with(commandModel, func(m *Model) { m.Content = testContent() }), model.ItemGranted{ItemID: "a_item"}}
+	acHealthSet    = accepted{with(commandModel, damagedA), model.HealthSet{UnitID: "A", HP: 7}}
+	acItemGranted  = accepted{itemModel, model.ItemGranted{ItemID: "d_item"}}
+	acItemInCombat = accepted{with(commandModel, func(m *Model) { m.Content = testContent() }), model.ItemGranted{ItemID: "a_item"}}
 
 	acPauseNav     = accepted{pausedModel, model.PauseMenuNavigated{Delta: 1}}
 	acSettingCycle = accepted{pausedModel, model.SettingValueCycled{Delta: 1}}

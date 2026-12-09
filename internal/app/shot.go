@@ -239,5 +239,3 @@ func (a *App) shotDragToSlot(act shotAction) {
 	}
 	shotSkip(act, "no slot region drawn")
 }
-
-// cheat dispatches a cheat Msg for the dev screenshot hook.
