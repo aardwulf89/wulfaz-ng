@@ -9,9 +9,9 @@ unit id="bog_hulk" {
     }
     dice {
         die {
+            face "damage" 4
             face "damage" 5
             face "damage" 6
-            face "blank"
             face "blank"
             face "blank"
             face "blank"

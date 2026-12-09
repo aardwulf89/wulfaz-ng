@@ -3,18 +3,18 @@ unit id="dread_lord" {
     tags "large"
     attributes {
         attribute name="combat_width" base=3
-        attribute name="health" base=36 min=0
-        attribute name="max_health" base=36
+        attribute name="health" base=40 min=0
+        attribute name="max_health" base=40
         attribute name="shields" base=0 min=0
     }
     dice {
         die {
-            face "damage" 3
             face "damage" 4
             face "damage" 5
             face "damage" 6
+            face "damage" 6
             face "shield" 4
-            face "shield" 4
+            face "blank"
         }
     }
 }

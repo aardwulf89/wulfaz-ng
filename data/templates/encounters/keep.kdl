@@ -4,6 +4,7 @@ encounter id="dark_knights" name="Dark Knights" zone="keep" {
     command template="dark_priest"
     unit template="dark_knight"
     unit template="dark_knight"
+    unit template="ice_slinger"
     unit template="dark_knight"
 }
 
@@ -11,16 +12,16 @@ encounter id="keep_garrison" name="Keep Garrison" zone="keep" {
     command template="dark_priest"
     unit template="dark_knight"
     unit template="ogre"
-    unit template="skeleton"
-    unit template="skeleton"
+    unit template="dark_knight"
+    unit template="ice_slinger"
 }
 
 encounter id="keep_cult" name="Keep Cult" zone="keep" {
     command template="dark_priest"
     unit template="wight"
     unit template="bog_shaman"
+    unit template="ogre"
     unit template="wight"
-    unit template="bog_shaman"
     unit template="ice_slinger"
 }
 

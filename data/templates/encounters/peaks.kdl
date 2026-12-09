@@ -19,9 +19,7 @@ encounter id="ogre_band" name="Ogre Band" zone="peaks" {
 encounter id="frost_wargs" name="Frost Wargs" zone="peaks" {
     command template="dark_priest"
     unit template="warg"
-    unit template="warg"
-    unit template="ice_slinger"
-    unit template="warg"
+    unit template="ogre"
     unit template="warg"
     unit template="ice_slinger"
 }

@@ -13,7 +13,7 @@ unit id="bog_shaman" {
             face "heal" 3
             face "heal" 3
             face "damage" 1
-            face "blank"
+            face "damage" 2
             face "blank"
         }
     }

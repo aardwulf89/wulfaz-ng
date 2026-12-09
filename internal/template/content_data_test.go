@@ -267,3 +267,63 @@ func TestRealContent_RoleLines(t *testing.T) {
 		}
 	}
 }
+
+// encounterThreat is an encounter's total board HP and expected damage per
+// round (damage faces / 6, commander included).
+func encounterThreat(t *testing.T, reg *Registry, e EncounterTemplate) (hp int, ed float64) {
+	t.Helper()
+	for _, tid := range append([]string{e.Command}, e.Units...) {
+		u, ok := reg.GetUnit(tid)
+		if !ok {
+			t.Fatalf("encounter %s: unknown unit %s", e.ID, tid)
+		}
+		if !u.IsCommand() {
+			hp += u.Attributes["max_health"].Base
+		}
+		for _, d := range u.Dice {
+			for _, f := range d.Faces {
+				if f.Type == entity.DieDamage {
+					ed += float64(f.Value) / 6
+				}
+			}
+		}
+	}
+	return hp, ed
+}
+
+// Spec H: difficulty rises from zone to zone, and the final boss is the
+// hardest fight of the run (final review Important 2).
+func TestRealContent_DifficultyCurve(t *testing.T) {
+	reg := loadRealContent(t)
+	snap := reg.Snapshot()
+	var prevHP, prevED float64
+	var hardest string
+	best := 0.0
+	for _, z := range snap.Route.Zones {
+		var sumHP, sumED float64
+		n := 0
+		for _, e := range snap.Encounters {
+			if e.Zone != z.ID {
+				continue
+			}
+			hp, ed := encounterThreat(t, reg, e)
+			if threat := float64(hp) * ed; threat > best {
+				best, hardest = threat, e.ID
+			}
+			if !e.Boss {
+				sumHP, sumED, n = sumHP+float64(hp), sumED+ed, n+1
+			}
+		}
+		meanHP, meanED := sumHP/float64(n), sumED/float64(n)
+		if meanHP <= prevHP || meanED <= prevED {
+			t.Errorf("zone %s: mean HP %.1f, eD %.2f; want both above the previous zone's %.1f, %.2f", z.ID, meanHP, meanED, prevHP, prevED)
+		}
+		prevHP, prevED = meanHP, meanED
+	}
+	last := snap.Route.Zones[len(snap.Route.Zones)-1].ID
+	for _, e := range snap.Encounters {
+		if e.Zone == last && e.Boss && e.ID != hardest {
+			t.Errorf("hardest fight (HP × eD) is %s, want the final boss %s", hardest, e.ID)
+		}
+	}
+}

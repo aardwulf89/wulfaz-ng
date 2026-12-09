@@ -26,7 +26,7 @@ encounter id="drowned_band" name="Drowned Band" zone="mire" {
     unit template="wight"
     unit template="bog_shaman"
     unit template="wight"
-    unit template="bog_shaman"
+    unit template="ogre"
 }
 
 encounter id="hag_hollow" name="Mire Hag" zone="mire" boss=true {

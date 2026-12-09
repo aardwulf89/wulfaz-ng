@@ -9,9 +9,9 @@ unit id="dark_knight" {
     }
     dice {
         die {
-            face "damage" 3
-            face "damage" 3
             face "damage" 4
+            face "damage" 4
+            face "damage" 5
             face "shield" 3
             face "shield" 3
             face "blank"

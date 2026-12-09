@@ -10,9 +10,9 @@ unit id="skeleton" {
     dice {
         die {
             face "shield" 2
-            face "shield" 2
             face "shield" 3
             face "damage" 2
+            face "damage" 3
             face "damage" 3
             face "blank"
         }

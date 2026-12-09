@@ -51,8 +51,10 @@ func nextSeed() int64 {
 }
 
 // startRun starts a run with a fresh seed, the loaded content and the
-// starting roster.
+// starting roster. It resets the impact tracker: action Seqs restart in every
+// combat, so the last run's fight 1 count would silence this run's fight 1.
 func (a *App) startRun() {
+	a.impacts = impactTracker{}
 	a.dispatch(model.RunStarted{Seed: nextSeed(), Content: a.registry.Snapshot(), Roster: a.buildInitialRoster()})
 }
 
