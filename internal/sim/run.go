@@ -63,6 +63,7 @@ type RunLog struct {
 	MsgCounts  map[string]int
 	Violations []Violation
 	Changed    map[string]bool // Model leaf paths any step changed
+	Abandoned  bool            // the run ended by RunAbandoned, back in the menu
 	Checked    map[string]int  // "Type@phase.dice" → determinism and mutation checks run
 	Final      tea.Model
 }
@@ -110,7 +111,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		log.violate(0, "RunStarted", "serialize", "content: "+err.Error())
 	}
 	var now int64
-	for step = 1; r.Model().Phase != model.PhaseRunEnded && (cfg.Until == 0 || step <= cfg.Until); step++ {
+	for step = 1; !over(r.Model().Phase) && (cfg.Until == 0 || step <= cfg.Until); step++ {
 		if step > stepCap {
 			log.violate(step, "", "step-cap", fmt.Sprintf("run not over after %d steps", stepCap))
 			break
@@ -140,6 +141,15 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 	}
 	log.Final = r.Model()
 	log.add(step, "", checkSerialize(log.Final))
+	if log.Final.Phase == model.PhaseMenu {
+		// Abandoned: the menu drops the run's content by design, so the
+		// content check has nothing to read; the menu must be a fresh one.
+		log.Abandoned = true
+		if diff := leaked(log.Final, fresh); len(diff) > 0 {
+			log.violate(step, action, "leak", fmt.Sprintf("the menu after abandoning differs from a fresh one in %v", diff))
+		}
+		return log
+	}
 	log.add(step, "", checkContent(contentBytes, log.Final.Content))
 	if log.Final.Phase == model.PhaseRunEnded {
 		action = "TitleReturned"
@@ -152,6 +162,12 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		}
 	}
 	return log
+}
+
+// over: the run has ended (won or lost) or was abandoned to the menu. The
+// loop starts after RunStarted, so the menu only comes back by abandoning.
+func over(p model.GamePhase) bool {
+	return p == model.PhaseRunEnded || p == model.PhaseMenu
 }
 
 // playable drops meta actions unless chaos is on.

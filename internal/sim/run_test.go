@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"math/rand"
 	"reflect"
 	"testing"
 
@@ -87,5 +88,30 @@ func TestRun_Until(t *testing.T) {
 	log := Run(repoContent(t), Config{Seed: 1, Until: 5}, NewGreedy(0.1))
 	if len(log.Steps) != 5 || len(log.Violations) != 0 {
 		t.Errorf("%d steps, %d violations, want 5 and 0", len(log.Steps), len(log.Violations))
+	}
+}
+
+// abandoner takes RunAbandoned whenever it is listed, else the first action.
+type abandoner struct{}
+
+func (abandoner) Choose(_ tea.Model, acts []tea.Action, _ *rand.Rand) int {
+	for i, a := range acts {
+		if a.Key().Type == "RunAbandoned" {
+			return i
+		}
+	}
+	return 0
+}
+
+// An abandoned run is over (J1.10 smoke finding): the driver stops in the
+// menu, the content check does not misread the menu's empty Content as a
+// mutation, and the menu equals a fresh one (leak).
+func TestRun_AbandonEndsTheRun(t *testing.T) {
+	log := Run(repoContent(t), Config{Seed: 1, Chaos: true}, abandoner{})
+	if len(log.Violations) != 0 {
+		t.Fatalf("violations: %+v", log.Violations)
+	}
+	if log.Final.Phase != model.PhaseMenu || !log.Abandoned {
+		t.Errorf("final phase %d abandoned %v, want PhaseMenu and abandoned", log.Final.Phase, log.Abandoned)
 	}
 }

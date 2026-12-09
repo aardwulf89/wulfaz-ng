@@ -178,7 +178,10 @@ func checkContent(start []byte, c template.Content) []Violation {
 	return vs
 }
 
-// leaked reports whether the title after a run differs from a fresh one.
+// leaked lists the fields where the title after a run differs from a fresh
+// one. Settings are the player's preferences and outlive a run by design
+// (chaos runs change them), so the fresh model takes the title's.
 func leaked(title, fresh tea.Model) []string {
+	fresh.Settings = title.Settings
 	return ChangedFields(fresh, title)
 }

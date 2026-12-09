@@ -73,3 +73,18 @@ func TestViolation_Replay(t *testing.T) {
 		t.Errorf("Replay = %q, want %q", got, want)
 	}
 }
+
+// Settings outlive a run (player preferences); anything else that differs
+// from a fresh model after the run is a leak.
+func TestLeaked_KeepsSettingsCatchesState(t *testing.T) {
+	fresh := tea.Model{Version: 1, Phase: model.PhaseMenu}
+	title := fresh
+	title.Settings.Fullscreen = !fresh.Settings.Fullscreen
+	if diff := leaked(title, fresh); len(diff) != 0 {
+		t.Errorf("changed settings read as a leak: %v", diff)
+	}
+	title.Bag = []string{"sword"}
+	if diff := leaked(title, fresh); !reflect.DeepEqual(diff, []string{"Bag"}) {
+		t.Errorf("leaked = %v, want [Bag]", diff)
+	}
+}

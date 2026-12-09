@@ -89,6 +89,11 @@ func (g *greedy) decide(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bo
 	switch {
 	case m.Phase == model.PhaseCombat && c.DicePhase == model.DicePhasePlayerCommand:
 		if c.EndTurnConfirmPending {
+			// The prompt guards a misclick: cancel while a useful activation
+			// remains (only a random end-turn gets here with one).
+			if _, ok := bestSelection(m, acts, rng); ok || (c.SelectedUnitID != "" && best(m, acts, rng, ofType("DiceActivated")) >= 0) {
+				return find(acts, "EndTurnCanceled")
+			}
 			return find(acts, "EndTurnConfirmed")
 		}
 		if !tea.AllPlayerDiceLocked(c) {
@@ -117,10 +122,12 @@ func (g *greedy) decide(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bo
 			return bestOf(m, acts, rng, "ItemDropped")
 		}
 		if len(m.Bag) > 0 && hasEmptySlot(m) {
-			for i, a := range acts {
-				if k := a.Key(); k.Type == "ItemDragStarted" && k.Loc.Kind == model.ItemLocBag {
-					return i, true
-				}
+			// Any bag item: best-scoring, ties at random (not always the first).
+			if i := best(m, acts, rng, func(a tea.Action) bool {
+				k := a.Key()
+				return k.Type == "ItemDragStarted" && k.Loc.Kind == model.ItemLocBag
+			}); i >= 0 {
+				return i, true
 			}
 		}
 		return bestOf(m, acts, rng, "ChoiceSelected")
@@ -216,4 +223,52 @@ func after(m tea.Model, a tea.Action) float64 {
 	r := tea.NewRuntime(m)
 	r.Do(a)
 	return Score(r.Model())
+}
+
+type explorer struct {
+	rate  float64
+	inner Policy
+	taken map[string]int        // by Msg type
+	keys  map[tea.ActionKey]int // by exact action, to split ties within a type
+}
+
+// NewExplorer returns the chaos bot (J1.10). With probability rate it tours:
+// it takes an action of the type it has taken least so far, and of that
+// type the exact action it has taken least (ties at random),
+// so rare inputs are covered by construction rather than by luck, and
+// coverage does not shift when the inner bot changes. It never tours into
+// RunAbandoned, which would end the tour; the inner bot's own random rate
+// still reaches it. Otherwise inner chooses. Use one explorer per run.
+func NewExplorer(rate float64, inner Policy) Policy {
+	return &explorer{rate: rate, inner: inner, taken: map[string]int{}, keys: map[tea.ActionKey]int{}}
+}
+
+func (e *explorer) Choose(m tea.Model, acts []tea.Action, rng *rand.Rand) int {
+	i := -1
+	if rng.Float64() < e.rate {
+		var least []int
+		lowType, lowKey := 0, 0
+		for j, a := range acts {
+			k := a.Key()
+			if k.Type == "RunAbandoned" {
+				continue
+			}
+			nt, nk := e.taken[k.Type], e.keys[k]
+			switch {
+			case len(least) == 0 || nt < lowType || (nt == lowType && nk < lowKey):
+				least, lowType, lowKey = append(least[:0], j), nt, nk
+			case nt == lowType && nk == lowKey:
+				least = append(least, j)
+			}
+		}
+		if len(least) > 0 {
+			i = least[rng.Intn(len(least))]
+		}
+	}
+	if i < 0 {
+		i = e.inner.Choose(m, acts, rng)
+	}
+	e.taken[acts[i].Key().Type]++
+	e.keys[acts[i].Key()]++
+	return i
 }

@@ -1,0 +1,72 @@
+package sim
+
+import (
+	"os"
+	"runtime"
+	"sync"
+	"testing"
+	"time"
+
+	"wulfaz/internal/template"
+)
+
+// The smoke (spec J): 20 normal runs (seeds 1..20) and 10 chaos runs (seeds
+// 21..30), played once per test binary and shared by the backstops.
+const (
+	smokeNormal = 20
+	smokeChaos  = 10
+)
+
+var smoke struct {
+	once    sync.Once
+	content template.Content
+	logs    []RunLog
+	elapsed time.Duration
+}
+
+func smokeLogs(t *testing.T) (template.Content, []RunLog) {
+	t.Helper()
+	smoke.once.Do(func() {
+		c := repoContent(t)
+		start := time.Now()
+		logs := RunMany(c, Config{Seed: 1, RandomRate: 0.1}, smokeNormal, runtime.NumCPU(), func() Policy { return NewGreedy(0.1) })
+		logs = append(logs, chaosRuns(c)...)
+		smoke.content, smoke.logs, smoke.elapsed = c, logs, time.Since(start)
+	})
+	if smoke.logs == nil {
+		t.Fatal("smoke did not run")
+	}
+	return smoke.content, smoke.logs
+}
+
+// chaosRuns tour action types with the explorer: the greedy bot never takes
+// back a decision, so undo, cancel and settings are covered by the tour.
+func chaosRuns(c template.Content) []RunLog {
+	return RunMany(c, Config{Seed: 1 + smokeNormal, RandomRate: 0.3, Chaos: true}, smokeChaos, runtime.NumCPU(), func() Policy { return NewExplorer(0.3, NewGreedy(0.1)) })
+}
+
+// Backstop 5 (live actions) is invariant (e): a dead-action is a violation,
+// so 0 violations covers it.
+func TestSmoke_NoViolations(t *testing.T) {
+	_, logs := smokeLogs(t)
+	for _, l := range logs {
+		for _, v := range l.Violations {
+			t.Errorf("seed %d step %d %s: %s: %s\n  %s", v.Seed, v.Step, v.Action, v.Rule, v.Detail, v.Replay())
+		}
+	}
+	t.Logf("smoke: %d runs in %v wall", len(logs), smoke.elapsed)
+}
+
+func TestSmoke_NoFilesWritten(t *testing.T) {
+	c := repoContent(t)
+	dir := t.TempDir()
+	t.Chdir(dir)
+	chaosRuns(c)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		t.Errorf("the sim wrote %s", e.Name())
+	}
+}

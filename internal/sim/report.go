@@ -343,3 +343,44 @@ func (r Report) Text(base *Report, threshold float64) string {
 	list("errors", r.Errors)
 	return b.String()
 }
+
+// ContentSections maps each template.Content field to the report section
+// that shows it in play (backstop 4: a new Content field needs a home).
+var ContentSections = map[string]string{
+	"Units":      "encounters", // enemy units enter play through encounters
+	"Items":      "items",
+	"Encounters": "encounters",
+	"Lines":      "roles",
+	"Route":      "fights", // the route is the run's fight sequence
+}
+
+// SectionSeen reports whether section has a row the runs observed.
+func (r Report) SectionSeen(section string) bool {
+	switch section {
+	case "fights":
+		for _, f := range r.Fights {
+			if f.Entered > 0 {
+				return true
+			}
+		}
+	case "encounters":
+		for _, e := range r.Encounters {
+			if e.Seen > 0 {
+				return true
+			}
+		}
+	case "items":
+		for _, it := range r.Items {
+			if it.Offered > 0 || it.HeldFights > 0 {
+				return true
+			}
+		}
+	case "roles":
+		for _, ro := range r.Roles {
+			if ro.Fights > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}

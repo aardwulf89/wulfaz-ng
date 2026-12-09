@@ -1,0 +1,107 @@
+package sim
+
+import (
+	"reflect"
+	"testing"
+
+	"wulfaz/internal/template"
+)
+
+// Backstop 2: every Msg type the model declares is seen in the smoke, or the
+// allowlist says why not.
+func TestBackstop_MsgCoverage(t *testing.T) {
+	_, logs := smokeLogs(t)
+	allow := map[string]string{
+		"FightWon":    "cheat: not in normal play, covered by J1.11 tests",
+		"BatchedMsgs": "a container the runtime unpacks; the observer sees its Msgs",
+		// Unreachable (J1.10 finding, deferred to the user): the trigger
+		// cascade is a closed loop no input or result enters, and no content
+		// declares triggers; AdvanceDicePhase has no caller.
+		"TriggersCollected": "unreachable: only EffectsResolved's follow-up produces it",
+		"EffectsResolved":   "unreachable: only TriggersCollected's resolution produces it",
+		"DicePhaseAdvanced": "unreachable: AdvanceDicePhase has no caller",
+	}
+	kinds, err := MsgKinds(ModelDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{}
+	for _, l := range logs {
+		for name := range l.MsgCounts {
+			seen[name] = true
+		}
+	}
+	for _, name := range sortedKeys(kinds) {
+		_, allowed := allow[name]
+		switch {
+		case !seen[name] && !allowed:
+			t.Errorf("Msg %s never seen in the smoke: make the bot or the candidates reach it", name)
+		case seen[name] && allowed:
+			t.Errorf("Msg %s is allowlisted (%s) but the smoke sees it: drop the entry", name, allow[name])
+		}
+	}
+	for name := range allow {
+		if _, ok := kinds[name]; !ok {
+			t.Errorf("allowlisted Msg %s no longer exists", name)
+		}
+	}
+}
+
+// Backstop 3: every Model leaf field changes in some smoke step, or the
+// allowlist says why not.
+func TestBackstop_FieldCoverage(t *testing.T) {
+	_, logs := smokeLogs(t)
+	allow := map[string]string{
+		"Version": "schema version, fixed",
+		// UndoBase is the combat as of PreviewDone or RerollRequested.
+		"UndoBase.EndTurnConfirmPending": "no snapshot is taken while an end-turn prompt is open",
+		"UndoBase.Victor":                "no snapshot is taken after the fight ends",
+		// The bot equips each reward at once, so the bag rarely holds two.
+		"ItemDrag.From.BagIndex": "needs two bag items; J1.11's give-item scenario reaches it",
+	}
+	changed := map[string]bool{}
+	for _, l := range logs {
+		for f := range l.Changed {
+			changed[f] = true
+		}
+	}
+	paths := map[string]bool{}
+	for _, f := range FieldPaths() {
+		paths[f] = true
+		_, allowed := allow[f]
+		switch {
+		case !changed[f] && !allowed:
+			t.Errorf("Model.%s never changes in the smoke: make the bot reach it, or allowlist it with a reason", f)
+		case changed[f] && allowed:
+			t.Errorf("Model.%s is allowlisted (%s) but the smoke changes it: drop the entry", f, allow[f])
+		}
+	}
+	for f := range allow {
+		if !paths[f] {
+			t.Errorf("allowlisted field %s no longer exists", f)
+		}
+	}
+}
+
+// Backstop 4: every Content field maps to a report section the smoke fills.
+func TestBackstop_ContentCoverage(t *testing.T) {
+	c, logs := smokeLogs(t)
+	r := Aggregate(logs, c)
+	ct := reflect.TypeOf(template.Content{})
+	for i := range ct.NumField() {
+		name := ct.Field(i).Name
+		section, ok := ContentSections[name]
+		if !ok {
+			t.Errorf("Content.%s has no ContentSections entry: say which report section shows it", name)
+			continue
+		}
+		if !r.SectionSeen(section) {
+			t.Errorf("Content.%s: report section %q is empty in the smoke", name, section)
+		}
+	}
+	for name := range ContentSections {
+		if _, ok := ct.FieldByName(name); !ok {
+			t.Errorf("ContentSections names Content.%s, which no longer exists", name)
+		}
+	}
+}
