@@ -34,6 +34,14 @@ When `go.mod` bumps a version, use the new version's path.
 
 If no ref exists, ask before proceeding.
 
+## Code Navigation
+
+This repo has a codebase-memory MCP index. Query it first, before grepping or reading files:
+
+- Find symbols with `search_graph`, callers and callees with `trace_path`, source with `get_code_snippet`, and file structure with `get_file_outline`.
+- Grep or read files only when the index doesn't have what you need: literals, comments, non-code files, or a gap that `check_index_coverage` reports.
+- After large edits, re-index (`index_repository`) if a query returns stale results.
+
 ---
 
 ## TEA Principles
