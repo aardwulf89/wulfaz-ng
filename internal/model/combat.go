@@ -68,8 +68,6 @@ type CombatModel struct {
 	UsableDiceRemaining   int  // Cached count for display during confirmation
 
 	// Visualization state (Wave 7)
-	ActiveArrows  []TargetingArrow // Arrows to render
-	FloatingTexts []FloatingText   // Combat text to render
 
 	// Action presentation schedule (C1)
 	Schedule      []ScheduledAction // Presented actions this round, slotted by PlayAt

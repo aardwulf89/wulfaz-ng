@@ -165,7 +165,7 @@ func arrowEnds(l Layout, arrow model.TargetingArrow) (src, dst image.Rectangle, 
 
 // drawTargetingArrows renders all active arrows between panel centers.
 func drawTargetingArrows(screen *ebiten.Image, combat model.CombatModel, l Layout) {
-	for _, arrow := range combat.ActiveArrows {
+	for _, arrow := range Arrows(combat) {
 		src, dst, ok := arrowEnds(l, arrow)
 		if !ok {
 			continue
@@ -332,9 +332,7 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 	}
 
 	// Draw targeting arrows (Wave 7)
-	if len(combat.ActiveArrows) > 0 {
-		drawTargetingArrows(screen, combat, l)
-	}
+	drawTargetingArrows(screen, combat, l)
 
 	// Draw floating texts (Wave 7)
 	drawFloatingTexts(screen, combat, l)
@@ -409,7 +407,7 @@ func drawFloatingTexts(screen *ebiten.Image, combat model.CombatModel, l Layout)
 	now := time.Now().UnixNano()
 	durationNano := int64(model.CombatTextDuration)
 
-	for _, ft := range combat.FloatingTexts {
+	for _, ft := range FloatingTexts(combat.Schedule) {
 		elapsed := now - ft.StartedAt
 		if elapsed < 0 || elapsed > durationNano {
 			continue

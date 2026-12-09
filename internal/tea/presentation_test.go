@@ -90,8 +90,8 @@ func TestSchedule_LogLinesAtImpact(t *testing.T) {
 
 func TestSchedule_IdleStart(t *testing.T) {
 	m := scheduleTestModel()
-	before := len(m.Combat.FloatingTexts)
-	m, _ = m.Update(scheduleDamageMsg("A", "e1", 1e9))
+	msg := scheduleDamageMsg("A", "e1", 1e9)
+	m, _ = m.Update(msg)
 
 	if len(m.Combat.Schedule) != 1 {
 		t.Fatalf("len(Schedule) = %d, want 1", len(m.Combat.Schedule))
@@ -113,14 +113,8 @@ func TestSchedule_IdleStart(t *testing.T) {
 	if m.Combat.ScheduleTail != e.End() {
 		t.Errorf("ScheduleTail = %d, want %d", m.Combat.ScheduleTail, e.End())
 	}
-	newTexts := m.Combat.FloatingTexts[before:]
-	if len(newTexts) == 0 {
-		t.Fatal("expected floating texts")
-	}
-	for _, ft := range newTexts {
-		if ft.StartedAt != e.Impact() {
-			t.Errorf("FloatingText %q StartedAt = %d, want %d", ft.Text, ft.StartedAt, e.Impact())
-		}
+	if !reflect.DeepEqual(e.Results, msg.Results) {
+		t.Errorf("Results = %+v, want the Msg's %+v (the view's texts and arrows come from them)", e.Results, msg.Results)
 	}
 }
 
@@ -159,26 +153,6 @@ func TestSchedule_MissingTargetSkipped(t *testing.T) {
 	want := []model.ActionTarget{{UnitID: "e1", HealthBefore: 10, ShieldsBefore: 2}}
 	if got := m.Combat.Schedule[0].Targets; !reflect.DeepEqual(got, want) {
 		t.Errorf("Targets = %+v, want %+v", got, want)
-	}
-}
-
-func TestSchedule_TextStackIgnoresTextsNotOnScreen(t *testing.T) {
-	m := scheduleTestModel()
-	impact := int64(1e9) + model.BumpOutDuration
-	m.Combat.FloatingTexts = []model.FloatingText{
-		{UnitID: "e2", Text: "expired", StartedAt: impact - int64(model.CombatTextDuration) - 1},
-		{UnitID: "e2", Text: "later", StartedAt: impact + 1},
-		{UnitID: "e2", Text: "showing", StartedAt: impact - 1},
-	}
-	msg := scheduleDamageMsg("A", "e2", 1e9)
-	msg.Results[0].ShieldAbsorbed = 0
-	m, _ = m.Update(msg)
-	if got := m.Combat.Schedule[0].Impact(); got != impact {
-		t.Fatalf("setup: Impact = %d, want %d", got, impact)
-	}
-	texts := m.Combat.FloatingTexts
-	if got := texts[len(texts)-1].YOffset; got != 1 {
-		t.Errorf("YOffset = %d, want 1 (only the text on screen at impact counts)", got)
 	}
 }
 

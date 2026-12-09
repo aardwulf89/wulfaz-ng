@@ -624,7 +624,6 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 	combat.EnemyTargets = make(map[string]string)
 	combat.EnemyDefenseTargets = make(map[string]string)
 	combat.SelectedUnitID = ""
-	combat.FloatingTexts = nil
 	combat.Schedule = nil
 	combat.ScheduleTail = 0
 	combat.EndTurnConfirmPending = false
@@ -673,7 +672,6 @@ func (m Model) handlePreviewDone(_ model.PreviewDone) (Model, model.Cmd) {
 	}
 	combat := m.Combat
 	combat.DicePhase = model.DicePhasePlayerCommand
-	combat.ActiveArrows = nil // Clear preview arrows (Wave 7)
 
 	// Announce new round in combat log
 	combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("--- Round %d ---", combat.Round), logShowAt(combat))
@@ -874,36 +872,6 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 
 	combat.PlayerTargets[msg.SourceUnitID] = msg.TargetUnitID
 
-	// Add targeting arrows for fired dice
-	for _, rd := range newDice {
-		if !rd.Fired {
-			continue
-		}
-		face := rd.CurrentFace()
-		if face.Type == entity.DieBlank {
-			continue
-		}
-		// Only add arrows for dice we just fired (compatible with this target)
-		if targetIsEnemy && face.Type == entity.DieDamage {
-			combat.ActiveArrows = append(combat.ActiveArrows, model.TargetingArrow{
-				SourceUnitID: msg.SourceUnitID,
-				TargetUnitID: msg.TargetUnitID,
-				EffectType:   face.Type,
-				IsDashed:     false,
-			})
-			break // One arrow per activation, not per die
-		}
-		if targetIsPlayer && (face.Type == entity.DieShield || face.Type == entity.DieHeal) {
-			combat.ActiveArrows = append(combat.ActiveArrows, model.TargetingArrow{
-				SourceUnitID: msg.SourceUnitID,
-				TargetUnitID: msg.TargetUnitID,
-				EffectType:   face.Type,
-				IsDashed:     false,
-			})
-			break
-		}
-	}
-
 	// Check if all non-blank dice are fired
 	if entity.AllNonBlankFired(newDice) {
 		combat.ActivatedDice[msg.SourceUnitID] = true
@@ -931,6 +899,7 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 		entry := model.ScheduledAction{
 			SourceUnitID: msg.SourceUnitID,
 			Targets:      actionTargetsBefore(combat, msg.Results),
+			Results:      msg.Results,
 		}
 		combat.NextActionSeq++
 		entry.Seq = combat.NextActionSeq
@@ -955,53 +924,6 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 			updateUnitHealth(combat.EnemyUnits, result.TargetUnitID, result.NewHealth)
 		case entity.DieBlank:
 			// No effect
-		}
-
-		// Create floating text per result
-		if msg.Timestamp > 0 {
-			offset := countTextsForUnit(combat.FloatingTexts, result.TargetUnitID, textStartedAt)
-
-			switch result.Effect {
-			case entity.DieDamage:
-				if result.ShieldAbsorbed > 0 {
-					combat.FloatingTexts = append(combat.FloatingTexts, model.FloatingText{
-						UnitID:    result.TargetUnitID,
-						Text:      fmt.Sprintf("-%d", result.ShieldAbsorbed),
-						ColorRGBA: model.ColorTextShield,
-						StartedAt: textStartedAt,
-						YOffset:   offset,
-					})
-					offset = min(offset+1, model.MaxTextStack)
-				}
-				healthDamage := result.Value - result.ShieldAbsorbed
-				if healthDamage > 0 {
-					combat.FloatingTexts = append(combat.FloatingTexts, model.FloatingText{
-						UnitID:    result.TargetUnitID,
-						Text:      fmt.Sprintf("-%d", healthDamage),
-						ColorRGBA: model.ColorTextDamage,
-						StartedAt: textStartedAt,
-						YOffset:   offset,
-					})
-				}
-			case entity.DieHeal:
-				combat.FloatingTexts = append(combat.FloatingTexts, model.FloatingText{
-					UnitID:    result.TargetUnitID,
-					Text:      fmt.Sprintf("+%d", result.Value),
-					ColorRGBA: model.ColorTextHeal,
-					StartedAt: textStartedAt,
-					YOffset:   offset,
-				})
-			case entity.DieShield:
-				combat.FloatingTexts = append(combat.FloatingTexts, model.FloatingText{
-					UnitID:    result.TargetUnitID,
-					Text:      fmt.Sprintf("+%d", result.Value),
-					ColorRGBA: model.ColorTextShield,
-					StartedAt: textStartedAt,
-					YOffset:   offset,
-				})
-			case entity.DieBlank:
-				// No floating text
-			}
 		}
 
 		// Log each result
@@ -1092,19 +1014,6 @@ func updateUnitHealth(units []entity.Unit, unitID string, newHealth int) {
 		units[i].Attributes = attrs
 		break
 	}
-}
-
-// countTextsForUnit returns the number of floating texts for a unit that are
-// on screen at time at (capped). Texts that start later or have expired by
-// then do not take a stacking slot.
-func countTextsForUnit(texts []model.FloatingText, unitID string, at int64) int {
-	count := 0
-	for _, t := range texts {
-		if t.UnitID == unitID && t.StartedAt <= at && at-t.StartedAt <= int64(model.CombatTextDuration) {
-			count++
-		}
-	}
-	return min(count, model.MaxTextStack)
 }
 
 func (m Model) handlePlayerCommandDone(_ model.PlayerCommandDone) (Model, model.Cmd) {
@@ -1238,9 +1147,6 @@ func (m Model) handleAITargetsComputed(msg model.AITargetsComputed) (Model, mode
 	combat.EnemyTargets = maps.Clone(msg.Targets)
 	combat.EnemyDefenseTargets = maps.Clone(msg.DefenseTargets)
 
-	// Build preview arrows showing AI intent
-	combat.ActiveArrows = computeAllPreviewArrows(combat)
-
 	m.Combat = combat
 	return m, nil
 }
@@ -1368,12 +1274,6 @@ func (m Model) handleExecutionAdvanceClicked(msg model.ExecutionAdvanceClicked) 
 	if m.Combat.DicePhase != model.DicePhaseExecution {
 		return m, nil
 	}
-	combat := m.Combat
-
-	// Prune expired floating texts
-	combat.FloatingTexts = pruneExpiredTexts(combat.FloatingTexts, msg.Timestamp)
-	m.Combat = combat
-
 	return m.advanceEnemyExecution("", msg.Timestamp)
 }
 
@@ -1401,18 +1301,6 @@ func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model
 	return m, nil
 }
 
-// pruneExpiredTexts removes floating texts older than CombatTextDuration.
-func pruneExpiredTexts(texts []model.FloatingText, nowNano int64) []model.FloatingText {
-	cutoff := nowNano - int64(model.CombatTextDuration)
-	var result []model.FloatingText
-	for _, t := range texts {
-		if t.StartedAt > cutoff {
-			result = append(result, t)
-		}
-	}
-	return result
-}
-
 // handleRoundEndClicked advances past round end when player clicks.
 func (m Model) handleRoundEndClicked(_ model.RoundEndClicked) (Model, model.Cmd) {
 	if m.Combat.DicePhase != model.DicePhaseRoundEnd {
@@ -1422,98 +1310,7 @@ func (m Model) handleRoundEndClicked(_ model.RoundEndClicked) (Model, model.Cmd)
 	if victor := m.checkCombatEnd(); victor != model.VictorNone {
 		return m.applyCombatEnd()
 	}
-	// Clear floating texts and trigger round end flow
-	combat := m.Combat
-	combat.FloatingTexts = nil
-	m.Combat = combat
 	return m, func() model.Msg { return model.ExecutionComplete{} }
-}
-
-// computeAllPreviewArrows shows both player (solid) and enemy (dashed) arrows.
-func computeAllPreviewArrows(combat model.CombatModel) []model.TargetingArrow {
-	arrows := computeEnemyPreviewArrows(combat) // Dashed
-	arrows = append(arrows, computePlayerPreviewArrows(combat)...)
-	return arrows
-}
-
-// computePlayerPreviewArrows shows arrows from PlayerTargets map (if set).
-func computePlayerPreviewArrows(combat model.CombatModel) []model.TargetingArrow {
-	var arrows []model.TargetingArrow
-
-	for _, sourceID := range slices.Sorted(maps.Keys(combat.PlayerTargets)) { // sorted: map order would make Update non-deterministic
-		targetID := combat.PlayerTargets[sourceID]
-		rolledDice, exists := combat.RolledDice[sourceID]
-		if !exists {
-			continue
-		}
-		arrows = append(arrows, model.TargetingArrow{
-			SourceUnitID: sourceID,
-			TargetUnitID: targetID,
-			EffectType:   entity.PrimaryEffectType(rolledDice),
-			IsDashed:     false,
-		})
-	}
-	return arrows
-}
-
-// computeEnemyPreviewArrows builds dashed arrows from EnemyTargets and EnemyDefenseTargets.
-func computeEnemyPreviewArrows(combat model.CombatModel) []model.TargetingArrow {
-	var arrows []model.TargetingArrow
-
-	// Damage arrows from EnemyTargets
-	for _, sourceID := range slices.Sorted(maps.Keys(combat.EnemyTargets)) { // sorted: map order would make Update non-deterministic
-		targetID := combat.EnemyTargets[sourceID]
-		rolledDice, exists := combat.RolledDice[sourceID]
-		if !exists {
-			continue
-		}
-		// Find the damage effect type for this arrow
-		effectType := entity.DieBlank
-		for _, rd := range rolledDice {
-			if rd.CurrentFace().Type == entity.DieDamage {
-				effectType = entity.DieDamage
-				break
-			}
-		}
-		if effectType == entity.DieBlank {
-			continue
-		}
-		arrows = append(arrows, model.TargetingArrow{
-			SourceUnitID: sourceID,
-			TargetUnitID: targetID,
-			EffectType:   effectType,
-			IsDashed:     true,
-		})
-	}
-
-	// Defense arrows from EnemyDefenseTargets
-	for _, sourceID := range slices.Sorted(maps.Keys(combat.EnemyDefenseTargets)) { // sorted: map order would make Update non-deterministic
-		allyID := combat.EnemyDefenseTargets[sourceID]
-		rolledDice, exists := combat.RolledDice[sourceID]
-		if !exists {
-			continue
-		}
-		// Find the shield/heal effect type
-		effectType := entity.DieBlank
-		for _, rd := range rolledDice {
-			ft := rd.CurrentFace().Type
-			if ft == entity.DieShield || ft == entity.DieHeal {
-				effectType = ft
-				break
-			}
-		}
-		if effectType == entity.DieBlank {
-			continue
-		}
-		arrows = append(arrows, model.TargetingArrow{
-			SourceUnitID: sourceID,
-			TargetUnitID: allyID,
-			EffectType:   effectType,
-			IsDashed:     true,
-		})
-	}
-
-	return arrows
 }
 
 func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {

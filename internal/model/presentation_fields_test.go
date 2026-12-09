@@ -15,6 +15,8 @@ func TestModelHoldsNoPresentationState(t *testing.T) {
 	}{
 		{reflect.TypeOf(ItemDragState{}), "X"},
 		{reflect.TypeOf(ItemDragState{}), "Y"},
+		{reflect.TypeOf(CombatModel{}), "ActiveArrows"},
+		{reflect.TypeOf(CombatModel{}), "FloatingTexts"},
 	} {
 		if _, ok := c.typ.FieldByName(c.field); ok {
 			t.Errorf("%s.%s is presentation state", c.typ.Name(), c.field)
