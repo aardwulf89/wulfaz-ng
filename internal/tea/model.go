@@ -55,6 +55,9 @@ func (m Model) fresh() Model {
 }
 
 func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
+	if m.Phase == model.PhaseCombat && m.Combat.EndTurnConfirmPending && blockedByEndTurnPrompt(msg) {
+		return m, nil
+	}
 	switch msg := msg.(type) {
 	case model.RunAbandoned:
 		if m.Phase != model.PhaseCombat && m.Phase != model.PhaseInterCombat {
@@ -718,7 +721,7 @@ func (m Model) handleRerollClicked() (Model, model.Cmd) {
 	if m.Phase != model.PhaseCombat || c.Phase != model.CombatActive {
 		return m, nil
 	}
-	if c.DicePhase != model.DicePhasePlayerCommand || c.EndTurnConfirmPending {
+	if c.DicePhase != model.DicePhasePlayerCommand {
 		return m, nil
 	}
 	if c.RerollsRemaining <= 0 || AllPlayerDiceLocked(c) {
@@ -1422,4 +1425,20 @@ func (m Model) encounterName(id string) string {
 		}
 	}
 	return ""
+}
+
+// blockedByEndTurnPrompt reports whether the end-turn y/n prompt holds msg
+// back: the prompt is modal, so player input other than its answer, the
+// pause menu and abandoning waits. Results and cheats pass.
+func blockedByEndTurnPrompt(msg model.Msg) bool {
+	if model.KindOf(msg) != model.KindInput {
+		return false
+	}
+	switch msg.(type) {
+	case model.EndTurnConfirmed, model.EndTurnCanceled,
+		model.PlayerPaused, model.PlayerResumed, model.PauseMenuNavigated, model.SettingValueCycled,
+		model.RunAbandoned:
+		return false
+	}
+	return true
 }

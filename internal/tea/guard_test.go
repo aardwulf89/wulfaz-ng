@@ -204,16 +204,17 @@ type guardCase struct {
 	brokenMsg  model.Msg
 }
 
-func notInCombat(m *Model)   { m.Phase = model.PhaseInterCombat }
-func paused(m *Model)        { m.Combat.Phase = model.CombatPaused }
-func inPreview(m *Model)     { m.Combat.DicePhase = model.DicePhasePreview }
-func inCommand(m *Model)     { m.Combat.DicePhase = model.DicePhasePlayerCommand }
-func inExecution(m *Model)   { m.Combat.DicePhase = model.DicePhaseExecution }
-func noRerolls(m *Model)     { m.Combat.RerollsRemaining = 0 }
-func noChange(*Model)        {}
-func activatedA(m *Model)    { m.Combat.ActivatedDice = map[string]bool{"A": true} }
-func inCombatPhase(m *Model) { m.Phase = model.PhaseCombat }
-func unlockA(m *Model)       { setLocked(m, "A", false) }
+func notInCombat(m *Model)    { m.Phase = model.PhaseInterCombat }
+func paused(m *Model)         { m.Combat.Phase = model.CombatPaused }
+func inPreview(m *Model)      { m.Combat.DicePhase = model.DicePhasePreview }
+func inCommand(m *Model)      { m.Combat.DicePhase = model.DicePhasePlayerCommand }
+func inExecution(m *Model)    { m.Combat.DicePhase = model.DicePhaseExecution }
+func noRerolls(m *Model)      { m.Combat.RerollsRemaining = 0 }
+func noChange(*Model)         {}
+func endTurnPending(m *Model) { m.Combat.EndTurnConfirmPending = true }
+func activatedA(m *Model)     { m.Combat.ActivatedDice = map[string]bool{"A": true} }
+func inCombatPhase(m *Model)  { m.Phase = model.PhaseCombat }
+func unlockA(m *Model)        { setLocked(m, "A", false) }
 func noConfirmPending(m *Model) {
 	m.Combat.EndTurnConfirmPending = false
 }
@@ -239,6 +240,16 @@ var guardCases = []guardCase{
 	{"RerollClicked/no rerolls", acRerollClick, noRerolls, nil},
 	{"RerollClicked/all locked", acRerollClick, func(m *Model) { setLocked(m, "A", true); setLocked(m, "H", true) }, nil},
 	{"RerollClicked/end turn pending", acRerollClick, func(m *Model) { m.Combat.EndTurnConfirmPending = true }, nil},
+	// The end-turn y/n prompt is modal: only Y/N, pause and abandon get through.
+	{"DieLockToggled/end turn pending", acLockToggled, endTurnPending, nil},
+	{"DieSelected/end turn pending", acSelected, endTurnPending, nil},
+	{"DieDeselected/end turn pending", acDeselected, endTurnPending, nil},
+	{"DiceActivated attack/end turn pending", acAttack, endTurnPending, nil},
+	{"DiceActivated heal/end turn pending", acHeal, endTurnPending, nil},
+	{"UndoRequested/end turn pending", acUndo, endTurnPending, nil},
+	{"DieUnlocked/end turn pending", acUnlocked, endTurnPending, nil},
+	{"UnlockAllDiceRequested/end turn pending", acUnlockAll, endTurnPending, nil},
+	{"AllDiceLocked/end turn pending", acAllLocked, endTurnPending, nil},
 
 	{"FightWon/not in combat", acFightWon, notInCombat, nil},
 	{"FightWon/paused", acFightWon, paused, nil},

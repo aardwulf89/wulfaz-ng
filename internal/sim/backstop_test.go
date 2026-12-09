@@ -54,6 +54,7 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"Version": "schema version, fixed",
 		// UndoBase is the combat as of PreviewDone or RerollRequested.
 		"UndoBase.EndTurnConfirmPending": "no snapshot is taken while an end-turn prompt is open",
+		"UndoBase.UsableDiceRemaining":   "set only while the end-turn prompt is open, which no snapshot sees (the prompt is modal)",
 		"UndoBase.Victor":                "no snapshot is taken after the fight ends",
 	}
 	changed := map[string]bool{}

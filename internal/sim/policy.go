@@ -129,9 +129,14 @@ func (g *greedy) decide(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bo
 	case m.Phase == model.PhaseCombat && c.DicePhase == model.DicePhasePlayerCommand:
 		if c.EndTurnConfirmPending {
 			// The prompt guards a misclick: cancel while a useful activation
-			// remains (only a random end-turn gets here with one).
-			if _, ok := bestSelection(m, acts, rng); ok || (c.SelectedUnitID != "" && best(m, acts, rng, ofType("DiceActivated")) >= 0) {
-				return find(acts, "EndTurnCanceled")
+			// remains (only a random end-turn gets here with one). The prompt
+			// is modal, so judge the board a cancel would return to.
+			if i, ok := find(acts, "EndTurnCanceled"); ok {
+				back := acts[i].Next()
+				bacts := tea.ActionsWhere(back, 0, func(k tea.ActionKey) bool { return k.Type == "DieSelected" || isActivation(k) })
+				if _, ok := bestSelection(back, bacts, rng); ok || best(back, bacts, rng, ofType("DiceActivated")) >= 0 {
+					return i, true
+				}
 			}
 			return find(acts, "EndTurnConfirmed")
 		}
