@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -111,7 +112,9 @@ func itemAbbrev(name string) string {
 		rs := []rune(words[0])
 		return strings.ToUpper(string(rs[:min(2, len(rs))]))
 	}
-	return strings.ToUpper(string([]rune(words[0])[0]) + string([]rune(words[1])[0]))
+	r0, _ := utf8.DecodeRuneInString(words[0])
+	r1, _ := utf8.DecodeRuneInString(words[1])
+	return strings.ToUpper(string(r0) + string(r1))
 }
 
 // fightCardLines is the fight card's text (spec H): the fight's place in a
