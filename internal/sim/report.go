@@ -1,0 +1,335 @@
+package sim
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"wulfaz/internal/model"
+	"wulfaz/internal/template"
+)
+
+// ModelDir is the internal/model source directory Aggregate scans for Input
+// Msg names (set by the CLI and tests, relative to their working directory).
+var ModelDir = "internal/model"
+
+// Report is many runs aggregated, every row keyed by a Content ID. "Win
+// rate" is per fight unless it says run; "held" means at fight start.
+type Report struct {
+	Runs            int         `json:"runs"`
+	FirstSeed       int64       `json:"first_seed"`
+	LastSeed        int64       `json:"last_seed"`
+	Violations      int         `json:"violations"`
+	FirstViolations []Violation `json:"first_violations,omitempty"`
+	RunWins         int         `json:"run_wins"`
+	MeanFurthest    float64     `json:"mean_furthest_fight"`
+	Fights          []FightRow  `json:"fights"`
+	Encounters      []EncRow    `json:"encounters"`
+	Items           []ItemRow   `json:"items"`
+	Roles           []RoleRow   `json:"roles"`
+	NeverSeen       NeverSeen   `json:"never_seen"`
+	NeverTaken      []string    `json:"never_taken"`
+	ScoreWarning    []string    `json:"score_warning"`
+	Errors          []string    `json:"errors,omitempty"`
+}
+
+// FightRow is one fight number: runs that entered it, won it, died at it.
+type FightRow struct {
+	Fight   int `json:"fight"`
+	Entered int `json:"entered"`
+	Won     int `json:"won"`
+	DiedAt  int `json:"died_at"`
+}
+
+// EncRow is one encounter: fights against it and fights won.
+type EncRow struct {
+	ID   string `json:"id"`
+	Seen int    `json:"seen"`
+	Won  int    `json:"won"`
+}
+
+// ItemRow is one item: reward offers and picks, fights started holding it
+// and those won.
+type ItemRow struct {
+	ID         string `json:"id"`
+	Offered    int    `json:"offered"`
+	Picked     int    `json:"picked"`
+	HeldFights int    `json:"held_fights"`
+	HeldWins   int    `json:"held_wins"`
+}
+
+// RoleRow is one role template: fights started with it in the roster, wins.
+type RoleRow struct {
+	ID     string `json:"id"`
+	Label  string `json:"label"` // "role L<level>"
+	Fights int    `json:"fights"`
+	Wins   int    `json:"wins"`
+}
+
+// NeverSeen lists Content IDs no run met.
+type NeverSeen struct {
+	Encounters []string `json:"encounters"`
+	Items      []string `json:"items"`
+	Roles      []string `json:"roles"`
+}
+
+// Aggregate folds logs into a report over c.
+func Aggregate(logs []RunLog, c template.Content) Report {
+	r := Report{Runs: len(logs)}
+	if len(logs) > 0 {
+		r.FirstSeed, r.LastSeed = logs[0].Seed, logs[len(logs)-1].Seed
+	}
+	fights := map[int]*FightRow{}
+	encs := map[string]*EncRow{}
+	for _, e := range c.Encounters {
+		encs[e.ID] = &EncRow{ID: e.ID}
+	}
+	items := map[string]*ItemRow{}
+	for id := range c.Items {
+		items[id] = &ItemRow{ID: id}
+	}
+	roles := map[string]*RoleRow{}
+	for id, l := range c.Lines {
+		roles[id] = &RoleRow{ID: id, Label: fmt.Sprintf("%s L%d", l.Role, l.Level)}
+	}
+	taken := map[string]bool{}
+	changed := map[string]bool{}
+	furthest := 0
+	for _, l := range logs {
+		r.Violations += len(l.Violations)
+		for _, v := range l.Violations {
+			if len(r.FirstViolations) < 10 {
+				r.FirstViolations = append(r.FirstViolations, v)
+			}
+		}
+		if l.Final.Phase == model.PhaseRunEnded && l.Final.Result.Victory {
+			r.RunWins++
+		}
+		for _, s := range l.Steps {
+			taken[s.Type] = true
+		}
+		for f := range l.Changed {
+			changed[f] = true
+		}
+		for i, f := range l.Fights {
+			row := fights[f.Fight]
+			if row == nil {
+				row = &FightRow{Fight: f.Fight}
+				fights[f.Fight] = row
+			}
+			row.Entered++
+			if f.Won {
+				row.Won++
+			} else if i == len(l.Fights)-1 && l.Final.Phase == model.PhaseRunEnded {
+				row.DiedAt++
+			}
+			if e := encs[f.Encounter]; e != nil {
+				e.Seen++
+				if f.Won {
+					e.Won++
+				}
+			}
+			for _, id := range uniq(f.Items) {
+				if it := items[id]; it != nil {
+					it.HeldFights++
+					if f.Won {
+						it.HeldWins++
+					}
+				}
+			}
+			for _, id := range uniq(f.Roster) {
+				if ro := roles[id]; ro != nil {
+					ro.Fights++
+					if f.Won {
+						ro.Wins++
+					}
+				}
+			}
+		}
+		if len(l.Fights) > 0 {
+			furthest += l.Fights[len(l.Fights)-1].Fight
+		}
+		for _, rw := range l.Rewards {
+			for _, id := range rw.Options {
+				if it := items[id]; it != nil {
+					it.Offered++
+				}
+			}
+			if rw.Picked >= 0 && rw.Picked < len(rw.Options) {
+				if it := items[rw.Options[rw.Picked]]; it != nil {
+					it.Picked++
+				}
+			}
+		}
+	}
+	if len(logs) > 0 {
+		r.MeanFurthest = float64(furthest) / float64(len(logs))
+	}
+	for _, k := range sortedKeys(fights) {
+		r.Fights = append(r.Fights, *fights[k])
+	}
+	for _, k := range sortedKeys(encs) {
+		r.Encounters = append(r.Encounters, *encs[k])
+		if encs[k].Seen == 0 {
+			r.NeverSeen.Encounters = append(r.NeverSeen.Encounters, k)
+		}
+	}
+	for _, k := range sortedKeys(items) {
+		r.Items = append(r.Items, *items[k])
+		if it := items[k]; it.Offered == 0 && it.HeldFights == 0 {
+			r.NeverSeen.Items = append(r.NeverSeen.Items, k)
+		}
+	}
+	for _, k := range sortedKeys(roles) {
+		r.Roles = append(r.Roles, *roles[k])
+		if roles[k].Fights == 0 {
+			r.NeverSeen.Roles = append(r.NeverSeen.Roles, k)
+		}
+	}
+	kinds, err := MsgKinds(ModelDir)
+	if err != nil {
+		r.Errors = append(r.Errors, "never-taken: "+err.Error())
+	}
+	for _, name := range sortedKeys(kinds) {
+		if kinds[name] == model.KindInput && !taken[name] {
+			r.NeverTaken = append(r.NeverTaken, name)
+		}
+	}
+	for _, f := range sortedKeys(changed) {
+		if !scoreReads(f) {
+			r.ScoreWarning = append(r.ScoreWarning, f)
+		}
+	}
+	return r
+}
+
+// scoreReads reports whether Score reads the leaf path f.
+func scoreReads(f string) bool {
+	for _, p := range ScoreReads {
+		if f == p || strings.HasPrefix(f, p+".") {
+			return true
+		}
+	}
+	return false
+}
+
+func uniq(ids []string) []string {
+	out := slices.Clone(ids)
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+func sortedKeys[K int | string, V any](m map[K]V) []K {
+	keys := make([]K, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+func pct(n, of int) float64 {
+	if of == 0 {
+		return 0
+	}
+	return 100 * float64(n) / float64(of)
+}
+
+// delta formats cur against base's rate: " +5.0▲" past the threshold.
+func delta(cur float64, base float64, hasBase bool, threshold float64) string {
+	if !hasBase {
+		return ""
+	}
+	d := cur - base
+	mark := ""
+	switch {
+	case d >= threshold:
+		mark = "▲"
+	case d <= -threshold:
+		mark = "▼"
+	}
+	return fmt.Sprintf(" %+.1f%s", d, mark)
+}
+
+// Text renders the report in stable order; with base, each rate gets a
+// signed delta in percentage points, marked ▲/▼ at |Δ| ≥ threshold.
+func (r Report) Text(base *Report, threshold float64) string {
+	var b strings.Builder
+	p := func(format string, args ...any) { fmt.Fprintf(&b, format, args...) }
+	hb := base != nil
+	if base == nil {
+		base = &Report{}
+	}
+	p("runs %d  seeds %d..%d  violations %d\n", r.Runs, r.FirstSeed, r.LastSeed, r.Violations)
+	runRate := pct(r.RunWins, r.Runs)
+	p("run win rate %.1f%%%s (%d/%d)  mean furthest fight %.2f\n", runRate, delta(runRate, pct(base.RunWins, base.Runs), hb, threshold), r.RunWins, r.Runs, r.MeanFurthest)
+
+	p("\nfight  entered  win%%  died\n")
+	bf := map[int]FightRow{}
+	for _, f := range base.Fights {
+		bf[f.Fight] = f
+	}
+	for _, f := range r.Fights {
+		w := pct(f.Won, f.Entered)
+		o, ok := bf[f.Fight]
+		p("%5d  %7d  %5.1f%s  %4d\n", f.Fight, f.Entered, w, delta(w, pct(o.Won, o.Entered), hb && ok, threshold), f.DiedAt)
+	}
+
+	p("\nencounter  seen  win%%\n")
+	be := map[string]EncRow{}
+	for _, e := range base.Encounters {
+		be[e.ID] = e
+	}
+	for _, e := range r.Encounters {
+		if e.Seen == 0 {
+			continue
+		}
+		w := pct(e.Won, e.Seen)
+		o, ok := be[e.ID]
+		p("%-24s %5d  %5.1f%s\n", e.ID, e.Seen, w, delta(w, pct(o.Won, o.Seen), hb && ok && o.Seen > 0, threshold))
+	}
+
+	p("\nitem  offered  picked  pick%%  held  win%%\n")
+	bi := map[string]ItemRow{}
+	for _, it := range base.Items {
+		bi[it.ID] = it
+	}
+	for _, it := range r.Items {
+		if it.Offered == 0 && it.HeldFights == 0 {
+			continue
+		}
+		o, ok := bi[it.ID]
+		pr, w := pct(it.Picked, it.Offered), pct(it.HeldWins, it.HeldFights)
+		p("%-24s %7d %7d  %5.1f%s  %4d  %5.1f%s\n", it.ID, it.Offered, it.Picked,
+			pr, delta(pr, pct(o.Picked, o.Offered), hb && ok && o.Offered > 0, threshold),
+			it.HeldFights, w, delta(w, pct(o.HeldWins, o.HeldFights), hb && ok && o.HeldFights > 0, threshold))
+	}
+
+	p("\nrole  fights  win%%\n")
+	br := map[string]RoleRow{}
+	for _, ro := range base.Roles {
+		br[ro.ID] = ro
+	}
+	for _, ro := range r.Roles {
+		if ro.Fights == 0 {
+			continue
+		}
+		w := pct(ro.Wins, ro.Fights)
+		o, ok := br[ro.ID]
+		p("%-24s %-12s %6d  %5.1f%s\n", ro.ID, ro.Label, ro.Fights, w, delta(w, pct(o.Wins, o.Fights), hb && ok && o.Fights > 0, threshold))
+	}
+
+	list := func(name string, xs []string) {
+		if len(xs) > 0 {
+			p("%s: %s\n", name, strings.Join(xs, " "))
+		}
+	}
+	b.WriteString("\n")
+	list("never seen encounters", r.NeverSeen.Encounters)
+	list("never seen items", r.NeverSeen.Items)
+	list("never seen roles", r.NeverSeen.Roles)
+	list("never taken actions", r.NeverTaken)
+	list("score never reads (changed fields)", r.ScoreWarning)
+	list("errors", r.Errors)
+	return b.String()
+}
