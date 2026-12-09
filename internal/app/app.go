@@ -82,8 +82,8 @@ func New(seed int64) *App {
 		impact:          audio.NewImpact(),
 	}
 
-	// Start the run: Update stores content + roster and starts an easy fight.
-	a.dispatch(model.RunStarted{Content: reg.Snapshot(), Roster: a.buildInitialRoster()})
+	// Start the run: Update stores seed, content and roster and draws fight 1.
+	a.dispatch(model.RunStarted{Seed: seed, Content: reg.Snapshot(), Roster: a.buildInitialRoster()})
 	return a
 }
 
@@ -123,7 +123,7 @@ func (a *App) Update() error {
 	}
 	a.reconcileSettings()
 
-	if a.model.Phase == model.PhaseGameOver {
+	if a.model.Phase == model.PhaseRunEnded {
 		return ebiten.Termination
 	}
 
@@ -196,7 +196,7 @@ func (a *App) syncUIState() {
 		a.gameUI.SetHintText(interCombatHint(a.model))
 		a.gameUI.SetLogText("")
 
-	case model.PhaseGameOver:
+	case model.PhaseRunEnded:
 		a.gameUI.SetRoundText("GAME OVER")
 		a.gameUI.SetKeysText("ESC=Quit")
 		a.gameUI.SetHintText("")
@@ -333,7 +333,7 @@ func (a *App) pollInput() {
 		}
 	case model.PhaseInterCombat:
 		a.pollInterCombatInput()
-	case model.PhaseGameOver:
+	case model.PhaseRunEnded:
 		// ESC handled above
 	}
 }
@@ -347,9 +347,9 @@ func (a *App) pollPauseMenuInput() {
 		a.dispatch(model.PauseMenuNavigated{Delta: 1})
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyLeft) || inpututil.IsKeyJustPressed(ebiten.KeyRight) {
-		// Quit row: dispatch PlayerQuit directly
+		// Quit row: dispatch RunAbandoned directly
 		if a.model.Combat.PauseMenuCursor == model.PauseMenuItemCount-1 {
-			a.dispatch(model.PlayerQuit{})
+			a.dispatch(model.RunAbandoned{})
 			return
 		}
 		delta := 1

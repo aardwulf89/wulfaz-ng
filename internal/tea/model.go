@@ -40,6 +40,14 @@ type Model struct {
 	ItemDrag model.ItemDragState
 	// Settings (resolution, fullscreen, vsync)
 	Settings model.Settings
+	// Result is how the run ended (PhaseRunEnded)
+	Result model.RunResult
+}
+
+// fresh is the title-screen model: everything but the version and the
+// settings is reset, so nothing from one run reaches the next.
+func (m Model) fresh() Model {
+	return Model{Version: m.Version, Settings: m.Settings}
 }
 
 func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
@@ -49,9 +57,16 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m, nil
 	}
 	switch msg := msg.(type) {
-	case model.PlayerQuit:
-		m.Phase = model.PhaseGameOver
-		return m, nil
+	case model.RunAbandoned:
+		if m.Phase != model.PhaseCombat && m.Phase != model.PhaseInterCombat {
+			return m, nil
+		}
+		return m.fresh(), nil
+	case model.TitleReturned:
+		if m.Phase != model.PhaseRunEnded {
+			return m, nil
+		}
+		return m.fresh(), nil
 
 	case model.CombatEnded:
 		return m.handleCombatEnded(msg)
@@ -68,6 +83,11 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleItemDragCancelled(msg)
 
 	case model.RunStarted:
+		if m.Phase != model.PhaseMenu {
+			return m, nil
+		}
+		m = m.fresh()
+		m.Seed = msg.Seed
 		m.Content = msg.Content
 		m.PlayerRoster = DeepCopyUnits(msg.Roster)
 		m.Equipped = map[string][2]string{}
@@ -1611,15 +1631,21 @@ func computeEnemyPreviewArrows(combat model.CombatModel) []model.TargetingArrow 
 }
 
 func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
+	if m.Phase != model.PhaseCombat {
+		return m, nil
+	}
+	zone, _, _ := m.Content.Route.FightAt(m.FightNumber)
 	if msg.Victor != model.VictorPlayer {
-		m.Phase = model.PhaseGameOver
+		m.Phase = model.PhaseRunEnded
+		m.Result = model.RunResult{Fight: m.FightNumber, ZoneName: zone.Name, LostTo: m.encounterName(m.CurrentEncounterID)}
 		return m, nil
 	}
 	// Spec E Q2: every unit returns; HP resets, half for units that died.
 	m.PlayerRoster, m.DiedLastFight = rosterAfterWin(m.PlayerRoster, m.Combat.PlayerUnits)
 	if m.FightNumber >= m.Content.Route.Length() {
 		// Spec H: winning the route's last fight ends the run, with no reward.
-		m.Phase = model.PhaseGameOver
+		m.Phase = model.PhaseRunEnded
+		m.Result = model.RunResult{Victory: true, Fight: m.FightNumber, ZoneName: zone.Name}
 		return m, nil
 	}
 	m.Phase = model.PhaseInterCombat
@@ -1698,4 +1724,14 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 // fight rolls differently while staying deterministic.
 func (m Model) FightSeed() int64 {
 	return m.Seed + int64(m.FightNumber)*1_000_003
+}
+
+// encounterName is the name of the encounter with id, or "" if none.
+func (m Model) encounterName(id string) string {
+	for _, e := range m.Content.Encounters {
+		if e.ID == id {
+			return e.Name
+		}
+	}
+	return ""
 }

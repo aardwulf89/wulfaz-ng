@@ -205,7 +205,7 @@ func (a *App) shotWinToItems(act shotAction) {
 			a.dispatch(model.ChoiceSelected{Index: 0})
 		case model.PhaseCombat:
 			a.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
-		case model.PhaseMenu, model.PhaseGameOver:
+		case model.PhaseMenu, model.PhaseRunEnded:
 			shotSkip(act, "the run ended before an item screen")
 			return
 		}

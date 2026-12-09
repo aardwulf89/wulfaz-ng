@@ -112,8 +112,8 @@ func TestMoveAction(t *testing.T) {
 // Review Focus 4: ESC mid-drag cancels and never quits.
 func TestEscapeAction(t *testing.T) {
 	_, m := partyFixture()
-	if got := escapeAction(m); got != (model.PlayerQuit{}) {
-		t.Errorf("no drag: %#v, want PlayerQuit", got)
+	if got := escapeAction(m); got != (model.RunAbandoned{}) {
+		t.Errorf("no drag: %#v, want RunAbandoned", got)
 	}
 	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
 	if got := escapeAction(m); got != (model.ItemDragCancelled{}) {

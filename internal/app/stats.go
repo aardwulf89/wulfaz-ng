@@ -144,7 +144,7 @@ func (a *App) findUnit(unitID string, now int64) *entity.Unit {
 				return &eff
 			}
 		}
-	case model.PhaseMenu, model.PhaseGameOver:
+	case model.PhaseMenu, model.PhaseRunEnded:
 		// No units to look up in these phases
 	}
 	return nil

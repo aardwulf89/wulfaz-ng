@@ -24,6 +24,15 @@ const (
 	KindLevelUp = "level_up"
 )
 
+// RunResult is how a run ended (spec H): won the route's last fight, or
+// lost fight Fight in zone ZoneName to the encounter named LostTo.
+type RunResult struct {
+	Victory  bool
+	Fight    int
+	ZoneName string
+	LostTo   string
+}
+
 // FightOption is the next fight of the route (spec H), drawn when its card
 // appears, with its enemies already instantiated.
 type FightOption struct {
@@ -37,6 +46,7 @@ type FightOption struct {
 
 // RunStarted begins a run with loaded content and the starting roster.
 type RunStarted struct {
+	Seed    int64 // the run's seed; every draw and roll derives from it
 	Content template.Content
 	Roster  []entity.Unit
 }

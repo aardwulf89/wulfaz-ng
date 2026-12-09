@@ -207,16 +207,16 @@ func TestUpdate_EffectsResolved_DispatchesFollowUps(t *testing.T) {
 	}
 }
 
-func TestUpdate_PlayerQuit(t *testing.T) {
+func TestUpdate_RunAbandoned(t *testing.T) {
 	m := Model{
 		Version: 1,
 		Phase:   model.PhaseCombat,
 	}
 
-	newModel, cmd := m.Update(model.PlayerQuit{})
+	newModel, cmd := m.Update(model.RunAbandoned{})
 
-	if newModel.Phase != model.PhaseGameOver {
-		t.Errorf("expected PhaseGameOver, got %d", newModel.Phase)
+	if newModel.Phase != model.PhaseMenu {
+		t.Errorf("expected PhaseMenu, got %d", newModel.Phase)
 	}
 
 	if cmd != nil {
@@ -313,8 +313,8 @@ func TestUpdate_CombatEnded_PlayerLoses(t *testing.T) {
 
 	newModel, cmd := m.Update(model.CombatEnded{Victor: model.VictorEnemy})
 
-	if newModel.Phase != model.PhaseGameOver {
-		t.Errorf("expected PhaseGameOver, got %d", newModel.Phase)
+	if newModel.Phase != model.PhaseRunEnded {
+		t.Errorf("expected PhaseRunEnded, got %d", newModel.Phase)
 	}
 	if cmd != nil {
 		t.Error("expected nil command")
@@ -326,8 +326,8 @@ func TestUpdate_CombatEnded_Draw(t *testing.T) {
 
 	newModel, cmd := m.Update(model.CombatEnded{Victor: model.VictorDraw})
 
-	if newModel.Phase != model.PhaseGameOver {
-		t.Errorf("expected PhaseGameOver, got %d", newModel.Phase)
+	if newModel.Phase != model.PhaseRunEnded {
+		t.Errorf("expected PhaseRunEnded, got %d", newModel.Phase)
 	}
 	if cmd != nil {
 		t.Error("expected nil command")

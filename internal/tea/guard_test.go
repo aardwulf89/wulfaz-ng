@@ -150,6 +150,13 @@ var (
 		m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "a_item", Label: "x"}}
 	}), model.ChoiceSelected{Index: 0}}
 
+	acRunStarted  = accepted{titleModel, model.RunStarted{Seed: 1, Content: testContent(), Roster: damagedRoster()}}
+	acAbandoned   = accepted{commandModel, model.RunAbandoned{}}
+	acTitle       = accepted{with(commandModel, func(m *Model) { m.Phase = model.PhaseRunEnded }), model.TitleReturned{}}
+	acCombatEnded = accepted{commandModel, model.CombatEnded{Victor: model.VictorEnemy}}
+	onTitle       = func(m *Model) { m.Phase = model.PhaseMenu }
+	runEnded      = func(m *Model) { m.Phase = model.PhaseRunEnded }
+
 	acDragStart  = accepted{itemModel, model.ItemDragStarted{From: bagAt(0)}}
 	acDragMove   = accepted{dragModel, model.ItemDragMoved{X: 5, Y: 7}}
 	acDrop       = accepted{dragModel, model.ItemDropped{To: slot("player_2", 0)}}
@@ -292,6 +299,12 @@ var guardCases = []guardCase{
 	{"ChoiceSelected/drag active", acChoice, dragActive, nil},
 	{"ChoiceSelected/fight card without next fight", acFightCard, func(m *Model) { m.HasNextFight = false }, nil},
 	{"ChoiceSelected/fight card index 1", acFightCard, noChange, model.ChoiceSelected{Index: 1}},
+
+	{"RunStarted/not on title", acRunStarted, inCombatPhase, nil},
+	{"RunAbandoned/on title", acAbandoned, onTitle, nil},
+	{"RunAbandoned/run ended", acAbandoned, runEnded, nil},
+	{"TitleReturned/not run ended", acTitle, inCombatPhase, nil},
+	{"CombatEnded/not in combat", acCombatEnded, notInCombat, nil},
 
 	{"ItemDragStarted/not inter-combat", acDragStart, inCombatPhase, nil},
 	{"ItemDragStarted/drag active", acDragStart, dragActive, nil},

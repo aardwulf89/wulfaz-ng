@@ -56,7 +56,7 @@ const (
 	PhaseMenu GamePhase = iota
 	PhaseCombat
 	PhaseInterCombat // Board visible, rewards/fight as overlays, repositioning enabled
-	PhaseGameOver
+	PhaseRunEnded    // the run is over; Model.Result says how (spec H)
 )
 
 type ChoiceType int
@@ -118,9 +118,15 @@ type PlayerResumed struct{}
 
 func (PlayerResumed) isMsg() {}
 
-type PlayerQuit struct{}
+// RunAbandoned signals the player left the run for the title screen.
+type RunAbandoned struct{}
 
-func (PlayerQuit) isMsg() {}
+func (RunAbandoned) isMsg() {}
+
+// TitleReturned signals the player left the end screen for the title screen.
+type TitleReturned struct{}
+
+func (TitleReturned) isMsg() {}
 
 // BatchedMsgs wraps multiple messages for batch command execution
 type BatchedMsgs struct{ Msgs []Msg }

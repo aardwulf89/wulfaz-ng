@@ -70,7 +70,7 @@ func escapeAction(m tea.Model) model.Msg {
 	if m.Phase == model.PhaseInterCombat && m.ItemDrag.Active {
 		return model.ItemDragCancelled{}
 	}
-	return model.PlayerQuit{}
+	return model.RunAbandoned{}
 }
 
 // wheelRows adds a wheel offset to the accumulator and returns the whole

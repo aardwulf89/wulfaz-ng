@@ -305,7 +305,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 		return renderCombat(screen, centerRect, m.Combat, m.Settings, diceOut, bump)
 	case model.PhaseInterCombat:
 		return renderParty(screen, centerRect, m, view)
-	case model.PhaseGameOver:
+	case model.PhaseRunEnded:
 		renderGameOver(screen, centerRect)
 		return nil
 	default:
