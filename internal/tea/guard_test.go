@@ -116,6 +116,9 @@ var (
 	acSelected     = accepted{lockedModel, model.DieSelected{UnitID: "A"}}
 	acManaUsed     = accepted{manaModel, model.ManaDieUsed{UnitID: "H", Timestamp: 1}}
 	acSelectOnMana = accepted{manaModel, model.DieSelected{UnitID: "A"}}
+	acSpellSelect  = accepted{burstModel, model.SpellSelected{Spell: model.SpellBurst}}
+	acSpellCast    = accepted{with(burstModel, selectBurst), model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "e1", Timestamp: 1}}
+	acSpellDesel   = accepted{with(burstModel, selectBurst), model.SpellDeselected{}}
 	acRerollClick  = accepted{commandModel, model.RerollClicked{}}
 	acFightWon     = accepted{commandModel, model.FightWon{}}
 	acDeselected   = accepted{func() Model { return selectedModel("A") }, model.DieDeselected{}}
@@ -234,6 +237,31 @@ var guardCases = []guardCase{
 	{"ManaDieUsed/enemy unit", acManaUsed, noChange, model.ManaDieUsed{UnitID: "e1"}},
 	{"ManaDieUsed/unknown unit", acManaUsed, noChange, model.ManaDieUsed{UnitID: "zz"}},
 	{"DieSelected/mana-only unit", acSelectOnMana, noChange, model.DieSelected{UnitID: "H"}},
+
+	{"SpellSelected/not in combat", acSpellSelect, notInCombat, nil},
+	{"SpellSelected/paused", acSpellSelect, paused, nil},
+	{"SpellSelected/not player command", acSpellSelect, inPreview, nil},
+	{"SpellSelected/dice unlocked", acSpellSelect, unlockA, nil},
+	{"SpellSelected/not enough mana", acSpellSelect, func(m *Model) { m.Combat.Mana = 1 }, nil},
+	{"SpellSelected/unknown spell", acSpellSelect, noChange, model.SpellSelected{Spell: "x"}},
+	{"SpellSelected/already selected", acSpellSelect, selectBurst, nil},
+	{"SpellSelected/end turn pending", acSpellSelect, endTurnPending, nil},
+	{"SpellCast/not selected", acSpellCast, func(m *Model) { m.Combat.SelectedSpell = "" }, nil},
+	{"SpellCast/other spell", acSpellCast, noChange, model.SpellCast{Spell: "x", TargetUnitID: "e1", Timestamp: 1}},
+	{"SpellCast/not enough mana", acSpellCast, func(m *Model) { m.Combat.Mana = 1 }, nil},
+	{"SpellCast/dead target", acSpellCast, func(m *Model) {
+		m.Combat.EnemyUnits = DeepCopyUnits(m.Combat.EnemyUnits)
+		updateUnitHealth(m.Combat.EnemyUnits, "e1", 0)
+	}, nil},
+	{"SpellCast/commander target", acSpellCast, noChange, model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "ecmd", Timestamp: 1}},
+	{"SpellCast/unknown target", acSpellCast, noChange, model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "zz", Timestamp: 1}},
+	{"SpellCast/dice unlocked", acSpellCast, unlockA, nil},
+	{"SpellCast/not player command", acSpellCast, inPreview, nil},
+	{"SpellCast/paused", acSpellCast, paused, nil},
+	{"SpellCast/end turn pending", acSpellCast, endTurnPending, nil},
+	{"SpellDeselected/nothing selected", acSpellDesel, func(m *Model) { m.Combat.SelectedSpell = "" }, nil},
+	{"SpellDeselected/end turn pending", acSpellDesel, endTurnPending, nil},
+	{"SpellDeselected/not in combat", acSpellDesel, notInCombat, nil},
 
 	{"PreviewDone/not in combat", acPreviewDone, notInCombat, nil},
 	{"PreviewDone/paused", acPreviewDone, paused, nil},

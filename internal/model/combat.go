@@ -66,6 +66,7 @@ type CombatModel struct {
 	RolledDice          map[string][]entity.RolledDie // UnitID -> rolled dice slice
 	RerollsRemaining    int                           // Player's rerolls left this round
 	SelectedUnitID      string                        // Unit whose die is selected (empty if none)
+	SelectedSpell       string                        // Spell selected to cast ("" or SpellBurst); excludes SelectedUnitID
 	Mana                int                           // Party mana pool (spec K); 0 at fight start
 	ActivatedDice       map[string]bool               // UnitID -> whether die has been activated
 	PlayerTargets       map[string]string             // SourceUnitID -> TargetUnitID (player's assignments)

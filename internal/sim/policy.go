@@ -40,6 +40,7 @@ var ScoreIgnores = map[string]string{
 	"Combat.RolledDice":            "turn state: Score reads its outcome in unit health",
 	"Combat.Round":                 "turn state: Score reads its outcome in unit health",
 	"Combat.SelectedUnitID":        "turn state: Score reads its outcome in unit health",
+	"Combat.SelectedSpell":         "turn state: Score reads its outcome in unit health",
 	"Combat.Mana":                  "a resource: Score reads its outcome in unit health once Burst spends it",
 	"Combat.UsableDiceRemaining":   "turn state: Score reads its outcome in unit health",
 	"Combat.Phase":                 "turn state: Score reads its outcome in unit health",

@@ -247,6 +247,26 @@ type ManaDieUsed struct {
 
 func (ManaDieUsed) msgKind() Kind { return KindInput }
 
+// SpellSelected signals the player picked a spell to cast (spec K).
+type SpellSelected struct{ Spell string }
+
+func (SpellSelected) msgKind() Kind { return KindInput }
+
+// SpellDeselected signals the player dropped the selected spell.
+type SpellDeselected struct{}
+
+func (SpellDeselected) msgKind() Kind { return KindInput }
+
+// SpellCast signals the player cast the selected spell on a target: the cost
+// is paid, then the effect resolves (spec K).
+type SpellCast struct {
+	Spell        string
+	TargetUnitID string
+	Timestamp    int64 // Unix nanoseconds from App layer
+}
+
+func (SpellCast) msgKind() Kind { return KindInput }
+
 // DiceActivated signals a die activation on a target (split-activation: compatible dice fire).
 type DiceActivated struct {
 	SourceUnitID string

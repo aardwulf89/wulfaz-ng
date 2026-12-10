@@ -21,7 +21,8 @@ type UndoEntry struct {
 	Type         string
 	UnitID       string // the unit; DiceActivated and UnitDiceEffectsApplied: the source
 	TargetUnitID string
-	Count        int // EndTurnRequested.UsableDiceCount
+	Count        int    // EndTurnRequested.UsableDiceCount
+	Spell        string // SpellSelected / SpellCast
 	Timestamp    int64
 	Results      []model.DiceEffectResult
 }
@@ -50,6 +51,12 @@ func undoEntryOf(msg model.Msg) UndoEntry {
 		return UndoEntry{Type: "EndTurnCanceled"}
 	case model.ManaDieUsed:
 		return UndoEntry{Type: "ManaDieUsed", UnitID: msg.UnitID, Timestamp: msg.Timestamp}
+	case model.SpellSelected:
+		return UndoEntry{Type: "SpellSelected", Spell: msg.Spell}
+	case model.SpellDeselected:
+		return UndoEntry{Type: "SpellDeselected"}
+	case model.SpellCast:
+		return UndoEntry{Type: "SpellCast", Spell: msg.Spell, TargetUnitID: msg.TargetUnitID, Timestamp: msg.Timestamp}
 	default: // not logged: panics below
 	}
 	panic(fmt.Sprintf("undo: %T is not a logged Msg", msg))
@@ -80,6 +87,12 @@ func (e UndoEntry) Msg() model.Msg {
 		return model.EndTurnCanceled{}
 	case "ManaDieUsed":
 		return model.ManaDieUsed{UnitID: e.UnitID, Timestamp: e.Timestamp}
+	case "SpellSelected":
+		return model.SpellSelected{Spell: e.Spell}
+	case "SpellDeselected":
+		return model.SpellDeselected{}
+	case "SpellCast":
+		return model.SpellCast{Spell: e.Spell, TargetUnitID: e.TargetUnitID, Timestamp: e.Timestamp}
 	}
 	panic("undo: unknown entry type " + e.Type)
 }

@@ -56,6 +56,7 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"UndoBase.EndTurnConfirmPending": "no snapshot is taken while an end-turn prompt is open",
 		"UndoBase.UsableDiceRemaining":   "set only while the end-turn prompt is open, which no snapshot sees (the prompt is modal)",
 		"UndoBase.Victor":                "no snapshot is taken after the fight ends",
+		"UndoBase.SelectedSpell":         "snapshots come at PreviewDone and rerolls; a reroll needs an unlocked die, and unlocking clears the spell (K1.3)",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {

@@ -228,3 +228,171 @@ func TestHasOnlyManaUnfired(t *testing.T) {
 		})
 	}
 }
+
+// burstModel is lockedModel with 3 mana: Burst affordable at dice use.
+func burstModel() Model {
+	m := lockedModel()
+	m.Combat.Mana = 3
+	return m
+}
+
+func selectBurst(m *Model) { m.Combat.SelectedSpell = model.SpellBurst }
+
+// cast runs SpellSelected then SpellCast on target through the runtime, Cmds included.
+func cast(t *testing.T, m Model, target string) Model {
+	t.Helper()
+	r := NewRuntime(m)
+	if !r.DoKey(KeyFor[model.SpellSelected](ActionKey{Spell: model.SpellBurst}), 1) {
+		t.Fatal("SpellSelected burst not listed")
+	}
+	if !r.DoKey(KeyFor[model.SpellCast](ActionKey{Spell: model.SpellBurst, Target: target}), 1) {
+		t.Fatalf("SpellCast burst>%s not listed", target)
+	}
+	return r.Model()
+}
+
+func unitAttr(m Model, id, attr string) int {
+	u := findUnitByID(m.Combat, id)
+	if u == nil {
+		return -1
+	}
+	return u.Attributes[attr].Base
+}
+
+func TestSpellCast_DamagesEnemy(t *testing.T) {
+	got := cast(t, burstModel(), "e1")
+	if hp := unitAttr(got, "e1", "health"); hp != 8 {
+		t.Errorf("e1 health = %d, want 8", hp)
+	}
+	if got.Combat.Mana != 1 {
+		t.Errorf("Mana = %d, want 1", got.Combat.Mana)
+	}
+	if got.Combat.SelectedSpell != "" {
+		t.Errorf("SelectedSpell = %q after cast, want empty", got.Combat.SelectedSpell)
+	}
+	if last := got.Combat.Log[len(got.Combat.Log)-1].Text; last != "Burst -> e1: damage 2" {
+		t.Errorf("last log = %q, want %q", last, "Burst -> e1: damage 2")
+	}
+}
+
+func TestSpellCast_ShieldAbsorbs(t *testing.T) {
+	m := burstModel()
+	m.Combat.EnemyUnits = DeepCopyUnits(m.Combat.EnemyUnits)
+	updateUnitShields(m.Combat.EnemyUnits, "e1", 1)
+	got := cast(t, m, "e1")
+	if hp, sh := unitAttr(got, "e1", "health"), unitAttr(got, "e1", "shields"); hp != 9 || sh != 0 {
+		t.Errorf("e1 health/shields = %d/%d, want 9/0", hp, sh)
+	}
+}
+
+func TestSpellCast_ShieldsHero(t *testing.T) {
+	got := cast(t, burstModel(), "A")
+	if sh := unitAttr(got, "A", "shields"); sh != 2 {
+		t.Errorf("A shields = %d, want 2", sh)
+	}
+	if hp := unitAttr(got, "A", "health"); hp != 10 {
+		t.Errorf("A health = %d, want 10", hp)
+	}
+}
+
+func TestSpellSelected_ClearsDieSelection(t *testing.T) {
+	m := selectedModel("A")
+	m.Combat.Mana = 3
+	got, _ := m.Update(model.SpellSelected{Spell: model.SpellBurst})
+	if got.Combat.SelectedUnitID != "" || got.Combat.SelectedSpell != model.SpellBurst {
+		t.Errorf("selection = %q/%q, want \"\"/burst", got.Combat.SelectedUnitID, got.Combat.SelectedSpell)
+	}
+}
+
+func TestDieSelected_ClearsSpell(t *testing.T) {
+	m := burstModel()
+	selectBurst(&m)
+	got, _ := m.Update(model.DieSelected{UnitID: "A"})
+	if got.Combat.SelectedSpell != "" || got.Combat.SelectedUnitID != "A" {
+		t.Errorf("selection = %q/%q, want A/\"\"", got.Combat.SelectedUnitID, got.Combat.SelectedSpell)
+	}
+}
+
+func TestUnlockAll_ClearsSpell(t *testing.T) {
+	m := burstModel()
+	selectBurst(&m)
+	if got, _ := m.Update(model.UnlockAllDiceRequested{}); got.Combat.SelectedSpell != "" {
+		t.Errorf("SelectedSpell = %q after unlocking, want empty", got.Combat.SelectedSpell)
+	}
+}
+
+func TestSpellCast_LastActionEndsTurnWhenBroke(t *testing.T) {
+	m := burstModel()
+	m.Combat.Mana = 2
+	spendA(&m)
+	m.Combat.ActivatedDice["H"] = true
+	if got := cast(t, m, "e1"); got.Combat.DicePhase != model.DicePhaseExecution {
+		t.Errorf("DicePhase = %v, want Execution (Mana 0, all dice used)", got.Combat.DicePhase)
+	}
+}
+
+func TestSpellCast_KeepsTurnWhileAffordable(t *testing.T) {
+	m := burstModel()
+	m.Combat.Mana = 4
+	spendA(&m)
+	m.Combat.ActivatedDice["H"] = true
+	if got := cast(t, m, "e1"); got.Combat.DicePhase != model.DicePhasePlayerCommand {
+		t.Errorf("DicePhase = %v, want PlayerCommand (Mana 2 left)", got.Combat.DicePhase)
+	}
+}
+
+func TestUndo_RestoresBurstCast(t *testing.T) {
+	m := cast(t, burstModel().startUndo(), "e1") // the floor holds the 3 mana
+	got, _ := m.Update(model.UndoRequested{})
+	if got.Combat.Mana != 3 {
+		t.Errorf("Mana = %d after undo, want 3", got.Combat.Mana)
+	}
+	if hp := unitAttr(got, "e1", "health"); hp != 10 {
+		t.Errorf("e1 health = %d after undo, want 10", hp)
+	}
+}
+
+func TestBurstShown(t *testing.T) {
+	withManaFace := func(m *Model) {
+		m.Combat.PlayerUnits = DeepCopyUnits(m.Combat.PlayerUnits)
+		m.Combat.PlayerUnits[1].Dice = []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieMana, Value: 1}}}}
+	}
+	for _, tc := range []struct {
+		name   string
+		edit   func(*Model)
+		shown  bool
+		afford bool
+	}{
+		{"no mana, no faces", func(*Model) {}, false, false},
+		{"mana face", withManaFace, true, false},
+		{"mana 1", func(m *Model) { m.Combat.Mana = 1 }, true, false},
+		{"mana 2", func(m *Model) { m.Combat.Mana = 2 }, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := lockedModel()
+			tc.edit(&m)
+			if got := BurstShown(m.Combat); got != tc.shown {
+				t.Errorf("BurstShown = %v, want %v", got, tc.shown)
+			}
+			if got := CanAffordBurst(m.Combat); got != tc.afford {
+				t.Errorf("CanAffordBurst = %v, want %v", got, tc.afford)
+			}
+		})
+	}
+}
+
+func TestActionKey_SpellLabel(t *testing.T) {
+	k := KeyOf(model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "e1"})
+	if k.Spell != model.SpellBurst || k.Target != "e1" {
+		t.Errorf("KeyOf = %+v", k)
+	}
+	for _, a := range Actions(func() Model { m := burstModel(); selectBurst(&m); return m }(), 0) {
+		if a.Key() == k {
+			if got := a.Label(); got != "SpellCast burst>e1" {
+				t.Errorf("Label = %q, want %q", got, "SpellCast burst>e1")
+			}
+			return
+		}
+	}
+	t.Error("SpellCast burst>e1 not listed")
+}

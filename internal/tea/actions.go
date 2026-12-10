@@ -26,6 +26,7 @@ type ActionKey struct {
 	Unit, Target string        // UnitID / SourceUnitID, TargetUnitID
 	Index, Delta int           // ChoiceSelected.Index; PauseMenuNavigated/SettingValueCycled.Delta
 	Loc          model.ItemLoc // ItemDragStarted.From / ItemDropped.To
+	Spell        string        // SpellSelected.Spell / SpellCast.Spell
 }
 
 // KeyFor returns k with Type set to T's type name.
@@ -59,6 +60,10 @@ func (a Action) Label() string {
 	k := a.key
 	parts := []string{k.Type}
 	switch {
+	case k.Spell != "" && k.Target != "":
+		parts = append(parts, k.Spell+">"+k.Target)
+	case k.Spell != "":
+		parts = append(parts, k.Spell)
 	case k.Unit != "" && k.Target != "":
 		parts = append(parts, k.Unit+">"+k.Target)
 	case k.Unit != "":
@@ -97,6 +102,10 @@ func KeyOf(msg model.Msg) ActionKey {
 		k.Unit = m.UnitID
 	case model.ManaDieUsed:
 		k.Unit = m.UnitID
+	case model.SpellSelected:
+		k.Spell = m.Spell
+	case model.SpellCast:
+		k.Spell, k.Target = m.Spell, m.TargetUnitID
 	case model.DiceActivated:
 		k.Unit, k.Target = m.SourceUnitID, m.TargetUnitID
 	case model.ChoiceSelected:
@@ -232,6 +241,13 @@ func candidates(m Model, now int64) []candidate {
 				play(model.DieUnlocked{UnitID: u.ID})
 				play(model.DieSelected{UnitID: u.ID})
 				play(model.ManaDieUsed{UnitID: u.ID, Timestamp: now})
+			}
+			play(model.SpellSelected{Spell: model.SpellBurst})
+			play(model.SpellDeselected{})
+			if c.SelectedSpell != "" {
+				for _, u := range getAllUnits(c) {
+					play(model.SpellCast{Spell: c.SelectedSpell, TargetUnitID: u.ID, Timestamp: now})
+				}
 			}
 			if c.SelectedUnitID != "" {
 				for _, u := range getAllUnits(c) {

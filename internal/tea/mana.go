@@ -71,3 +71,82 @@ func (m Model) handleManaDieUsed(msg model.ManaDieUsed) (Model, model.Cmd) {
 	}
 	return m, nil
 }
+
+// BurstShown reports whether Burst is on offer: the pool holds mana, or a
+// living player unit has a mana face (spec K rule 8).
+func BurstShown(c model.CombatModel) bool {
+	if c.Mana > 0 {
+		return true
+	}
+	for _, u := range c.PlayerUnits {
+		if !u.IsAlive() {
+			continue
+		}
+		for _, d := range u.Dice {
+			for _, f := range d.Faces {
+				if f.Type == entity.DieMana {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// CanAffordBurst reports whether Burst is shown and the pool pays its cost.
+func CanAffordBurst(c model.CombatModel) bool {
+	return BurstShown(c) && c.Mana >= model.BurstCost
+}
+
+// spellsUsable reports whether the player may select or cast now: a live
+// fight at dice use, every player die locked.
+func (m Model) spellsUsable() bool {
+	return m.Phase == model.PhaseCombat &&
+		m.Combat.Phase == model.CombatActive &&
+		m.Combat.DicePhase == model.DicePhasePlayerCommand &&
+		AllPlayerDiceLocked(m.Combat)
+}
+
+func (m Model) handleSpellSelected(msg model.SpellSelected) (Model, model.Cmd) {
+	if msg.Spell != model.SpellBurst || !m.spellsUsable() || !CanAffordBurst(m.Combat) {
+		return m, nil
+	}
+	if m.Combat.SelectedSpell == msg.Spell {
+		return m, nil
+	}
+	combat := m.Combat
+	combat.SelectedSpell = msg.Spell
+	combat.SelectedUnitID = ""
+	m.Combat = combat
+	return m.logUndo(msg), nil
+}
+
+func (m Model) handleSpellDeselected(msg model.SpellDeselected) (Model, model.Cmd) {
+	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatActive || m.Combat.SelectedSpell == "" {
+		return m, nil
+	}
+	combat := m.Combat
+	combat.SelectedSpell = ""
+	m.Combat = combat
+	return m.logUndo(msg), nil
+}
+
+func (m Model) handleSpellCast(msg model.SpellCast) (Model, model.Cmd) {
+	if !m.spellsUsable() || msg.Spell != model.SpellBurst || m.Combat.SelectedSpell != msg.Spell {
+		return m, nil
+	}
+	if m.Combat.Mana < model.BurstCost {
+		return m, nil
+	}
+	// Same targets as dice: alive and not a commander (spec E Q1).
+	target := findUnitByID(m.Combat, msg.TargetUnitID)
+	if target == nil || !CanTargetUnit(*target) {
+		return m, nil
+	}
+
+	combat := m.Combat
+	combat.Mana -= model.BurstCost // the cost is paid first, then the effect
+	combat.SelectedSpell = ""
+	m.Combat = combat
+	return m.logUndo(msg), CastBurst(msg.TargetUnitID, combat.IsEnemyUnit(msg.TargetUnitID), combat, msg.Timestamp)
+}

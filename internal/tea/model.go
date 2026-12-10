@@ -160,6 +160,12 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleDieSelected(msg)
 	case model.ManaDieUsed:
 		return m.handleManaDieUsed(msg)
+	case model.SpellSelected:
+		return m.handleSpellSelected(msg)
+	case model.SpellDeselected:
+		return m.handleSpellDeselected(msg)
+	case model.SpellCast:
+		return m.handleSpellCast(msg)
 	case model.DieDeselected:
 		return m.handleDieDeselected(msg)
 	case model.DiceActivated:
@@ -712,6 +718,9 @@ func (m Model) handleDieLockToggled(msg model.DieLockToggled) (Model, model.Cmd)
 			dice[i].Locked = newLocked
 		}
 		combat.RolledDice[msg.UnitID] = dice
+		if !newLocked {
+			combat.SelectedSpell = "" // dice use ends: spells need every die locked
+		}
 	}
 
 	m.Combat = combat
@@ -814,6 +823,7 @@ func (m Model) handleDieSelected(msg model.DieSelected) (Model, model.Cmd) {
 
 	combat := m.Combat
 	combat.SelectedUnitID = msg.UnitID
+	combat.SelectedSpell = ""
 	m.Combat = combat
 	return m.logUndo(msg), nil
 }
@@ -941,9 +951,13 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 			// No effect: mana is pooled by ManaDieUsed, never a result
 		}
 
-		// Log each result
+		// Log each result; a spell has no source unit (spec K: Burst)
+		source := msg.SourceUnitID
+		if source == "" {
+			source = "Burst"
+		}
 		combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("%s -> %s: %s %d",
-			msg.SourceUnitID, result.TargetUnitID, result.Effect, result.Value), textStartedAt)
+			source, result.TargetUnitID, result.Effect, result.Value), textStartedAt)
 	}
 
 	// Prune target entries for dead units so subsequent execution steps skip them.
@@ -1039,6 +1053,7 @@ func (m Model) handlePlayerCommandDone(_ model.PlayerCommandDone) (Model, model.
 	combat := m.Combat
 	combat.DicePhase = model.DicePhaseExecution
 	combat.SelectedUnitID = ""
+	combat.SelectedSpell = ""
 	combat.Mana = min(combat.Mana, model.MaxStoredMana) // spec K: cut at the end of the player's turn
 	combat.EndTurnConfirmPending = false
 	combat.UsableDiceRemaining = 0
@@ -1247,6 +1262,7 @@ func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
 		newDice[i].Locked = false
 	}
 	combat.RolledDice[msg.UnitID] = newDice
+	combat.SelectedSpell = "" // dice use ends: spells need every die locked
 	m.Combat = combat
 	return m.logUndo(msg), nil
 }
@@ -1283,6 +1299,7 @@ func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (M
 
 	// Clear selection and confirmation state (returning to lock phase)
 	combat.SelectedUnitID = ""
+	combat.SelectedSpell = ""
 	combat.EndTurnConfirmPending = false
 	m.Combat = combat
 	return m.logUndo(msg), nil

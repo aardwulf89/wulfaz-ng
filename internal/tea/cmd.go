@@ -162,6 +162,18 @@ func ApplyCompatibleDiceEffects(sourceID, targetID string, rolledDice []entity.R
 	}
 }
 
+// CastBurst resolves Burst on targetID through the dice effect path: a
+// value-2 damage die on an enemy, a value-2 shield die on a player unit. The
+// result has no source unit (spec K).
+func CastBurst(targetID string, targetIsEnemy bool, combat model.CombatModel, timestamp int64) model.Cmd {
+	t := entity.DieShield
+	if targetIsEnemy {
+		t = entity.DieDamage
+	}
+	die := []entity.RolledDie{{Faces: []entity.DieFace{{Type: t, Value: model.BurstValue}}}}
+	return ApplyCompatibleDiceEffects("", targetID, die, targetIsEnemy, combat, timestamp)
+}
+
 // AdvanceDicePhase creates a Cmd that advances to next phase.
 func AdvanceDicePhase(next model.DicePhase) model.Cmd {
 	return func() model.Msg {
