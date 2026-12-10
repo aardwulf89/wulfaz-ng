@@ -92,6 +92,7 @@ func TestUndoEntry_RoundTrips(t *testing.T) {
 		model.UnitDiceEffectsApplied{},
 		model.EndTurnRequested{},
 		model.EndTurnCanceled{},
+		model.ManaDieUsed{},
 	} {
 		v := reflect.New(reflect.TypeOf(msg)).Elem()
 		fill(v)

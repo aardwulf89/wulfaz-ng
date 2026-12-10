@@ -48,6 +48,8 @@ func undoEntryOf(msg model.Msg) UndoEntry {
 		return UndoEntry{Type: "EndTurnRequested", Count: msg.UsableDiceCount}
 	case model.EndTurnCanceled:
 		return UndoEntry{Type: "EndTurnCanceled"}
+	case model.ManaDieUsed:
+		return UndoEntry{Type: "ManaDieUsed", UnitID: msg.UnitID, Timestamp: msg.Timestamp}
 	default: // not logged: panics below
 	}
 	panic(fmt.Sprintf("undo: %T is not a logged Msg", msg))
@@ -76,6 +78,8 @@ func (e UndoEntry) Msg() model.Msg {
 		return model.EndTurnRequested{UsableDiceCount: e.Count}
 	case "EndTurnCanceled":
 		return model.EndTurnCanceled{}
+	case "ManaDieUsed":
+		return model.ManaDieUsed{UnitID: e.UnitID, Timestamp: e.Timestamp}
 	}
 	panic("undo: unknown entry type " + e.Type)
 }
@@ -106,11 +110,21 @@ func (m Model) clearUndo() Model {
 	return m
 }
 
+// undoable reports whether undo takes e back as one step: a die activation,
+// a mana die used, or a spell cast (spec K).
+func undoable(e UndoEntry) bool {
+	switch e.Type {
+	case "DiceActivated", "ManaDieUsed", "SpellCast":
+		return true
+	}
+	return false
+}
+
 // UndoDepth is the number of activations undo can take back.
 func UndoDepth(m Model) int {
 	n := 0
 	for _, e := range m.UndoLog {
-		if e.Type == "DiceActivated" {
+		if undoable(e) {
 			n++
 		}
 	}
@@ -129,7 +143,7 @@ func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
 	}
 	last := -1
 	for i, e := range m.UndoLog {
-		if e.Type == "DiceActivated" {
+		if undoable(e) {
 			last = i
 		}
 	}

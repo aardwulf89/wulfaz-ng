@@ -24,6 +24,14 @@ const (
 // DefaultRerollsPerRound is the number of rerolls the player gets per round.
 const DefaultRerollsPerRound = 2
 
+// Mana and spells (spec K, ported from the reference).
+const (
+	MaxStoredMana = 3       // the pool is cut to this when the player's turn ends
+	SpellBurst    = "burst" // the one spell: shield a hero or damage an enemy
+	BurstCost     = 2
+	BurstValue    = 2
+)
+
 // MaxLogEntries bounds combat log size. Display shows last 20 lines.
 const MaxLogEntries = 500
 
@@ -58,6 +66,7 @@ type CombatModel struct {
 	RolledDice          map[string][]entity.RolledDie // UnitID -> rolled dice slice
 	RerollsRemaining    int                           // Player's rerolls left this round
 	SelectedUnitID      string                        // Unit whose die is selected (empty if none)
+	Mana                int                           // Party mana pool (spec K); 0 at fight start
 	ActivatedDice       map[string]bool               // UnitID -> whether die has been activated
 	PlayerTargets       map[string]string             // SourceUnitID -> TargetUnitID (player's assignments)
 	EnemyTargets        map[string]string             // SourceUnitID -> TargetUnitID (AI's assignments)

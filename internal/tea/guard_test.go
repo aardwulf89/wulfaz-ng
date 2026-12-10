@@ -110,17 +110,19 @@ func with(build func() Model, edit func(*Model)) func() Model {
 }
 
 var (
-	acPreviewDone = accepted{with(commandModel, func(m *Model) { m.Combat.DicePhase = model.DicePhasePreview }), model.PreviewDone{}}
-	acLockToggled = accepted{commandModel, model.DieLockToggled{UnitID: "A"}}
-	acReroll      = accepted{commandModel, model.RerollRequested{Results: map[string][]int{"A": {0}}}}
-	acSelected    = accepted{lockedModel, model.DieSelected{UnitID: "A"}}
-	acRerollClick = accepted{commandModel, model.RerollClicked{}}
-	acFightWon    = accepted{commandModel, model.FightWon{}}
-	acDeselected  = accepted{func() Model { return selectedModel("A") }, model.DieDeselected{}}
-	acAttack      = accepted{func() Model { return selectedModel("A") }, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1}}
-	acHeal        = accepted{func() Model { return selectedModel("H") }, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "A", Timestamp: 1}}
-	acCommandDone = accepted{lockedModel, model.PlayerCommandDone{}}
-	acUndo        = accepted{func() Model {
+	acPreviewDone  = accepted{with(commandModel, func(m *Model) { m.Combat.DicePhase = model.DicePhasePreview }), model.PreviewDone{}}
+	acLockToggled  = accepted{commandModel, model.DieLockToggled{UnitID: "A"}}
+	acReroll       = accepted{commandModel, model.RerollRequested{Results: map[string][]int{"A": {0}}}}
+	acSelected     = accepted{lockedModel, model.DieSelected{UnitID: "A"}}
+	acManaUsed     = accepted{manaModel, model.ManaDieUsed{UnitID: "H", Timestamp: 1}}
+	acSelectOnMana = accepted{manaModel, model.DieSelected{UnitID: "A"}}
+	acRerollClick  = accepted{commandModel, model.RerollClicked{}}
+	acFightWon     = accepted{commandModel, model.FightWon{}}
+	acDeselected   = accepted{func() Model { return selectedModel("A") }, model.DieDeselected{}}
+	acAttack       = accepted{func() Model { return selectedModel("A") }, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1}}
+	acHeal         = accepted{func() Model { return selectedModel("H") }, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "A", Timestamp: 1}}
+	acCommandDone  = accepted{lockedModel, model.PlayerCommandDone{}}
+	acUndo         = accepted{func() Model {
 		m, _ := selectedModel("A").Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
 		return m
 	}, model.UndoRequested{}}
@@ -220,6 +222,19 @@ func noConfirmPending(m *Model) {
 }
 
 var guardCases = []guardCase{
+	{"ManaDieUsed/not in combat", acManaUsed, notInCombat, nil},
+	{"ManaDieUsed/paused", acManaUsed, paused, nil},
+	{"ManaDieUsed/not player command", acManaUsed, inPreview, nil},
+	{"ManaDieUsed/dice unlocked", acManaUsed, unlockA, nil},
+	{"ManaDieUsed/no mana die", acManaUsed, noChange, model.ManaDieUsed{UnitID: "A"}},
+	{"ManaDieUsed/already activated", acManaUsed, func(m *Model) {
+		m.Combat.ActivatedDice = map[string]bool{"H": true}
+	}, nil},
+	{"ManaDieUsed/end turn pending", acManaUsed, endTurnPending, nil},
+	{"ManaDieUsed/enemy unit", acManaUsed, noChange, model.ManaDieUsed{UnitID: "e1"}},
+	{"ManaDieUsed/unknown unit", acManaUsed, noChange, model.ManaDieUsed{UnitID: "zz"}},
+	{"DieSelected/mana-only unit", acSelectOnMana, noChange, model.DieSelected{UnitID: "H"}},
+
 	{"PreviewDone/not in combat", acPreviewDone, notInCombat, nil},
 	{"PreviewDone/paused", acPreviewDone, paused, nil},
 	{"PreviewDone/not preview", acPreviewDone, inCommand, nil},

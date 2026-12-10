@@ -238,6 +238,15 @@ type DieDeselected struct{}
 
 func (DieDeselected) msgKind() Kind { return KindInput }
 
+// ManaDieUsed signals the player used a unit's mana face: its unfired mana
+// dice add their values to the party pool (spec K).
+type ManaDieUsed struct {
+	UnitID    string
+	Timestamp int64 // Unix nanoseconds from App layer
+}
+
+func (ManaDieUsed) msgKind() Kind { return KindInput }
+
 // DiceActivated signals a die activation on a target (split-activation: compatible dice fire).
 type DiceActivated struct {
 	SourceUnitID string

@@ -158,6 +158,8 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleItemGranted(msg)
 	case model.DieSelected:
 		return m.handleDieSelected(msg)
+	case model.ManaDieUsed:
+		return m.handleManaDieUsed(msg)
 	case model.DieDeselected:
 		return m.handleDieDeselected(msg)
 	case model.DiceActivated:
@@ -689,8 +691,8 @@ func (m Model) handlePreviewDone(_ model.PreviewDone) (Model, model.Cmd) {
 	m.Combat = combat
 	m = m.startUndo()
 
-	// Auto-advance if player has no actionable dice (all blank)
-	if allPlayerDiceActivated(m.Combat) {
+	// Auto-advance if player has no actionable dice (all blank) and can't cast
+	if turnSpent(m.Combat) {
 		return m, func() model.Msg { return model.PlayerCommandDone{} }
 	}
 	return m, nil
@@ -786,7 +788,7 @@ func (m Model) handleRerollRequested(msg model.RerollRequested) (Model, model.Cm
 	m = m.startUndo() // rerolls are not undoable: undo starts over from here
 
 	// Auto-advance if player has no actionable dice after rerolls exhausted
-	if m.Combat.RerollsRemaining == 0 && allPlayerDiceActivated(m.Combat) {
+	if m.Combat.RerollsRemaining == 0 && turnSpent(m.Combat) {
 		return m, func() model.Msg { return model.PlayerCommandDone{} }
 	}
 	return m, nil
@@ -803,6 +805,10 @@ func (m Model) handleDieSelected(msg model.DieSelected) (Model, model.Cmd) {
 	}
 	// Check die not already activated
 	if m.Combat.ActivatedDice[msg.UnitID] {
+		return m, nil
+	}
+	// A mana face has no target: it is used by ManaDieUsed (spec K)
+	if HasOnlyManaUnfired(m.Combat.RolledDice[msg.UnitID]) {
 		return m, nil
 	}
 
@@ -959,8 +965,8 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 		return m.advanceEnemyExecution(msg.SourceUnitID, msg.Timestamp)
 	}
 
-	// Auto-advance when all player dice are activated
-	if combat.DicePhase == model.DicePhasePlayerCommand && allPlayerDiceActivated(m.Combat) {
+	// Auto-advance when all player dice are activated and Burst is unaffordable
+	if combat.DicePhase == model.DicePhasePlayerCommand && turnSpent(m.Combat) {
 		return m, func() model.Msg { return model.PlayerCommandDone{} }
 	}
 
@@ -1033,6 +1039,7 @@ func (m Model) handlePlayerCommandDone(_ model.PlayerCommandDone) (Model, model.
 	combat := m.Combat
 	combat.DicePhase = model.DicePhaseExecution
 	combat.SelectedUnitID = ""
+	combat.Mana = min(combat.Mana, model.MaxStoredMana) // spec K: cut at the end of the player's turn
 	combat.EndTurnConfirmPending = false
 	combat.UsableDiceRemaining = 0
 	combat.InitialRerolls = 0
@@ -1097,8 +1104,9 @@ func (m Model) handleEndTurnRequested(msg model.EndTurnRequested) (Model, model.
 		return m, nil // Must lock all dice first
 	}
 
-	// Edge case: 0 usable dice - skip confirmation
-	if msg.UsableDiceCount == 0 {
+	// Edge case: 0 usable dice - skip confirmation, unless mana above the
+	// max would be lost (spec K: "You can only keep 3 max mana")
+	if msg.UsableDiceCount == 0 && m.Combat.Mana <= model.MaxStoredMana {
 		combat := m.Combat
 		combat.Log = appendLogEntryAt(combat.Log, "ended turn early (no usable dice)", logShowAt(combat))
 		m.Combat = combat
@@ -1124,9 +1132,11 @@ func (m Model) handleEndTurnConfirmed(_ model.EndTurnConfirmed) (Model, model.Cm
 	if combat.UsableDiceRemaining == 1 {
 		diceWord = "die"
 	}
-	combat.Log = appendLogEntryAt(combat.Log,
-		fmt.Sprintf("ended turn early (%d %s skipped)", combat.UsableDiceRemaining, diceWord),
-		logShowAt(combat))
+	entry := fmt.Sprintf("ended turn early (%d %s skipped)", combat.UsableDiceRemaining, diceWord)
+	if combat.UsableDiceRemaining == 0 {
+		entry = "ended turn"
+	}
+	combat.Log = appendLogEntryAt(combat.Log, entry, logShowAt(combat))
 	combat.UsableDiceRemaining = 0
 	m.Combat = combat
 

@@ -95,6 +95,8 @@ func KeyOf(msg model.Msg) ActionKey {
 		k.Unit = m.UnitID
 	case model.DieSelected:
 		k.Unit = m.UnitID
+	case model.ManaDieUsed:
+		k.Unit = m.UnitID
 	case model.DiceActivated:
 		k.Unit, k.Target = m.SourceUnitID, m.TargetUnitID
 	case model.ChoiceSelected:
@@ -229,6 +231,7 @@ func candidates(m Model, now int64) []candidate {
 				play(model.DieLockToggled{UnitID: u.ID})
 				play(model.DieUnlocked{UnitID: u.ID})
 				play(model.DieSelected{UnitID: u.ID})
+				play(model.ManaDieUsed{UnitID: u.ID, Timestamp: now})
 			}
 			if c.SelectedUnitID != "" {
 				for _, u := range getAllUnits(c) {
