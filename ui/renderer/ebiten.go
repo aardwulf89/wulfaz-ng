@@ -144,6 +144,8 @@ func arrowColor(effectType entity.DieType) color.RGBA {
 		return colorArrowShield
 	case entity.DieHeal:
 		return colorArrowHeal
+	case entity.DieMana:
+		return colorDieMana
 	case entity.DieBlank:
 		return color.RGBA{200, 200, 200, 220}
 	}

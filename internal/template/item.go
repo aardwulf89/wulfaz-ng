@@ -86,7 +86,7 @@ func LoadItemsFromDir(dir string, reg *Registry) error {
 
 func validFaceType(s string) bool {
 	switch entity.DieType(s) {
-	case entity.DieDamage, entity.DieShield, entity.DieHeal, entity.DieBlank:
+	case entity.DieDamage, entity.DieShield, entity.DieHeal, entity.DieBlank, entity.DieMana:
 		return true
 	}
 	return false

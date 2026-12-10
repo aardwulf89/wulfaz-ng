@@ -42,6 +42,7 @@ func TestDieFaceLabel(t *testing.T) {
 		{"heal", entity.DieFace{Type: entity.DieHeal, Value: 2}, "H2"},
 		{"shield", entity.DieFace{Type: entity.DieShield, Value: 1}, "S1"},
 		{"blank", entity.DieFace{Type: entity.DieBlank, Value: 0}, "x"},
+		{"mana", entity.DieFace{Type: entity.DieMana, Value: 2}, "M2"},
 		{"unknown", entity.DieFace{Type: entity.DieType("weird"), Value: 5}, "?"},
 	}
 	for _, tt := range tests {
@@ -63,6 +64,7 @@ func TestDieTypeColor(t *testing.T) {
 		{"heal", entity.DieHeal, color.RGBA{80, 255, 140, 255}},
 		{"shield", entity.DieShield, color.RGBA{80, 140, 255, 255}},
 		{"blank", entity.DieBlank, color.RGBA{100, 100, 100, 255}},
+		{"mana", entity.DieMana, color.RGBA{176, 112, 255, 255}},
 		{"unknown", entity.DieType("weird"), color.RGBA{100, 100, 100, 255}},
 	}
 	for _, tt := range tests {

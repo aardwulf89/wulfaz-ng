@@ -13,7 +13,7 @@ unit id="cleric" role="cleric" level=1 {
             face "heal" 3
             face "damage" 2
             face "damage" 2
-            face "blank"
+            face "mana" 1
         }
     }
 }
@@ -33,7 +33,7 @@ unit id="cleric_2" role="cleric" level=2 {
             face "heal" 4
             face "damage" 3
             face "damage" 3
-            face "heal" 1
+            face "mana" 2
         }
     }
 }
@@ -53,7 +53,7 @@ unit id="cleric_3" role="cleric" level=3 {
             face "heal" 5
             face "damage" 4
             face "damage" 4
-            face "heal" 2
+            face "mana" 3
         }
     }
 }

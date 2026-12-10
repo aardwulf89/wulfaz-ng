@@ -38,7 +38,7 @@ func FloatingTexts(schedule []model.ScheduledAction) []model.FloatingText {
 				add(fmt.Sprintf("+%d", r.Value), model.ColorTextHeal)
 			case entity.DieShield:
 				add(fmt.Sprintf("+%d", r.Value), model.ColorTextShield)
-			case entity.DieBlank:
+			case entity.DieBlank, entity.DieMana:
 			}
 		}
 	}

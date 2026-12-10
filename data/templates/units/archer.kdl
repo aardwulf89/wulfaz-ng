@@ -11,7 +11,7 @@ unit id="archer" role="archer" level=1 {
             face "damage" 2
             face "damage" 3
             face "damage" 4
-            face "blank"
+            face "mana" 1
             face "blank"
             face "blank"
         }
@@ -31,8 +31,8 @@ unit id="archer_2" role="archer" level=2 {
             face "damage" 3
             face "damage" 4
             face "damage" 5
+            face "mana" 2
             face "damage" 1
-            face "blank"
             face "blank"
         }
     }
@@ -51,8 +51,8 @@ unit id="archer_3" role="archer" level=3 {
             face "damage" 4
             face "damage" 5
             face "damage" 6
+            face "mana" 3
             face "damage" 2
-            face "blank"
             face "blank"
         }
     }

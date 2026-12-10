@@ -131,3 +131,9 @@ func TestLoadItemsFromDir_DuplicateID(t *testing.T) {
 		t.Errorf("err = %v, want a duplicate item id error", err)
 	}
 }
+
+func TestValidFaceType_Mana(t *testing.T) {
+	if !validFaceType("mana") {
+		t.Fatal(`validFaceType("mana") = false, want true`)
+	}
+}

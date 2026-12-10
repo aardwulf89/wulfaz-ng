@@ -251,6 +251,8 @@ func parseDieType(s string) (entity.DieType, error) {
 		return entity.DieHeal, nil
 	case "blank":
 		return entity.DieBlank, nil
+	case "mana":
+		return entity.DieMana, nil
 	default:
 		return "", fmt.Errorf("unknown die type: %q", s)
 	}

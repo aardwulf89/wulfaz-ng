@@ -140,7 +140,7 @@ func ApplyCompatibleDiceEffects(sourceID, targetID string, rolledDice []entity.R
 				newShields += face.Value
 			case entity.DieHeal:
 				newHealth = min(newHealth+face.Value, maxHealth)
-			case entity.DieBlank:
+			case entity.DieBlank, entity.DieMana:
 				// Already filtered above
 			}
 
@@ -315,8 +315,8 @@ func ApplyEnemyUnitEffects(unitID string, combat model.CombatModel, timestamp in
 						NewHealth:    newHP,
 						NewShields:   newShields,
 					})
-				case entity.DieDamage, entity.DieBlank:
-					// Damage/blank dice handled elsewhere or irrelevant for defense
+				case entity.DieDamage, entity.DieBlank, entity.DieMana:
+					// Damage/blank dice handled elsewhere; enemies gain no mana (spec K)
 				}
 			}
 		}

@@ -8,6 +8,7 @@ const (
 	DieShield DieType = "shield"
 	DieHeal   DieType = "heal"
 	DieBlank  DieType = "blank"
+	DieMana   DieType = "mana" // adds its value to the party mana pool (spec K)
 )
 
 // DieFace represents a single face on a die.

@@ -931,8 +931,8 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 		case entity.DieHeal:
 			updateUnitHealth(combat.PlayerUnits, result.TargetUnitID, result.NewHealth)
 			updateUnitHealth(combat.EnemyUnits, result.TargetUnitID, result.NewHealth)
-		case entity.DieBlank:
-			// No effect
+		case entity.DieBlank, entity.DieMana:
+			// No effect: mana is pooled by ManaDieUsed, never a result
 		}
 
 		// Log each result

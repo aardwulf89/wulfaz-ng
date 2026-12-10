@@ -138,6 +138,8 @@ func face(t string, v int) entity.DieFace {
 		return entity.DieFace{Type: entity.DieShield, Value: v}
 	case "H":
 		return entity.DieFace{Type: entity.DieHeal, Value: v}
+	case "M":
+		return entity.DieFace{Type: entity.DieMana, Value: v}
 	}
 	return entity.DieFace{Type: entity.DieBlank}
 }
@@ -150,9 +152,9 @@ func TestRealContent_RoleTemplates(t *testing.T) {
 	// highest faces, the secondary die's two highest, then a blank.
 	want := map[string][]entity.DieFace{
 		"warrior": dmg,
-		"archer":  {face("D", 2), face("D", 3), face("D", 4), blank, blank, blank},
+		"archer":  {face("D", 2), face("D", 3), face("D", 4), face("M", 1), blank, blank},
 		"knight":  {face("S", 2), face("S", 2), face("S", 3), face("D", 2), face("D", 2), blank},
-		"cleric":  {face("H", 2), face("H", 2), face("H", 3), face("D", 2), face("D", 2), blank},
+		"cleric":  {face("H", 2), face("H", 2), face("H", 3), face("D", 2), face("D", 2), face("M", 1)},
 		"rogue":   {face("D", 2), face("D", 2), face("D", 3), face("S", 2), face("S", 2), blank},
 	}
 	reg := loadRealContent(t)

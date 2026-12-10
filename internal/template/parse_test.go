@@ -19,6 +19,7 @@ func TestParseDieType(t *testing.T) {
 		{"shield", entity.DieShield, false},
 		{"heal", entity.DieHeal, false},
 		{"blank", entity.DieBlank, false},
+		{"mana", entity.DieMana, false},
 		{"unknown", "", true},
 	}
 	for _, tt := range tests {
