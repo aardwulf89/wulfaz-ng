@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"fmt"
 	"os"
 	"runtime"
 	"sort"
@@ -13,12 +14,13 @@ import (
 )
 
 // The smoke (spec J): 20 normal runs (seeds 1..20), 10 chaos runs (seeds
-// 21..30) and 2 cheat scenario runs (seeds 31..32), played once per test
-// binary and shared by the backstops.
+// 21..30), 2 cheat scenario runs (seeds 31..32) and 1 loss run (seed 33),
+// played once per test binary and shared by the backstops.
 const (
 	smokeNormal   = 20
 	smokeChaos    = 10
 	smokeScenario = 2
+	smokeLoss     = 1
 )
 
 var smoke struct {
@@ -36,6 +38,7 @@ func smokeLogs(t *testing.T) (template.Content, []RunLog) {
 		logs := RunMany(c, Config{Seed: 1, RandomRate: 0.1}, smokeNormal, runtime.NumCPU(), func() Policy { return NewGreedy(0.1) })
 		logs = append(logs, chaosRuns(c)...)
 		logs = append(logs, scenarioRuns(c)...)
+		logs = append(logs, lossRuns(c)...)
 		smoke.content, smoke.logs, smoke.elapsed = c, logs, time.Since(start)
 	})
 	if smoke.logs == nil {
@@ -66,6 +69,18 @@ func scenarioRuns(c template.Content) []RunLog {
 	cheats = append(cheats, model.HealthSet{UnitID: "player_1", HP: 1})
 	cfg := Config{Seed: 1 + smokeNormal + smokeChaos, RandomRate: 0.1, JumpTo: 3, Cheats: cheats}
 	return RunMany(c, cfg, smokeScenario, runtime.NumCPU(), func() Policy { return NewGreedy(0.1) })
+}
+
+// lossRuns lose on purpose (K1): the cheats drop every starting hero to 0 HP
+// in the first fight, so a lost run (Result.LostTo) is covered however
+// balance moves. Before this the smoke relied on a normal seed losing.
+func lossRuns(c template.Content) []RunLog {
+	var cheats []model.Msg
+	for i := range 5 {
+		cheats = append(cheats, model.HealthSet{UnitID: fmt.Sprintf("player_%d", i+1), HP: 0})
+	}
+	cfg := Config{Seed: 1 + smokeNormal + smokeChaos + smokeScenario, RandomRate: 0.1, Cheats: cheats}
+	return RunMany(c, cfg, smokeLoss, runtime.NumCPU(), func() Policy { return NewGreedy(0.1) })
 }
 
 // Backstop 5 (live actions) is invariant (e): a dead-action is a violation,
