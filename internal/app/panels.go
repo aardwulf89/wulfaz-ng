@@ -67,7 +67,10 @@ func panelClick(regions []renderer.HitRegion, pt image.Point, combat model.Comba
 	}
 	if hit {
 		if !living(combat, r.UnitID) {
-			return panelAction{}, false // dead or absent units do nothing
+			// Dead or absent units do nothing (spec M R4/G5). A unit the
+			// presentation still draws after its death is no empty space, so
+			// the click does not continue the phase either (D2).
+			return panelAction{}, true
 		}
 		return unitClick(r.UnitID, combat, stack, right)
 	}
