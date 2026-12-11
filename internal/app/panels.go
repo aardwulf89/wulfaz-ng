@@ -3,17 +3,12 @@ package app
 import (
 	"image"
 	"slices"
-	"time"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 	"wulfaz/ui/renderer"
 )
-
-// panelCloseNanos is how long a closing die panel stays in the stack, so its
-// close animation can draw.
-const panelCloseNanos = int64(300 * time.Millisecond)
 
 type panelActionKind int
 
@@ -280,7 +275,7 @@ func (p *lightPanels) prune(fight int, combat model.CombatModel, in *intentState
 		}
 	}
 	p.stack = slices.DeleteFunc(p.stack, func(lp renderer.LightPanel) bool {
-		return !living(combat, lp.UnitID) || (lp.ClosingAt != 0 && now-lp.ClosingAt >= panelCloseNanos)
+		return !living(combat, lp.UnitID) || (lp.ClosingAt != 0 && now-lp.ClosingAt >= int64(renderer.PanelCloseDuration))
 	})
 }
 

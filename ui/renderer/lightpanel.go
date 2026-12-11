@@ -14,10 +14,13 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/vector"
 )
 
+// PanelCloseDuration is how long a die panel's close animation runs; the app
+// keeps a closing die panel in its stack that long.
+const PanelCloseDuration = 300 * time.Millisecond
+
 const (
-	panelOpenDuration  = 400 * time.Millisecond
-	panelCloseDuration = 300 * time.Millisecond
-	panelMinScale      = 0.05 // below this a panel draws nothing
+	panelOpenDuration = 400 * time.Millisecond
+	panelMinScale     = 0.05 // below this a panel draws nothing
 
 	panelWidth       = 84 // virtual pixels
 	panelBorder      = 2
@@ -189,7 +192,7 @@ func panelScale(p LightPanel, now int64) float32 {
 		return 1
 	}
 	if p.ClosingAt != 0 {
-		return 1 - min(max(float32(now-p.ClosingAt)/float32(panelCloseDuration), 0), 1)
+		return 1 - min(max(float32(now-p.ClosingAt)/float32(PanelCloseDuration), 0), 1)
 	}
 	return min(max(float32(now-p.OpenedAt)/float32(panelOpenDuration), 0), 1)
 }
