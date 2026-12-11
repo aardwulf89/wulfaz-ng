@@ -256,7 +256,6 @@ func pct(n, of int) float64 {
 	return 100 * float64(n) / float64(of)
 }
 
-// delta formats cur against base's rate: " +5.0▲" past the threshold.
 // perRun is n per run, 0 with no runs.
 func perRun(n, runs int) float64 {
 	if runs == 0 {
@@ -265,6 +264,7 @@ func perRun(n, runs int) float64 {
 	return float64(n) / float64(runs)
 }
 
+// delta formats cur against base's rate: " +5.0▲" past the threshold.
 func delta(cur, base float64, hasBase bool, threshold float64) string {
 	if !hasBase {
 		return ""
