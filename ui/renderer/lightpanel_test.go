@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -182,6 +183,33 @@ func TestPlaceLightPanels_FaceExplanationClearsNet(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// An explanation is tall enough for every line of its text, however long the
+// target's name, alone or over a die panel.
+func TestPlaceLightPanels_ExplanationFitsText(t *testing.T) {
+	combat := panelCombat(entity.DieFace{Type: entity.DieDamage, Value: 3})
+	combat.PlayerUnits[0].TemplateID = strings.Repeat("ancient_wandering_", 4) + "archer"
+	l := CombatLayout(minCenter, combat.PlayerUnits, combat.EnemyUnits)
+	const s = 3
+	stacks := map[string][]LightPanel{
+		"alone":        {{Kind: PanelExplanation, UnitID: "e1", FaceIndex: -1}},
+		"on die panel": {{Kind: PanelDie, UnitID: "e1", FaceIndex: -1}, {Kind: PanelExplanation, UnitID: "e1", FaceIndex: 1}},
+	}
+	for name, panels := range stacks {
+		t.Run(name, func(t *testing.T) {
+			rects := placeLightPanels(panels, combat, l, minCenter, s)
+			top := len(panels) - 1
+			exp := rects[top]
+			lines := explanationLines(combat, panels[top], exp.Dx(), s)
+			if len(lines) <= 2 {
+				t.Fatalf("fixture text wraps to %d lines, want more than 2: %q", len(lines), lines)
+			}
+			if bottom := exp.Min.Y + 2*s + DieBoxSize + len(lines)*FontSize; bottom > exp.Max.Y {
+				t.Errorf("%d lines end at y %d, below the explanation %v", len(lines), bottom, exp)
+			}
+		})
 	}
 }
 

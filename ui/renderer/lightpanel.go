@@ -229,7 +229,8 @@ func placeLightPanels(panels []LightPanel, combat model.CombatModel, l Layout, b
 		case PanelDie:
 			out[i] = PanelRect(unitRect, board, w, 2*FontSize+3*DieBoxSize+6*s, wide, s)
 		case PanelExplanation:
-			h := 2*FontSize + DieBoxSize + 4*s
+			// Room for the face box and at least two text lines.
+			h := max(len(explanationLines(combat, p, w, s)), 2)*FontSize + DieBoxSize + 4*s
 			onDie := p.FaceIndex >= 0 && i > 0 && panels[i-1].Kind == PanelDie && !out[i-1].Empty()
 			if onDie {
 				out[i] = FaceExplanationRect(out[i-1], board, w, h, s)
@@ -323,20 +324,34 @@ func drawPanelBox(screen *ebiten.Image, r image.Rectangle, c color.RGBA) {
 }
 
 // drawExplanation draws one face of u with its description.
-func drawExplanation(screen *ebiten.Image, u entity.Unit, combat model.CombatModel, p LightPanel, r image.Rectangle, s int) {
+func drawExplanation(
+	screen *ebiten.Image,
+	u entity.Unit,
+	combat model.CombatModel,
+	p LightPanel,
+	r image.Rectangle,
+	s int,
+) {
 	drawPanelBox(screen, r, unitColor(combat, u.ID))
 	face := panelFace(combat, u, p.FaceIndex)
 	dieX := r.Min.X + (r.Dx()-DieBoxSize)/2
 	drawDieBox(screen, float32(dieX), float32(r.Min.Y+s), face, 0)
-	desc := FaceText(face, panelTarget(combat, u.ID, p.FaceIndex))
 	y := r.Min.Y + 2*s + DieBoxSize
-	for _, line := range wrapText(desc, r.Dx()-2*s, MeasureTextWidth) {
-		if y+FontSize > r.Max.Y {
-			break
-		}
+	for _, line := range explanationLines(combat, p, r.Dx(), s) {
 		DrawTextCentered(screen, line, (r.Min.X+r.Max.X)/2, y)
 		y += FontSize
 	}
+}
+
+// explanationLines is explanation p's description wrapped to a panel w
+// pixels wide; empty if its unit is gone.
+func explanationLines(combat model.CombatModel, p LightPanel, w, s int) []string {
+	u, ok := findUnit(combat, p.UnitID)
+	if !ok {
+		return nil
+	}
+	desc := FaceText(panelFace(combat, u, p.FaceIndex), panelTarget(combat, u.ID, p.FaceIndex))
+	return wrapText(desc, w-2*s, MeasureTextWidth)
 }
 
 // drawDiePanel draws u's die panel in box, the panel's place r scaled at
