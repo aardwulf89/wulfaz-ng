@@ -22,9 +22,9 @@ const (
 	panelOpenDuration = 400 * time.Millisecond
 	panelMinScale     = 0.05 // below this a panel draws nothing
 
-	panelWidth       = 84 // virtual pixels
-	panelBorder      = 2
-	panelNetFaceRows = 6 // a cross net holds six faces
+	panelWidth    = 84 // virtual pixels
+	panelBorder   = 2
+	panelNetFaces = 6 // a cross net holds six faces
 )
 
 // LightPanelKind says what a light panel shows.
@@ -181,8 +181,11 @@ func DiePanelFaces(r image.Rectangle, n, s int) []image.Rectangle {
 		x, y := x0+col*pitch, top+row*pitch
 		return image.Rect(x, y, x+DieBoxSize, y+DieBoxSize)
 	}
-	cells := [panelNetFaceRows]image.Rectangle{cell(0, 1), cell(1, 1), cell(2, 1), cell(3, 1), cell(1, 0), cell(1, 2)}
-	return append([]image.Rectangle{}, cells[:min(max(n, 0), panelNetFaceRows)]...)
+	cells := [panelNetFaces]image.Rectangle{
+		cell(0, 1), cell(1, 1), cell(2, 1), cell(3, 1), // the row
+		cell(1, 0), cell(1, 2), // above and below face 1
+	}
+	return append([]image.Rectangle{}, cells[:min(max(n, 0), panelNetFaces)]...)
 }
 
 // panelScale is a die panel's size factor at now: 0 to 1 over 400 ms after
@@ -215,7 +218,13 @@ func unitColor(combat model.CombatModel, id string) color.RGBA {
 // first: a die panel or an enemy's explanation under its unit, a face
 // explanation above the die panel under it. A panel whose unit is gone gets
 // an empty rect.
-func placeLightPanels(panels []LightPanel, combat model.CombatModel, l Layout, board image.Rectangle, s int) []image.Rectangle {
+func placeLightPanels(
+	panels []LightPanel,
+	combat model.CombatModel,
+	l Layout,
+	board image.Rectangle,
+	s int,
+) []image.Rectangle {
 	out := make([]image.Rectangle, len(panels))
 	w := panelWidth * s
 	for i, p := range panels {

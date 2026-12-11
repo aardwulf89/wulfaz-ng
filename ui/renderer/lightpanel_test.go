@@ -164,7 +164,7 @@ func TestPlaceLightPanels_FaceExplanationClearsNet(t *testing.T) {
 	for _, b := range boards {
 		l := CombatLayout(b.board, combat.PlayerUnits, combat.EnemyUnits)
 		for _, id := range []string{"A", "e1", "big"} {
-			for face := range panelNetFaceRows {
+			for face := range panelNetFaces {
 				t.Run(fmt.Sprintf("%s/%s/face %d", b.name, id, face), func(t *testing.T) {
 					panels := []LightPanel{
 						{Kind: PanelDie, UnitID: id, FaceIndex: -1},
@@ -175,7 +175,7 @@ func TestPlaceLightPanels_FaceExplanationClearsNet(t *testing.T) {
 					if !exp.In(b.board) {
 						t.Errorf("explanation %v outside board %v", exp, b.board)
 					}
-					for fi, f := range DiePanelFaces(die, panelNetFaceRows, b.s) {
+					for fi, f := range DiePanelFaces(die, panelNetFaces, b.s) {
 						if exp.Overlaps(f) {
 							t.Errorf("explanation %v covers face %d %v", exp, fi, f)
 						}
