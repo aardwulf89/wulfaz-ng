@@ -1,0 +1,115 @@
+package renderer
+
+import (
+	"image"
+	"reflect"
+	"testing"
+
+	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
+)
+
+func faceDie(t entity.DieType, v int) entity.RolledDie {
+	return entity.RolledDie{Faces: []entity.DieFace{{Type: t, Value: v}}}
+}
+
+// intentCombat has heroes A, H, Z and enemies e1 (damage 3, hits A),
+// e2 (damage 45, hits A) and e3 (shield only, defends e1).
+func intentCombat() model.CombatModel {
+	return model.CombatModel{
+		PlayerUnits: []entity.Unit{unit("A", 1, 1, true), unit("H", 1, 1, true), unit("Z", 1, 1, true)},
+		EnemyUnits:  []entity.Unit{unit("e1", 1, 1, true), unit("e2", 1, 1, true), unit("e3", 1, 1, true)},
+		RolledDice: map[string][]entity.RolledDie{
+			"e1": {faceDie(entity.DieDamage, 3)},
+			"e2": {faceDie(entity.DieDamage, 45)},
+			"e3": {faceDie(entity.DieShield, 2)},
+		},
+		EnemyTargets:        map[string]string{"e1": "A", "e2": "A"},
+		EnemyDefenseTargets: map[string]string{"e3": "e1"},
+	}
+}
+
+func TestIntentLines(t *testing.T) {
+	tests := []struct {
+		name     string
+		strength map[string]float32
+		want     []IntentLine
+	}{
+		{"none", map[string]float32{}, nil},
+		{"enemy fading", map[string]float32{"e1": 0.5}, []IntentLine{{"e1", "A", 4, 0.5}}},
+		{"hero full", map[string]float32{"A": 1}, []IntentLine{{"e1", "A", 4, 1}, {"e2", "A", 40, 1}}},
+		{"both panels", map[string]float32{"e1": 1, "A": 1}, []IntentLine{{"e1", "A", 4, 1}, {"e1", "A", 4, 1}, {"e2", "A", 40, 1}}},
+		{"defense never draws", map[string]float32{"e3": 1}, nil},
+		{"untargeted hero", map[string]float32{"Z": 1}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := IntentLines(intentCombat(), tt.strength); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("IntentLines = %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIntentLines_PrunedTarget(t *testing.T) {
+	c := intentCombat()
+	delete(c.EnemyTargets, "e1")
+	delete(c.EnemyTargets, "e2")
+	if got := IntentLines(c, map[string]float32{"e1": 1}); got != nil {
+		t.Errorf("IntentLines = %+v, want none", got)
+	}
+}
+
+func TestIntentLines_DeadTargetAndNoDamageDie(t *testing.T) {
+	c := intentCombat()
+	c.PlayerUnits[0] = unit("A", 1, 1, false)
+	if got := IntentLines(c, map[string]float32{"e1": 1, "e2": 1}); got != nil {
+		t.Errorf("dead target: IntentLines = %+v, want none", got)
+	}
+	c = intentCombat()
+	c.RolledDice["e1"] = []entity.RolledDie{faceDie(entity.DieShield, 3)}
+	if got := IntentLines(c, map[string]float32{"e1": 1}); got != nil {
+		t.Errorf("no damage die: IntentLines = %+v, want none", got)
+	}
+}
+
+func TestIntentTicks(t *testing.T) {
+	want := []string{"e1", "e2"}
+	for _, strength := range []map[string]float32{nil, {"e1": 1, "A": 1}} {
+		if got := IntentTicks(intentCombat()); !reflect.DeepEqual(got, want) {
+			t.Errorf("IntentTicks with strength %v = %v, want %v", strength, got, want)
+		}
+	}
+}
+
+func TestVirtualScale(t *testing.T) {
+	tests := []struct {
+		name string
+		w, h int
+		want int
+	}{
+		{"720p", 1280, 720, 4},
+		{"1080p", 1920, 1080, 6},
+		{"1440p", 2560, 1440, 8},
+		{"1366x768", 1366, 768, 4},
+		{"tiny", 200, 100, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := VirtualScale(tt.w, tt.h); got != tt.want {
+				t.Errorf("VirtualScale(%d, %d) = %d, want %d", tt.w, tt.h, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIntentLineEnds(t *testing.T) {
+	l := Layout{Panels: map[string]image.Rectangle{
+		"e1": image.Rect(600, 100, 700, 140),
+		"A":  image.Rect(50, 100, 150, 140),
+	}}
+	x0, y0, x1, y1, ok := intentLineEnds(l, IntentLine{SourceUnitID: "e1", TargetUnitID: "A"})
+	if !ok || x0 != 600 || y0 != 120 || x1 != 150 || y1 != 120 {
+		t.Errorf("ends = (%v,%v)-(%v,%v) ok=%v, want (600,120)-(150,120) ok", x0, y0, x1, y1, ok)
+	}
+}

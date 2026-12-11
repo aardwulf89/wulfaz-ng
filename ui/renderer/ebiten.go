@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"math"
 	"time"
 
 	"wulfaz/internal/entity"
@@ -40,11 +39,6 @@ var (
 	colorRedUsed     = color.RGBA{255, 0, 0, 255}  // Activated/used die
 	colorDieBox      = color.RGBA{40, 40, 40, 255} // Die background
 	colorGrayBlank   = color.RGBA{40, 40, 40, 255} // Blank die border (#282828)
-
-	// Wave 7: Arrow colors
-	colorArrowDamage = color.RGBA{255, 80, 80, 220}  // Red
-	colorArrowShield = color.RGBA{80, 140, 255, 220} // Blue
-	colorArrowHeal   = color.RGBA{80, 255, 140, 220} // Green
 )
 
 // HitRegion represents a clickable area on screen for input handling.
@@ -133,125 +127,8 @@ func drawRedX(screen *ebiten.Image, x, y float32) {
 	vector.StrokeLine(screen, x+DieBoxSize-dieContentPadding, y+dieContentPadding, x+dieContentPadding, y+DieBoxSize-dieContentPadding, 2, colorRedUsed, false)
 }
 
-// ===== Wave 7: Arrow and Flash Rendering =====
-
-// arrowColor returns the color for an arrow based on effect type
-func arrowColor(effectType entity.DieType) color.RGBA {
-	switch effectType {
-	case entity.DieDamage:
-		return colorArrowDamage
-	case entity.DieShield:
-		return colorArrowShield
-	case entity.DieHeal:
-		return colorArrowHeal
-	case entity.DieMana:
-		return colorDieMana
-	case entity.DieBlank:
-		return color.RGBA{200, 200, 200, 220}
-	}
-	return color.RGBA{200, 200, 200, 220}
-}
-
-// arrowEnds returns the panels an arrow runs between. Arrows last until the
-// next round, so an arrow whose source or target has died is not drawn: its
-// ghost rect is where a survivor has closed up, and the arrow would point at
-// the wrong unit. The killing blow's floating text still uses the ghost.
-func arrowEnds(l Layout, arrow model.TargetingArrow) (src, dst image.Rectangle, ok bool) {
-	src, ok = l.Panels[arrow.SourceUnitID]
-	if !ok {
-		return src, dst, false
-	}
-	dst, ok = l.Panels[arrow.TargetUnitID]
-	return src, dst, ok
-}
-
-// drawTargetingArrows renders all active arrows between panel centers.
-func drawTargetingArrows(screen *ebiten.Image, combat model.CombatModel, l Layout) {
-	for _, arrow := range Arrows(combat) {
-		src, dst, ok := arrowEnds(l, arrow)
-		if !ok {
-			continue
-		}
-		srcX, srcY := rectCenter(src)
-		dstX, dstY := rectCenter(dst)
-
-		c := arrowColor(arrow.EffectType)
-
-		if arrow.IsDashed {
-			drawDashedLine(screen, srcX, srcY, dstX, dstY, c)
-		} else {
-			vector.StrokeLine(screen, srcX, srcY, dstX, dstY, 3, c, false)
-		}
-		drawArrowhead(screen, srcX, srcY, dstX, dstY, c)
-	}
-}
-
 func rectCenter(r image.Rectangle) (float32, float32) {
 	return float32(r.Min.X+r.Max.X) / 2, float32(r.Min.Y+r.Max.Y) / 2
-}
-
-// drawDashedLine draws a dashed line (8px dash, 4px gap)
-func drawDashedLine(screen *ebiten.Image, x1, y1, x2, y2 float32, c color.RGBA) {
-	const dashLen = 8.0
-	const gapLen = 4.0
-
-	dx := x2 - x1
-	dy := y2 - y1
-	length := float32(math.Sqrt(float64(dx*dx + dy*dy)))
-	if length == 0 {
-		return
-	}
-
-	unitX := dx / length
-	unitY := dy / length
-
-	drawn := float32(0)
-	for drawn < length {
-		endDash := drawn + dashLen
-		if endDash > length {
-			endDash = length
-		}
-
-		sx := x1 + unitX*drawn
-		sy := y1 + unitY*drawn
-		ex := x1 + unitX*endDash
-		ey := y1 + unitY*endDash
-
-		vector.StrokeLine(screen, sx, sy, ex, ey, 2, c, false)
-		drawn = endDash + gapLen
-	}
-}
-
-// drawArrowhead draws a V-shaped arrowhead at the destination
-func drawArrowhead(screen *ebiten.Image, x1, y1, x2, y2 float32, c color.RGBA) {
-	const headLen = 10.0
-	const headAngle = 0.4 // radians (~23 degrees)
-
-	dx := x2 - x1
-	dy := y2 - y1
-	length := float32(math.Sqrt(float64(dx*dx + dy*dy)))
-	if length == 0 {
-		return
-	}
-
-	// Unit vector pointing back from destination
-	ux := -dx / length
-	uy := -dy / length
-
-	// Rotate for left and right sides of arrowhead
-	cos := float32(math.Cos(headAngle))
-	sin := float32(math.Sin(headAngle))
-
-	// Left arm of arrowhead
-	lx := x2 + headLen*(ux*cos-uy*sin)
-	ly := y2 + headLen*(ux*sin+uy*cos)
-
-	// Right arm of arrowhead
-	rx := x2 + headLen*(ux*cos+uy*sin)
-	ry := y2 + headLen*(-ux*sin+uy*cos)
-
-	vector.StrokeLine(screen, x2, y2, lx, ly, 2, c, false)
-	vector.StrokeLine(screen, x2, y2, rx, ry, 2, c, false)
 }
 
 // drawPanel draws a unit's panel: fill, frame, ID at the top and, for units
@@ -289,7 +166,7 @@ func panelTextInset(unit entity.Unit, player bool) int {
 // diceOut is per-player-unit dice lock tween position from DiceTweener.Frame.
 // bump is per-unit action bump magnitude from BumpOffsets. view is the
 // party view's app-local state (bag scroll).
-func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut, bump map[string]float32, view PartyView) []HitRegion {
+func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut, bump map[string]float32, view PartyView, intent IntentView) []HitRegion {
 	// Skip rendering if center rect not yet laid out (first frame)
 	if centerRect.Dx() == 0 || centerRect.Dy() == 0 {
 		return nil
@@ -303,7 +180,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 	case model.PhaseMenu:
 		return renderTitle(screen, centerRect)
 	case model.PhaseCombat:
-		return renderCombat(screen, centerRect, m.Combat, m.Settings, diceOut, bump)
+		return renderCombat(screen, centerRect, m.Combat, m.Settings, diceOut, bump, intent)
 	case model.PhaseInterCombat:
 		return renderParty(screen, centerRect, m, view)
 	case model.PhaseRunEnded:
@@ -316,7 +193,8 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 
 // renderCombat draws the vertical columns (spec E, E3). Dead units are not
 // drawn: they leave the column at once and the survivors close up.
-func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, settings model.Settings, diceOut, bump map[string]float32) []HitRegion {
+func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, settings model.Settings, diceOut, bump map[string]float32, intent IntentView) []HitRegion {
+	s := VirtualScale(screen.Bounds().Dx(), screen.Bounds().Dy())
 	l := CombatLayout(center, combat.PlayerUnits, combat.EnemyUnits, deathOrder(combat.Schedule)...)
 	ps := placeCombat(l, combat, diceOut, bump)
 
@@ -333,10 +211,11 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 		}
 	}
 
+	drawIntentTicks(screen, IntentTicks(combat), l, s)
+
 	spellRegions := drawSpellBar(screen, center, combat)
 
-	// Draw targeting arrows (Wave 7)
-	drawTargetingArrows(screen, combat, l)
+	drawIntentLines(screen, IntentLines(combat, intent.Strength), l, s, intent.Now)
 
 	// Draw floating texts (Wave 7)
 	drawFloatingTexts(screen, combat, l)

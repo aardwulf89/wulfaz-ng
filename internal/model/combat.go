@@ -91,24 +91,6 @@ type CombatModel struct {
 	PauseMenuCursor int
 }
 
-// TargetingArrow represents a line from attacker to target
-type TargetingArrow struct {
-	SourceUnitID string
-	TargetUnitID string
-	EffectType   entity.DieType // damage/shield/heal for coloring
-	IsDashed     bool           // true for enemy preview arrows
-}
-
-// CopyArrows copies a slice of TargetingArrow (all value fields, shallow copy sufficient).
-func CopyArrows(arrows []TargetingArrow) []TargetingArrow {
-	if arrows == nil {
-		return nil
-	}
-	out := make([]TargetingArrow, len(arrows))
-	copy(out, arrows)
-	return out
-}
-
 // IsPlayerUnit returns true if unitID belongs to player side.
 func (c CombatModel) IsPlayerUnit(unitID string) bool {
 	for _, u := range c.PlayerUnits {
