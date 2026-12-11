@@ -169,3 +169,18 @@ func TestScoreIgnores_NotStale(t *testing.T) {
 		}
 	}
 }
+
+func TestAggregate_ManaAndBurst(t *testing.T) {
+	logs := []RunLog{
+		{Seed: 1, MsgCounts: map[string]int{"ManaDieUsed": 3, "SpellCast": 2}},
+		{Seed: 2, MsgCounts: map[string]int{"ManaDieUsed": 1}},
+	}
+	r := Aggregate(logs, smallContent())
+	if r.ManaDiceUsed != 4 || r.BurstCasts != 2 {
+		t.Errorf("mana dice %d, burst casts %d; want 4, 2", r.ManaDiceUsed, r.BurstCasts)
+	}
+	base := Report{Runs: 2, ManaDiceUsed: 2}
+	if txt := r.Text(&base, 2); !strings.Contains(txt, "mana dice used / run 2.00 +1.0") || !strings.Contains(txt, "burst casts / run 1.00") {
+		t.Errorf("text misses the mana rows:\n%s", txt)
+	}
+}

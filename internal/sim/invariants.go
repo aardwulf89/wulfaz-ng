@@ -39,6 +39,13 @@ func checkModel(m tea.Model) []Violation {
 			}
 		}
 	}
+	c := m.Combat
+	if c.Mana < 0 || c.Mana > model.MaxStoredMana && c.DicePhase != model.DicePhasePlayerCommand {
+		vs = append(vs, Violation{Rule: "mana-bounds", Detail: fmt.Sprintf("mana %d in dice phase %d", c.Mana, c.DicePhase)})
+	}
+	if c.SelectedSpell != "" && c.SelectedUnitID != "" {
+		vs = append(vs, Violation{Rule: "spell-and-die", Detail: fmt.Sprintf("spell %s and die %s both selected", c.SelectedSpell, c.SelectedUnitID)})
+	}
 	return vs
 }
 

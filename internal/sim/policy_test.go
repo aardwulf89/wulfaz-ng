@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"wulfaz/internal/core"
+	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 )
@@ -111,5 +112,59 @@ func TestExplorer_TakesLeastTakenType(t *testing.T) {
 		if len(taken) == len(types) || (len(taken) == len(types)-1 && types["RunAbandoned"]) {
 			return
 		}
+	}
+}
+
+// diceUse is the first fight at dice use: every player die locked, the first
+// regular player unit showing mana 2 when mana is set.
+func diceUse(t *testing.T, mana bool) tea.Model {
+	t.Helper()
+	m := combatAt(t, repoContent(t)).Model()
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	first := ""
+	for _, u := range m.Combat.PlayerUnits {
+		dice := m.Combat.RolledDice[u.ID]
+		for i := range dice {
+			dice[i].Locked = true
+		}
+		if first == "" && !u.IsCommand() && len(dice) > 0 {
+			first = u.ID
+		}
+	}
+	if mana {
+		m.Combat.RolledDice[first][0].Faces = []entity.DieFace{{Type: entity.DieMana, Value: 2}}
+		m.Combat.RolledDice[first][0].FaceIndex = 0
+	}
+	return m
+}
+
+func choose(m tea.Model) tea.Action {
+	acts := tea.Actions(m, 0)
+	return acts[NewGreedy(0).Choose(m, acts, rand.New(rand.NewSource(1)))]
+}
+
+func TestGreedy_UsesManaDieFirst(t *testing.T) {
+	if k := choose(diceUse(t, true)).Key(); k.Type != "ManaDieUsed" {
+		t.Errorf("bot took %s, want ManaDieUsed", k.Type)
+	}
+}
+
+func TestGreedy_CastsBurstWhenAffordable(t *testing.T) {
+	m := diceUse(t, false)
+	m.Combat.ActivatedDice = map[string]bool{}
+	for id, dice := range m.Combat.RolledDice {
+		for i := range dice {
+			dice[i].Fired = true
+		}
+		m.Combat.ActivatedDice[id] = true
+	}
+	m.Combat.Mana = 2
+	a := choose(m)
+	if a.Key().Type != "SpellSelected" {
+		t.Fatalf("bot took %s, want SpellSelected", a.Key().Type)
+	}
+	b := choose(a.Next())
+	if k := b.Key(); k.Type != "SpellCast" || !a.Next().Combat.IsEnemyUnit(k.Target) {
+		t.Errorf("bot took %s on %q, want SpellCast on an enemy", k.Type, k.Target)
 	}
 }

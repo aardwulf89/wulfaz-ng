@@ -23,6 +23,8 @@ type Report struct {
 	FirstViolations []Violation    `json:"first_violations,omitempty"`
 	RunWins         int            `json:"run_wins"`
 	MeanFurthest    float64        `json:"mean_furthest_fight"`
+	ManaDiceUsed    int            `json:"mana_dice_used"` // ManaDieUsed steps over all runs (spec K)
+	BurstCasts      int            `json:"burst_casts"`    // SpellCast steps over all runs
 	Fights          []FightRow     `json:"fights"`
 	Encounters      []EncRow       `json:"encounters"`
 	Items           []ItemRow      `json:"items"`
@@ -99,6 +101,8 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 	furthest := 0
 	for _, l := range logs {
 		r.Violations += len(l.Violations)
+		r.ManaDiceUsed += l.MsgCounts["ManaDieUsed"]
+		r.BurstCasts += l.MsgCounts["SpellCast"]
 		for _, v := range l.Violations {
 			if len(r.FirstViolations) < 10 {
 				r.FirstViolations = append(r.FirstViolations, v)
@@ -253,6 +257,14 @@ func pct(n, of int) float64 {
 }
 
 // delta formats cur against base's rate: " +5.0▲" past the threshold.
+// perRun is n per run, 0 with no runs.
+func perRun(n, runs int) float64 {
+	if runs == 0 {
+		return 0
+	}
+	return float64(n) / float64(runs)
+}
+
 func delta(cur, base float64, hasBase bool, threshold float64) string {
 	if !hasBase {
 		return ""
@@ -280,6 +292,9 @@ func (r Report) Text(base *Report, threshold float64) string {
 	p("runs %d  seeds %d..%d  violations %d\n", r.Runs, r.FirstSeed, r.LastSeed, r.Violations)
 	runRate := pct(r.RunWins, r.Runs)
 	p("run win rate %.1f%%%s (%d/%d)  mean furthest fight %.2f\n", runRate, delta(runRate, pct(base.RunWins, base.Runs), hb, threshold), r.RunWins, r.Runs, r.MeanFurthest)
+	mana, baseMana := perRun(r.ManaDiceUsed, r.Runs), perRun(base.ManaDiceUsed, base.Runs)
+	burst, baseBurst := perRun(r.BurstCasts, r.Runs), perRun(base.BurstCasts, base.Runs)
+	p("mana dice used / run %.2f%s  burst casts / run %.2f%s\n", mana, delta(mana, baseMana, hb, threshold), burst, delta(burst, baseBurst, hb, threshold))
 
 	p("\nfight  entered  win%%  died\n")
 	bf := map[int]FightRow{}

@@ -135,8 +135,15 @@ func (g *greedy) decide(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bo
 			// is modal, so judge the board a cancel would return to.
 			if i, ok := find(acts, "EndTurnCanceled"); ok {
 				back := acts[i].Next()
-				bacts := tea.ActionsWhere(back, 0, func(k tea.ActionKey) bool { return k.Type == "DieSelected" || isActivation(k) })
-				if _, ok := bestSelection(back, bacts, rng); ok || best(back, bacts, rng, ofType("DiceActivated")) >= 0 {
+				bacts := tea.ActionsWhere(back, 0, func(k tea.ActionKey) bool {
+					return k.Type == "DieSelected" || k.Type == "ManaDieUsed" || k.Type == "SpellSelected" || isActivation(k)
+				})
+				_, useful := bestSelection(back, bacts, rng)
+				for _, typ := range []string{"ManaDieUsed", "SpellSelected"} {
+					_, ok := find(bacts, typ)
+					useful = useful || ok
+				}
+				if useful || best(back, bacts, rng, ofType("DiceActivated")) >= 0 {
 					return i, true
 				}
 			}
@@ -153,13 +160,27 @@ func (g *greedy) decide(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bo
 			}
 			return find(acts, "AllDiceLocked")
 		}
+		if c.SelectedSpell != "" {
+			if i := best(m, acts, rng, ofType("SpellCast")); i >= 0 {
+				return i, true
+			}
+			return find(acts, "SpellDeselected")
+		}
 		if c.SelectedUnitID != "" {
 			if i := best(m, acts, rng, ofType("DiceActivated")); i >= 0 {
 				return i, true
 			}
 			return find(acts, "EndTurnRequested")
 		}
+		// Spec K: pool the mana first (free), then the dice, then Burst
+		// while the pool pays for it.
+		if i, ok := find(acts, "ManaDieUsed"); ok {
+			return i, true
+		}
 		if i, ok := bestSelection(m, acts, rng); ok {
+			return i, true
+		}
+		if i, ok := find(acts, "SpellSelected"); ok && len(tea.ActionsWhere(acts[i].Next(), 0, func(k tea.ActionKey) bool { return k.Type == "SpellCast" })) > 0 {
 			return i, true
 		}
 		return find(acts, "EndTurnRequested")

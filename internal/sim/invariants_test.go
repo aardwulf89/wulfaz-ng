@@ -88,3 +88,33 @@ func TestLeaked_KeepsSettingsCatchesState(t *testing.T) {
 		t.Errorf("leaked = %v, want [Bag]", diff)
 	}
 }
+
+func TestCheckModel_ManaBounds(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		phase model.DicePhase
+		mana  int
+		rule  string
+	}{
+		{"over max after the turn", model.DicePhaseExecution, 4, "mana-bounds"},
+		{"over max in the turn", model.DicePhasePlayerCommand, 4, ""},
+		{"negative", model.DicePhasePlayerCommand, -1, "mana-bounds"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := tea.Model{Version: 1, Phase: model.PhaseCombat, Combat: model.CombatModel{DicePhase: tc.phase, Mana: tc.mana}}
+			vs := checkModel(m)
+			if tc.rule == "" && len(vs) != 0 || tc.rule != "" && (len(vs) != 1 || vs[0].Rule != tc.rule) {
+				t.Errorf("checkModel = %+v, want rule %q", vs, tc.rule)
+			}
+		})
+	}
+}
+
+func TestCheckModel_SpellAndDie(t *testing.T) {
+	m := tea.Model{Version: 1, Phase: model.PhaseCombat, Combat: model.CombatModel{
+		DicePhase: model.DicePhasePlayerCommand, SelectedSpell: model.SpellBurst, SelectedUnitID: "p1",
+	}}
+	if vs := checkModel(m); len(vs) != 1 || vs[0].Rule != "spell-and-die" {
+		t.Errorf("checkModel = %+v, want one spell-and-die", vs)
+	}
+}
