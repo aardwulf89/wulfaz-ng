@@ -242,7 +242,7 @@ func placeLightPanels(panels []LightPanel, combat model.CombatModel, l Layout, b
 }
 
 // panelBox is where panel p, placed at rect, is drawn at now: a die panel
-// scales about its centre while it opens or closes. ok is false when nothing
+// scales about its center while it opens or closes. ok is false when nothing
 // is drawn: the panel is unplaced or too small.
 func panelBox(p LightPanel, rect image.Rectangle, now int64) (image.Rectangle, bool) {
 	if rect.Empty() {
@@ -259,9 +259,9 @@ func panelBox(p LightPanel, rect image.Rectangle, now int64) (image.Rectangle, b
 }
 
 // lightPanelRegions returns the stack's hit regions at now, top panel first:
-// for each drawn open panel its face boxes (a die panel), then the panel
-// itself. rects are the panels' places from placeLightPanels. A closing
-// panel has none.
+// for each drawn open panel the face boxes it shows whole (a die panel),
+// then the panel itself. rects are the panels' places from placeLightPanels.
+// A closing panel has none.
 func lightPanelRegions(
 	panels []LightPanel,
 	combat model.CombatModel,
@@ -277,8 +277,10 @@ func lightPanelRegions(
 			continue
 		}
 		if p.Kind == PanelDie {
-			for fi, fr := range DiePanelFaces(box, len(unitFaces(combat, u)), s) {
-				out = append(out, HitRegion{Rect: fr, Type: "panelface", UnitID: p.UnitID, Index: fi, DieIndex: -1})
+			for fi, fr := range DiePanelFaces(rects[i], len(unitFaces(combat, u)), s) {
+				if fr.In(box) { // a face the scaling box shows only in part takes no click
+					out = append(out, HitRegion{Rect: fr, Type: "panelface", UnitID: p.UnitID, Index: fi, DieIndex: -1})
+				}
 			}
 		}
 		out = append(out, HitRegion{Rect: box, Type: "lightpanel", UnitID: p.UnitID, Index: i, DieIndex: -1})
@@ -306,7 +308,7 @@ func drawLightPanels(
 		}
 		switch p.Kind {
 		case PanelDie:
-			drawDiePanel(screen, u, combat, box, s)
+			drawDiePanel(screen, u, combat, rects[i], box, s)
 		case PanelExplanation:
 			drawExplanation(screen, u, combat, p, box, s)
 		}
@@ -337,16 +339,28 @@ func drawExplanation(screen *ebiten.Image, u entity.Unit, combat model.CombatMod
 	}
 }
 
-// drawDiePanel draws u's name, HP and face net in r.
-func drawDiePanel(screen *ebiten.Image, u entity.Unit, combat model.CombatModel, r image.Rectangle, s int) {
-	drawPanelBox(screen, r, unitColor(combat, u.ID))
+// drawDiePanel draws u's die panel in box, the panel's place r scaled at
+// now: the box, then u's name, HP and face net laid out in r and clipped to
+// the box, so a scaling box reveals its contents rather than spilling them.
+func drawDiePanel(
+	screen *ebiten.Image,
+	u entity.Unit,
+	combat model.CombatModel,
+	r, box image.Rectangle,
+	s int,
+) {
+	drawPanelBox(screen, box, unitColor(combat, u.ID))
+	clip, ok := screen.SubImage(box.Inset(panelBorder)).(*ebiten.Image)
+	if !ok {
+		return
+	}
 	cx := (r.Min.X + r.Max.X) / 2
-	DrawTextCentered(screen, DisplayName(u.TemplateID), cx, r.Min.Y+s)
+	DrawTextCentered(clip, DisplayName(u.TemplateID), cx, r.Min.Y+s)
 	hp := fmt.Sprintf("HP %d/%d", getAttr(u, "health"), getAttr(u, "max_health"))
 	if sh := getAttr(u, "shields"); sh > 0 {
 		hp += fmt.Sprintf("  ⛨ %d", sh)
 	}
-	DrawTextCentered(screen, hp, cx, r.Min.Y+2*s+FontSize)
+	DrawTextCentered(clip, hp, cx, r.Min.Y+2*s+FontSize)
 
 	faces := unitFaces(combat, u)
 	rects := DiePanelFaces(r, len(faces), s)
@@ -362,6 +376,6 @@ func drawDiePanel(screen *ebiten.Image, u entity.Unit, combat model.CombatModel,
 		case faces[i].Type == entity.DieBlank:
 			state = 4
 		}
-		drawDieBox(screen, float32(fr.Min.X), float32(fr.Min.Y), faces[i], state)
+		drawDieBox(clip, float32(fr.Min.X), float32(fr.Min.Y), faces[i], state)
 	}
 }

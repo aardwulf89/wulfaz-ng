@@ -238,6 +238,47 @@ func TestLightPanelRegions(t *testing.T) {
 	}
 }
 
+// While a die panel scales, its faces keep their full-size places (the box
+// reveals them; nothing spills out of it), and only a face the box shows
+// whole takes a click.
+func TestLightPanelRegions_AnimatingDiePanel(t *testing.T) {
+	combat := panelCombat(entity.DieFace{Type: entity.DieDamage, Value: 3})
+	l := CombatLayout(minCenter, combat.PlayerUnits, combat.EnemyUnits)
+	const s, t0 = 3, int64(time.Second)
+	panels := []LightPanel{{Kind: PanelDie, UnitID: "e1", FaceIndex: -1, OpenedAt: t0}}
+	rects := placeLightPanels(panels, combat, l, minCenter, s)
+	full := DiePanelFaces(rects[0], 6, s)
+	ms := int64(time.Millisecond)
+	for _, tt := range []struct {
+		name      string
+		now       int64
+		wantFaces int
+	}{
+		{"half open", t0 + 200*ms, -1}, // some, not all
+		{"open", t0 + 400*ms, 6},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			regions := lightPanelRegions(panels, combat, rects, s, tt.now)
+			box := regions[len(regions)-1].Rect
+			faces := regions[:len(regions)-1]
+			for _, r := range faces {
+				if r.Rect != full[r.Index] {
+					t.Errorf("face %d region %v, want its full-size place %v", r.Index, r.Rect, full[r.Index])
+				}
+				if !r.Rect.In(box) {
+					t.Errorf("face %d region %v not shown whole in box %v", r.Index, r.Rect, box)
+				}
+			}
+			if tt.wantFaces >= 0 && len(faces) != tt.wantFaces {
+				t.Errorf("%d face regions, want %d", len(faces), tt.wantFaces)
+			}
+			if tt.wantFaces < 0 && len(faces) == 6 {
+				t.Errorf("all 6 faces clickable in a half-size box %v", box)
+			}
+		})
+	}
+}
+
 func TestPanelScale(t *testing.T) {
 	const t0, t1 = int64(1000), int64(5000000000)
 	ms := int64(time.Millisecond)
