@@ -50,7 +50,7 @@ func IntentLines(combat model.CombatModel, strength map[string]float32) []Intent
 	var lines []IntentLine
 	for _, e := range slices.Sorted(maps.Keys(combat.EnemyTargets)) {
 		t := combat.EnemyTargets[e]
-		if !combat.IsPlayerUnit(t) || !unitAlive(combat.PlayerUnits, t) {
+		if !unitAlive(combat.PlayerUnits, t) {
 			continue
 		}
 		value, ok := firstDamage(combat.RolledDice[e])
@@ -73,7 +73,7 @@ func IntentLines(combat model.CombatModel, strength map[string]float32) []Intent
 func IntentTicks(combat model.CombatModel) []string {
 	var ticks []string
 	for _, e := range slices.Sorted(maps.Keys(combat.EnemyTargets)) {
-		if t := combat.EnemyTargets[e]; combat.IsPlayerUnit(t) && unitAlive(combat.PlayerUnits, t) {
+		if unitAlive(combat.PlayerUnits, combat.EnemyTargets[e]) {
 			ticks = append(ticks, e)
 		}
 	}
@@ -94,6 +94,8 @@ func firstDamage(dice []entity.RolledDie) (int, bool) {
 	return 0, false
 }
 
+// unitAlive reports whether id is one of units and alive: with
+// PlayerUnits it also says id is a hero.
 func unitAlive(units []entity.Unit, id string) bool {
 	for _, u := range units {
 		if u.ID == id {
