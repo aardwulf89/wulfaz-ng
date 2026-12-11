@@ -56,20 +56,19 @@ func holdActive(combat model.CombatModel, tabHeld, buttonHeld bool) bool {
 	return tabHeld && combat.DicePhase == model.DicePhasePlayerCommand
 }
 
-// setHold acts on the edges only. Rising makes every player unit full; falling
-// clears every player unit, whatever turned it on.
+// setHold runs every frame. While active it keeps every living player unit
+// full, whatever panel closed since; on the falling edge it clears every
+// player unit, whatever turned it on.
 func (s *intentState) setHold(active bool, combat model.CombatModel) {
-	if active == s.holding {
-		return
-	}
+	falling := s.holding && !active
 	s.holding = active
 	for _, u := range combat.PlayerUnits {
-		if active {
-			s.full[u.ID] = true
-			continue
+		switch {
+		case active && u.IsAlive():
+			s.on(u.ID)
+		case falling:
+			s.off(u.ID)
 		}
-		delete(s.full, u.ID)
-		delete(s.landed, u.ID)
 	}
 }
 

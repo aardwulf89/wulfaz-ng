@@ -256,6 +256,24 @@ func TestLightPanels_CloseDieOffOnlyThatUnit(t *testing.T) {
 	assertStrength(t, in, 0, "e1", 1)
 }
 
+// While a hold is on, closing a hero's die panel leaves that hero lit; the
+// hold's release turns it off.
+func TestLightPanels_CloseDieDuringHoldKeepsHeroLit(t *testing.T) {
+	var p lightPanels
+	in := newIntentState()
+	combat := intentCombat()
+	in.setHold(true, combat)
+	p.apply(panelAction{Kind: actOpenDie, UnitID: "A"}, in, 0)
+	in.setHold(true, combat)
+	p.apply(panelAction{Kind: actCloseAll}, in, 0)
+	in.setHold(true, combat)
+	assertStrength(t, in, 0, "A", 1)
+	assertStrength(t, in, 0, "H", 1)
+	in.setHold(false, combat)
+	assertStrength(t, in, 0, "A", 0)
+	assertStrength(t, in, 0, "H", 0)
+}
+
 func TestLightPanels_ToggleFace(t *testing.T) {
 	var p lightPanels
 	in := newIntentState()
