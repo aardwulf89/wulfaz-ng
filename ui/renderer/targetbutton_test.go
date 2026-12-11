@@ -4,18 +4,13 @@ import (
 	"image"
 	"testing"
 
-	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 )
 
 func TestTargetButtonShown(t *testing.T) {
-	alive := func(id string) entity.Unit { return entity.Unit{ID: id, Dice: []entity.Die{{}}} }
-	dead := func(id string) entity.Unit {
-		u := alive(id)
-		u.Attributes = map[string]core.Attribute{"health": {Base: 0}}
-		return u
-	}
+	alive := func(id string) entity.Unit { return unit(id, 1, 1, true) }
+	dead := func(id string) entity.Unit { return unit(id, 1, 1, false) }
 	tests := []struct {
 		name     string
 		units    []entity.Unit

@@ -60,25 +60,44 @@ func TestIntentLines_PrunedTarget(t *testing.T) {
 	}
 }
 
-func TestIntentLines_DeadTargetAndNoDamageDie(t *testing.T) {
-	c := intentCombat()
-	c.PlayerUnits[0] = unit("A", 1, 1, false)
-	if got := IntentLines(c, map[string]float32{"e1": 1, "e2": 1}); got != nil {
-		t.Errorf("dead target: IntentLines = %+v, want none", got)
+func TestIntentLines_NoLine(t *testing.T) {
+	tests := []struct {
+		name     string
+		setup    func(c *model.CombatModel)
+		strength map[string]float32
+	}{
+		{
+			name:     "dead target",
+			setup:    func(c *model.CombatModel) { c.PlayerUnits[0] = unit("A", 1, 1, false) },
+			strength: map[string]float32{"e1": 1, "e2": 1},
+		},
+		{
+			name:     "no damage die",
+			setup:    func(c *model.CombatModel) { c.RolledDice["e1"] = []entity.RolledDie{faceDie(entity.DieShield, 3)} },
+			strength: map[string]float32{"e1": 1},
+		},
+		{
+			name:     "target is not a hero",
+			setup:    func(c *model.CombatModel) { c.EnemyTargets["e1"] = "e3" },
+			strength: map[string]float32{"e1": 1, "e3": 1},
+		},
 	}
-	c = intentCombat()
-	c.RolledDice["e1"] = []entity.RolledDie{faceDie(entity.DieShield, 3)}
-	if got := IntentLines(c, map[string]float32{"e1": 1}); got != nil {
-		t.Errorf("no damage die: IntentLines = %+v, want none", got)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := intentCombat()
+			tt.setup(&c)
+			if got := IntentLines(c, tt.strength); got != nil {
+				t.Errorf("IntentLines = %+v, want none", got)
+			}
+		})
 	}
 }
 
+// IntentTicks takes no strength: ticks show whatever the panels hold.
 func TestIntentTicks(t *testing.T) {
 	want := []string{"e1", "e2"}
-	for _, strength := range []map[string]float32{nil, {"e1": 1, "A": 1}} {
-		if got := IntentTicks(intentCombat()); !reflect.DeepEqual(got, want) {
-			t.Errorf("IntentTicks with strength %v = %v, want %v", strength, got, want)
-		}
+	if got := IntentTicks(intentCombat()); !reflect.DeepEqual(got, want) {
+		t.Errorf("IntentTicks = %v, want %v", got, want)
 	}
 }
 

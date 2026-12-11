@@ -113,21 +113,37 @@ func TestHoldActive(t *testing.T) {
 	}
 }
 
+// A hold pins every hero at 1 frame after frame and zeroes them on release;
+// the enemy's landing fade runs on untouched throughout.
 func TestIntentState_Hold(t *testing.T) {
+	const quarter = intentFadeNanos / 4
 	s := newIntentState()
 	c := intentCombat()
 	s.observe(1, c, 0)
-	before := s.strengths(0)["e1"]
-
-	s.setHold(true, c)
-	got := s.strengths(0)
-	if got["A"] != 1 || got["H"] != 1 || got["e1"] != before {
-		t.Errorf("hold on: %v (e1 was %v)", got, before)
+	frames := []struct {
+		name     string
+		now      int64
+		held     bool
+		wantHero float32
+		wantE1   float32
+	}{
+		{"before the hold", quarter / 2, false, 0, 0.875},
+		{"hold begins", quarter, true, 1, 0.75},
+		{"still held", 2 * quarter, true, 1, 0.5},
+		{"released", 3 * quarter, false, 0, 0.25},
+		{"fade ends", 4 * quarter, false, 0, 0},
 	}
-	s.setHold(false, c)
-	got = s.strengths(0)
-	if got["A"] != 0 || got["H"] != 0 {
-		t.Errorf("hold off: %v", got)
+	for _, f := range frames {
+		s.setHold(f.held, c)
+		got := s.strengths(f.now)
+		for _, id := range []string{"A", "H"} {
+			if got[id] != f.wantHero {
+				t.Errorf("%s: %s = %v, want %v", f.name, id, got[id], f.wantHero)
+			}
+		}
+		if math.Abs(float64(got["e1"]-f.wantE1)) > 0.001 {
+			t.Errorf("%s: e1 = %v, want %v", f.name, got["e1"], f.wantE1)
+		}
 	}
 }
 
