@@ -42,6 +42,7 @@ type App struct {
 	wheelAcc        float64               // Wheel offset not yet scrolled (touchpads send fractions)
 	exit            bool                  // ESC on the title or end screen: Update ends the game
 	debug           debugState            // WULFAZ_DEBUG=1 cheat keys and overlay (J1.12)
+	intent          *intentState          // Per-unit arrow strength (spec M: view state, not Model)
 }
 
 // nextSeed is a new run's seed: WULFAZ_SEED when it parses as an int64,
@@ -90,6 +91,7 @@ func New() *App {
 		diceTween:       renderer.NewDiceTweener(),
 		impact:          audio.NewImpact(),
 		debug:           newDebug(),
+		intent:          newIntentState(),
 	}
 	// Keep the fight as it ended: the rules leave combat at once, the view
 	// plays its last actions from this copy.
@@ -129,6 +131,7 @@ func (a *App) Update() error {
 		}
 	}
 	now := time.Now().UnixNano()
+	a.syncIntent(now)
 	if a.shown().Phase == model.PhaseCombat {
 		for range a.impacts.Due(a.shown().FightNumber, a.shown().Combat.Schedule, now) {
 			a.impact.Play()
@@ -154,7 +157,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	m := a.shown()
 	m.Combat = renderer.PresentedCombat(a.shown().Combat, now)
 	bump := renderer.BumpOffsets(a.shown().Combat.Schedule, now)
-	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll, Pointer: a.pointer}, renderer.IntentView{Now: now})
+	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll, Pointer: a.pointer}, renderer.IntentView{Now: now, Strength: a.intent.strengths(now)})
 	a.drawDebugOverlay(screen)
 	if a.shots != nil {
 		a.shots.take(screen)
@@ -890,3 +893,18 @@ func kdlInt(v any) int {
 	}
 	return 0
 }
+
+// syncIntent feeds the arrow strengths: landing fades and holds in combat,
+// everything off outside it.
+func (a *App) syncIntent(now int64) {
+	if a.shown().Phase != model.PhaseCombat {
+		a.intent.allOff()
+		return
+	}
+	combat := a.shown().Combat
+	a.intent.observe(a.shown().FightNumber, combat, now)
+	a.intent.setHold(holdActive(combat, ebiten.IsKeyPressed(ebiten.KeyTab), a.targetButtonHeld()), combat)
+}
+
+// targetButtonHeld is false until the target button exists (M2.3).
+func (a *App) targetButtonHeld() bool { return false }

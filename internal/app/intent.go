@@ -1,0 +1,102 @@
+package app
+
+import "wulfaz/internal/model"
+
+// intentFadeNanos is how long an enemy's arrow takes to fade from 1 to 0 after
+// its round lands (4/3 s).
+const intentFadeNanos = int64(4e9) / 3
+
+// intentState is the view's per-unit arrow strength (spec M R2/G3). It is
+// app-layer state: the Model never sees it.
+type intentState struct {
+	full    map[string]bool  // units held at strength 1
+	landed  map[string]int64 // unit -> when its fade began
+	fight   int
+	round   int
+	seen    bool // a (fight, round) has been observed
+	holding bool // the hold was on last frame
+}
+
+func newIntentState() *intentState {
+	return &intentState{full: map[string]bool{}, landed: map[string]int64{}}
+}
+
+// observe starts the landing fade for every living enemy with dice the first
+// time it sees a (fight, round) in the preview phase.
+func (s *intentState) observe(fight int, combat model.CombatModel, now int64) {
+	if combat.DicePhase != model.DicePhasePreview {
+		return
+	}
+	if s.seen && s.fight == fight && s.round == combat.Round {
+		return
+	}
+	s.seen, s.fight, s.round = true, fight, combat.Round
+	for _, e := range combat.EnemyUnits {
+		if e.IsAlive() && (len(e.Dice) > 0 || len(combat.RolledDice[e.ID]) > 0) {
+			delete(s.full, e.ID)
+			s.landed[e.ID] = now
+		}
+	}
+}
+
+// holdActive reports whether every player arrow is held on: the target button
+// in any dice phase, or Tab while the player commands (confirm included).
+func holdActive(combat model.CombatModel, tabHeld, buttonHeld bool) bool {
+	if combat.Phase != model.CombatActive {
+		return false
+	}
+	if buttonHeld && combat.DicePhase != model.DicePhaseNone {
+		return true
+	}
+	return tabHeld && combat.DicePhase == model.DicePhasePlayerCommand
+}
+
+// setHold acts on the edges only. Rising makes every player unit full; falling
+// clears every player unit, whatever turned it on.
+func (s *intentState) setHold(active bool, combat model.CombatModel) {
+	if active == s.holding {
+		return
+	}
+	s.holding = active
+	for _, u := range combat.PlayerUnits {
+		if active {
+			s.full[u.ID] = true
+			continue
+		}
+		delete(s.full, u.ID)
+		delete(s.landed, u.ID)
+	}
+}
+
+// on pins id at strength 1 with no fade.
+func (s *intentState) on(id string) {
+	s.full[id] = true
+	delete(s.landed, id)
+}
+
+// off sets id to 0.
+func (s *intentState) off(id string) {
+	delete(s.full, id)
+	delete(s.landed, id)
+}
+
+// allOff zeroes every unit, fades included.
+func (s *intentState) allOff() {
+	clear(s.full)
+	clear(s.landed)
+}
+
+// strengths maps each unit with a nonzero arrow to its strength at now.
+func (s *intentState) strengths(now int64) map[string]float32 {
+	out := make(map[string]float32, len(s.full)+len(s.landed))
+	for id, at := range s.landed {
+		v := 1 - float32(now-at)/float32(intentFadeNanos)
+		if v > 0 {
+			out[id] = min(v, 1)
+		}
+	}
+	for id := range s.full {
+		out[id] = 1
+	}
+	return out
+}
