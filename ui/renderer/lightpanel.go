@@ -1,0 +1,303 @@
+package renderer
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"slices"
+	"time"
+
+	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
+
+	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/vector"
+)
+
+const (
+	panelOpenDuration  = 400 * time.Millisecond
+	panelCloseDuration = 300 * time.Millisecond
+	panelMinScale      = 0.05 // below this a panel draws nothing
+
+	panelWidth       = 84 // virtual pixels
+	panelBorder      = 2
+	panelNetFaceRows = 6 // a cross net holds six faces
+)
+
+// LightPanelKind says what a light panel shows.
+type LightPanelKind int
+
+const (
+	// PanelExplanation explains a unit's face in words.
+	PanelExplanation LightPanelKind = iota + 1
+	// PanelDie shows every face of a unit's die.
+	PanelDie
+)
+
+// LightPanel is one open panel in the app's stack. FaceIndex -1 means the
+// unit's current face. OpenedAt and ClosingAt are UnixNano; ClosingAt 0
+// means the panel is open.
+type LightPanel struct {
+	Kind                LightPanelKind
+	UnitID              string
+	FaceIndex           int
+	OpenedAt, ClosingAt int64
+}
+
+// FaceText describes a die face in words. target names the unit it is
+// aimed at, or is empty.
+func FaceText(face entity.DieFace, target string) string {
+	var s string
+	switch face.Type {
+	case entity.DieDamage:
+		s = fmt.Sprintf("Deal %d damage", face.Value)
+	case entity.DieShield:
+		s = fmt.Sprintf("Shield %d", face.Value)
+	case entity.DieHeal:
+		s = fmt.Sprintf("Heal %d", face.Value)
+	case entity.DieMana:
+		return fmt.Sprintf("Add %d mana", face.Value)
+	case entity.DieBlank:
+		return "Blank"
+	default:
+		return "Blank"
+	}
+	if target != "" {
+		s += " to " + target
+	}
+	return s
+}
+
+func findUnit(combat model.CombatModel, id string) (entity.Unit, bool) {
+	for _, units := range [][]entity.Unit{combat.PlayerUnits, combat.EnemyUnits} {
+		for _, u := range units {
+			if u.ID == id {
+				return u, true
+			}
+		}
+	}
+	return entity.Unit{}, false
+}
+
+// unitFaces returns the faces of a unit's die: the rolled die if it has
+// one, else its template die.
+func unitFaces(combat model.CombatModel, u entity.Unit) []entity.DieFace {
+	if rolled := combat.RolledDice[u.ID]; len(rolled) > 0 {
+		return rolled[0].Faces
+	}
+	if len(u.Dice) > 0 {
+		return u.Dice[0].Faces
+	}
+	return nil
+}
+
+// currentFaceIndex is the unit's rolled face index, or -1 without a roll.
+func currentFaceIndex(combat model.CombatModel, id string) int {
+	if rolled := combat.RolledDice[id]; len(rolled) > 0 {
+		return rolled[0].FaceIndex
+	}
+	return -1
+}
+
+// panelFace resolves faceIndex (-1 for the current face) to a face.
+func panelFace(combat model.CombatModel, u entity.Unit, faceIndex int) entity.DieFace {
+	if faceIndex < 0 {
+		faceIndex = currentFaceIndex(combat, u.ID)
+	}
+	faces := unitFaces(combat, u)
+	if faceIndex < 0 || faceIndex >= len(faces) {
+		return entity.DieFace{Type: entity.DieBlank}
+	}
+	return faces[faceIndex]
+}
+
+// panelTarget names the unit an enemy's current face is aimed at: from
+// EnemyTargets for damage, EnemyDefenseTargets for shield or heal. It is
+// empty for any other unit, face or case.
+func panelTarget(combat model.CombatModel, unitID string, faceIndex int) string {
+	u, ok := findUnit(combat, unitID)
+	if !ok || !combat.IsEnemyUnit(unitID) {
+		return ""
+	}
+	cur := currentFaceIndex(combat, unitID)
+	if cur < 0 || (faceIndex >= 0 && faceIndex != cur) {
+		return ""
+	}
+	var targetID string
+	switch panelFace(combat, u, cur).Type {
+	case entity.DieDamage:
+		targetID = combat.EnemyTargets[unitID]
+	case entity.DieShield, entity.DieHeal:
+		targetID = combat.EnemyDefenseTargets[unitID]
+	case entity.DieMana, entity.DieBlank:
+		return ""
+	default:
+		return ""
+	}
+	target, ok := findUnit(combat, targetID)
+	if !ok {
+		return ""
+	}
+	return DisplayName(target.TemplateID)
+}
+
+// PanelRect places a w by h panel under anchor, s pixels below it, clamped
+// inside board. It is centered in board if it would cross the bottom, or if
+// wide.
+func PanelRect(anchor, board image.Rectangle, w, h int, wide bool, s int) image.Rectangle {
+	x := min(max(anchor.Min.X, board.Min.X), board.Max.X-w)
+	y := anchor.Max.Y + s
+	if wide || y+h > board.Max.Y {
+		x = board.Min.X + (board.Dx()-w)/2
+		y = board.Min.Y + (board.Dy()-h)/2
+	}
+	return image.Rect(x, y, x+w, y+h)
+}
+
+// DiePanelFaces places up to six face boxes in a cross net inside a die
+// panel r: faces 0 to 3 in a row, face 4 above face 1 and face 5 below it.
+// The net sits under the panel's two text lines.
+func DiePanelFaces(r image.Rectangle, n, s int) []image.Rectangle {
+	rowW := 4*DieBoxSize + 3*s
+	x0 := r.Min.X + (r.Dx()-rowW)/2
+	pitch := DieBoxSize + s
+	top := r.Min.Y + 3*s + 2*FontSize
+	cell := func(col, row int) image.Rectangle {
+		x, y := x0+col*pitch, top+row*pitch
+		return image.Rect(x, y, x+DieBoxSize, y+DieBoxSize)
+	}
+	cells := [panelNetFaceRows]image.Rectangle{cell(0, 1), cell(1, 1), cell(2, 1), cell(3, 1), cell(1, 0), cell(1, 2)}
+	return append([]image.Rectangle{}, cells[:min(max(n, 0), panelNetFaceRows)]...)
+}
+
+// panelScale is a die panel's size factor at now: 0 to 1 over 400 ms after
+// OpenedAt, 1 to 0 over 300 ms after ClosingAt. An explanation is always 1.
+func panelScale(p LightPanel, now int64) float32 {
+	if p.Kind != PanelDie {
+		return 1
+	}
+	if p.ClosingAt != 0 {
+		return 1 - min(max(float32(now-p.ClosingAt)/float32(panelCloseDuration), 0), 1)
+	}
+	return min(max(float32(now-p.OpenedAt)/float32(panelOpenDuration), 0), 1)
+}
+
+// scaleRect scales r about its center.
+func scaleRect(r image.Rectangle, k float32) image.Rectangle {
+	cx, cy := rectCenter(r)
+	hw, hh := float32(r.Dx())/2*k, float32(r.Dy())/2*k
+	return image.Rect(int(cx-hw+0.5), int(cy-hh+0.5), int(cx+hw+0.5), int(cy+hh+0.5))
+}
+
+func unitColor(combat model.CombatModel, id string) color.RGBA {
+	if combat.IsPlayerUnit(id) {
+		return colorPlayer
+	}
+	return colorEnemy
+}
+
+// drawLightPanels draws the stack bottom to top and returns its hit
+// regions, top panel first: for each panel its face regions, then the panel.
+// A closing panel has no regions.
+func drawLightPanels(screen *ebiten.Image, panels []LightPanel, combat model.CombatModel, l Layout, board image.Rectangle, s int, now int64) []HitRegion {
+	perPanel := make([][]HitRegion, len(panels))
+	var prevFaces []image.Rectangle // faces of the die panel just below
+	for i, p := range panels {
+		u, ok := findUnit(combat, p.UnitID)
+		unitRect, found := l.Bounds(p.UnitID)
+		if !ok || !found {
+			prevFaces = nil
+			continue
+		}
+		wide := combat.IsEnemyUnit(p.UnitID) && GetCombatWidth(u) >= 3
+		var regions []HitRegion
+		switch p.Kind {
+		case PanelDie:
+			r := PanelRect(unitRect, board, panelWidth*s, 2*FontSize+3*DieBoxSize+6*s, wide, s)
+			k := panelScale(p, now)
+			prevFaces = nil
+			if k < panelMinScale {
+				continue
+			}
+			r = scaleRect(r, k)
+			faces := drawDiePanel(screen, u, combat, r, s)
+			prevFaces = faces
+			if p.ClosingAt == 0 {
+				for fi, fr := range faces {
+					regions = append(regions, HitRegion{Rect: fr, Type: "panelface", UnitID: p.UnitID, Index: fi, DieIndex: -1})
+				}
+				regions = append(regions, HitRegion{Rect: r, Type: "lightpanel", UnitID: p.UnitID, Index: i, DieIndex: -1})
+			}
+		case PanelExplanation:
+			anchor := unitRect
+			if p.FaceIndex >= 0 && p.FaceIndex < len(prevFaces) {
+				anchor = prevFaces[p.FaceIndex]
+			}
+			r := PanelRect(anchor, board, panelWidth*s, 2*FontSize+DieBoxSize+4*s, wide, s)
+			drawExplanation(screen, u, combat, p, r, s)
+			prevFaces = nil
+			if p.ClosingAt == 0 {
+				regions = append(regions, HitRegion{Rect: r, Type: "lightpanel", UnitID: p.UnitID, Index: i, DieIndex: -1})
+			}
+		}
+		perPanel[i] = regions
+	}
+	var out []HitRegion
+	for _, regions := range slices.Backward(perPanel) {
+		out = append(out, regions...)
+	}
+	return out
+}
+
+func drawPanelBox(screen *ebiten.Image, r image.Rectangle, c color.RGBA) {
+	x, y, w, h := float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())
+	vector.FillRect(screen, x, y, w, h, colorBackground, false)
+	vector.StrokeRect(screen, x, y, w, h, panelBorder, c, false)
+}
+
+// drawExplanation draws one face of u with its description.
+func drawExplanation(screen *ebiten.Image, u entity.Unit, combat model.CombatModel, p LightPanel, r image.Rectangle, s int) {
+	drawPanelBox(screen, r, unitColor(combat, u.ID))
+	face := panelFace(combat, u, p.FaceIndex)
+	dieX := r.Min.X + (r.Dx()-DieBoxSize)/2
+	drawDieBox(screen, float32(dieX), float32(r.Min.Y+s), face, 0)
+	desc := FaceText(face, panelTarget(combat, u.ID, p.FaceIndex))
+	y := r.Min.Y + 2*s + DieBoxSize
+	for _, line := range wrapText(desc, r.Dx()-2*s, MeasureTextWidth) {
+		if y+FontSize > r.Max.Y {
+			break
+		}
+		DrawTextCentered(screen, line, (r.Min.X+r.Max.X)/2, y)
+		y += FontSize
+	}
+}
+
+// drawDiePanel draws u's name, HP and face net, and returns the face rects.
+func drawDiePanel(screen *ebiten.Image, u entity.Unit, combat model.CombatModel, r image.Rectangle, s int) []image.Rectangle {
+	drawPanelBox(screen, r, unitColor(combat, u.ID))
+	cx := (r.Min.X + r.Max.X) / 2
+	DrawTextCentered(screen, DisplayName(u.TemplateID), cx, r.Min.Y+s)
+	hp := fmt.Sprintf("HP %d/%d", getAttr(u, "health"), getAttr(u, "max_health"))
+	if sh := getAttr(u, "shields"); sh > 0 {
+		hp += fmt.Sprintf("  ⛨ %d", sh)
+	}
+	DrawTextCentered(screen, hp, cx, r.Min.Y+2*s+FontSize)
+
+	faces := unitFaces(combat, u)
+	rects := DiePanelFaces(r, len(faces), s)
+	cur := -1
+	if combat.IsEnemyUnit(u.ID) {
+		cur = currentFaceIndex(combat, u.ID)
+	}
+	for i, fr := range rects {
+		state := 0
+		switch {
+		case i == cur:
+			state = 2
+		case faces[i].Type == entity.DieBlank:
+			state = 4
+		}
+		drawDieBox(screen, float32(fr.Min.X), float32(fr.Min.Y), faces[i], state)
+	}
+	return rects
+}

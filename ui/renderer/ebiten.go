@@ -44,7 +44,7 @@ var (
 // HitRegion represents a clickable area on screen for input handling.
 type HitRegion struct {
 	Rect     image.Rectangle
-	Type     string // "die", "unit", "card", "slot", "bag" or "spell"
+	Type     string // "die", "unit", "card", "slot", "bag", "spell", "lightpanel" or "panelface"
 	UnitID   string
 	DieIndex int           // -1 for non-die regions
 	Loc      model.ItemLoc // slot and bag regions: the item location
@@ -220,12 +220,15 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 	// Draw floating texts (Wave 7)
 	drawFloatingTexts(screen, combat, l)
 
+	panelRegions := drawLightPanels(screen, intent.Panels, combat, l, center, s, intent.Now)
+
 	// Paused overlay (covers entire screen including sidebars)
 	if combat.Phase == model.CombatPaused {
 		renderPausedOverlay(screen, settings, combat.PauseMenuCursor)
 	}
 
-	return append(combatRegions(ps), spellRegions...)
+	regions := append(panelRegions, combatRegions(ps)...)
+	return append(regions, spellRegions...)
 }
 
 func renderPausedOverlay(screen *ebiten.Image, settings model.Settings, cursor int) {
