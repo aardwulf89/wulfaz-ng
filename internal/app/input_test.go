@@ -1,0 +1,162 @@
+package app
+
+import (
+	"image"
+	"testing"
+
+	"wulfaz/internal/model"
+	"wulfaz/internal/tea"
+	"wulfaz/ui/layout"
+	"wulfaz/ui/renderer"
+
+	"github.com/hajimehoshi/ebiten/v2"
+)
+
+// fakeInput is a scripted inputSource: set what is down and what went down
+// this frame, then call frame to start the next one.
+type fakeInput struct {
+	keys, keysJust       map[ebiten.Key]bool
+	buttons, buttonsJust map[ebiten.MouseButton]bool
+	cursor               image.Point
+}
+
+func newFakeInput() *fakeInput {
+	return &fakeInput{
+		keys: map[ebiten.Key]bool{}, keysJust: map[ebiten.Key]bool{},
+		buttons: map[ebiten.MouseButton]bool{}, buttonsJust: map[ebiten.MouseButton]bool{},
+	}
+}
+
+func (f *fakeInput) IsKeyPressed(k ebiten.Key) bool                     { return f.keys[k] }
+func (f *fakeInput) IsKeyJustPressed(k ebiten.Key) bool                 { return f.keysJust[k] }
+func (f *fakeInput) IsMouseButtonPressed(b ebiten.MouseButton) bool     { return f.buttons[b] }
+func (f *fakeInput) IsMouseButtonJustPressed(b ebiten.MouseButton) bool { return f.buttonsJust[b] }
+func (f *fakeInput) CursorPosition() (x, y int)                         { return f.cursor.X, f.cursor.Y }
+
+// press puts button b down at pt this frame.
+func (f *fakeInput) press(b ebiten.MouseButton, pt image.Point) {
+	f.buttons[b], f.buttonsJust[b], f.cursor = true, true, pt
+}
+
+// key puts k down this frame.
+func (f *fakeInput) key(k ebiten.Key) { f.keys[k], f.keysJust[k] = true, true }
+
+// frame ends this frame: what is down stays down, nothing is newly down.
+func (f *fakeInput) frame() {
+	clear(f.keysJust)
+	clear(f.buttonsJust)
+}
+
+// releaseAll lets every key and button go.
+func (f *fakeInput) releaseAll() {
+	f.frame()
+	clear(f.keys)
+	clear(f.buttons)
+}
+
+// inputApp is an App in fight 1 over combat, with panelRegions' boxes as
+// last frame's regions, every point in the game area and input scripted.
+func inputApp(combat model.CombatModel) (*App, *fakeInput) {
+	in := newFakeInput()
+	a := &App{
+		rt:         tea.NewRuntime(tea.Model{Version: 1, Phase: model.PhaseCombat, FightNumber: 1, Combat: combat}),
+		gameUI:     &layout.GameUI{CenterRect: image.Rect(0, 0, 1000, 1000)},
+		hitRegions: panelRegions(nil),
+		intent:     newIntentState(),
+		input:      in,
+	}
+	a.panels.fight = 1
+	return a, in
+}
+
+var ptTarget = image.Pt(610, 10) // on panelRegions' target button
+
+func assertHeroes(t *testing.T, a *App, now int64, want float32) {
+	t.Helper()
+	for _, id := range []string{"A", "H"} {
+		assertStrength(t, a.intent, now, id, want)
+	}
+}
+
+func TestSyncIntent_TabHold(t *testing.T) {
+	a, in := inputApp(panelCombat())
+	in.key(ebiten.KeyTab)
+	a.syncIntent(1)
+	assertHeroes(t, a, 1, 1)
+
+	in.frame()
+	a.syncIntent(2)
+	assertHeroes(t, a, 2, 1)
+
+	in.releaseAll()
+	a.syncIntent(3)
+	assertHeroes(t, a, 3, 0)
+}
+
+func TestSyncIntent_TargetButtonHold(t *testing.T) {
+	combat := panelCombat()
+	combat.DicePhase = model.DicePhaseExecution
+	a, in := inputApp(combat)
+	in.press(ebiten.MouseButtonLeft, ptTarget)
+	a.syncIntent(1)
+	assertHeroes(t, a, 1, 1)
+
+	in.frame()
+	a.syncIntent(2)
+	assertHeroes(t, a, 2, 1)
+
+	in.releaseAll()
+	a.syncIntent(3)
+	assertHeroes(t, a, 3, 0)
+}
+
+func TestSyncIntent_LeavingCombatClearsPanelsAndArrows(t *testing.T) {
+	a, _ := inputApp(panelCombat())
+	a.panels.apply(panelAction{Kind: actOpenExplanation, UnitID: "e1"}, a.intent, 1)
+	a.rt = tea.NewRuntime(tea.Model{Version: 1, Phase: model.PhaseInterCombat})
+	a.syncIntent(2)
+	if len(a.panels.stack) != 0 {
+		t.Errorf("panels = %v, want none", a.panels.stack)
+	}
+	if got := a.intent.strengths(2); len(got) != 0 {
+		t.Errorf("strengths = %v, want none", got)
+	}
+}
+
+func TestRoutePanelClick(t *testing.T) {
+	tests := []struct {
+		name         string
+		setup        func(c *model.CombatModel)
+		button       ebiten.MouseButton
+		pt           image.Point
+		outside      bool // the point is outside the game area
+		wantConsumed bool
+		wantPanels   []renderer.LightPanel
+	}{
+		{name: "left on enemy opens its explanation", button: ebiten.MouseButtonLeft, pt: ptE1, wantConsumed: true, wantPanels: []renderer.LightPanel{exp("e1")}},
+		{name: "right on activated hero opens its die panel", button: ebiten.MouseButtonRight, pt: ptA, wantConsumed: true, wantPanels: []renderer.LightPanel{diePanel("A")}},
+		{name: "selectable hero is left to selection", button: ebiten.MouseButtonLeft, pt: ptH},
+		{name: "outside the game area", button: ebiten.MouseButtonLeft, pt: ptE1, outside: true},
+		{name: "no dice phase", setup: func(c *model.CombatModel) { c.DicePhase = model.DicePhaseNone }, button: ebiten.MouseButtonLeft, pt: ptE1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			if tt.setup != nil {
+				tt.setup(&combat)
+			}
+			a, in := inputApp(combat)
+			if tt.outside {
+				a.gameUI.CenterRect = image.Rect(500, 500, 1000, 1000)
+			}
+			in.press(tt.button, tt.pt)
+			if got := a.routePanelClick(combat); got != tt.wantConsumed {
+				t.Errorf("consumed = %v, want %v", got, tt.wantConsumed)
+			}
+			assertPanels(t, &a.panels, tt.wantPanels...)
+			for _, p := range tt.wantPanels {
+				assertStrength(t, a.intent, 0, p.UnitID, 1)
+			}
+		})
+	}
+}

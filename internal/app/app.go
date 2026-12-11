@@ -44,6 +44,7 @@ type App struct {
 	debug           debugState            // WULFAZ_DEBUG=1 cheat keys and overlay (J1.12)
 	intent          *intentState          // Per-unit arrow strength (spec M: view state, not Model)
 	panels          lightPanels           // Open explanation and die panels (spec M G5: view state, not Model)
+	input           inputSource           // Keyboard and mouse for combat; nil reads Ebitengine (see in)
 }
 
 // nextSeed is a new run's seed: WULFAZ_SEED when it parses as an int64,
@@ -482,6 +483,7 @@ func (a *App) pollInterCombatInput() {
 // pollCombatInput handles dice phase interactions
 func (a *App) pollCombatInput() {
 	combat := a.shown().Combat
+	in := a.in()
 
 	if combat.Phase == model.CombatResolved {
 		return
@@ -494,13 +496,13 @@ func (a *App) pollCombatInput() {
 	}
 
 	// A click that starts on the target button reaches nothing else.
-	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && targetRegionAt(a.hitRegions, image.Pt(ebiten.CursorPosition())) {
+	if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && targetRegionAt(a.hitRegions, image.Pt(in.CursorPosition())) {
 		return
 	}
 
 	// PREVIEW PHASE: any click advances to PlayerCommand
 	if combat.DicePhase == model.DicePhasePreview {
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
 		}
 		return
@@ -508,7 +510,7 @@ func (a *App) pollCombatInput() {
 
 	// EXECUTION PHASE: click to advance
 	if combat.DicePhase == model.DicePhaseExecution {
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
 			a.do(tea.KeyFor[model.ExecutionAdvanceClicked](tea.ActionKey{}))
 		}
 		return
@@ -516,7 +518,7 @@ func (a *App) pollCombatInput() {
 
 	// ROUND END PHASE: click to advance to next round
 	if combat.DicePhase == model.DicePhaseRoundEnd {
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && scheduleDone(combat, time.Now().UnixNano()) {
+		if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && scheduleDone(combat, time.Now().UnixNano()) {
 			a.do(tea.KeyFor[model.RoundEndClicked](tea.ActionKey{}))
 		}
 		return
@@ -526,10 +528,10 @@ func (a *App) pollCombatInput() {
 	if combat.DicePhase == model.DicePhasePlayerCommand {
 		// Confirmation blocks all other input
 		if combat.EndTurnConfirmPending {
-			if inpututil.IsKeyJustPressed(ebiten.KeyY) {
+			if in.IsKeyJustPressed(ebiten.KeyY) {
 				a.do(tea.KeyFor[model.EndTurnConfirmed](tea.ActionKey{}))
 			}
-			if inpututil.IsKeyJustPressed(ebiten.KeyN) {
+			if in.IsKeyJustPressed(ebiten.KeyN) {
 				a.do(tea.KeyFor[model.EndTurnCanceled](tea.ActionKey{}))
 			}
 			return
@@ -538,10 +540,10 @@ func (a *App) pollCombatInput() {
 		// Number keys 1–5 = act on a unit by slot (spec D).
 		// One slot key per frame; it preempts the other inputs this frame.
 		for _, sk := range slotKeys {
-			if !inpututil.IsKeyJustPressed(sk.Key) {
+			if !in.IsKeyJustPressed(sk.Key) {
 				continue
 			}
-			shift := ebiten.IsKeyPressed(ebiten.KeyShiftLeft)
+			shift := in.IsKeyPressed(ebiten.KeyShiftLeft)
 			if k, ok := slotAction(combat, sk.Slot, shift, time.Now().UnixNano()); ok {
 				a.do(k)
 			}
@@ -549,7 +551,7 @@ func (a *App) pollCombatInput() {
 		}
 
 		// ENTER key = Done Rolling or End Turn
-		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+		if in.IsKeyJustPressed(ebiten.KeyEnter) {
 			if !tea.AllPlayerDiceLocked(combat) {
 				a.do(tea.KeyFor[model.AllDiceLocked](tea.ActionKey{}))
 			} else {
@@ -558,33 +560,33 @@ func (a *App) pollCombatInput() {
 		}
 
 		// Q = select or drop Burst (spec K; the reference's first spell key)
-		if inpututil.IsKeyJustPressed(ebiten.KeyQ) {
+		if in.IsKeyJustPressed(ebiten.KeyQ) {
 			if k, ok := spellKeyAction(combat); ok {
 				a.do(k)
 			}
 		}
 
 		// R key = reroll all unlocked player dice
-		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
+		if in.IsKeyJustPressed(ebiten.KeyR) {
 			a.do(tea.KeyFor[model.RerollClicked](tea.ActionKey{}))
 		}
 
 		// Backspace = Cancel selection, else Undo or Unlock All (only when all dice locked)
-		if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
+		if in.IsKeyJustPressed(ebiten.KeyBackspace) {
 			if k, ok := backspaceAction(combat, tea.UndoDepth(a.shown())); ok {
 				a.do(k)
 			}
 		}
 
 		// Left-click = lock toggle OR select/target (depending on lock state)
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-			mx, my := ebiten.CursorPosition()
+		if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+			mx, my := in.CursorPosition()
 			a.handleLeftClick(mx, my)
 		}
 
 		// Right-click = cancel selection OR unlock die (depending on state)
-		if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
-			mx, my := ebiten.CursorPosition()
+		if in.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
+			mx, my := in.CursorPosition()
 			if k, ok := rightClickAction(a.hitRegions, image.Point{mx, my}, combat); ok {
 				a.do(k)
 			}
@@ -598,11 +600,12 @@ func (a *App) routePanelClick(combat model.CombatModel) bool {
 	if combat.DicePhase == model.DicePhaseNone {
 		return false
 	}
-	left := inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
-	if !left && !inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
+	in := a.in()
+	left := in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
+	if !left && !in.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
 		return false
 	}
-	mx, my := ebiten.CursorPosition()
+	mx, my := in.CursorPosition()
 	if !a.gameUI.IsMouseInGameArea(mx, my) {
 		return false
 	}
@@ -966,12 +969,12 @@ func (a *App) syncIntent(now int64) {
 	combat := a.shown().Combat
 	a.panels.prune(a.shown().FightNumber, combat, a.intent, now)
 	a.intent.observe(a.shown().FightNumber, combat, now)
-	a.intent.setHold(holdActive(combat, ebiten.IsKeyPressed(ebiten.KeyTab), a.targetButtonHeld()), combat)
+	a.intent.setHold(holdActive(combat, a.in().IsKeyPressed(ebiten.KeyTab), a.targetButtonHeld()), combat)
 }
 
 // targetButtonHeld reports whether the left mouse button is down on the target
 // button.
 func (a *App) targetButtonHeld() bool {
-	return ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) &&
-		targetRegionAt(a.hitRegions, image.Pt(ebiten.CursorPosition()))
+	return a.in().IsMouseButtonPressed(ebiten.MouseButtonLeft) &&
+		targetRegionAt(a.hitRegions, image.Pt(a.in().CursorPosition()))
 }
