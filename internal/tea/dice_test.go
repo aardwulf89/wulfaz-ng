@@ -349,6 +349,46 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 	}
 }
 
+func TestComputeAITargets_RegularUnits(t *testing.T) {
+	unit := func(id string, hp int) entity.Unit {
+		return entity.Unit{
+			ID:         id,
+			Dice:       []entity.Die{{}},
+			Attributes: map[string]core.Attribute{"health": {Name: "health", Base: hp}},
+		}
+	}
+	rolled := func(t entity.DieType) []entity.RolledDie {
+		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: t, Value: 10}}}}
+	}
+	combat := model.CombatModel{
+		PlayerUnits: []entity.Unit{unit("p1", 5), unit("p2", 30), unit("p3", 0)},
+		EnemyUnits:  []entity.Unit{unit("e1", 20), unit("e2", 8), unit("e3", 15)},
+		RolledDice: map[string][]entity.RolledDie{
+			"e1": rolled(entity.DieDamage),
+			"e2": rolled(entity.DieDamage),
+			"e3": rolled(entity.DieShield),
+		},
+	}
+	for seed := range int64(20) {
+		msg := ComputeAITargets(combat, seed)().(model.AITargetsComputed)
+		for _, src := range []string{"e1", "e2"} {
+			if dst := msg.Targets[src]; dst != "p1" && dst != "p2" {
+				t.Errorf("seed %d: %s targets %q, want a living player unit", seed, src, dst)
+			}
+		}
+		if _, ok := msg.Targets["e3"]; ok {
+			t.Errorf("seed %d: shield-only e3 got a damage target", seed)
+		}
+		// e1's 10 damage dooms p1 (5 HP), so e2 must pick p2.
+		if msg.Targets["e1"] == "p1" && msg.Targets["e2"] != "p2" {
+			t.Errorf("seed %d: e2 targets doomed p1 (e1 -> %s, e2 -> %s)", seed, msg.Targets["e1"], msg.Targets["e2"])
+		}
+		if got := msg.DefenseTargets["e3"]; got != "e2" {
+			t.Errorf("seed %d: e3 defense target = %q, want lowest-HP ally e2", seed, got)
+		}
+	}
+}
+
 func TestHandleDiceEffectApplied_KillsLastEnemy_EndsCombat(t *testing.T) {
 	regular := func(id string, hp int) entity.Unit {
 		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: hp}}}
