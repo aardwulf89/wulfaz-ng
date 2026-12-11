@@ -91,9 +91,6 @@ func Score(m tea.Model) float64 {
 func hpSum(units []entity.Unit) int {
 	n := 0
 	for _, u := range units {
-		if u.IsCommand() {
-			continue
-		}
 		if a, ok := u.Attributes["health"]; ok && a.Base > 0 {
 			n += a.Base
 		}

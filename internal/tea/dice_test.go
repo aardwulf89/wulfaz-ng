@@ -96,7 +96,6 @@ func TestHandleDiceEffectApplied_DamageWithShields(t *testing.T) {
 func TestHandleDieLockToggled(t *testing.T) {
 	playerCmd := entity.Unit{
 		ID:   "player_cmd",
-		Tags: []core.Tag{"command"},
 		Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
 	}
 
@@ -130,7 +129,6 @@ func TestHandleDieLockToggled(t *testing.T) {
 func TestHandleDieSelected(t *testing.T) {
 	playerCmd := entity.Unit{
 		ID:   "player_cmd",
-		Tags: []core.Tag{"command"},
 		Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
 	}
 
@@ -304,8 +302,7 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 			PlayerUnits: []entity.Unit{
 				{
 					ID:       "player_cmd",
-					Position: -1,
-					Tags:     []core.Tag{"command"},
+					Position: 0,
 					Dice:     []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
 					Attributes: map[string]core.Attribute{
 						"health": {Base: 100},
@@ -313,7 +310,7 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 				},
 				{
 					ID:       "no_dice_unit",
-					Position: 0,
+					Position: 1,
 					// No Dice field - unit has no dice
 					Attributes: map[string]core.Attribute{
 						"health": {Base: 50},
@@ -323,8 +320,7 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 			EnemyUnits: []entity.Unit{
 				{
 					ID:       "enemy_cmd",
-					Position: -1,
-					Tags:     []core.Tag{"command"},
+					Position: 0,
 					Dice:     []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
 					Attributes: map[string]core.Attribute{
 						"health": {Base: 100},
@@ -353,56 +349,10 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 	}
 }
 
-func TestComputeAITargets_NeverTargetsCommand(t *testing.T) {
-	face := func(t entity.DieType) entity.DieFace { return entity.DieFace{Type: t, Value: 2} }
-	rolled := func(ts ...entity.DieType) []entity.RolledDie {
-		var out []entity.RolledDie
-		for _, t := range ts {
-			out = append(out, entity.RolledDie{Faces: []entity.DieFace{face(t)}})
-		}
-		return out
-	}
-	reg := func(id string) entity.Unit {
-		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{
-			"health": {Name: "health", Base: 5}, "max_health": {Name: "max_health", Base: 8},
-		}}
-	}
-	cmd := func(id string) entity.Unit { return entity.Unit{ID: id, Tags: []core.Tag{"command"}, Position: -1} }
-	withDice := func(u entity.Unit, n int) entity.Unit {
-		u.Dice = make([]entity.Die, n)
-		return u
-	}
-	combat := model.CombatModel{
-		PlayerUnits: []entity.Unit{cmd("pcmd"), reg("p1")},
-		EnemyUnits:  []entity.Unit{withDice(reg("e1"), 1), withDice(cmd("ecmd"), 2)},
-		RolledDice: map[string][]entity.RolledDie{
-			"e1":   rolled(entity.DieDamage),
-			"ecmd": rolled(entity.DieDamage, entity.DieHeal),
-		},
-	}
-	for seed := range int64(20) {
-		msg := ComputeAITargets(combat, seed)().(model.AITargetsComputed)
-		for src, dst := range msg.Targets {
-			if dst == "pcmd" || dst == "ecmd" {
-				t.Errorf("seed %d: %s targets command %s", seed, src, dst)
-			}
-		}
-		for src, dst := range msg.DefenseTargets {
-			if dst == "pcmd" || dst == "ecmd" {
-				t.Errorf("seed %d: %s defends command %s", seed, src, dst)
-			}
-		}
-		if msg.DefenseTargets["ecmd"] != "e1" {
-			t.Errorf("seed %d: ecmd heal target = %q, want e1", seed, msg.DefenseTargets["ecmd"])
-		}
-	}
-}
-
 func TestHandleDiceEffectApplied_KillsLastEnemy_EndsCombat(t *testing.T) {
 	regular := func(id string, hp int) entity.Unit {
 		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: hp}}}
 	}
-	command := func(id string) entity.Unit { return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}} }
 
 	m := Model{
 		Version: 1,
@@ -410,12 +360,12 @@ func TestHandleDiceEffectApplied_KillsLastEnemy_EndsCombat(t *testing.T) {
 		Combat: model.CombatModel{
 			Phase:       model.CombatActive,
 			DicePhase:   model.DicePhasePlayerCommand,
-			PlayerUnits: []entity.Unit{command("player_cmd"), regular("p1", 8)},
-			EnemyUnits:  []entity.Unit{regular("enemy1", 10), command("enemy_cmd")},
+			PlayerUnits: []entity.Unit{regular("p1", 8)},
+			EnemyUnits:  []entity.Unit{regular("enemy1", 10)},
 		},
 	}
 
-	// Dice effect kills the last enemy regular (health -> 0); the commander lives on.
+	// Dice effect kills the last enemy (health -> 0); combat ends with no enemy turn.
 	msg := model.UnitDiceEffectsApplied{
 		SourceUnitID: "p1",
 		Results: []model.DiceEffectResult{{
@@ -520,14 +470,12 @@ func TestHandleDiceActivated_SplitActivation_DamageThenHeal(t *testing.T) {
 			Phase:     model.CombatActive,
 			DicePhase: model.DicePhasePlayerCommand,
 			PlayerUnits: []entity.Unit{
-				{ID: "player_cmd", Position: -1, Tags: []core.Tag{"command"}, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
 				{ID: "p1", Position: 0, Dice: []entity.Die{
 					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
 					{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 3}, {Type: entity.DieShield, Value: 2}, {Type: entity.DieShield, Value: 4}, {Type: entity.DieShield, Value: 3}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
 				}, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
 			},
 			EnemyUnits: []entity.Unit{
-				{ID: "enemy_cmd", Position: -1, Tags: []core.Tag{"command"}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
 				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
 			},
 			SelectedUnitID: "p1",
@@ -596,7 +544,6 @@ func TestHandleDiceActivated_SplitActivation_UnitStaysSelected(t *testing.T) {
 			Phase:     model.CombatActive,
 			DicePhase: model.DicePhasePlayerCommand,
 			PlayerUnits: []entity.Unit{
-				{ID: "player_cmd", Position: -1, Tags: []core.Tag{"command"}, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
 				{ID: "p1", Position: 0, Dice: []entity.Die{
 					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
 					{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 3}, {Type: entity.DieShield, Value: 2}, {Type: entity.DieShield, Value: 4}, {Type: entity.DieShield, Value: 3}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
@@ -634,7 +581,6 @@ func TestHandleDiceActivated_SplitActivation_FullyDoneAfterBothTargets(t *testin
 			Phase:     model.CombatActive,
 			DicePhase: model.DicePhasePlayerCommand,
 			PlayerUnits: []entity.Unit{
-				{ID: "player_cmd", Position: -1, Tags: []core.Tag{"command"}, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
 				{ID: "p1", Position: 0, Dice: []entity.Die{
 					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
 					{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 3}, {Type: entity.DieShield, Value: 2}, {Type: entity.DieShield, Value: 4}, {Type: entity.DieShield, Value: 3}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
@@ -677,7 +623,7 @@ func TestHandleDiceActivated_SingleType_CompletesInOneClick(t *testing.T) {
 			Phase:     model.CombatActive,
 			DicePhase: model.DicePhasePlayerCommand,
 			PlayerUnits: []entity.Unit{
-				{ID: "player_cmd", Position: -1, Tags: []core.Tag{"command"}, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
+				{ID: "player_cmd", Position: 0, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
 			},
 			EnemyUnits: []entity.Unit{
 				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
@@ -715,9 +661,9 @@ func undoTestModel() Model {
 	unit := func(id string, pos int) entity.Unit {
 		return entity.Unit{ID: id, Position: pos, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 10}}}
 	}
-	// Command units keep combat from ending when e1 dies.
-	cmdUnit := func(id string) entity.Unit {
-		return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 50}}}
+	// Spare units keep combat from ending when e1 dies.
+	spare := func(id string, pos int) entity.Unit {
+		return entity.Unit{ID: id, Position: pos, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 50}}}
 	}
 	m := Model{
 		Version: 1,
@@ -726,8 +672,8 @@ func undoTestModel() Model {
 			Phase:               model.CombatActive,
 			DicePhase:           model.DicePhasePlayerCommand,
 			RerollsRemaining:    2,
-			PlayerUnits:         []entity.Unit{unit("A", 0), unit("B", 1), unit("C", 2), cmdUnit("pcmd")},
-			EnemyUnits:          []entity.Unit{unit("e1", 0), cmdUnit("ecmd")},
+			PlayerUnits:         []entity.Unit{unit("A", 0), unit("B", 1), unit("C", 2), spare("spareP", 3)},
+			EnemyUnits:          []entity.Unit{unit("e1", 0), spare("spareE", 1)},
 			EnemyTargets:        map[string]string{"e1": "A"},
 			EnemyDefenseTargets: map[string]string{},
 			RolledDice:          map[string][]entity.RolledDie{"A": dmg(), "B": dmg(), "C": dmg()},

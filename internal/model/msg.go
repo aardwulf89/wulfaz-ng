@@ -68,7 +68,6 @@ const (
 	VictorNone Victor = iota
 	VictorPlayer
 	VictorEnemy
-	VictorDraw
 )
 
 func (v Victor) String() string {
@@ -79,8 +78,6 @@ func (v Victor) String() string {
 		return "player"
 	case VictorEnemy:
 		return "enemy"
-	case VictorDraw:
-		return "draw"
 	}
 	return ""
 }

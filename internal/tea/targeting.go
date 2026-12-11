@@ -27,10 +27,10 @@ func getShields(u entity.Unit) int {
 	return 0
 }
 
-// AnyAliveUnits returns true if any non-command unit is alive.
+// AnyAliveUnits returns true if any unit is alive.
 func AnyAliveUnits(units []entity.Unit) bool {
 	for _, u := range units {
-		if !u.IsCommand() && u.IsAlive() {
+		if u.IsAlive() {
 			return true
 		}
 	}
@@ -38,10 +38,9 @@ func AnyAliveUnits(units []entity.Unit) bool {
 }
 
 // CanTargetUnit returns true if target can be chosen by any die, on either side:
-// it is alive and not a command unit. Commanders are dice-only and never
-// targeted (spec E Q1; reverses F-167).
+// it is alive.
 func CanTargetUnit(target entity.Unit) bool {
-	return target.IsAlive() && !target.IsCommand()
+	return target.IsAlive()
 }
 
 func targetable(units []entity.Unit) []entity.Unit {

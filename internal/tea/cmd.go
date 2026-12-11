@@ -182,7 +182,7 @@ func AdvanceDicePhase(next model.DicePhase) model.Cmd {
 }
 
 // ComputeAITargets computes targets for all enemy units.
-// Damage dice: regular units random target (filtered for doomed), commander lowest HP.
+// Damage dice: random target (filtered for doomed).
 // Shield/Heal dice: lowest HP ally -> stored in DefenseTargets.
 func ComputeAITargets(combat model.CombatModel, seed int64) model.Cmd {
 	return func() model.Msg {
@@ -207,17 +207,8 @@ func ComputeAITargets(combat model.CombatModel, seed int64) model.Cmd {
 			if entity.HasDieOfType(rolledDice, entity.DieDamage) {
 				validTargets := GetValidEnemyTargets(combat.PlayerUnits)
 				if len(validTargets) > 0 {
-					// Filter doomed targets for regular units
-					if !enemy.IsCommand() {
-						validTargets = FilterDoomedTargets(validTargets, incoming, combat)
-					}
-
-					var targetID string
-					if enemy.IsCommand() {
-						targetID = SelectLowestHP(validTargets)
-					} else {
-						targetID = SelectRandomTarget(validTargets, rng)
-					}
+					validTargets = FilterDoomedTargets(validTargets, incoming, combat)
+					targetID := SelectRandomTarget(validTargets, rng)
 
 					if targetID != "" {
 						targets[enemy.ID] = targetID

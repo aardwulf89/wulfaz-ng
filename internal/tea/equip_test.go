@@ -57,16 +57,6 @@ func TestNewCombat_DiedHalvesEffectiveMax(t *testing.T) {
 	}
 }
 
-func TestNewCombat_CommanderNotFolded(t *testing.T) {
-	cmd := runUnit("player_cmd", 3, 0, 0, true, dmgDie(2, 3, 0, 0, 0, 0))
-	cmd.Position = -1
-	roster := append([]entity.Unit{cmd}, damagedRoster()...)
-	c := newCombat(roster, nil, map[string][2]string{"player_cmd": {"shield4", "vest"}}, equipItems(), nil)
-	if !reflect.DeepEqual(unitByID(c.PlayerUnits, "player_cmd"), roster[0]) {
-		t.Errorf("commander was folded: %+v", unitByID(c.PlayerUnits, "player_cmd"))
-	}
-}
-
 func TestRunStarted_EquippedForRegularUnits(t *testing.T) {
 	content := realContent(t)
 	roster, err := StartingRoster(content)

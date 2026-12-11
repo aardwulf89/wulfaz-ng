@@ -27,17 +27,13 @@ func dmgDie(values ...int) entity.Die {
 	return d
 }
 
-func runUnit(id string, width, hp, maxHP int, command bool, dice ...entity.Die) entity.Unit {
+func runUnit(id string, width, hp, maxHP int, dice ...entity.Die) entity.Unit {
 	u := entity.Unit{
 		ID: id, TemplateID: id,
 		Attributes: map[string]core.Attribute{
 			"combat_width": {Name: "combat_width", Base: width},
 		},
 		Dice: dice,
-	}
-	if command {
-		u.Tags = []core.Tag{"command"} // spec E Q1: commanders have no HP (hp, maxHP ignored)
-		return u
 	}
 	u.Attributes["health"] = core.Attribute{Name: "health", Base: hp, Min: 0}
 	u.Attributes["max_health"] = core.Attribute{Name: "max_health", Base: maxHP}
@@ -50,9 +46,9 @@ func health(u entity.Unit) int { return u.Attributes["health"].Base }
 func testContent() template.Content {
 	return template.Content{
 		Units: map[string]entity.Unit{
-			"goblin": runUnit("goblin", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
-			"orc":    runUnit("orc", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
-			"ogre":   runUnit("ogre", 3, 12, 12, false, dmgDie(3, 4, 4, 5, 0, 0)),
+			"goblin": runUnit("goblin", 1, 4, 4, dmgDie(1, 2, 2, 3, 0, 0)),
+			"orc":    runUnit("orc", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
+			"ogre":   runUnit("ogre", 3, 12, 12, dmgDie(3, 4, 4, 5, 0, 0)),
 		},
 		Route: template.Route{ID: "t", Zones: []template.Zone{
 			{ID: "z1", Name: "Zone One", Fights: 2},
@@ -77,8 +73,8 @@ func testContent() template.Content {
 // damagedRoster: medium (damaged) + small. Width 3.
 func damagedRoster() []entity.Unit {
 	return []entity.Unit{
-		runUnit("player_1", 2, 6, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
-		runUnit("player_2", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
+		runUnit("player_1", 2, 6, 8, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
+		runUnit("player_2", 1, 4, 4, dmgDie(1, 2, 2, 3, 0, 0)),
 	}
 }
 
@@ -281,20 +277,19 @@ func TestStartingHP(t *testing.T) {
 func TestRosterAfterWin(t *testing.T) {
 	prev := func() []entity.Unit {
 		return []entity.Unit{
-			runUnit("player_cmd", 3, 0, 0, true, dmgDie(2, 3, 0, 0, 0, 0)),
-			runUnit("p1", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0)),
-			runUnit("p2", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0)),
-			runUnit("p3", 2, 7, 7, false, dmgDie(1, 2, 2, 3, 0, 0)),
-			runUnit("p4", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0)),
+			runUnit("p1", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0)),
+			runUnit("p2", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0)),
+			runUnit("p3", 2, 7, 7, dmgDie(1, 2, 2, 3, 0, 0)),
+			runUnit("p4", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0)),
 		}
 	}
 	combat := func() []entity.Unit {
 		p := prev()
-		p1 := setHealth(p[1], 2)
+		p1 := setHealth(p[0], 2)
 		sh := p1.Attributes["shields"]
 		sh.Base = 3
 		p1 = withAttribute(p1, "shields", sh)
-		return []entity.Unit{p[0], p1, setHealth(p[2], 0)} // p3, p4 removed at round end
+		return []entity.Unit{p1, setHealth(p[1], 0)} // p3, p4 removed at round end
 	}
 	prevIn, combatIn := prev(), combat()
 
@@ -304,7 +299,7 @@ func TestRosterAfterWin(t *testing.T) {
 	for _, u := range roster {
 		ids = append(ids, u.ID)
 	}
-	if want := []string{"player_cmd", "p1", "p2", "p3", "p4"}; !reflect.DeepEqual(ids, want) {
+	if want := []string{"p1", "p2", "p3", "p4"}; !reflect.DeepEqual(ids, want) {
 		t.Fatalf("ids = %v, want %v", ids, want)
 	}
 	for id, want := range map[string]int{"p1": 8, "p2": 4, "p3": 3, "p4": 4} {
@@ -314,16 +309,13 @@ func TestRosterAfterWin(t *testing.T) {
 			}
 		}
 	}
-	for _, u := range roster[1:] {
+	for _, u := range roster {
 		if u.Attributes["shields"].Base != 0 {
 			t.Errorf("%s shields = %d, want 0", u.ID, u.Attributes["shields"].Base)
 		}
 	}
 	if want := map[string]bool{"p1": false, "p2": true, "p3": true, "p4": true}; !reflect.DeepEqual(died, want) {
 		t.Errorf("died = %v, want %v", died, want)
-	}
-	if !reflect.DeepEqual(roster[0], prev()[0]) {
-		t.Errorf("commander changed: %+v", roster[0])
 	}
 	if !reflect.DeepEqual(prevIn, prev()) || !reflect.DeepEqual(combatIn, combat()) {
 		t.Error("rosterAfterWin mutated its inputs")
@@ -360,11 +352,6 @@ func TestStartingRoster(t *testing.T) {
 	for i, u := range roster {
 		if u.ID != wantIDs[i] || u.TemplateID != wantTmpl[i] || u.Position != wantPos[i] {
 			t.Errorf("unit %d = (%s, %s, %d), want (%s, %s, %d)", i, u.ID, u.TemplateID, u.Position, wantIDs[i], wantTmpl[i], wantPos[i])
-		}
-	}
-	for _, u := range roster {
-		if u.IsCommand() {
-			t.Errorf("%s has the command tag", u.ID)
 		}
 	}
 }
@@ -425,7 +412,7 @@ func lineContent() template.Content {
 	c.Lines = map[string]template.UnitLine{}
 	add := func(id, role string, level int, faces ...int) {
 		d := dmgDie(faces...)
-		units[id] = runUnit(id, 2, 6+2*level, 6+2*level, false, d, dmgDie(faces...))
+		units[id] = runUnit(id, 2, 6+2*level, 6+2*level, d, dmgDie(faces...))
 		c.Lines[id] = template.UnitLine{Role: role, Level: level}
 	}
 	add("alpha", "alpha", 1, 1, 2, 0)
@@ -594,7 +581,7 @@ func TestApplyRewardOption_LevelUpNoAliasing(t *testing.T) {
 
 func TestNextFightUnit_FoldsAndSetsHP(t *testing.T) {
 	items := testContent().Items // a_item: max_hp +1
-	u := runUnit("p1", 1, 2, 6, false, dmgDie(1, 2, 2, 3, 0, 0))
+	u := runUnit("p1", 1, 2, 6, dmgDie(1, 2, 2, 3, 0, 0))
 	got := NextFightUnit(u, [2]string{"a_item", ""}, items, false)
 	if got.Attributes["max_health"].Base != 7 || health(got) != 7 {
 		t.Fatalf("alive: max %d health %d, want 7/7", got.Attributes["max_health"].Base, health(got))
@@ -605,18 +592,5 @@ func TestNextFightUnit_FoldsAndSetsHP(t *testing.T) {
 	}
 	if health(u) != 2 || u.Attributes["max_health"].Base != 6 {
 		t.Fatalf("input changed: %+v", u.Attributes)
-	}
-}
-
-func TestNextFightUnit_CommanderUnchanged(t *testing.T) {
-	items := testContent().Items // c_item: +1 to all sides
-	u := runUnit("cmd", 3, 0, 0, true, dmgDie(2, 3, 0, 0, 0, 0))
-	got := NextFightUnit(u, [2]string{"c_item", "c_item"}, items, true)
-	if !reflect.DeepEqual(got, u) {
-		t.Fatalf("commander changed:\n got %+v\nwant %+v", got, u)
-	}
-	got.Dice[0].Faces[0].Value = 99
-	if u.Dice[0].Faces[0].Value != 2 {
-		t.Fatal("result aliases the input's dice")
 	}
 }

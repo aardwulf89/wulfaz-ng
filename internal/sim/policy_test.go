@@ -127,7 +127,7 @@ func diceUse(t *testing.T, mana bool) tea.Model {
 		for i := range dice {
 			dice[i].Locked = true
 		}
-		if first == "" && !u.IsCommand() && len(dice) > 0 {
+		if first == "" && len(dice) > 0 {
 			first = u.ID
 		}
 	}

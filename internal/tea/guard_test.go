@@ -21,26 +21,23 @@ import (
 // commandModel is the shared valid fixture for player-command input: a live
 // combat in DicePhasePlayerCommand that every guard on that path accepts.
 //
-//	player: A (unlocked damage die), H (unlocked heal die), pcmd (command, no dice)
-//	enemy:  e1 (regular, targets A), ecmd (command)
+//	player: A (unlocked damage die), H (unlocked heal die)
+//	enemy:  e1 (targets A)
 //
 // Rerolls 2, one base undo snapshot, and every map non-nil.
 func commandModel() Model {
 	die := func(t entity.DieType) []entity.RolledDie {
 		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: t, Value: 3}}}}
 	}
-	unit := func(id string, pos, hp int, tags ...core.Tag) entity.Unit {
+	unit := func(id string, pos, hp int) entity.Unit {
 		return entity.Unit{
-			ID: id, Position: pos, Tags: tags,
+			ID: id, Position: pos,
 			Attributes: map[string]core.Attribute{
 				"health":     {Name: "health", Base: hp, Min: 0},
 				"max_health": {Name: "max_health", Base: hp},
 			},
 			Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}}},
 		}
-	}
-	cmd := func(id string) entity.Unit {
-		return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}} // spec E Q1: no HP
 	}
 	m := Model{
 		Version: 1,
@@ -49,8 +46,8 @@ func commandModel() Model {
 			Phase:               model.CombatActive,
 			DicePhase:           model.DicePhasePlayerCommand,
 			RerollsRemaining:    2,
-			PlayerUnits:         []entity.Unit{unit("A", 0, 10), unit("H", 1, 10), cmd("pcmd")},
-			EnemyUnits:          []entity.Unit{unit("e1", 0, 10), cmd("ecmd")},
+			PlayerUnits:         []entity.Unit{unit("A", 0, 10), unit("H", 1, 10)},
+			EnemyUnits:          []entity.Unit{unit("e1", 0, 10)},
 			EnemyTargets:        map[string]string{"e1": "A"},
 			EnemyDefenseTargets: map[string]string{},
 			RolledDice:          map[string][]entity.RolledDie{"A": die(entity.DieDamage), "H": die(entity.DieHeal)},
@@ -181,7 +178,7 @@ var (
 )
 
 // itemModel is the shared valid fixture for item drags: a reward screen with
-// a bag of 2 and player_1 wearing c_item in slot 0. player_cmd has no slots.
+// a bag of 2 and player_1 wearing c_item in slot 0. The unit "ghost" has no slots.
 func itemModel() Model {
 	m := interModel(model.ChoiceReward)
 	m.Bag = []string{"a_item", "b_item"}
@@ -256,7 +253,6 @@ var guardCases = []guardCase{
 		m.Combat.EnemyUnits = DeepCopyUnits(m.Combat.EnemyUnits)
 		updateUnitHealth(m.Combat.EnemyUnits, "e1", 0)
 	}, nil},
-	{"SpellCast/commander target", acSpellCast, noChange, model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "ecmd", Timestamp: 1}},
 	{"SpellCast/unknown target", acSpellCast, noChange, model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "zz", Timestamp: 1}},
 	{"SpellCast/dice unlocked", acSpellCast, unlockA, nil},
 	{"SpellCast/not player command", acSpellCast, inPreview, nil},
@@ -302,7 +298,10 @@ var guardCases = []guardCase{
 
 	{"HealthSet/paused", acHealthSet, paused, nil},
 	{"HealthSet/combat unit between fights", acHealthSet, notInCombat, nil},
-	{"HealthSet/no health", acHealthSet, noChange, model.HealthSet{UnitID: "pcmd", HP: 7}},
+	{"HealthSet/no health", acHealthSet, func(m *Model) {
+		m.Combat.PlayerUnits = DeepCopyUnits(m.Combat.PlayerUnits)
+		delete(m.Combat.PlayerUnits[1].Attributes, "health") // H
+	}, model.HealthSet{UnitID: "H", HP: 7}},
 	{"HealthSet/unknown unit", acHealthSet, noChange, model.HealthSet{UnitID: "zz", HP: 7}},
 	{"HealthSet/dead unit", acHealthSet, func(m *Model) { m.Combat.PlayerUnits = withHealth(m.Combat.PlayerUnits, "A", 0) }, nil},
 	{"ItemGranted/unknown item", acItemGranted, noChange, model.ItemGranted{ItemID: "nope"}},
@@ -311,7 +310,9 @@ var guardCases = []guardCase{
 	{"ItemGranted/combat unknown item", acItemInCombat, noChange, model.ItemGranted{ItemID: "nope"}},
 
 	{"DieSelected/not player command", acSelected, inPreview, nil},
-	{"DieSelected/no rolled die", acSelected, noChange, model.DieSelected{UnitID: "pcmd"}},
+	{"DieSelected/no rolled die", acSelected, func(m *Model) {
+		m.Combat.RolledDice = map[string][]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
+	}, nil},
 	{"DieSelected/already activated", acSelected, activatedA, nil},
 
 	{"DieDeselected/not in combat", acDeselected, notInCombat, nil},
@@ -324,8 +325,6 @@ var guardCases = []guardCase{
 	}, nil},
 	{"DiceActivated/unknown target", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "nobody", Timestamp: 1}},
 	{"DiceActivated/enemy target without damage die", acAttack, func(m *Model) { setDieType(m, "A", entity.DieHeal) }, nil},
-	{"DiceActivated/enemy command target", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "ecmd", Timestamp: 1}},
-	{"DiceActivated/friendly command target", acHeal, noChange, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "pcmd", Timestamp: 1}},
 	{"DiceActivated/friendly target without heal or shield die", acHeal, func(m *Model) { setDieType(m, "H", entity.DieDamage) }, nil},
 	{"DiceActivated/dead friendly target", acHeal, func(m *Model) { m.Combat.PlayerUnits[0] = setHealth(m.Combat.PlayerUnits[0], 0) }, nil},
 
@@ -353,7 +352,9 @@ var guardCases = []guardCase{
 
 	{"DieUnlocked/not player command", acUnlocked, inPreview, nil},
 	{"DieUnlocked/no rerolls", acUnlocked, noRerolls, nil},
-	{"DieUnlocked/no rolled die", acUnlocked, noChange, model.DieUnlocked{UnitID: "pcmd"}},
+	{"DieUnlocked/no rolled die", acUnlocked, func(m *Model) {
+		m.Combat.RolledDice = map[string][]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
+	}, nil},
 	{"DieUnlocked/not locked", acUnlocked, unlockA, nil},
 	{"DieUnlocked/already activated", acUnlocked, activatedA, nil},
 
@@ -396,13 +397,13 @@ var guardCases = []guardCase{
 	{"ItemDragStarted/unknown kind", acDragStart, noChange, model.ItemDragStarted{From: model.ItemLoc{Kind: "shelf"}}},
 	{"ItemDragStarted/bag index out of range", acDragStart, noChange, model.ItemDragStarted{From: bagAt(2)}},
 	{"ItemDragStarted/negative bag index", acDragStart, noChange, model.ItemDragStarted{From: bagAt(-1)}},
-	{"ItemDragStarted/unit without slots", acDragStart, noChange, model.ItemDragStarted{From: slot("player_cmd", 0)}},
+	{"ItemDragStarted/unit without slots", acDragStart, noChange, model.ItemDragStarted{From: slot("ghost", 0)}},
 	{"ItemDragStarted/slot out of range", acDragStart, noChange, model.ItemDragStarted{From: slot("player_1", 2)}},
 	{"ItemDragStarted/empty slot", acDragStart, noChange, model.ItemDragStarted{From: slot("player_1", 1)}},
 	{"ItemDropped/not inter-combat", acDrop, inCombatPhase, nil},
 	{"ItemDropped/no drag", acDrop, noDrag, nil},
 	{"ItemDropped/unknown kind", acDrop, noChange, model.ItemDropped{To: model.ItemLoc{Kind: "shelf"}}},
-	{"ItemDropped/unit without slots", acDrop, noChange, model.ItemDropped{To: slot("player_cmd", 0)}},
+	{"ItemDropped/unit without slots", acDrop, noChange, model.ItemDropped{To: slot("ghost", 0)}},
 	{"ItemDropped/slot out of range", acDrop, noChange, model.ItemDropped{To: slot("player_2", -1)}},
 	{"ItemDragCancelled/not inter-combat", acDragCancel, inCombatPhase, nil},
 	{"ItemDragCancelled/no drag", acDragCancel, func(m *Model) { m.ItemDrag.Active = false }, nil},

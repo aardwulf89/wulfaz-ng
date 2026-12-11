@@ -54,12 +54,6 @@ func TestHealthSet_KillingLastEnemyEndsFight(t *testing.T) {
 	}
 }
 
-func TestHealthSet_NoHealthRejected(t *testing.T) {
-	if Accepts(commandModel(), model.HealthSet{UnitID: "pcmd", HP: 3}) {
-		t.Error("HealthSet on a unit without health was accepted")
-	}
-}
-
 // Every fight starts its units at full health, so a roster HP between fights
 // is never seen: the cheat is refused there (J1 final review).
 func TestHealthSet_BetweenFightsRejected(t *testing.T) {

@@ -321,19 +321,6 @@ func TestUpdate_CombatEnded_PlayerLoses(t *testing.T) {
 	}
 }
 
-func TestUpdate_CombatEnded_Draw(t *testing.T) {
-	m := combatModel(1) // mid-route: a fall-through would open a reward screen
-
-	newModel, cmd := m.Update(model.CombatEnded{Victor: model.VictorDraw})
-
-	if newModel.Phase != model.PhaseRunEnded {
-		t.Errorf("expected PhaseRunEnded, got %d", newModel.Phase)
-	}
-	if cmd != nil {
-		t.Error("expected nil command")
-	}
-}
-
 func TestUpdate_CombatStarted(t *testing.T) {
 	m := Model{
 		Version:     1,

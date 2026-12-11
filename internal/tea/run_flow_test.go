@@ -183,9 +183,9 @@ func TestRewardSkip_GoesToNextFight(t *testing.T) {
 func TestRewardOptionsDrawn_NothingEligibleReachesFight(t *testing.T) {
 	m := interModel(model.ChoiceReward)
 	m.Content.Items = nil
-	none := []entity.Unit{runUnit("cmd", 3, 12, 12, true, dmgDie(0))}
-	for range 5 {
-		none = append(none, runUnit("m", 2, 8, 8, false, dmgDie(0)))
+	var none []entity.Unit
+	for range 6 {
+		none = append(none, runUnit("m", 2, 8, 8, dmgDie(0)))
 	}
 	m.PlayerRoster = none
 	r := &Runtime{model: m}
@@ -298,7 +298,7 @@ func TestRunLoop_RealContent(t *testing.T) {
 		t.Error("the run must not continue past the last fight")
 	}
 	for _, u := range r.model.PlayerRoster {
-		if !u.IsCommand() && !strings.HasSuffix(u.TemplateID, "_3") {
+		if !strings.HasSuffix(u.TemplateID, "_3") {
 			t.Errorf("%s ends the run as %s, want level 3", u.ID, u.TemplateID)
 		}
 	}

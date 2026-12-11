@@ -24,9 +24,6 @@ func scheduleTestModel() Model {
 		}
 		return entity.Unit{ID: id, Position: pos, Attributes: attrs}
 	}
-	cmdUnit := func(id string) entity.Unit {
-		return entity.Unit{ID: id, Position: -1, Tags: []core.Tag{"command"}} // spec E Q1: no HP
-	}
 	m := Model{
 		Version: 1,
 		Phase:   model.PhaseCombat,
@@ -34,8 +31,8 @@ func scheduleTestModel() Model {
 			Phase:               model.CombatActive,
 			DicePhase:           model.DicePhasePlayerCommand,
 			RerollsRemaining:    2,
-			PlayerUnits:         []entity.Unit{unit("A", 0, 0), unit("B", 1, 0), unit("C", 2, 0), cmdUnit("pcmd")},
-			EnemyUnits:          []entity.Unit{unit("e1", 0, 2), unit("e2", 1, 0), cmdUnit("ecmd")},
+			PlayerUnits:         []entity.Unit{unit("A", 0, 0), unit("B", 1, 0), unit("C", 2, 0)},
+			EnemyUnits:          []entity.Unit{unit("e1", 0, 2), unit("e2", 1, 0)},
 			EnemyTargets:        map[string]string{"e1": "A", "e2": "A"},
 			EnemyDefenseTargets: map[string]string{},
 			RolledDice: map[string][]entity.RolledDie{
@@ -271,7 +268,7 @@ func TestSchedule_JSONMarshal(t *testing.T) {
 }
 
 // killEnemiesMsg is a killing blow from A on both enemy regulars (e1, e2),
-// which ends the fight (spec E Q1: commanders never die).
+// which ends the fight.
 func killEnemiesMsg(ts int64) model.UnitDiceEffectsApplied {
 	return model.UnitDiceEffectsApplied{
 		SourceUnitID: "A",

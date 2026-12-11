@@ -92,9 +92,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		m.PlayerRoster = DeepCopyUnits(msg.Roster)
 		m.Equipped = map[string][2]string{}
 		for _, u := range m.PlayerRoster {
-			if !u.IsCommand() {
-				m.Equipped[u.ID] = [2]string{}
-			}
+			m.Equipped[u.ID] = [2]string{}
 		}
 		m.Phase = model.PhaseInterCombat
 		return m.drawNextFight()
@@ -299,9 +297,8 @@ func (m Model) handleEffectsResolved(msg model.EffectsResolved) (Model, model.Cm
 }
 
 // checkCombatEnd returns the victor if combat has ended, or VictorNone if ongoing.
-// A fight ends when one side has no living non-command unit; commanders have
-// no HP and never decide it (spec E Q1). The player wins a mutual wipe
-// (DESIGN.md: player wins ties).
+// A fight ends when one side has no living unit; the player wins a mutual
+// wipe (spec L).
 func (m Model) checkCombatEnd() model.Victor {
 	switch {
 	case !AnyAliveUnits(m.Combat.EnemyUnits):
@@ -326,13 +323,7 @@ func (m Model) applyCombatEnd() (Model, model.Cmd) {
 	combat := m.Combat
 	combat.Phase = model.CombatResolved
 	combat.Victor = victor.String()
-	var logMsg string
-	if victor == model.VictorDraw {
-		logMsg = "combat ended: draw"
-	} else {
-		logMsg = "combat ended: " + victor.String() + " wins"
-	}
-	combat.Log = appendLogEntry(combat.Log, logMsg)
+	combat.Log = appendLogEntry(combat.Log, "combat ended: "+victor.String()+" wins")
 	m.Combat = combat
 	return m, func() model.Msg { return model.CombatEnded{Victor: victor} }
 }
@@ -494,17 +485,6 @@ func applyModifications(unit entity.Unit, mods model.ModifiedUnit) entity.Unit {
 }
 
 // ===== Dice Phase Helpers (Wave 2) =====
-
-// FindPlayerCommandUnit returns the player's command unit (or nil).
-// Exported for use by app package.
-func FindPlayerCommandUnit(combat model.CombatModel) *entity.Unit {
-	for i := range combat.PlayerUnits {
-		if combat.PlayerUnits[i].IsCommand() {
-			return &combat.PlayerUnits[i]
-		}
-	}
-	return nil
-}
 
 // isValidDiceInteraction validates dice interaction prerequisites.
 // Rejects interactions when: not in combat phase, combat is paused, or wrong dice phase.
@@ -869,7 +849,7 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 	if targetIsPlayer && !entity.HasUnfiredDieOfType(rolledDice, entity.DieShield) && !entity.HasUnfiredDieOfType(rolledDice, entity.DieHeal) {
 		return m, nil
 	}
-	// Spec E Q1: unknown units, dead units and commanders (either side) are never targets.
+	// Unknown and dead units (either side) are never targets.
 	if targetUnit := findUnitByID(m.Combat, msg.TargetUnitID); targetUnit == nil || !CanTargetUnit(*targetUnit) {
 		return m, nil
 	}

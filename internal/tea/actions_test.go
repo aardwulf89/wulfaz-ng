@@ -51,18 +51,15 @@ func TestActions_SelectedModel(t *testing.T) {
 	if _, ok := findAction(acts, KeyFor[model.DiceActivated](ActionKey{Unit: "A", Target: "e1"})); !ok {
 		t.Errorf("DiceActivated A>e1 missing from %+v", keysOf(acts))
 	}
-	if _, ok := findAction(acts, KeyFor[model.DiceActivated](ActionKey{Unit: "A", Target: "ecmd"})); ok {
-		t.Error("commanders are never targets")
-	}
 }
 
 func TestActions_AllAccepted(t *testing.T) {
 	fixtures := map[string]Model{
-		"command":    commandModel(),
-		"locked":     lockedModel(),
-		"selected":   selectedModel("A"),
-		"reward":     interModel(model.ChoiceReward),
-		"fight card": fightCardModel(),
+		"player command": commandModel(),
+		"locked":         lockedModel(),
+		"selected":       selectedModel("A"),
+		"reward":         interModel(model.ChoiceReward),
+		"fight card":     fightCardModel(),
 	}
 	for name, m := range fixtures {
 		acts := Actions(m, 0)

@@ -72,7 +72,7 @@ func levelUpEligible(c template.Content, roster []entity.Unit) []entity.Unit {
 	low := 0
 	for _, u := range roster {
 		line, ok := c.Lines[u.TemplateID]
-		if u.IsCommand() || !ok || len(c.Pool(line.Role, line.Level+1)) == 0 {
+		if !ok || len(c.Pool(line.Role, line.Level+1)) == 0 {
 			continue
 		}
 		can = append(can, u)
@@ -121,11 +121,10 @@ func startingHP(maxHP int, died bool) int {
 }
 
 // rosterAfterWin rebuilds the roster from the pre-fight roster, in its order:
-// no unit is lost (spec E: no permadeath). A non-command unit died if it is
-// missing from combatUnits (removed at round end) or present and not alive.
-// Each such unit gets startingHP and zero shields; commanders are copied
-// unchanged. In-fight changes other than HP are dropped, since HP resets
-// every fight. Returns the new roster and the died flag per non-command unit.
+// no unit is lost (spec E: no permadeath). A unit died if it is missing from
+// combatUnits (removed at round end) or present and not alive. Each unit gets
+// startingHP and zero shields. In-fight changes other than HP are dropped,
+// since HP resets every fight. Returns the new roster and the died flag per unit.
 func rosterAfterWin(prevRoster, combatUnits []entity.Unit) ([]entity.Unit, map[string]bool) {
 	alive := make(map[string]bool, len(combatUnits))
 	for _, u := range combatUnits {
@@ -135,10 +134,6 @@ func rosterAfterWin(prevRoster, combatUnits []entity.Unit) ([]entity.Unit, map[s
 	died := make(map[string]bool, len(prevRoster))
 	for _, u := range prevRoster {
 		u = entity.CopyUnit(u, u.ID)
-		if u.IsCommand() {
-			roster = append(roster, u)
-			continue
-		}
 		died[u.ID] = !alive[u.ID]
 		roster = append(roster, nextFightVitals(u, died[u.ID]))
 	}
@@ -287,12 +282,9 @@ func DrawNextFight(c template.Content, seed int64, fight, draw int, prevEncounte
 
 // NextFightUnit returns the unit a roster unit fights as next (spec G Q1):
 // a regular unit with slots' items folded in, at the starting HP of its
-// effective max (half if it died last fight); a commander copied unfolded.
+// effective max (half if it died last fight).
 // It is pure and never aliases u. The party view shows this unit.
 func NextFightUnit(u entity.Unit, slots [2]string, items map[string]template.ItemTemplate, died bool) entity.Unit {
-	if u.IsCommand() {
-		return entity.CopyUnit(u, u.ID)
-	}
 	eff := template.EffectiveUnit(u, slots, items)
 	hp := eff.Attributes["health"]
 	hp.Base = startingHP(eff.Attributes["max_health"].Base, died)
@@ -302,7 +294,7 @@ func NextFightUnit(u entity.Unit, slots [2]string, items map[string]template.Ite
 // newCombat builds a fight from the roster and the enemies. Each regular
 // player unit fights as its effective unit (spec G Q1): the roster unit with
 // its equipped items folded in, at the starting HP of its effective max.
-// Commanders and enemies are copied unfolded.
+// Enemies are copied unfolded.
 func newCombat(roster, enemies []entity.Unit, equipped map[string][2]string, items map[string]template.ItemTemplate, died map[string]bool) model.CombatModel {
 	players := make([]entity.Unit, len(roster))
 	for i, u := range roster {

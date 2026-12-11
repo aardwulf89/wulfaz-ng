@@ -141,7 +141,7 @@ func (m Model) handleSpellCast(msg model.SpellCast) (Model, model.Cmd) {
 	if m.Combat.Mana < model.BurstCost {
 		return m, nil
 	}
-	// Same targets as dice: alive and not a commander (spec E Q1).
+	// Same targets as dice: alive.
 	target := findUnitByID(m.Combat, msg.TargetUnitID)
 	if target == nil || !CanTargetUnit(*target) {
 		return m, nil
