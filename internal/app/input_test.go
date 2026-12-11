@@ -160,3 +160,57 @@ func TestRoutePanelClick(t *testing.T) {
 		})
 	}
 }
+
+// A click that the panels or the target button take still leaves the
+// frame's keys to act: here N answers the end-turn confirm.
+func TestPollCombatInput_ConsumedClickKeepsKeys(t *testing.T) {
+	tests := []struct {
+		name       string
+		pt         image.Point
+		wantPanels []renderer.LightPanel
+	}{
+		{name: "panel click", pt: ptE1, wantPanels: []renderer.LightPanel{exp("e1")}},
+		{name: "target button click", pt: ptTarget},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			combat.EndTurnConfirmPending = true
+			a, in := inputApp(combat)
+			in.press(ebiten.MouseButtonLeft, tt.pt)
+			in.key(ebiten.KeyN)
+			a.pollCombatInput()
+			assertPanels(t, &a.panels, tt.wantPanels...)
+			if a.rt.Model().Combat.EndTurnConfirmPending {
+				t.Error("the N key was dropped: end-turn confirm still pending")
+			}
+		})
+	}
+}
+
+// A click the panels or the target button take does not also continue the
+// preview; a click on empty board with no panel open does.
+func TestPollCombatInput_TakenClickReachesNothingElse(t *testing.T) {
+	tests := []struct {
+		name         string
+		pt           image.Point
+		wantContinue bool
+	}{
+		{name: "panel click", pt: ptE1},
+		{name: "target button click", pt: ptTarget},
+		{name: "empty board", pt: ptEmpty, wantContinue: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			combat.DicePhase = model.DicePhasePreview
+			a, in := inputApp(combat)
+			in.press(ebiten.MouseButtonLeft, tt.pt)
+			a.pollCombatInput()
+			continued := a.rt.Model().Combat.DicePhase != model.DicePhasePreview
+			if continued != tt.wantContinue {
+				t.Errorf("preview continued = %v, want %v", continued, tt.wantContinue)
+			}
+		})
+	}
+}

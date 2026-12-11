@@ -490,19 +490,18 @@ func (a *App) pollCombatInput() {
 	}
 
 	// Light panels take a click first in every dice phase (spec M G5), the
-	// end-turn confirm included: they are view only.
-	if a.routePanelClick(combat) {
-		return
-	}
-
-	// A click that starts on the target button reaches nothing else.
-	if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && targetRegionAt(a.hitRegions, image.Pt(in.CursorPosition())) {
-		return
-	}
+	// end-turn confirm included: they are view only. A click they take, or
+	// one that starts on the target button, reaches nothing else; the
+	// frame's keys still act.
+	clickTaken := a.routePanelClick(combat) ||
+		in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) &&
+			targetRegionAt(a.hitRegions, image.Pt(in.CursorPosition()))
+	leftClick := !clickTaken && in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
+	rightClick := !clickTaken && in.IsMouseButtonJustPressed(ebiten.MouseButtonRight)
 
 	// PREVIEW PHASE: any click advances to PlayerCommand
 	if combat.DicePhase == model.DicePhasePreview {
-		if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if leftClick {
 			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
 		}
 		return
@@ -510,7 +509,7 @@ func (a *App) pollCombatInput() {
 
 	// EXECUTION PHASE: click to advance
 	if combat.DicePhase == model.DicePhaseExecution {
-		if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if leftClick {
 			a.do(tea.KeyFor[model.ExecutionAdvanceClicked](tea.ActionKey{}))
 		}
 		return
@@ -518,7 +517,7 @@ func (a *App) pollCombatInput() {
 
 	// ROUND END PHASE: click to advance to next round
 	if combat.DicePhase == model.DicePhaseRoundEnd {
-		if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && scheduleDone(combat, time.Now().UnixNano()) {
+		if leftClick && scheduleDone(combat, time.Now().UnixNano()) {
 			a.do(tea.KeyFor[model.RoundEndClicked](tea.ActionKey{}))
 		}
 		return
@@ -579,13 +578,13 @@ func (a *App) pollCombatInput() {
 		}
 
 		// Left-click = lock toggle OR select/target (depending on lock state)
-		if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+		if leftClick {
 			mx, my := in.CursorPosition()
 			a.handleLeftClick(mx, my)
 		}
 
 		// Right-click = cancel selection OR unlock die (depending on state)
-		if in.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
+		if rightClick {
 			mx, my := in.CursorPosition()
 			if k, ok := rightClickAction(a.hitRegions, image.Point{mx, my}, combat); ok {
 				a.do(k)
