@@ -67,7 +67,7 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 		InitialRerolls:   2,
 	}
 	got := activationHint(combat, 3)
-	want := "LClick unit or 1-5 to select\nLClick unit or 1-5 to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
+	want := "LClick unit or 1-5 to select\nLClick unit or 1-5 to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn\nRClick unit - Info"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -103,7 +103,7 @@ func TestCombatHint_RollingNamesKeys(t *testing.T) {
 	combat.RerollsRemaining = 1
 	combat.InitialRerolls = 2
 	got := combatHint(combat, 0, 0)
-	want := "LClick unit or 1-5 to lock/unlock\nR - Reroll unlocked (1/2)\nENTER - Done Rolling"
+	want := "LClick unit or 1-5 to lock/unlock\nR - Reroll unlocked (1/2)\nENTER - Done Rolling\nRClick unit - Info"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}

@@ -43,6 +43,7 @@ type App struct {
 	exit            bool                  // ESC on the title or end screen: Update ends the game
 	debug           debugState            // WULFAZ_DEBUG=1 cheat keys and overlay (J1.12)
 	intent          *intentState          // Per-unit arrow strength (spec M: view state, not Model)
+	panels          lightPanels           // Open explanation and die panels (spec M G5: view state, not Model)
 }
 
 // nextSeed is a new run's seed: WULFAZ_SEED when it parses as an int64,
@@ -160,6 +161,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll, Pointer: a.pointer}, renderer.IntentView{
 		Now:         now,
 		Strength:    a.intent.strengths(now),
+		Panels:      a.panels.stack,
 		ButtonShown: renderer.TargetButtonShown(m.Combat, m.Settings),
 	})
 	a.drawDebugOverlay(screen)
@@ -226,11 +228,7 @@ func (a *App) syncUIState() {
 	case model.PhaseCombat:
 		combat := a.shown().Combat
 		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.shown().Content, a.shown().FightNumber), combat.Round))
-		if combat.Phase == model.CombatPaused {
-			a.gameUI.SetKeysText("ESC=Resume  UP/DN  L/R")
-		} else {
-			a.gameUI.SetKeysText("ESC=Pause")
-		}
+		a.gameUI.SetKeysText(combatKeysText(combat))
 
 		// Phase-specific hints
 		a.gameUI.SetHintText(combatHint(combat, time.Now().UnixNano(), tea.UndoDepth(a.shown())))
@@ -243,6 +241,15 @@ func (a *App) syncUIState() {
 		}
 		a.gameUI.SetLogText("Combat Log:\n" + strings.Join(logLines, "\n"))
 	}
+}
+
+// combatKeysText is the combat keys line: the pause menu's keys while
+// paused, else pause and the targeting hold (spec M G7).
+func combatKeysText(combat model.CombatModel) string {
+	if combat.Phase == model.CombatPaused {
+		return "ESC=Resume  UP/DN  L/R"
+	}
+	return "ESC=Pause  TAB=Targeting"
 }
 
 // combatHint chooses the sidebar hint for the combat phase at now. Empty once
@@ -273,7 +280,7 @@ func combatHint(combat model.CombatModel, now int64, undoDepth int) string {
 				hint += fmt.Sprintf("\nYou can only keep %d max mana", model.MaxStoredMana)
 			}
 		case !tea.AllPlayerDiceLocked(combat):
-			hint = fmt.Sprintf("LClick unit or 1-5 to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
+			hint = fmt.Sprintf("LClick unit or 1-5 to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling\nRClick unit - Info",
 				combat.RerollsRemaining, combat.InitialRerolls)
 		default:
 			hint = activationHint(combat, undoDepth)
@@ -480,6 +487,12 @@ func (a *App) pollCombatInput() {
 		return
 	}
 
+	// Light panels take a click first in every dice phase (spec M G5), the
+	// end-turn confirm included: they are view only.
+	if a.routePanelClick(combat) {
+		return
+	}
+
 	// A click that starts on the target button reaches nothing else.
 	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && targetRegionAt(a.hitRegions, image.Pt(ebiten.CursorPosition())) {
 		return
@@ -579,6 +592,27 @@ func (a *App) pollCombatInput() {
 	}
 }
 
+// routePanelClick offers a left or right click in the game area to the
+// light panels and applies the action if they consume it.
+func (a *App) routePanelClick(combat model.CombatModel) bool {
+	if combat.DicePhase == model.DicePhaseNone {
+		return false
+	}
+	left := inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
+	if !left && !inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
+		return false
+	}
+	mx, my := ebiten.CursorPosition()
+	if !a.gameUI.IsMouseInGameArea(mx, my) {
+		return false
+	}
+	act, ok := panelClick(a.hitRegions, image.Pt(mx, my), combat, a.panels.stack, !left)
+	if ok {
+		a.panels.apply(act, a.intent, time.Now().UnixNano())
+	}
+	return ok
+}
+
 // activationHint builds the hint shown once all player dice are locked.
 // undoDepth is how many activations undo can take back (tea.UndoDepth); never shown.
 func activationHint(combat model.CombatModel, undoDepth int) string {
@@ -600,7 +634,7 @@ func activationHint(combat model.CombatModel, undoDepth int) string {
 	case combat.RerollsRemaining > 0:
 		lines = append(lines, "BKSP - Unlock all")
 	}
-	lines = append(lines, "ENTER - End turn")
+	lines = append(lines, "ENTER - End turn", "RClick unit - Info")
 	return strings.Join(lines, "\n")
 }
 
@@ -921,14 +955,16 @@ func kdlInt(v any) int {
 	return 0
 }
 
-// syncIntent feeds the arrow strengths: landing fades and holds in combat,
-// everything off outside it.
+// syncIntent feeds the arrow strengths: panel closes, landing fades and
+// holds in combat; everything off and no panels outside it.
 func (a *App) syncIntent(now int64) {
 	if a.shown().Phase != model.PhaseCombat {
+		a.panels.clear()
 		a.intent.allOff()
 		return
 	}
 	combat := a.shown().Combat
+	a.panels.prune(a.shown().FightNumber, combat, a.intent, now)
 	a.intent.observe(a.shown().FightNumber, combat, now)
 	a.intent.setHold(holdActive(combat, ebiten.IsKeyPressed(ebiten.KeyTab), a.targetButtonHeld()), combat)
 }

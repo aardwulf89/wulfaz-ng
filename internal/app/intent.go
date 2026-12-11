@@ -108,12 +108,9 @@ func (s *intentState) strengths(now int64) map[string]float32 {
 	return out
 }
 
-// targetRegionAt reports whether pt is on the target button.
+// targetRegionAt reports whether the target button is the first region
+// under pt: a light panel drawn over it takes the click instead.
 func targetRegionAt(regions []renderer.HitRegion, pt image.Point) bool {
-	for _, r := range regions {
-		if r.Type == "target" && pt.In(r.Rect) {
-			return true
-		}
-	}
-	return false
+	r, ok := regionAt(regions, pt)
+	return ok && r.Type == "target"
 }
