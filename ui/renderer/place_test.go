@@ -10,12 +10,11 @@ import (
 
 func placeFixture() (Layout, model.CombatModel) {
 	c := model.CombatModel{
-		PlayerUnits: []entity.Unit{cmdUnit("pcmd", 1), unit("p1", 2, 2, true), unit("p2", 2, 2, false)},
+		PlayerUnits: []entity.Unit{unit("p1", 2, 2, true), unit("p2", 2, 2, false)},
 		EnemyUnits:  []entity.Unit{unit("e1", 2, 2, true)},
 		RolledDice: map[string][]entity.RolledDie{
-			"pcmd": {{}},
-			"p1":   {{}, {}},
-			"e1":   {{}, {}},
+			"p1": {{}, {}},
+			"e1": {{}, {}},
 		},
 	}
 	return CombatLayout(minCenter, c.PlayerUnits, c.EnemyUnits), c
@@ -104,13 +103,9 @@ func TestCombatRegions_UnitThenDice(t *testing.T) {
 		{Rect: p.Dice[1], Type: "die", UnitID: "p1", DieIndex: 1},
 	}
 	var got []HitRegion
-	cmdUnitRegion := false
 	for _, r := range combatRegions(ps) {
 		if r.UnitID == "p1" {
 			got = append(got, r)
-		}
-		if r.UnitID == "pcmd" && r.Type == "unit" {
-			cmdUnitRegion = true
 		}
 	}
 	if len(got) != len(want) {
@@ -120,25 +115,6 @@ func TestCombatRegions_UnitThenDice(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("p1 region %d = %+v, want %+v", i, got[i], want[i])
 		}
-	}
-	if !cmdUnitRegion {
-		t.Error("commander has no unit region")
-	}
-}
-
-// A commander's full lunge toward the enemy must not slide its panel under
-// the unit column beside it.
-func TestPlaceCombat_CommanderLungeClearsUnits(t *testing.T) {
-	_, c := placeFixture()
-	c.EnemyUnits = append([]entity.Unit{cmdUnit("ecmd", 1)}, c.EnemyUnits...)
-	l := CombatLayout(minCenter, c.PlayerUnits, c.EnemyUnits)
-	bump := map[string]float32{"pcmd": model.BumpDistance, "ecmd": model.BumpDistance}
-	ps := placeCombat(l, c, nil, bump)
-	if p := findPlacement(t, ps, "pcmd"); p.Panel.Overlaps(l.Panels["p1"]) {
-		t.Errorf("lunging player commander %v overlaps p1 %v", p.Panel, l.Panels["p1"])
-	}
-	if p := findPlacement(t, ps, "ecmd"); p.Panel.Overlaps(l.Panels["e1"]) {
-		t.Errorf("lunging enemy commander %v overlaps e1 %v", p.Panel, l.Panels["e1"])
 	}
 }
 

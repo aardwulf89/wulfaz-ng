@@ -31,14 +31,8 @@ func unit(id string, width, dice int, alive bool) entity.Unit {
 	}
 }
 
-// cmdUnit builds a command unit: no health (spec E Q1).
-func cmdUnit(id string, dice int) entity.Unit {
-	return entity.Unit{ID: id, Tags: []core.Tag{"command"}, Dice: make([]entity.Die, dice)}
-}
-
 func fivePlayers() []entity.Unit {
 	return []entity.Unit{
-		cmdUnit("pcmd", 1),
 		unit("p1", 2, 2, true), unit("p2", 2, 2, true), unit("p3", 2, 2, true),
 		unit("p4", 2, 2, true), unit("p5", 2, 2, true),
 	}
@@ -47,7 +41,6 @@ func fivePlayers() []entity.Unit {
 // fullEnemies is a 10-height enemy set (the whole budget).
 func fullEnemies() []entity.Unit {
 	return []entity.Unit{
-		cmdUnit("ecmd", 1),
 		unit("e1", 3, 3, true), unit("e2", 3, 3, true), unit("e3", 2, 2, true),
 		unit("e4", 1, 1, true), unit("e5", 1, 1, true),
 	}
@@ -169,21 +162,9 @@ func TestCombatLayout_GhostStaysWhereItDied(t *testing.T) {
 	}
 }
 
-func TestCombatLayout_Commanders(t *testing.T) {
-	l := CombatLayout(minCenter, fivePlayers(), fullEnemies())
-	row0 := rows(l)[0]
-	pc, ec := l.Panels["pcmd"], l.Panels["ecmd"]
-	if pc.Min.Y != row0.Min.Y || pc.Max.Y != row0.Max.Y || pc.Max.X > l.Panels["p1"].Min.X {
-		t.Errorf("player commander %v, want row 0's span %v left of p1 %v", pc, row0, l.Panels["p1"])
-	}
-	if ec.Min.Y != row0.Min.Y || ec.Max.Y != row0.Max.Y || ec.Min.X < l.Panels["e1"].Max.X {
-		t.Errorf("enemy commander %v, want row 0's span right of e1 %v", ec, l.Panels["e1"])
-	}
-}
-
 func TestCombatLayout_DiceAnchors(t *testing.T) {
 	players := fivePlayers()
-	players[5] = unit("p5", 2, 0, true) // no dice
+	players[4] = unit("p5", 2, 0, true) // no dice
 	l := CombatLayout(minCenter, players, fullEnemies())
 
 	p1, a := l.Panels["p1"], l.Dice["p1"]
@@ -203,14 +184,6 @@ func TestCombatLayout_DiceAnchors(t *testing.T) {
 		if in := dieRect(a.At(i, 0)); !in.In(p1) {
 			t.Errorf("p1 die %d in %v outside panel %v", i, in, p1)
 		}
-	}
-
-	pc, c := l.Panels["pcmd"], l.Dice["pcmd"]
-	if c.At(0, 1).Y < pc.Max.Y {
-		t.Errorf("commander die out %v not below panel %v", c.At(0, 1), pc)
-	}
-	if in := dieRect(c.At(0, 0)); !in.In(pc) {
-		t.Errorf("commander die in %v outside panel %v", in, pc)
 	}
 
 	e1, e := l.Panels["e1"], l.Dice["e1"]
@@ -234,7 +207,7 @@ func TestCombatLayout_DiceAnchors(t *testing.T) {
 func TestCombatLayout_FitsWindows(t *testing.T) {
 	for _, center := range []image.Rectangle{minCenter, bigCenter} {
 		players := fivePlayers()
-		players[3] = unit("p3x", 2, 2, false) // dead: a ghost, not a panel
+		players[2] = unit("p3x", 2, 2, false) // dead: a ghost, not a panel
 		l := CombatLayout(center, players, fullEnemies())
 		var all []image.Rectangle
 		for id, r := range l.Panels {
@@ -264,7 +237,7 @@ func TestCombatLayout_FitsWindows(t *testing.T) {
 					}
 				}
 			}
-			if id[0] == 'p' && id != "pcmd" {
+			if id[0] == 'p' {
 				maxDieX = max(maxDieX, dieRect(a.At(n-1, 1)).Max.X)
 			}
 		}
@@ -319,5 +292,23 @@ func TestLayoutBounds_FallsBackToGhost(t *testing.T) {
 	}
 	if _, ok := l.Bounds("zzz"); ok {
 		t.Error("Bounds(zzz) found a rect")
+	}
+}
+
+func TestMeasure_Margins(t *testing.T) {
+	for _, center := range []image.Rectangle{minCenter, bigCenter} {
+		c := measure(center)
+		if c.unitX != center.Min.X+boardMargin {
+			t.Errorf("%v: unitX %d, want left margin %d", center, c.unitX, center.Min.X+boardMargin)
+		}
+		if c.enemyX != center.Max.X-boardMargin-c.unitW {
+			t.Errorf("%v: enemyX %d, want right margin", center, c.enemyX)
+		}
+		if c.diceX != c.unitX+c.unitW+DieGap {
+			t.Errorf("%v: diceX %d, want DieGap right of the units", center, c.diceX)
+		}
+		if left, right := c.unitX-center.Min.X, center.Max.X-(c.enemyX+c.unitW); left != right {
+			t.Errorf("%v: margins %d and %d are not symmetric", center, left, right)
+		}
 	}
 }

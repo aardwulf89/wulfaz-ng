@@ -56,8 +56,8 @@ func PartyRegions(p Party, m tea.Model, scroll int) []HitRegion {
 
 // DropTarget resolves a drop at pt (spec G Q12): a slot box or bag cell is
 // itself; a regular unit's tile picks slot 0 in its upper half and slot 1 in
-// its lower half; anything else (a commander tile, a card, empty space) is
-// ItemLocNone, the end of the bag. Pure; the app sends it in ItemDropped and
+// its lower half; anything else (a card, empty space) is ItemLocNone, the end
+// of the bag. Pure; the app sends it in ItemDropped and
 // the renderer draws the same target.
 func DropTarget(regions []HitRegion, pt image.Point, equipped map[string][2]string) model.ItemLoc {
 	for _, kind := range []string{"slot", "bag"} {

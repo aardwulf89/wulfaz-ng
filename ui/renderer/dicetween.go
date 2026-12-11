@@ -33,7 +33,7 @@ func (d dieTween) value(now int64) float32 {
 
 // DiceTweener is view-only state: it diffs player dice lock state frame to
 // frame and tweens each unit's dice between inside its panel (0, locked) and
-// out of it (1, unlocked: in the dice column, or below the commander's panel).
+// out of it (1, unlocked: in the dice column).
 // DiceAnchor.At turns the out-ness into a position. It never touches the Model.
 type DiceTweener struct {
 	fight, round int

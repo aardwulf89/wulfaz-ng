@@ -256,7 +256,7 @@ func drawArrowhead(screen *ebiten.Image, x1, y1, x2, y2 float32, c color.RGBA) {
 
 // drawPanel draws a unit's panel: fill, frame, ID at the top and, for units
 // with health, HP and shields at the bottom. textInset moves the text right,
-// past an enemy panel's dice strip. Commanders have no HP (spec E Q1).
+// past an enemy panel's dice strip.
 func drawPanel(screen *ebiten.Image, unit entity.Unit, c color.RGBA, r image.Rectangle, textInset int) {
 	x, y := float32(r.Min.X), float32(r.Min.Y)
 	w, h := float32(r.Dx()), float32(r.Dy())

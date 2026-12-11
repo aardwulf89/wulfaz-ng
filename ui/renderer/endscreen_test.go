@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
@@ -29,7 +28,6 @@ func endModel(r model.RunResult) tea.Model {
 			},
 		},
 		PlayerRoster: []entity.Unit{
-			{ID: "player_cmd", TemplateID: "warlord", Tags: []core.Tag{"command"}},
 			{ID: "player_1", TemplateID: "warrior_3"},
 			{ID: "player_2", TemplateID: "cleric_2"},
 		},

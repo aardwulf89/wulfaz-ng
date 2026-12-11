@@ -25,9 +25,6 @@ func EndScreenLines(m tea.Model) []string {
 	}
 	var party []string
 	for _, u := range m.PlayerRoster {
-		if u.IsCommand() {
-			continue
-		}
 		if l, ok := m.Content.Lines[u.TemplateID]; ok {
 			party = append(party, fmt.Sprintf("%s L%d", DisplayName(l.Role), l.Level))
 		} else {

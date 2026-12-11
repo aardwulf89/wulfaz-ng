@@ -18,14 +18,13 @@ var noneLoc = model.ItemLoc{Kind: model.ItemLocNone}
 
 func TestDropTarget(t *testing.T) {
 	// p1's tile spans y 100..200 (center 150); its slot boxes sit at the
-	// left; the commander's tile is beside it; a card above; a bag cell below.
+	// left; a card above; a bag cell below.
 	regions := []HitRegion{
 		{Rect: image.Rect(0, 0, 100, 80), Type: "card", Index: 0, DieIndex: -1},
 		{Rect: image.Rect(10, 110, 30, 130), Type: "slot", UnitID: "p1", Loc: slotLoc("p1", 0), DieIndex: -1},
 		{Rect: image.Rect(10, 170, 30, 190), Type: "slot", UnitID: "p1", Loc: slotLoc("p1", 1), DieIndex: -1},
 		{Rect: image.Rect(0, 220, 60, 240), Type: "bag", Loc: bagLoc(4), DieIndex: -1},
 		{Rect: image.Rect(0, 100, 100, 200), Type: "unit", UnitID: "p1", DieIndex: -1},
-		{Rect: image.Rect(110, 100, 210, 200), Type: "unit", UnitID: "cmd", DieIndex: -1},
 	}
 	equipped := map[string][2]string{"p1": {"", ""}}
 	for _, tc := range []struct {
@@ -38,7 +37,7 @@ func TestDropTarget(t *testing.T) {
 		{"bag cell", image.Pt(30, 230), bagLoc(4)},
 		{"tile upper half", image.Pt(70, 120), slotLoc("p1", 0)},
 		{"tile lower half", image.Pt(70, 170), slotLoc("p1", 1)},
-		{"commander tile", image.Pt(150, 120), noneLoc},
+		{"beside the tile", image.Pt(150, 120), noneLoc},
 		{"card", image.Pt(50, 40), noneLoc},
 		{"empty space", image.Pt(500, 500), noneLoc},
 	} {
@@ -59,9 +58,7 @@ func partyModel(bagLen int) tea.Model {
 		Equipped:     map[string][2]string{},
 	}
 	for _, u := range m.PlayerRoster {
-		if !u.IsCommand() {
-			m.Equipped[u.ID] = [2]string{}
-		}
+		m.Equipped[u.ID] = [2]string{}
 	}
 	for range bagLen {
 		m.Bag = append(m.Bag, "a")
@@ -95,7 +92,7 @@ func TestPartyRegions_Order(t *testing.T) {
 			t.Errorf("%s region after a unit region", r.Type)
 		}
 	}
-	if cards != 2 || slots != 10 || bags != p.BagRows*BagCols || units != 6 {
+	if cards != 2 || slots != 10 || bags != p.BagRows*BagCols || units != 5 {
 		t.Errorf("counts card %d slot %d bag %d unit %d", cards, slots, bags, units)
 	}
 	for _, r := range rs {
@@ -153,18 +150,12 @@ func TestPartyRegions_FightCards(t *testing.T) {
 	}
 }
 
-// A regular unit with no Equipped entry gets no slot regions: DropTarget's
+// A unit with no Equipped entry gets no slot regions: DropTarget's
 // tile rule already rejects such a unit, and a slot drop there would be
 // refused by Update every frame (G3 final review, Minor 4).
 func TestPartyRegions_NoSlotsWithoutEquippedEntry(t *testing.T) {
 	m := partyModel(0)
-	var gone string
-	for _, u := range m.PlayerRoster {
-		if !u.IsCommand() {
-			gone = u.ID
-			break
-		}
-	}
+	gone := m.PlayerRoster[0].ID
 	delete(m.Equipped, gone)
 	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster)
 	slots := 0

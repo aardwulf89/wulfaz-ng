@@ -2,23 +2,15 @@ package renderer
 
 import (
 	"image"
+	"slices"
 	"testing"
 
-	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 )
 
-// partyRoster: 5 regular units with the commander third in the slice, so
-// the tile order (commander first) is not the slice order.
+// partyRoster: the 5 player units.
 func partyRoster() []entity.Unit {
-	return []entity.Unit{
-		{ID: "p1"},
-		{ID: "p2"},
-		{ID: "cmd", Tags: []core.Tag{"command"}},
-		{ID: "p3"},
-		{ID: "p4"},
-		{ID: "p5"},
-	}
+	return []entity.Unit{{ID: "p1"}, {ID: "p2"}, {ID: "p3"}, {ID: "p4"}, {ID: "p5"}}
 }
 
 func checkPartyInvariants(t *testing.T, center image.Rectangle, p Party) {
@@ -65,14 +57,32 @@ func checkPartyInvariants(t *testing.T, center image.Rectangle, p Party) {
 			t.Errorf("bag cell %d %v outside bag area %v", i, r, p.BagArea)
 		}
 	}
-	if len(p.Order) != 6 || p.Order[0] != "cmd" {
-		t.Errorf("Order = %v, want cmd first then 5 units", p.Order)
+	if want := []string{"p1", "p2", "p3", "p4", "p5"}; !slices.Equal(p.Order, want) {
+		t.Errorf("Order = %v, want %v", p.Order, want)
 	}
-	want := []string{"cmd", "p1", "p2", "p3", "p4", "p5"}
-	for i := range want {
-		if i < len(p.Order) && p.Order[i] != want[i] {
-			t.Errorf("Order = %v, want %v", p.Order, want)
-			break
+}
+
+func TestPartyLayout_FiveTilesFit(t *testing.T) {
+	center := image.Rect(0, 0, 1120, 630)
+	p := PartyLayout(center, partyRoster())
+	if want := []string{"p1", "p2", "p3", "p4", "p5"}; !slices.Equal(p.Order, want) {
+		t.Fatalf("Order = %v, want %v", p.Order, want)
+	}
+	if gap := center.Max.X - boardMargin - p.Tiles["p5"].Max.X; gap < 0 || gap >= len(p.Order) {
+		t.Errorf("last tile ends %d px short of the right margin, want the row filled", gap)
+	}
+	for i, id := range p.Order {
+		r := p.Tiles[id]
+		if r.Empty() || !r.In(center) {
+			t.Errorf("tile %s %v is empty or outside center %v", id, r, center)
+		}
+		if _, ok := p.Slots[id]; !ok {
+			t.Errorf("tile %s has no slots", id)
+		}
+		for _, other := range p.Order[i+1:] {
+			if r.Overlaps(p.Tiles[other]) {
+				t.Errorf("tile %s %v overlaps %s %v", id, r, other, p.Tiles[other])
+			}
 		}
 	}
 }
@@ -112,9 +122,6 @@ func TestPartyLayout_SlotCells(t *testing.T) {
 	}
 	if s[0].Dx() != p.Cell || s[0].Dy() != p.Cell {
 		t.Errorf("slot size %v, want %d square", s[0].Size(), p.Cell)
-	}
-	if _, ok := p.Slots["cmd"]; ok {
-		t.Error("commander has slots")
 	}
 }
 

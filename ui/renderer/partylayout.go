@@ -7,7 +7,7 @@ import (
 )
 
 // Party view layout (spec G Q6, plan G3 Design): the card strip, a row of
-// unit tiles (commander first), and the bag grid.
+// unit tiles, and the bag grid.
 const (
 	// BagCols is the number of bag grid columns.
 	BagCols = 6
@@ -20,7 +20,7 @@ const (
 	minCardH   = 100
 	maxCardH   = 160
 	cardHPct   = 22
-	partyTiles = 6 // commander + PlayerRows
+	partyTiles = PlayerRows
 )
 
 // netCells is the (col, row) of each die face in the 4x3 net: face 0 top,
@@ -31,11 +31,11 @@ var netCells = [6]image.Point{{1, 0}, {0, 1}, {1, 1}, {2, 1}, {3, 1}, {1, 2}}
 // Party is the rest geometry of the party view.
 type Party struct {
 	Cards     [3]image.Rectangle            // card i in column i
-	Order     []string                      // tile order: commander, then units in roster order
+	Order     []string                      // tile order: units in roster order
 	Tiles     map[string]image.Rectangle    // by unit ID
 	NetOrigin map[string]image.Point        // top-left of each tile's 4x3 net
 	Cell      int                           // net cell size
-	Slots     map[string][2]image.Rectangle // non-command units: net cells (0,0) and (0,2)
+	Slots     map[string][2]image.Rectangle // net cells (0,0) and (0,2)
 	BagHeader image.Rectangle
 	BagArea   image.Rectangle
 	BagCells  []image.Rectangle // BagRows*BagCols visible cells, row-major
@@ -74,33 +74,20 @@ func PartyLayout(center image.Rectangle, roster []entity.Unit) Party {
 	}
 	y += cardH + partyGap
 
-	// Tiles: commander first, then the rest in roster order.
+	// Tiles: roster order.
 	for _, u := range roster {
-		if u.IsCommand() {
-			p.Order = append(p.Order, u.ID)
-		}
-	}
-	for _, u := range roster {
-		if !u.IsCommand() {
-			p.Order = append(p.Order, u.ID)
-		}
+		p.Order = append(p.Order, u.ID)
 	}
 	tileW := (width - (partyTiles-1)*partyGap) / partyTiles
 	p.Cell = min((tileW-2*textPadding)/4, maxNetCell)
 	tileH := 2*textPadding + 2*partyLineH + 3*p.Cell
-	command := map[string]bool{}
-	for _, u := range roster {
-		command[u.ID] = u.IsCommand()
-	}
 	for i, id := range p.Order {
 		x := left + i*(tileW+partyGap)
 		tile := image.Rect(x, y, x+tileW, y+tileH)
 		p.Tiles[id] = tile
 		origin := image.Pt(x+(tileW-4*p.Cell)/2, y+textPadding+2*partyLineH)
 		p.NetOrigin[id] = origin
-		if !command[id] {
-			p.Slots[id] = [2]image.Rectangle{NetCell(origin, p.Cell, 0, 0), NetCell(origin, p.Cell, 0, 2)}
-		}
+		p.Slots[id] = [2]image.Rectangle{NetCell(origin, p.Cell, 0, 0), NetCell(origin, p.Cell, 0, 2)}
 	}
 	y += tileH + partyGap
 

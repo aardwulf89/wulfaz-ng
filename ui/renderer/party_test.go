@@ -7,7 +7,6 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
@@ -69,7 +68,6 @@ func TestDisplayName(t *testing.T) {
 
 func TestFightCardLines(t *testing.T) {
 	opt := model.FightOption{Name: "Goblin Chief", ZoneName: "Borderlands", Fight: 4, Boss: true, EnemyUnits: []entity.Unit{
-		{TemplateID: "warchief", Tags: []core.Tag{"command"}},
 		{TemplateID: "goblin"},
 		{TemplateID: "goblin"},
 	}}

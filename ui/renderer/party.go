@@ -122,7 +122,7 @@ func itemAbbrev(name string) string {
 
 // fightCardLines is the fight card's text (spec H): the fight's place in a
 // route of total fights, BOSS for a boss, the encounter's name, then the
-// non-command enemies grouped by template in first-appearance order.
+// enemies grouped by template in first-appearance order.
 func fightCardLines(opt model.FightOption, total int) []string {
 	lines := []string{fmt.Sprintf("Fight %d/%d — %s", opt.Fight, total, opt.ZoneName)}
 	if opt.Boss {
@@ -132,9 +132,6 @@ func fightCardLines(opt model.FightOption, total int) []string {
 	var order []string
 	count := map[string]int{}
 	for _, u := range opt.EnemyUnits {
-		if u.IsCommand() {
-			continue
-		}
 		if count[u.TemplateID] == 0 {
 			order = append(order, u.TemplateID)
 		}
@@ -329,17 +326,11 @@ func drawTile(screen *ebiten.Image, p Party, m tea.Model, u entity.Unit, slots [
 	strokeRect(screen, r, FrameStroke, frame)
 	x, w := r.Min.X+textPadding, r.Dx()-2*textPadding
 	DrawText(screen, fitText(DisplayName(u.TemplateID), w, MeasureTextWidth), x, r.Min.Y+textPadding)
-	if !u.IsCommand() {
-		hp := fmt.Sprintf("HP %d/%d", getAttr(eff, "health"), getAttr(eff, "max_health"))
-		DrawText(screen, fitText(hp, w, MeasureTextWidth), x, r.Min.Y+textPadding+partyLineH)
-	}
+	hp := fmt.Sprintf("HP %d/%d", getAttr(eff, "health"), getAttr(eff, "max_health"))
+	DrawText(screen, fitText(hp, w, MeasureTextWidth), x, r.Min.Y+textPadding+partyLineH)
 	drawNet(screen, p.NetOrigin[u.ID], p.Cell, firstDie(eff))
 
-	s, ok := p.Slots[u.ID]
-	if !ok {
-		return
-	}
-	for k, sr := range s {
+	for k, sr := range p.Slots[u.ID] {
 		loc := model.ItemLoc{Kind: model.ItemLocSlot, UnitID: u.ID, Slot: k}
 		fillRect(screen, sr, colorSlot)
 		switch {
