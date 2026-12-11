@@ -3,6 +3,7 @@ package renderer
 import (
 	"fmt"
 	"image"
+	"slices"
 	"testing"
 	"time"
 
@@ -181,6 +182,59 @@ func TestPlaceLightPanels_FaceExplanationClearsNet(t *testing.T) {
 				})
 			}
 		}
+	}
+}
+
+// The stack's hit regions: top panel first, each die panel's faces before
+// its body, Index the stack entry (a face's Index its face); none for a
+// closing panel or one whose unit is gone.
+func TestLightPanelRegions(t *testing.T) {
+	combat := panelCombat(entity.DieFace{Type: entity.DieDamage, Value: 3})
+	l := CombatLayout(minCenter, combat.PlayerUnits, combat.EnemyUnits)
+	const s, now = 3, int64(10 * time.Second)
+	die := LightPanel{Kind: PanelDie, UnitID: "e1", FaceIndex: -1, OpenedAt: 1}
+	closing := die
+	closing.ClosingAt = now - 1
+	type region struct {
+		Type  string
+		Index int
+	}
+	faces := []region{{"panelface", 0}, {"panelface", 1}, {"panelface", 2}, {"panelface", 3}, {"panelface", 4}, {"panelface", 5}}
+	tests := []struct {
+		name   string
+		panels []LightPanel
+		want   []region
+	}{
+		{"enemy explanation", []LightPanel{{Kind: PanelExplanation, UnitID: "e1", FaceIndex: -1}}, []region{{"lightpanel", 0}}},
+		{"die panel: faces, then body", []LightPanel{die}, append(faces, region{"lightpanel", 0})},
+		{
+			name:   "face explanation over its die panel",
+			panels: []LightPanel{die, {Kind: PanelExplanation, UnitID: "e1", FaceIndex: 2}},
+			want:   append(append([]region{{"lightpanel", 1}}, faces...), region{"lightpanel", 0}),
+		},
+		{"closing die panel", []LightPanel{closing}, nil},
+		{"unit gone", []LightPanel{{Kind: PanelExplanation, UnitID: "nope", FaceIndex: -1}}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rects := placeLightPanels(tt.panels, combat, l, minCenter, s)
+			var got []region
+			for _, r := range lightPanelRegions(tt.panels, combat, rects, s, now) {
+				got = append(got, region{r.Type, r.Index})
+				if r.UnitID != "e1" || r.DieIndex != -1 {
+					t.Errorf("region %+v: want UnitID e1, DieIndex -1", r)
+				}
+				if r.Type == "lightpanel" && r.Rect != rects[r.Index] {
+					t.Errorf("panel %d region %v, want its rect %v", r.Index, r.Rect, rects[r.Index])
+				}
+				if r.Type == "panelface" && !r.Rect.In(rects[0]) {
+					t.Errorf("face %d region %v outside die panel %v", r.Index, r.Rect, rects[0])
+				}
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("regions = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
 

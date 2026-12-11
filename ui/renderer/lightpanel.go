@@ -241,46 +241,77 @@ func placeLightPanels(panels []LightPanel, combat model.CombatModel, l Layout, b
 	return out
 }
 
-// drawLightPanels draws the stack bottom to top and returns its hit
-// regions, top panel first: for each panel its face regions, then the panel.
-// A closing panel has no regions.
-func drawLightPanels(screen *ebiten.Image, panels []LightPanel, combat model.CombatModel, l Layout, board image.Rectangle, s int, now int64) []HitRegion {
-	perPanel := make([][]HitRegion, len(panels))
-	rects := placeLightPanels(panels, combat, l, board, s)
-	for i, p := range panels {
-		u, ok := findUnit(combat, p.UnitID)
-		if !ok || rects[i].Empty() {
+// panelBox is where panel p, placed at rect, is drawn at now: a die panel
+// scales about its centre while it opens or closes. ok is false when nothing
+// is drawn: the panel is unplaced or too small.
+func panelBox(p LightPanel, rect image.Rectangle, now int64) (image.Rectangle, bool) {
+	if rect.Empty() {
+		return image.Rectangle{}, false
+	}
+	if p.Kind != PanelDie {
+		return rect, true
+	}
+	k := panelScale(p, now)
+	if k < panelMinScale {
+		return image.Rectangle{}, false
+	}
+	return scaleRect(rect, k), true
+}
+
+// lightPanelRegions returns the stack's hit regions at now, top panel first:
+// for each drawn open panel its face boxes (a die panel), then the panel
+// itself. rects are the panels' places from placeLightPanels. A closing
+// panel has none.
+func lightPanelRegions(
+	panels []LightPanel,
+	combat model.CombatModel,
+	rects []image.Rectangle,
+	s int,
+	now int64,
+) []HitRegion {
+	var out []HitRegion
+	for i, p := range slices.Backward(panels) {
+		box, drawn := panelBox(p, rects[i], now)
+		u, found := findUnit(combat, p.UnitID)
+		if !drawn || !found || p.ClosingAt != 0 {
 			continue
 		}
-		var regions []HitRegion
-		switch p.Kind {
-		case PanelDie:
-			k := panelScale(p, now)
-			if k < panelMinScale {
-				continue
-			}
-			r := scaleRect(rects[i], k)
-			faces := drawDiePanel(screen, u, combat, r, s)
-			if p.ClosingAt == 0 {
-				for fi, fr := range faces {
-					regions = append(regions, HitRegion{Rect: fr, Type: "panelface", UnitID: p.UnitID, Index: fi, DieIndex: -1})
-				}
-				regions = append(regions, HitRegion{Rect: r, Type: "lightpanel", UnitID: p.UnitID, Index: i, DieIndex: -1})
-			}
-		case PanelExplanation:
-			r := rects[i]
-			drawExplanation(screen, u, combat, p, r, s)
-			if p.ClosingAt == 0 {
-				regions = append(regions, HitRegion{Rect: r, Type: "lightpanel", UnitID: p.UnitID, Index: i, DieIndex: -1})
+		if p.Kind == PanelDie {
+			for fi, fr := range DiePanelFaces(box, len(unitFaces(combat, u)), s) {
+				out = append(out, HitRegion{Rect: fr, Type: "panelface", UnitID: p.UnitID, Index: fi, DieIndex: -1})
 			}
 		}
-		perPanel[i] = regions
-	}
-	var out []HitRegion
-	for _, regions := range slices.Backward(perPanel) {
-		out = append(out, regions...)
+		out = append(out, HitRegion{Rect: box, Type: "lightpanel", UnitID: p.UnitID, Index: i, DieIndex: -1})
 	}
 	return out
+}
+
+// drawLightPanels draws the stack bottom to top and returns its hit regions
+// (lightPanelRegions).
+func drawLightPanels(
+	screen *ebiten.Image,
+	panels []LightPanel,
+	combat model.CombatModel,
+	l Layout,
+	board image.Rectangle,
+	s int,
+	now int64,
+) []HitRegion {
+	rects := placeLightPanels(panels, combat, l, board, s)
+	for i, p := range panels {
+		u, found := findUnit(combat, p.UnitID)
+		box, drawn := panelBox(p, rects[i], now)
+		if !found || !drawn {
+			continue
+		}
+		switch p.Kind {
+		case PanelDie:
+			drawDiePanel(screen, u, combat, box, s)
+		case PanelExplanation:
+			drawExplanation(screen, u, combat, p, box, s)
+		}
+	}
+	return lightPanelRegions(panels, combat, rects, s, now)
 }
 
 func drawPanelBox(screen *ebiten.Image, r image.Rectangle, c color.RGBA) {
@@ -306,8 +337,8 @@ func drawExplanation(screen *ebiten.Image, u entity.Unit, combat model.CombatMod
 	}
 }
 
-// drawDiePanel draws u's name, HP and face net, and returns the face rects.
-func drawDiePanel(screen *ebiten.Image, u entity.Unit, combat model.CombatModel, r image.Rectangle, s int) []image.Rectangle {
+// drawDiePanel draws u's name, HP and face net in r.
+func drawDiePanel(screen *ebiten.Image, u entity.Unit, combat model.CombatModel, r image.Rectangle, s int) {
 	drawPanelBox(screen, r, unitColor(combat, u.ID))
 	cx := (r.Min.X + r.Max.X) / 2
 	DrawTextCentered(screen, DisplayName(u.TemplateID), cx, r.Min.Y+s)
@@ -333,5 +364,4 @@ func drawDiePanel(screen *ebiten.Image, u entity.Unit, combat model.CombatModel,
 		}
 		drawDieBox(screen, float32(fr.Min.X), float32(fr.Min.Y), faces[i], state)
 	}
-	return rects
 }
