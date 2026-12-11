@@ -4,6 +4,7 @@ import (
 	"image"
 	"reflect"
 	"testing"
+	"time"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
@@ -126,6 +127,30 @@ func TestVirtualScale(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := VirtualScale(tt.w, tt.h); got != tt.want {
 				t.Errorf("VirtualScale(%d, %d) = %d, want %d", tt.w, tt.h, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIntentDashes(t *testing.T) {
+	const ms = int64(time.Millisecond)
+	tests := []struct {
+		name   string
+		length float32
+		s      int
+		now    int64
+		want   [][2]float32
+	}{
+		{"at rest", 16, 1, 0, [][2]float32{{0, 5}, {7, 12}, {14, 16}}},
+		{"half a period on", 16, 1, 250 * ms, [][2]float32{{0, 1.5}, {3.5, 8.5}, {10.5, 15.5}}},
+		{"a full period wraps", 16, 1, 500 * ms, [][2]float32{{0, 5}, {7, 12}, {14, 16}}},
+		{"scaled", 30, 2, 0, [][2]float32{{0, 10}, {14, 24}, {28, 30}}},
+		{"zero length", 0, 1, 0, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := intentDashes(tt.length, tt.s, tt.now); !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("intentDashes(%v, %d, %d) = %v, want %v", tt.length, tt.s, tt.now, got, tt.want)
 			}
 		})
 	}

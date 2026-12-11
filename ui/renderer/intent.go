@@ -124,8 +124,6 @@ func intentLineEnds(l Layout, line IntentLine) (x0, y0, x1, y1 float32, ok bool)
 // drawIntentLines draws each line as scrolling dashes, s pixels per virtual
 // pixel, in colorPlayer faded by the line's alpha.
 func drawIntentLines(screen *ebiten.Image, lines []IntentLine, l Layout, s int, now int64) {
-	period := float32((intentDash + intentGap) * s)
-	phase := float32(now%int64(intentPeriod)) / float32(intentPeriod) * period
 	for _, line := range lines {
 		x0, y0, x1, y1, ok := intentLineEnds(l, line)
 		if !ok {
@@ -137,14 +135,28 @@ func drawIntentLines(screen *ebiten.Image, lines []IntentLine, l Layout, s int, 
 		}
 		ux, uy := (x1-x0)/length, (y1-y0)/length
 		c := fade(colorPlayer, line.Alpha)
-		for start := phase - period; start < length; start += period {
-			a, b := max(start, 0), min(start+float32(intentDash*s), length)
-			if b <= a {
-				continue
-			}
+		for _, d := range intentDashes(length, s, now) {
+			a, b := d[0], d[1]
 			vector.StrokeLine(screen, x0+ux*a, y0+uy*a, x0+ux*b, y0+uy*b, float32(line.Width*s), c, false)
 		}
 	}
+}
+
+// intentDashes returns the dashes on a line of the given length at now, each
+// as its start and end distance from the line's start: intentDash long every
+// intentDash+intentGap, s pixels per virtual pixel, scrolled one period per
+// intentPeriod and clipped to the line.
+func intentDashes(length float32, s int, now int64) [][2]float32 {
+	period := float32((intentDash + intentGap) * s)
+	phase := float32(now%int64(intentPeriod)) / float32(intentPeriod) * period
+	var dashes [][2]float32
+	for start := phase - period; start < length; start += period {
+		a, b := max(start, 0), min(start+float32(intentDash*s), length)
+		if b > a {
+			dashes = append(dashes, [2]float32{a, b})
+		}
+	}
+	return dashes
 }
 
 // fade scales c by alpha. Ebitengine colors are premultiplied, so the
