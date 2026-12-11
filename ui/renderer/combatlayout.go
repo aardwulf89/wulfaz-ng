@@ -79,11 +79,11 @@ func measure(center image.Rectangle) columns {
 	return c
 }
 
-// CombatLayout computes the rest geometry for the given sides. Living
-// units are packed top to bottom in slice order: one row per
-// player unit, and combat_width half-row pitches per enemy unit. deaths lists
-// unit IDs in the order they died (earliest first; see deathOrder), so a
-// dead unit's ghost is the rect it held when it died.
+// CombatLayout computes the rest geometry for the given sides. Living units
+// are packed top to bottom in slice order: one row per player unit, and
+// combat_width half-row pitches per enemy unit. deaths lists unit IDs in the
+// order they died (earliest first; see deathOrder), so a dead unit's ghost is
+// the rect it held when it died.
 func CombatLayout(center image.Rectangle, players, enemies []entity.Unit, deaths ...string) Layout {
 	c := measure(center)
 	l := Layout{

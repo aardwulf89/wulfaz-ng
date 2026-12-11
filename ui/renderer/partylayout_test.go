@@ -68,6 +68,8 @@ func TestPartyLayout_FiveTilesFit(t *testing.T) {
 	if want := []string{"p1", "p2", "p3", "p4", "p5"}; !slices.Equal(p.Order, want) {
 		t.Fatalf("Order = %v, want %v", p.Order, want)
 	}
+	// tileW is floored over len(Order) tiles, so up to len(Order)-1 px of the
+	// row width can go unused.
 	if gap := center.Max.X - boardMargin - p.Tiles["p5"].Max.X; gap < 0 || gap >= len(p.Order) {
 		t.Errorf("last tile ends %d px short of the right margin, want the row filled", gap)
 	}

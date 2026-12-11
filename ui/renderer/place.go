@@ -27,8 +27,8 @@ func bumpedX(restX, offset float32, isPlayerSide bool) float32 {
 }
 
 // placeCombat places every unit the layout has a panel for: players in slice
-// order, then enemies. The lunge moves a panel and its
-// dice together; player dice sit where the lock tween has them.
+// order, then enemies. The lunge moves a panel and its dice together; player
+// dice sit where the lock tween has them.
 func placeCombat(l Layout, combat model.CombatModel, diceOut, bump map[string]float32) []placement {
 	var ps []placement
 	for _, side := range []struct {
