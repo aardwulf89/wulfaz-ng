@@ -203,7 +203,6 @@ The targeting entries are:
 ### Hero colour
 - Our heroes have no colour of their own: every hero panel is `colorPlayer`.
   So every line and tick to a hero is `colorPlayer`.
-- Lines to an enemy (our defense intents) use `colorEnemy`.
 - Because every hero shares one colour, the reference rule "two or more heroes
   share a colour" holds whenever the party has two or more living heroes. The
   target button then always exists.
