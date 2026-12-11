@@ -76,7 +76,21 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 		return tea.KeyFor[model.DieLockToggled](tea.ActionKey{Unit: id}), true
 	}
 
-	// Dice use, nothing selected: select the unit's die.
+	// Burst selected: pick its target, enemies by default, Left Shift for the
+	// party (spec K). Commanders are never targets.
+	if combat.SelectedSpell != "" {
+		side := drawn.EnemyUnits
+		if shift {
+			side = drawn.PlayerUnits
+		}
+		target, ok := unitForSlot(side, slot)
+		if !ok || slot == commanderSlot {
+			return tea.ActionKey{}, false
+		}
+		return tea.KeyFor[model.SpellCast](tea.ActionKey{Spell: combat.SelectedSpell, Target: target}), true
+	}
+
+	// Dice use, nothing selected: use a mana face, else select the unit's die.
 	if combat.SelectedUnitID == "" {
 		if shift {
 			return tea.ActionKey{}, false
@@ -84,6 +98,9 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 		id, ok := unitForSlot(drawn.PlayerUnits, slot)
 		if !ok || combat.ActivatedDice[id] || !entity.HasNonBlankDie(combat.RolledDice[id]) {
 			return tea.ActionKey{}, false
+		}
+		if manaUsable(combat, id) {
+			return tea.KeyFor[model.ManaDieUsed](tea.ActionKey{Unit: id}), true
 		}
 		return tea.KeyFor[model.DieSelected](tea.ActionKey{Unit: id}), true
 	}
@@ -112,6 +129,9 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 // backspaceAction returns the Msg Backspace produces in the player-command
 // phase: cancel a selection first (Q5), else undo, else unlock all.
 func backspaceAction(combat model.CombatModel, undoDepth int) (tea.ActionKey, bool) {
+	if combat.SelectedSpell != "" {
+		return tea.KeyFor[model.SpellDeselected](tea.ActionKey{}), true
+	}
 	if combat.SelectedUnitID != "" {
 		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 	}

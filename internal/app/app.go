@@ -259,6 +259,12 @@ func combatHint(combat model.CombatModel, now int64, undoDepth int) string {
 			}
 			hint = fmt.Sprintf("End turn and skip %d %s? (y/n)",
 				combat.UsableDiceRemaining, diceWord)
+			if combat.UsableDiceRemaining == 0 {
+				hint = "End turn? (y/n)"
+			}
+			if combat.Mana > model.MaxStoredMana {
+				hint += fmt.Sprintf("\nYou can only keep %d max mana", model.MaxStoredMana)
+			}
 		case !tea.AllPlayerDiceLocked(combat):
 			hint = fmt.Sprintf("LClick unit or 1-5/` to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
 				combat.RerollsRemaining, combat.InitialRerolls)
@@ -519,6 +525,13 @@ func (a *App) pollCombatInput() {
 			}
 		}
 
+		// Q = select or drop Burst (spec K; the reference's first spell key)
+		if inpututil.IsKeyJustPressed(ebiten.KeyQ) {
+			if k, ok := spellKeyAction(combat); ok {
+				a.do(k)
+			}
+		}
+
 		// R key = reroll all unlocked player dice
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
 			a.do(tea.KeyFor[model.RerollClicked](tea.ActionKey{}))
@@ -551,14 +564,17 @@ func (a *App) pollCombatInput() {
 // undoDepth is how many activations undo can take back (tea.UndoDepth); never shown.
 func activationHint(combat model.CombatModel, undoDepth int) string {
 	lines := []string{"LClick unit or 1-5/` to select", "LClick unit or 1-5 to target"}
-	if combat.SelectedUnitID != "" {
+	if combat.SelectedUnitID != "" || combat.SelectedSpell != "" {
 		lines = append(lines, "LShift - Target other side")
+	}
+	if tea.BurstShown(combat) {
+		lines = append(lines, fmt.Sprintf("Q - Burst (%d mana)", model.BurstCost))
 	}
 	if combat.RerollsRemaining > 0 {
 		lines = append(lines, "RClick unit to unlock")
 	}
 	switch {
-	case combat.SelectedUnitID != "":
+	case combat.SelectedUnitID != "" || combat.SelectedSpell != "":
 		lines = append(lines, "BKSP - Cancel")
 	case undoDepth > 0:
 		lines = append(lines, fmt.Sprintf("BKSP - Undo (%d/%d rolls)", combat.RerollsRemaining, combat.InitialRerolls))
@@ -591,6 +607,9 @@ func lockToggleTarget(regions []renderer.HitRegion, pt image.Point, combat model
 // player-command phase: cancel a selection first, else unlock the player
 // unit whose box contains pt (spec F Q4).
 func rightClickAction(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (tea.ActionKey, bool) {
+	if combat.SelectedSpell != "" {
+		return tea.KeyFor[model.SpellDeselected](tea.ActionKey{}), true
+	}
 	if combat.SelectedUnitID != "" {
 		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 	}
@@ -634,16 +653,24 @@ func (a *App) handleLeftClick(mx, my int) {
 // selected it is targeted if the die can reach it (Q1), else it takes the
 // selection (Q2) or, being the selected unit, drops it (Q3).
 func activationClick(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel, now int64) (tea.ActionKey, bool) {
+	if spellRegionAt(regions, pt) {
+		return spellKeyAction(combat)
+	}
+	if combat.SelectedSpell != "" {
+		return spellTargetClick(regions, pt, combat)
+	}
 	selected := combat.SelectedUnitID
 	if id := playerBoxAt(regions, pt, combat); id != "" {
 		switch {
+		case selected != "" && canAidTarget(combat, selected, id):
+			return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: selected, Target: id}), true
+		case manaUsable(combat, id):
+			return tea.KeyFor[model.ManaDieUsed](tea.ActionKey{Unit: id}), true
 		case selected == "":
 			if selectable(combat, id) {
 				return tea.KeyFor[model.DieSelected](tea.ActionKey{Unit: id}), true
 			}
 			return tea.ActionKey{}, false
-		case canAidTarget(combat, selected, id):
-			return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: selected, Target: id}), true
 		case id == selected:
 			return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 		case selectable(combat, id):
@@ -665,6 +692,49 @@ func activationClick(regions []renderer.HitRegion, pt image.Point, combat model.
 		return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: selected, Target: region.UnitID}), true
 	}
 	return emptySpaceClick(combat)
+}
+
+// spellRegionAt reports whether pt is on the Burst button.
+func spellRegionAt(regions []renderer.HitRegion, pt image.Point) bool {
+	for _, region := range regions {
+		if region.Type == "spell" && pt.In(region.Rect) {
+			return true
+		}
+	}
+	return false
+}
+
+// spellTargetClick casts the selected spell on the unit box at pt, either
+// side; Update rejects targets Burst can't take (spec K).
+func spellTargetClick(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (tea.ActionKey, bool) {
+	for _, region := range regions {
+		if (region.Type == "unit" || region.Type == "die") && pt.In(region.Rect) {
+			return tea.KeyFor[model.SpellCast](tea.ActionKey{Spell: combat.SelectedSpell, Target: region.UnitID}), true
+		}
+	}
+	return tea.ActionKey{}, false
+}
+
+// spellKeyAction is what Q (or a click on the Burst button) sends: drop the
+// selected spell, else select Burst once dice use has begun and Burst is on
+// offer.
+func spellKeyAction(combat model.CombatModel) (tea.ActionKey, bool) {
+	if combat.EndTurnConfirmPending {
+		return tea.ActionKey{}, false
+	}
+	if combat.SelectedSpell != "" {
+		return tea.KeyFor[model.SpellDeselected](tea.ActionKey{}), true
+	}
+	if !tea.AllPlayerDiceLocked(combat) || !tea.BurstShown(combat) {
+		return tea.ActionKey{}, false
+	}
+	return tea.KeyFor[model.SpellSelected](tea.ActionKey{Spell: model.SpellBurst}), true
+}
+
+// manaUsable reports whether player unit id's dice show only unused mana
+// faces: using it pools the mana, with no target (spec K).
+func manaUsable(combat model.CombatModel, id string) bool {
+	return !combat.ActivatedDice[id] && tea.HasOnlyManaUnfired(combat.RolledDice[id])
 }
 
 // emptySpaceClick deselects only once the selected unit has no unfired dice
