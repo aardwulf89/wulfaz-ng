@@ -427,7 +427,7 @@ func (a *App) pollPauseMenuInput() {
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyLeft) || inpututil.IsKeyJustPressed(ebiten.KeyRight) {
 		// Quit row: dispatch RunAbandoned directly
-		if a.shown().Combat.PauseMenuCursor == model.PauseMenuItemCount-1 {
+		if a.shown().Combat.PauseMenuCursor == model.PauseRowQuit {
 			a.do(tea.KeyFor[model.RunAbandoned](tea.ActionKey{}))
 			return
 		}

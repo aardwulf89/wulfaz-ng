@@ -87,7 +87,7 @@ type CombatModel struct {
 	// Undo system
 	InitialRerolls int // RerollsRemaining at phase entry (for display; undo lives on tea.Model)
 
-	// Settings menu cursor (0=Resolution, 1=Fullscreen, 2=VSync, 3=Target button, 4=Quit)
+	// Settings menu cursor: one of the PauseRow* rows
 	PauseMenuCursor int
 }
 

@@ -247,47 +247,56 @@ func renderPausedOverlay(screen *ebiten.Image, settings model.Settings, cursor i
 	vector.FillRect(screen, 0, 0, float32(w), float32(h),
 		color.RGBA{0, 0, 0, pausedOverlayAlpha}, false)
 
-	cx := w / 2
 	startY := h/2 - 80
+	for _, line := range pauseMenuLines(settings, cursor) {
+		DrawTextCentered(screen, line.Text, w/2, startY+line.Y)
+	}
+}
 
-	DrawTextCentered(screen, "=== PAUSED ===", cx, startY)
+// overlayLine is one centred line of text, Y pixels below the overlay's title.
+type overlayLine struct {
+	Text string
+	Y    int
+}
 
-	// Settings rows
+// pauseMenuLines lays out the pause overlay's text: the title, one row per
+// model.PauseRow* with the cursor's marked, the resume key, and the target
+// button's description while its row is under the cursor (spec M D9).
+func pauseMenuLines(settings model.Settings, cursor int) []overlayLine {
 	labels := [model.PauseMenuItemCount]string{"Resolution", "Fullscreen", "VSync", "Target button", "Quit"}
 	idx := settings.ResolutionIndex
 	if idx < 0 || idx >= len(model.ResolutionPresets) {
 		idx = 0
 	}
 	values := [model.PauseMenuItemCount]string{
-		fmt.Sprintf("%d x %d",
+		model.PauseRowResolution: fmt.Sprintf("%d x %d",
 			model.ResolutionPresets[idx][0],
 			model.ResolutionPresets[idx][1]),
-		boolLabel(settings.Fullscreen),
-		boolLabel(settings.VSync),
-		boolLabel(settings.TargetButton),
-		"",
+		model.PauseRowFullscreen:   boolLabel(settings.Fullscreen),
+		model.PauseRowVSync:        boolLabel(settings.VSync),
+		model.PauseRowTargetButton: boolLabel(settings.TargetButton),
 	}
 
-	rowY := startY + 30
+	lines := []overlayLine{{Text: "=== PAUSED ===", Y: 0}}
+	rowY := 30
 	for i := range model.PauseMenuItemCount {
 		prefix := "  "
 		if i == cursor {
 			prefix = "> "
 		}
+		text := prefix + labels[i]
 		if values[i] != "" {
-			line := fmt.Sprintf("%s%-14s< %s >", prefix, labels[i], values[i])
-			DrawTextCentered(screen, line, cx, rowY)
-		} else {
-			line := fmt.Sprintf("%s%s", prefix, labels[i])
-			DrawTextCentered(screen, line, cx, rowY)
+			text = fmt.Sprintf("%s%-14s< %s >", prefix, labels[i], values[i])
 		}
+		lines = append(lines, overlayLine{Text: text, Y: rowY})
 		rowY += 20
 	}
 
-	DrawTextCentered(screen, "ESC to resume", cx, rowY+20)
-	if cursor == 3 {
-		DrawTextCentered(screen, targetButtonHelp, cx, rowY+40)
+	lines = append(lines, overlayLine{Text: "ESC to resume", Y: rowY + 20})
+	if cursor == model.PauseRowTargetButton {
+		lines = append(lines, overlayLine{Text: targetButtonHelp, Y: rowY + 40})
 	}
+	return lines
 }
 
 func boolLabel(b bool) string {

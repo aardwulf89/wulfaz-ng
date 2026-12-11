@@ -1,8 +1,17 @@
 package model
 
-// PauseMenuItemCount is the number of rows in the pause settings menu
-// (Resolution, Fullscreen, VSync, Target button, Quit).
-const PauseMenuItemCount = 5
+// The pause settings menu's rows, top to bottom: CombatModel.PauseMenuCursor
+// holds one.
+const (
+	PauseRowResolution = iota
+	PauseRowFullscreen
+	PauseRowVSync
+	PauseRowTargetButton
+	PauseRowQuit
+
+	// PauseMenuItemCount is the number of rows.
+	PauseMenuItemCount
+)
 
 type Settings struct {
 	ResolutionIndex int

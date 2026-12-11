@@ -455,7 +455,7 @@ func TestPauseMenuNavigated_WrapUp(t *testing.T) {
 
 func TestSettingValueCycled_ResolutionCycles(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = 0 // Resolution
+	m.Combat.PauseMenuCursor = model.PauseRowResolution
 	m.Settings.ResolutionIndex = 0
 
 	m, cmd := m.Update(model.SettingValueCycled{Delta: 1})
@@ -491,7 +491,7 @@ func TestSettingValueCycled_ResolutionWrapsBackward(t *testing.T) {
 
 func TestSettingValueCycled_FullscreenToggles(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = 1 // Fullscreen
+	m.Combat.PauseMenuCursor = model.PauseRowFullscreen
 	m.Settings.Fullscreen = false
 
 	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
@@ -507,7 +507,7 @@ func TestSettingValueCycled_FullscreenToggles(t *testing.T) {
 
 func TestSettingValueCycled_VSyncToggles(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = 2 // VSync
+	m.Combat.PauseMenuCursor = model.PauseRowVSync
 
 	orig := m.Settings.VSync
 	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
@@ -518,7 +518,7 @@ func TestSettingValueCycled_VSyncToggles(t *testing.T) {
 
 func TestSettingValueCycled_TargetButtonToggles(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = 3 // Target button
+	m.Combat.PauseMenuCursor = model.PauseRowTargetButton
 
 	for _, want := range []bool{true, false} {
 		m, _ = m.Update(model.SettingValueCycled{Delta: 1})

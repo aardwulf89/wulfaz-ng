@@ -219,14 +219,14 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		}
 		settings := m.Settings
 		switch m.Combat.PauseMenuCursor {
-		case 0: // Resolution
+		case model.PauseRowResolution:
 			n := len(model.ResolutionPresets)
 			settings.ResolutionIndex = (settings.ResolutionIndex + msg.Delta + n) % n
-		case 1: // Fullscreen
+		case model.PauseRowFullscreen:
 			settings.Fullscreen = !settings.Fullscreen
-		case 2: // VSync
+		case model.PauseRowVSync:
 			settings.VSync = !settings.VSync
-		case 3: // Target button
+		case model.PauseRowTargetButton:
 			settings.TargetButton = !settings.TargetButton
 		}
 		m.Settings = settings
