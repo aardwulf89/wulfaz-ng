@@ -44,6 +44,7 @@ type App struct {
 	debug           debugState            // WULFAZ_DEBUG=1 cheat keys and overlay (J1.12)
 	intent          *intentState          // Per-unit arrow strength (spec M: view state, not Model)
 	panels          lightPanels           // Open explanation and die panels (spec M G5: view state, not Model)
+	buttonPressed   bool                  // The left button went down on the target button and is down still
 	input           inputSource           // Keyboard and mouse for combat; nil reads Ebitengine (see in)
 }
 
@@ -963,6 +964,7 @@ func (a *App) syncIntent(now int64) {
 	if a.shown().Phase != model.PhaseCombat {
 		a.panels.clear()
 		a.intent.leaveCombat()
+		a.buttonPressed = false
 		return
 	}
 	combat := a.shown().Combat
@@ -971,9 +973,17 @@ func (a *App) syncIntent(now int64) {
 	a.intent.setHold(holdActive(combat, a.in().IsKeyPressed(ebiten.KeyTab), a.targetButtonHeld()), combat)
 }
 
-// targetButtonHeld reports whether the left mouse button is down on the target
-// button.
+// targetButtonHeld runs every combat frame. It reports whether the left
+// mouse button is down on the target button after a press that began on it:
+// dragging onto the button with the mouse already down does not hold.
 func (a *App) targetButtonHeld() bool {
-	return a.in().IsMouseButtonPressed(ebiten.MouseButtonLeft) &&
-		targetRegionAt(a.hitRegions, image.Pt(a.in().CursorPosition()))
+	in := a.in()
+	onButton := targetRegionAt(a.hitRegions, image.Pt(in.CursorPosition()))
+	switch {
+	case in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft):
+		a.buttonPressed = onButton
+	case !in.IsMouseButtonPressed(ebiten.MouseButtonLeft):
+		a.buttonPressed = false
+	}
+	return a.buttonPressed && onButton
 }

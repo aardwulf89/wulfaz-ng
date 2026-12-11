@@ -214,3 +214,23 @@ func TestPollCombatInput_TakenClickReachesNothingElse(t *testing.T) {
 		})
 	}
 }
+
+// The target button holds only for a press that began on it: dragging onto
+// it with the button already down does not.
+func TestSyncIntent_DragOntoTargetButtonDoesNotHold(t *testing.T) {
+	combat := panelCombat()
+	combat.DicePhase = model.DicePhaseExecution
+	a, in := inputApp(combat)
+	in.press(ebiten.MouseButtonLeft, ptEmpty)
+	a.syncIntent(1)
+	in.frame()
+	in.cursor = ptTarget
+	a.syncIntent(2)
+	assertHeroes(t, a, 2, 0)
+
+	in.releaseAll()
+	a.syncIntent(3)
+	in.press(ebiten.MouseButtonLeft, ptTarget)
+	a.syncIntent(4)
+	assertHeroes(t, a, 4, 1)
+}
