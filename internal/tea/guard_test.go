@@ -178,7 +178,7 @@ var (
 )
 
 // itemModel is the shared valid fixture for item drags: a reward screen with
-// a bag of 2 and player_1 wearing c_item in slot 0. The unit "ghost" has no slots.
+// a bag of 2 and player_1 wearing c_item in slot 0. The unit "ghost" is not in the roster.
 func itemModel() Model {
 	m := interModel(model.ChoiceReward)
 	m.Bag = []string{"a_item", "b_item"}
@@ -397,13 +397,13 @@ var guardCases = []guardCase{
 	{"ItemDragStarted/unknown kind", acDragStart, noChange, model.ItemDragStarted{From: model.ItemLoc{Kind: "shelf"}}},
 	{"ItemDragStarted/bag index out of range", acDragStart, noChange, model.ItemDragStarted{From: bagAt(2)}},
 	{"ItemDragStarted/negative bag index", acDragStart, noChange, model.ItemDragStarted{From: bagAt(-1)}},
-	{"ItemDragStarted/unit without slots", acDragStart, noChange, model.ItemDragStarted{From: slot("ghost", 0)}},
+	{"ItemDragStarted/unknown unit", acDragStart, noChange, model.ItemDragStarted{From: slot("ghost", 0)}},
 	{"ItemDragStarted/slot out of range", acDragStart, noChange, model.ItemDragStarted{From: slot("player_1", 2)}},
 	{"ItemDragStarted/empty slot", acDragStart, noChange, model.ItemDragStarted{From: slot("player_1", 1)}},
 	{"ItemDropped/not inter-combat", acDrop, inCombatPhase, nil},
 	{"ItemDropped/no drag", acDrop, noDrag, nil},
 	{"ItemDropped/unknown kind", acDrop, noChange, model.ItemDropped{To: model.ItemLoc{Kind: "shelf"}}},
-	{"ItemDropped/unit without slots", acDrop, noChange, model.ItemDropped{To: slot("ghost", 0)}},
+	{"ItemDropped/unknown unit", acDrop, noChange, model.ItemDropped{To: slot("ghost", 0)}},
 	{"ItemDropped/slot out of range", acDrop, noChange, model.ItemDropped{To: slot("player_2", -1)}},
 	{"ItemDragCancelled/not inter-combat", acDragCancel, inCombatPhase, nil},
 	{"ItemDragCancelled/no drag", acDragCancel, func(m *Model) { m.ItemDrag.Active = false }, nil},

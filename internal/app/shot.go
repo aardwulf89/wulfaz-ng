@@ -219,7 +219,7 @@ func (a *App) shotWinToItems(act shotAction) {
 }
 
 // shotDragToSlot takes item card 0 into the bag and drags bag cell 0 over
-// the first regular unit's slot 0, leaving the drag under way.
+// the first unit's slot 0, leaving the drag under way.
 func (a *App) shotDragToSlot(act shotAction) {
 	if len(a.shown().RewardOptions) > 0 && a.shown().RewardOptions[0].Kind == model.KindItem {
 		a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))

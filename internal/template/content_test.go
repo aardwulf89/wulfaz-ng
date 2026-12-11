@@ -76,7 +76,7 @@ func testDie(n int) entity.Die {
 	return entity.Die{Faces: faces}
 }
 
-// TestValidateContent_OneDie: every unit template, referenced or not and
+// TestValidateContent_OneDie: every unit template, referenced or not,
 // has exactly one die of exactly 6 faces (spec G, G1).
 func TestValidateContent_OneDie(t *testing.T) {
 	set := func(id string, dice ...entity.Die) func(*Registry) {

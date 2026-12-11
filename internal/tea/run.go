@@ -64,7 +64,7 @@ func levelUpUnit(old, tmpl entity.Unit, died bool) entity.Unit {
 	return nextFightVitals(u, died)
 }
 
-// levelUpEligible returns the roster's regular units that can level (their
+// levelUpEligible returns the roster's units that can level (their
 // template has a role line with a non-empty next-level pool), keeping only
 // those at the lowest level among them (spec E Q7), in roster order.
 func levelUpEligible(c template.Content, roster []entity.Unit) []entity.Unit {
@@ -140,7 +140,7 @@ func rosterAfterWin(prevRoster, combatUnits []entity.Unit) ([]entity.Unit, map[s
 	return roster, died
 }
 
-// nextFightVitals sets a regular unit's health to its starting HP for the next
+// nextFightVitals sets a unit's health to its starting HP for the next
 // fight (spec E Q2) and its shields, if any, to 0.
 func nextFightVitals(u entity.Unit, died bool) entity.Unit {
 	hp := u.Attributes["health"]
@@ -281,7 +281,7 @@ func DrawNextFight(c template.Content, seed int64, fight, draw int, prevEncounte
 }
 
 // NextFightUnit returns the unit a roster unit fights as next (spec G Q1):
-// a regular unit with slots' items folded in, at the starting HP of its
+// a unit with slots' items folded in, at the starting HP of its
 // effective max (half if it died last fight).
 // It is pure and never aliases u. The party view shows this unit.
 func NextFightUnit(u entity.Unit, slots [2]string, items map[string]template.ItemTemplate, died bool) entity.Unit {
@@ -291,8 +291,8 @@ func NextFightUnit(u entity.Unit, slots [2]string, items map[string]template.Ite
 	return withAttribute(eff, "health", hp)
 }
 
-// newCombat builds a fight from the roster and the enemies. Each regular
-// player unit fights as its effective unit (spec G Q1): the roster unit with
+// newCombat builds a fight from the roster and the enemies. Each player
+// unit fights as its effective unit (spec G Q1): the roster unit with
 // its equipped items folded in, at the starting HP of its effective max.
 // Enemies are copied unfolded.
 func newCombat(roster, enemies []entity.Unit, equipped map[string][2]string, items map[string]template.ItemTemplate, died map[string]bool) model.CombatModel {

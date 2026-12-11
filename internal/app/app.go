@@ -503,7 +503,7 @@ func (a *App) pollCombatInput() {
 			return
 		}
 
-		// Number keys and backquote = act on a unit by slot (spec D).
+		// Number keys 1–5 = act on a unit by slot (spec D).
 		// One slot key per frame; it preempts the other inputs this frame.
 		for _, sk := range slotKeys {
 			if !inpututil.IsKeyJustPressed(sk.Key) {
@@ -822,7 +822,7 @@ func (a *App) do(k tea.ActionKey) bool {
 	return a.rt.DoKey(k, time.Now().UnixNano())
 }
 
-// buildInitialRoster creates the fixed starting party (spec E Q3): the
+// buildInitialRoster creates the fixed starting party (spec E Q3):
 // one unit of each level-1 role, unequipped.
 func (a *App) buildInitialRoster() []entity.Unit {
 	roster, err := tea.StartingRoster(a.registry.Snapshot())

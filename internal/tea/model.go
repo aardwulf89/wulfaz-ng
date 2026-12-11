@@ -34,7 +34,7 @@ type Model struct {
 	DiedLastFight map[string]bool
 	// G: the party's item bag (template IDs, display order; new items at the end)
 	Bag []string
-	// G: unit ID → its 2 item slots (template IDs, "" = empty); regular units only
+	// G: unit ID → its 2 item slots (template IDs, "" = empty); every roster unit
 	Equipped map[string][2]string
 	// G: the item drag in progress, if Active (Q12)
 	ItemDrag model.ItemDragState

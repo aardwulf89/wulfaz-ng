@@ -94,7 +94,7 @@ func TestHandleDiceEffectApplied_DamageWithShields(t *testing.T) {
 }
 
 func TestHandleDieLockToggled(t *testing.T) {
-	playerCmd := entity.Unit{
+	unit := entity.Unit{
 		ID:   "p0",
 		Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
 	}
@@ -103,7 +103,7 @@ func TestHandleDieLockToggled(t *testing.T) {
 		Version: 1,
 		Phase:   model.PhaseCombat,
 		Combat: model.CombatModel{
-			PlayerUnits: []entity.Unit{playerCmd},
+			PlayerUnits: []entity.Unit{unit},
 			Phase:       model.CombatActive,
 			DicePhase:   model.DicePhasePlayerCommand,
 			RolledDice: map[string][]entity.RolledDie{
@@ -127,7 +127,7 @@ func TestHandleDieLockToggled(t *testing.T) {
 }
 
 func TestHandleDieSelected(t *testing.T) {
-	playerCmd := entity.Unit{
+	unit := entity.Unit{
 		ID:   "p0",
 		Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
 	}
@@ -136,7 +136,7 @@ func TestHandleDieSelected(t *testing.T) {
 		Version: 1,
 		Phase:   model.PhaseCombat,
 		Combat: model.CombatModel{
-			PlayerUnits:    []entity.Unit{playerCmd},
+			PlayerUnits:    []entity.Unit{unit},
 			Phase:          model.CombatActive,
 			DicePhase:      model.DicePhasePlayerCommand,
 			SelectedUnitID: "",
@@ -437,7 +437,7 @@ func TestHandleDiceEffectApplied_KillsLastEnemy_EndsCombat(t *testing.T) {
 }
 
 func TestHandlePreviewDone_AllBlankDice(t *testing.T) {
-	playerCmd := entity.Unit{
+	unit := entity.Unit{
 		ID:   "p0",
 		Dice: []entity.Die{{}},
 	}
@@ -447,7 +447,7 @@ func TestHandlePreviewDone_AllBlankDice(t *testing.T) {
 		Combat: model.CombatModel{
 			Phase:       model.CombatActive,
 			DicePhase:   model.DicePhasePreview,
-			PlayerUnits: []entity.Unit{playerCmd},
+			PlayerUnits: []entity.Unit{unit},
 			RolledDice: map[string][]entity.RolledDie{
 				// Empty Faces slice makes CurrentFace() return DieBlank
 				"p0": {{Faces: nil, FaceIndex: 0}},
@@ -470,7 +470,7 @@ func TestHandleRerollRequested_AllBlankAfterReroll(t *testing.T) {
 	// Setup: 1 reroll remaining, will become 0 after this reroll
 	// Die has only blank face, so reroll result is blank
 	blankFaces := []entity.DieFace{{Type: entity.DieBlank}}
-	playerCmd := entity.Unit{
+	unit := entity.Unit{
 		ID:   "p0",
 		Dice: []entity.Die{{}},
 	}
@@ -480,7 +480,7 @@ func TestHandleRerollRequested_AllBlankAfterReroll(t *testing.T) {
 		Combat: model.CombatModel{
 			Phase:            model.CombatActive,
 			DicePhase:        model.DicePhasePlayerCommand,
-			PlayerUnits:      []entity.Unit{playerCmd},
+			PlayerUnits:      []entity.Unit{unit},
 			RerollsRemaining: 1,
 			RolledDice: map[string][]entity.RolledDie{
 				"p0": {{Faces: blankFaces, FaceIndex: 0, Locked: false}},

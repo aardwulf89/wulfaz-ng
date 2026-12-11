@@ -15,7 +15,7 @@ type Unit struct {
 	Dice       []Die
 	Pilot      Pilot
 	HasPilot   bool
-	Position   int // Board position (0-9), -1 for off-board units
+	Position   int // Board position (0-9)
 }
 
 // IsAlive returns true if unit has health > 0, or has no health attribute.
