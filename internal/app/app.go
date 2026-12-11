@@ -157,7 +157,11 @@ func (a *App) Draw(screen *ebiten.Image) {
 	m := a.shown()
 	m.Combat = renderer.PresentedCombat(a.shown().Combat, now)
 	bump := renderer.BumpOffsets(a.shown().Combat.Schedule, now)
-	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll, Pointer: a.pointer}, renderer.IntentView{Now: now, Strength: a.intent.strengths(now)})
+	a.hitRegions = renderer.RenderEbiten(screen, m, a.gameUI.CenterRect, diceOut, bump, renderer.PartyView{BagScroll: a.bagScroll, Pointer: a.pointer}, renderer.IntentView{
+		Now:         now,
+		Strength:    a.intent.strengths(now),
+		ButtonShown: renderer.TargetButtonShown(m.Combat, m.Settings),
+	})
 	a.drawDebugOverlay(screen)
 	if a.shots != nil {
 		a.shots.take(screen)
@@ -328,9 +332,16 @@ func (a *App) reconcileSettings() {
 // saveSettings writes s to settings.kdl. The app does this on a change it
 // applies, so Update does no file IO (spec J).
 func saveSettings(s model.Settings) error {
+	return os.WriteFile("settings.kdl", []byte(formatSettings(s)), 0o644)
+}
+
+// formatSettings renders s as the contents of settings.kdl.
+func formatSettings(s model.Settings) string {
 	w, h := s.WindowSize()
-	content := fmt.Sprintf("resolution %d %d\nfullscreen %t\nvsync %t\n", w, h, s.Fullscreen, s.VSync)
-	return os.WriteFile("settings.kdl", []byte(content), 0o644)
+	return fmt.Sprintf(
+		"resolution %d %d\nfullscreen %t\nvsync %t\ntargetbutton %t\n",
+		w, h, s.Fullscreen, s.VSync, s.TargetButton,
+	)
 }
 
 // pollInput checks for player input and dispatches appropriate messages
@@ -466,6 +477,11 @@ func (a *App) pollCombatInput() {
 	combat := a.shown().Combat
 
 	if combat.Phase == model.CombatResolved {
+		return
+	}
+
+	// A click that starts on the target button reaches nothing else.
+	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && targetRegionAt(a.hitRegions, image.Pt(ebiten.CursorPosition())) {
 		return
 	}
 
@@ -840,7 +856,12 @@ func loadSettings() model.Settings {
 	if err != nil {
 		return model.DefaultSettings()
 	}
+	return parseSettings(data)
+}
 
+// parseSettings reads settings.kdl contents; unparsable data gives the
+// defaults, and a missing key keeps its default.
+func parseSettings(data []byte) model.Settings {
 	doc, err := kdl.Parse(bytes.NewReader(data))
 	if err != nil {
 		return model.DefaultSettings()
@@ -876,6 +897,12 @@ func loadSettings() model.Settings {
 					s.VSync = b
 				}
 			}
+		case "targetbutton":
+			if len(node.Arguments) >= 1 {
+				if b, ok := node.Arguments[0].Value.(bool); ok {
+					s.TargetButton = b
+				}
+			}
 		}
 	}
 	return s
@@ -906,5 +933,9 @@ func (a *App) syncIntent(now int64) {
 	a.intent.setHold(holdActive(combat, ebiten.IsKeyPressed(ebiten.KeyTab), a.targetButtonHeld()), combat)
 }
 
-// targetButtonHeld is false until the target button exists (M2.3).
-func (a *App) targetButtonHeld() bool { return false }
+// targetButtonHeld reports whether the left mouse button is down on the target
+// button.
+func (a *App) targetButtonHeld() bool {
+	return ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft) &&
+		targetRegionAt(a.hitRegions, image.Pt(ebiten.CursorPosition()))
+}

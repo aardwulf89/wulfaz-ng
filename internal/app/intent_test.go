@@ -1,11 +1,13 @@
 package app
 
 import (
+	"image"
 	"math"
 	"testing"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/ui/renderer"
 )
 
 func intentUnit(id string) entity.Unit {
@@ -133,5 +135,32 @@ func TestIntentState_OnOff(t *testing.T) {
 	s.allOff()
 	if got := s.strengths(0); len(got) != 0 {
 		t.Errorf("allOff: %v, want empty", got)
+	}
+}
+
+func TestTargetRegionAt(t *testing.T) {
+	regions := []renderer.HitRegion{
+		{Rect: image.Rect(0, 0, 10, 10), Type: "unit"},
+		{Rect: image.Rect(20, 20, 40, 40), Type: "target"},
+	}
+	if !targetRegionAt(regions, image.Pt(25, 25)) {
+		t.Error("point on the target region: want true")
+	}
+	if targetRegionAt(regions, image.Pt(5, 5)) {
+		t.Error("point on another region: want false")
+	}
+	if targetRegionAt(nil, image.Pt(25, 25)) {
+		t.Error("no regions: want false")
+	}
+}
+
+func TestIntentState_AllOffReleasesHold(t *testing.T) {
+	s := newIntentState()
+	combat := intentCombat()
+	s.setHold(true, combat)
+	s.allOff()
+	s.setHold(true, combat)
+	if !s.full["A"] {
+		t.Error("hold did not re-trigger after allOff")
 	}
 }

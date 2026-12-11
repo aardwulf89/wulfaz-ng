@@ -226,6 +226,8 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 			settings.Fullscreen = !settings.Fullscreen
 		case 2: // VSync
 			settings.VSync = !settings.VSync
+		case 3: // Target button
+			settings.TargetButton = !settings.TargetButton
 		}
 		m.Settings = settings
 		return m, nil // the app writes settings.kdl when it sees the change (spec J)

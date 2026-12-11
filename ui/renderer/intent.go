@@ -39,6 +39,8 @@ type IntentView struct {
 	Now      int64
 	Strength map[string]float32
 	Panels   []LightPanel // open light panels, bottom of the stack first
+	// ButtonShown is whether the target button is drawn this frame.
+	ButtonShown bool
 }
 
 // IntentLines derives the lines to draw. Per enemy in ID order, one line if

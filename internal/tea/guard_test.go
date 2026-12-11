@@ -412,7 +412,7 @@ var guardCases = []guardCase{
 	{"PauseMenuNavigated/not in combat", acPauseNav, notInCombat, nil},
 	{"SettingValueCycled/not paused", acSettingCycle, func(m *Model) { m.Combat.Phase = model.CombatActive }, nil},
 	{"SettingValueCycled/not in combat", acSettingCycle, notInCombat, nil},
-	{"SettingValueCycled/quit row", acSettingCycle, func(m *Model) { m.Combat.PauseMenuCursor = 3 }, nil},
+	{"SettingValueCycled/quit row", acSettingCycle, func(m *Model) { m.Combat.PauseMenuCursor = 4 }, nil},
 }
 
 func TestUpdateGuards(t *testing.T) {

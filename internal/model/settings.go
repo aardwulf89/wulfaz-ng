@@ -1,13 +1,14 @@
 package model
 
 // PauseMenuItemCount is the number of rows in the pause settings menu
-// (Resolution, Fullscreen, VSync, Quit).
-const PauseMenuItemCount = 4
+// (Resolution, Fullscreen, VSync, Target button, Quit).
+const PauseMenuItemCount = 5
 
 type Settings struct {
 	ResolutionIndex int
 	Fullscreen      bool
 	VSync           bool
+	TargetButton    bool // always show the targeting button (M2.3)
 }
 
 var ResolutionPresets = [][2]int{

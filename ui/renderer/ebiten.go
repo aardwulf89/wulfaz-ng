@@ -44,7 +44,7 @@ var (
 // HitRegion represents a clickable area on screen for input handling.
 type HitRegion struct {
 	Rect     image.Rectangle
-	Type     string // "die", "unit", "card", "slot", "bag", "spell", "lightpanel" or "panelface"
+	Type     string // "die", "unit", "card", "slot", "bag", "spell", "target", "lightpanel" or "panelface"
 	UnitID   string
 	DieIndex int           // -1 for non-die regions
 	Loc      model.ItemLoc // slot and bag regions: the item location
@@ -215,6 +215,12 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 
 	spellRegions := drawSpellBar(screen, center, combat)
 
+	var targetRegions []HitRegion
+	if intent.ButtonShown {
+		live := combat.Phase == model.CombatActive && combat.DicePhase != model.DicePhaseNone
+		targetRegions = []HitRegion{drawTargetButton(screen, TargetButtonLayout(center, s), live, s)}
+	}
+
 	drawIntentLines(screen, IntentLines(combat, intent.Strength), l, s, intent.Now)
 
 	// Draw floating texts (Wave 7)
@@ -227,7 +233,10 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 		renderPausedOverlay(screen, settings, combat.PauseMenuCursor)
 	}
 
-	regions := append(panelRegions, combatRegions(ps)...)
+	// Light panels first, then the target button, then everything else: the
+	// first region under the pointer wins.
+	regions := append(panelRegions, targetRegions...)
+	regions = append(regions, combatRegions(ps)...)
 	return append(regions, spellRegions...)
 }
 
@@ -244,17 +253,18 @@ func renderPausedOverlay(screen *ebiten.Image, settings model.Settings, cursor i
 	DrawTextCentered(screen, "=== PAUSED ===", cx, startY)
 
 	// Settings rows
-	labels := [4]string{"Resolution", "Fullscreen", "VSync", "Quit"}
+	labels := [model.PauseMenuItemCount]string{"Resolution", "Fullscreen", "VSync", "Target button", "Quit"}
 	idx := settings.ResolutionIndex
 	if idx < 0 || idx >= len(model.ResolutionPresets) {
 		idx = 0
 	}
-	values := [4]string{
+	values := [model.PauseMenuItemCount]string{
 		fmt.Sprintf("%d x %d",
 			model.ResolutionPresets[idx][0],
 			model.ResolutionPresets[idx][1]),
 		boolLabel(settings.Fullscreen),
 		boolLabel(settings.VSync),
+		boolLabel(settings.TargetButton),
 		"",
 	}
 
@@ -275,6 +285,9 @@ func renderPausedOverlay(screen *ebiten.Image, settings model.Settings, cursor i
 	}
 
 	DrawTextCentered(screen, "ESC to resume", cx, rowY+20)
+	if cursor == 3 {
+		DrawTextCentered(screen, targetButtonHelp, cx, rowY+40)
+	}
 }
 
 func boolLabel(b bool) string {

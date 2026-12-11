@@ -1,6 +1,11 @@
 package app
 
-import "wulfaz/internal/model"
+import (
+	"image"
+
+	"wulfaz/internal/model"
+	"wulfaz/ui/renderer"
+)
 
 // intentFadeNanos is how long an enemy's arrow takes to fade from 1 to 0 after
 // its round lands (4/3 s).
@@ -80,8 +85,10 @@ func (s *intentState) off(id string) {
 	delete(s.landed, id)
 }
 
-// allOff zeroes every unit, fades included.
+// allOff zeroes every unit, fades included, and releases the hold so a button
+// held across fights triggers it again.
 func (s *intentState) allOff() {
+	s.holding = false
 	clear(s.full)
 	clear(s.landed)
 }
@@ -99,4 +106,14 @@ func (s *intentState) strengths(now int64) map[string]float32 {
 		out[id] = 1
 	}
 	return out
+}
+
+// targetRegionAt reports whether pt is on the target button.
+func targetRegionAt(regions []renderer.HitRegion, pt image.Point) bool {
+	for _, r := range regions {
+		if r.Type == "target" && pt.In(r.Rect) {
+			return true
+		}
+	}
+	return false
 }

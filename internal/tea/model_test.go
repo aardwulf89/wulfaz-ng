@@ -515,3 +515,15 @@ func TestSettingValueCycled_VSyncToggles(t *testing.T) {
 		t.Error("expected VSync to toggle")
 	}
 }
+
+func TestSettingValueCycled_TargetButtonToggles(t *testing.T) {
+	m := pausedModel()
+	m.Combat.PauseMenuCursor = 3 // Target button
+
+	for _, want := range []bool{true, false} {
+		m, _ = m.Update(model.SettingValueCycled{Delta: 1})
+		if m.Settings.TargetButton != want {
+			t.Errorf("TargetButton = %v, want %v", m.Settings.TargetButton, want)
+		}
+	}
+}
