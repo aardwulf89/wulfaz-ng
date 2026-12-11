@@ -57,7 +57,7 @@ func TestNewCombat_DiedHalvesEffectiveMax(t *testing.T) {
 	}
 }
 
-func TestRunStarted_EquippedForRegularUnits(t *testing.T) {
+func TestRunStarted_EquippedForEveryUnit(t *testing.T) {
 	content := realContent(t)
 	roster, err := StartingRoster(content)
 	if err != nil {

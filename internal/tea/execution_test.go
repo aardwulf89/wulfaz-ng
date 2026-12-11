@@ -121,8 +121,8 @@ func TestCheckCombatEnd_MutualWipeIsWin(t *testing.T) {
 	}
 }
 
-func TestCheckCombatEnd_RegularUnits(t *testing.T) {
-	reg := func(id string, hp int) entity.Unit {
+func TestCheckCombatEnd_Outcomes(t *testing.T) {
+	unit := func(id string, hp int) entity.Unit {
 		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{"health": {Base: hp}}}
 	}
 	tests := []struct {
@@ -131,10 +131,10 @@ func TestCheckCombatEnd_RegularUnits(t *testing.T) {
 		enemy   []entity.Unit
 		victory model.Victor
 	}{
-		{"both alive", []entity.Unit{reg("p1", 5)}, []entity.Unit{reg("e1", 5)}, model.VictorNone},
-		{"enemy wiped", []entity.Unit{reg("p1", 5)}, []entity.Unit{reg("e1", 0)}, model.VictorPlayer},
-		{"player wiped", []entity.Unit{reg("p1", 0)}, []entity.Unit{reg("e1", 5)}, model.VictorEnemy},
-		{"mutual wipe - player wins", []entity.Unit{reg("p1", 0)}, []entity.Unit{reg("e1", 0)}, model.VictorPlayer},
+		{"both alive", []entity.Unit{unit("p1", 5)}, []entity.Unit{unit("e1", 5)}, model.VictorNone},
+		{"enemy wiped", []entity.Unit{unit("p1", 5)}, []entity.Unit{unit("e1", 0)}, model.VictorPlayer},
+		{"player wiped", []entity.Unit{unit("p1", 0)}, []entity.Unit{unit("e1", 5)}, model.VictorEnemy},
+		{"mutual wipe - player wins", []entity.Unit{unit("p1", 0)}, []entity.Unit{unit("e1", 0)}, model.VictorPlayer},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

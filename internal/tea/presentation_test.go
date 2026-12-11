@@ -267,7 +267,7 @@ func TestSchedule_JSONMarshal(t *testing.T) {
 	}
 }
 
-// killEnemiesMsg is a killing blow from A on both enemy regulars (e1, e2),
+// killEnemiesMsg is a killing blow from A on both enemies (e1, e2),
 // which ends the fight.
 func killEnemiesMsg(ts int64) model.UnitDiceEffectsApplied {
 	return model.UnitDiceEffectsApplied{
@@ -331,7 +331,7 @@ func TestCombatEnd_DuringExecutionEndsImmediately(t *testing.T) {
 	m, _ = m.Update(scheduleDamageMsg("e1", "A", 1e9))
 	m, cmd := m.Update(model.UnitDiceEffectsApplied{
 		SourceUnitID: "e2",
-		Results: []model.DiceEffectResult{ // wipes the player regulars (spec E)
+		Results: []model.DiceEffectResult{ // wipes every player unit (spec E)
 			{TargetUnitID: "A", Effect: entity.DieDamage, Value: 50, NewHealth: 0},
 			{TargetUnitID: "B", Effect: entity.DieDamage, Value: 50, NewHealth: 0},
 			{TargetUnitID: "C", Effect: entity.DieDamage, Value: 50, NewHealth: 0},

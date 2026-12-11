@@ -449,13 +449,13 @@ func assertGuard(t *testing.T, ac accepted, broken func() Model, msg model.Msg) 
 func TestApplyCombatEnd_NoVictorIsNoop(t *testing.T) {
 	m := commandModel()
 	if _, cmd := with(commandModel, func(m *Model) {
-		m.Combat.EnemyUnits[0] = setHealth(m.Combat.EnemyUnits[0], 0) // e1, the only enemy regular
+		m.Combat.EnemyUnits[0] = setHealth(m.Combat.EnemyUnits[0], 0) // e1, the only enemy
 	})().applyCombatEnd(); cmd == nil {
-		t.Fatal("control: dead last enemy regular did not end combat")
+		t.Fatal("control: dead last enemy did not end combat")
 	}
 	got, cmd := m.applyCombatEnd()
 	if cmd != nil || !reflect.DeepEqual(got, commandModel()) {
-		t.Error("applyCombatEnd with regulars alive on both sides changed the Model or returned a Cmd")
+		t.Error("applyCombatEnd with units alive on both sides changed the Model or returned a Cmd")
 	}
 }
 

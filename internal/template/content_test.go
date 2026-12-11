@@ -198,7 +198,7 @@ func TestSnapshot_SortedAndMarshals(t *testing.T) {
 }
 
 // An encounter with no board units could never be fought to a normal end
-// (spec E: a fight is won when all enemy regulars die).
+// (spec E: a fight is won when all enemy units die).
 func TestValidateContent_EncounterWithoutBoardUnits(t *testing.T) {
 	reg := validContent()
 	reg.RegisterEncounter(EncounterTemplate{ID: "empty", Name: "Empty", Zone: "z"})

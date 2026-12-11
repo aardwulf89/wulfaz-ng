@@ -349,7 +349,7 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 	}
 }
 
-func TestComputeAITargets_RegularUnits(t *testing.T) {
+func TestComputeAITargets_DamageAndDefenseTargets(t *testing.T) {
 	unit := func(id string, hp int) entity.Unit {
 		return entity.Unit{
 			ID:         id,
@@ -390,7 +390,7 @@ func TestComputeAITargets_RegularUnits(t *testing.T) {
 }
 
 func TestHandleDiceEffectApplied_KillsLastEnemy_EndsCombat(t *testing.T) {
-	regular := func(id string, hp int) entity.Unit {
+	unit := func(id string, hp int) entity.Unit {
 		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: hp}}}
 	}
 
@@ -400,8 +400,8 @@ func TestHandleDiceEffectApplied_KillsLastEnemy_EndsCombat(t *testing.T) {
 		Combat: model.CombatModel{
 			Phase:       model.CombatActive,
 			DicePhase:   model.DicePhasePlayerCommand,
-			PlayerUnits: []entity.Unit{regular("p1", 8)},
-			EnemyUnits:  []entity.Unit{regular("enemy1", 10)},
+			PlayerUnits: []entity.Unit{unit("p1", 8)},
+			EnemyUnits:  []entity.Unit{unit("enemy1", 10)},
 		},
 	}
 
@@ -760,7 +760,7 @@ func TestUndo_RestoresEnemyHealth(t *testing.T) {
 
 func TestUndo_RevivedEnemyKeepsTargets(t *testing.T) {
 	m := undoTestModel()
-	// E: a second enemy regular keeps the fight going after e1 dies.
+	// E: a second enemy keeps the fight going after e1 dies.
 	m.Combat.EnemyUnits = append(m.Combat.EnemyUnits, entity.CopyUnit(m.Combat.EnemyUnits[0], "e2"))
 	m.Combat.EnemyUnits[0].Attributes["health"] = core.Attribute{Name: "health", Base: 3}
 	m = m.startUndo()

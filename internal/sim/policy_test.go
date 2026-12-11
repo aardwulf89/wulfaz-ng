@@ -116,7 +116,7 @@ func TestExplorer_TakesLeastTakenType(t *testing.T) {
 }
 
 // diceUse is the first fight at dice use: every player die locked, the first
-// regular player unit showing mana 2 when mana is set.
+// player unit with dice showing mana 2 when mana is set.
 func diceUse(t *testing.T, mana bool) tea.Model {
 	t.Helper()
 	m := combatAt(t, repoContent(t)).Model()

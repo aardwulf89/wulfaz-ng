@@ -14,7 +14,7 @@ var (
 	bigCenter = image.Rect(384, 32, 1536, 1048) // 1152×1016: 1920×1080 window
 )
 
-// unit builds a regular unit with the given combat_width and dice count.
+// unit builds a unit with the given combat_width and dice count.
 func unit(id string, width, dice int, alive bool) entity.Unit {
 	hp := 8
 	if !alive {

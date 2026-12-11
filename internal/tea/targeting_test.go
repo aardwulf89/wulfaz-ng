@@ -83,7 +83,7 @@ func TestCanTargetUnit_DeadUnit(t *testing.T) {
 	}
 }
 
-func TestCanTargetUnit_AliveRegular(t *testing.T) {
+func TestCanTargetUnit_AliveUnit(t *testing.T) {
 	target := entity.Unit{
 		ID: "alive",
 		Attributes: map[string]core.Attribute{
@@ -94,7 +94,7 @@ func TestCanTargetUnit_AliveRegular(t *testing.T) {
 	result := CanTargetUnit(target)
 
 	if !result {
-		t.Error("CanTargetUnit(alive regular) = false, want true")
+		t.Error("CanTargetUnit(alive unit) = false, want true")
 	}
 }
 
