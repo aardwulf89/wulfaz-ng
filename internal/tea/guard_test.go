@@ -236,6 +236,9 @@ var guardCases = []guardCase{
 	{"ManaDieUsed/end turn pending", acManaUsed, endTurnPending, nil},
 	{"ManaDieUsed/enemy unit", acManaUsed, noChange, model.ManaDieUsed{UnitID: "e1"}},
 	{"ManaDieUsed/unknown unit", acManaUsed, noChange, model.ManaDieUsed{UnitID: "zz"}},
+	{"ManaDieUsed/dead unit", acManaUsed, func(m *Model) {
+		m.Combat.PlayerUnits = withHealth(m.Combat.PlayerUnits, "H", 0)
+	}, nil},
 	{"DieSelected/mana-only unit", acSelectOnMana, noChange, model.DieSelected{UnitID: "H"}},
 
 	{"SpellSelected/not in combat", acSpellSelect, notInCombat, nil},

@@ -1,6 +1,7 @@
 package renderer
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 
@@ -14,13 +15,16 @@ import (
 // Spell bar (spec K): the party's mana as pips, one per point (pips past the
 // max struck out, as they are lost when the turn ends), then the Burst button
 // with its cost as pips, filled for mana held and outlined for mana missing.
+// It stands at the bottom of the board's middle gap, between the player dice
+// column and the enemy column, so it never covers a unit or a die.
 const (
 	spellBarMargin = 12 // from the center's bottom edge
+	spellBarInset  = 4  // from the gap's sides
+	spellRowGap    = 6  // between the button, the pip rows and the label
 	manaPipSize    = 12
 	manaPipGap     = 4
 	burstButtonW   = 120
 	burstButtonH   = 28
-	maxLabelW      = 56 // room for "(max 3)"
 )
 
 var (
@@ -30,36 +34,45 @@ var (
 
 // SpellBar is the spell bar's geometry for a pool of mana.
 type SpellBar struct {
-	Pips   []image.Rectangle // one per mana point
+	Pips   []image.Rectangle // one per mana point, in rows above the button
 	Struck []bool            // Struck[i]: pip i is past MaxStoredMana
-	MaxAt  image.Point       // where "(max 3)" is drawn
+	MaxAt  image.Point       // center-top of the "(max 3)" label
 	Button image.Rectangle   // the Burst button, the "spell" hit region
 	Cost   []image.Rectangle // Burst's cost pips inside the button
 }
 
-// SpellBarLayout places the bar centered at the bottom of center.
+// SpellBarLayout places the bar at the bottom of center's middle gap: the
+// button, the pips in rows above it (as many per row as the gap holds), and
+// the "(max 3)" label above those.
 func SpellBarLayout(center image.Rectangle, mana int) SpellBar {
 	mana = max(mana, 0)
-	pipsW := mana*(manaPipSize+manaPipGap) + maxLabelW
-	total := pipsW + burstButtonW
-	x := center.Min.X + (center.Dx()-total)/2
+	c := measure(center)
+	left, right := c.diceX+diceColumnWidth+spellBarInset, c.enemyX-spellBarInset
+	mid := (left + right) / 2
 	bottom := center.Max.Y - spellBarMargin
-	pipY := bottom - burstButtonH + (burstButtonH-manaPipSize)/2
 
 	var bar SpellBar
-	for i := range mana {
-		px := x + i*(manaPipSize+manaPipGap)
-		bar.Pips = append(bar.Pips, image.Rect(px, pipY, px+manaPipSize, pipY+manaPipSize))
-		bar.Struck = append(bar.Struck, i >= model.MaxStoredMana)
-	}
-	bar.MaxAt = image.Pt(x+mana*(manaPipSize+manaPipGap), bottom-burstButtonH/2-FontSize/2)
-
-	bx := x + pipsW
-	bar.Button = image.Rect(bx, bottom-burstButtonH, bx+burstButtonW, bottom)
+	bw := min(burstButtonW, right-left)
+	bar.Button = image.Rect(mid-bw/2, bottom-burstButtonH, mid-bw/2+bw, bottom)
+	costY := bar.Button.Min.Y + (burstButtonH-manaPipSize)/2
 	for i := range model.BurstCost {
 		cx := bar.Button.Max.X - (model.BurstCost-i)*(manaPipSize+manaPipGap)
-		bar.Cost = append(bar.Cost, image.Rect(cx, pipY, cx+manaPipSize, pipY+manaPipSize))
+		bar.Cost = append(bar.Cost, image.Rect(cx, costY, cx+manaPipSize, costY+manaPipSize))
 	}
+
+	pitch := manaPipSize + manaPipGap
+	perRow := max((right-left+manaPipGap)/pitch, 1)
+	top := bar.Button.Min.Y
+	for i := range mana {
+		row, col := i/perRow, i%perRow
+		inRow := min(perRow, mana-row*perRow)
+		x := mid - (inRow*pitch-manaPipGap)/2 + col*pitch
+		y := bar.Button.Min.Y - spellRowGap - manaPipSize - row*(manaPipSize+spellRowGap)
+		bar.Pips = append(bar.Pips, image.Rect(x, y, x+manaPipSize, y+manaPipSize))
+		bar.Struck = append(bar.Struck, i >= model.MaxStoredMana)
+		top = y
+	}
+	bar.MaxAt = image.Pt(mid, top-spellRowGap-FontSize)
 	return bar
 }
 
@@ -77,7 +90,7 @@ func drawSpellBar(screen *ebiten.Image, center image.Rectangle, combat model.Com
 			vector.StrokeLine(screen, float32(p.Min.X), float32(p.Max.Y), float32(p.Max.X), float32(p.Min.Y), 2, colorRedUsed, true)
 		}
 	}
-	DrawTextColor(screen, "(max 3)", bar.MaxAt.X, bar.MaxAt.Y, color.White)
+	DrawTextCenteredColor(screen, fmt.Sprintf("(max %d)", model.MaxStoredMana), bar.MaxAt.X, bar.MaxAt.Y, color.White)
 
 	b := bar.Button
 	outline := color.Color(color.White)

@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"image"
+	"slices"
 	"testing"
 )
 
@@ -40,5 +41,52 @@ func TestSpellBarLayout_InsideCenterBottom(t *testing.T) {
 func TestSpellBarLayout_NoManaNoPips(t *testing.T) {
 	if bar := SpellBarLayout(image.Rect(0, 0, 800, 600), 0); len(bar.Pips) != 0 {
 		t.Errorf("pips = %d, want 0", len(bar.Pips))
+	}
+}
+
+// The bar sits in the middle gap: it never covers a panel or a die, in or
+// out, so it never takes a click meant for a unit (spec K; final review).
+func TestSpellBarLayout_ClearOfBoard(t *testing.T) {
+	centers := []image.Rectangle{
+		minCenter,
+		image.Rect(256, 28, 1024, 692), // 768×664: 1280×720, the default
+		image.Rect(256, 28, 1024, 772), // 768×744: 1280×800
+		bigCenter,
+	}
+	for _, center := range centers {
+		players, enemies := fivePlayers(), fullEnemies()
+		l := CombatLayout(center, players, enemies)
+		var board []image.Rectangle
+		for _, r := range l.Panels {
+			board = append(board, r)
+		}
+		for id, a := range l.Dice {
+			for _, u := range append(players, enemies...) {
+				if u.ID != id {
+					continue
+				}
+				for i := range u.Dice {
+					board = append(board, dieRect(a.At(i, 0)), dieRect(a.At(i, 1)))
+				}
+			}
+		}
+		for mana := range 10 {
+			bar := SpellBarLayout(center, mana)
+			for _, r := range append(slices.Clone(bar.Pips), bar.Button) {
+				if !r.In(center) {
+					t.Errorf("%v mana %d: %v outside center", center, mana, r)
+				}
+				for _, b := range board {
+					if r.Overlaps(b) {
+						t.Errorf("%v mana %d: bar rect %v overlaps board rect %v", center, mana, r, b)
+					}
+				}
+			}
+			for i, p := range bar.Pips {
+				if i > 0 && p.Overlaps(bar.Pips[i-1]) {
+					t.Errorf("%v mana %d: pips %d and %d overlap", center, mana, i-1, i)
+				}
+			}
+		}
 	}
 }

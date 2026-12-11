@@ -40,6 +40,9 @@ func (m Model) handleManaDieUsed(msg model.ManaDieUsed) (Model, model.Cmd) {
 	if m.Combat.ActivatedDice[msg.UnitID] || !entity.HasUnfiredDieOfType(m.Combat.RolledDice[msg.UnitID], entity.DieMana) {
 		return m, nil
 	}
+	if u := findUnitByID(m.Combat, msg.UnitID); u == nil || !u.IsAlive() {
+		return m, nil // a dead hero's dice stay rolled but feed nothing
+	}
 
 	combat := m.Combat
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
