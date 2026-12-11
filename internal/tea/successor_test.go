@@ -11,7 +11,7 @@ import (
 // that successor ends exactly where dispatching the Msg afresh ends.
 func TestActions_SuccessorMatchesRedispatch(t *testing.T) {
 	for name, build := range map[string]func() Model{
-		"player command": commandModel, "locked": lockedModel, "selected": func() Model { return selectedModel("A") },
+		"command": commandModel, "locked": lockedModel, "selected": func() Model { return selectedModel("A") },
 		"undo": undoTestModel, "drag": dragModel,
 	} {
 		m := build()

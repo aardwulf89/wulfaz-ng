@@ -13,7 +13,7 @@ import (
 // before the activation it undoes. NextActionSeq is the one exception: it
 // stays where it is so every scheduled action keeps a unique Seq.
 func TestUndo_RestoresPreActivationModel(t *testing.T) {
-	fixtures := map[string]func() Model{"player command": commandModel, "undo": undoTestModel}
+	fixtures := map[string]func() Model{"command": commandModel, "undo": undoTestModel}
 	undos := 0
 	for name, build := range fixtures {
 		for seed := int64(1); seed <= 300; seed++ {

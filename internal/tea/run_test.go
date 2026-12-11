@@ -205,6 +205,9 @@ func TestInstantiateEncounter_BoardUnitsOnly(t *testing.T) {
 		if want := fmt.Sprintf("enemy_%d", i+1); u.ID != want {
 			t.Errorf("unit %d ID = %s, want %s", i, u.ID, want)
 		}
+		if u.TemplateID != enc.Units[i] {
+			t.Errorf("unit %d TemplateID = %s, want %s", i, u.TemplateID, enc.Units[i])
+		}
 	}
 }
 

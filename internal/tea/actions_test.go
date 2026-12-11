@@ -55,11 +55,11 @@ func TestActions_SelectedModel(t *testing.T) {
 
 func TestActions_AllAccepted(t *testing.T) {
 	fixtures := map[string]Model{
-		"player command": commandModel(),
-		"locked":         lockedModel(),
-		"selected":       selectedModel("A"),
-		"reward":         interModel(model.ChoiceReward),
-		"fight card":     fightCardModel(),
+		"command":    commandModel(),
+		"locked":     lockedModel(),
+		"selected":   selectedModel("A"),
+		"reward":     interModel(model.ChoiceReward),
+		"fight card": fightCardModel(),
 	}
 	for name, m := range fixtures {
 		acts := Actions(m, 0)
