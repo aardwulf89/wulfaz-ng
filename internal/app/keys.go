@@ -9,18 +9,14 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 )
 
-// commanderSlot is the slot of a side's command unit (the backquote key).
-const commanderSlot = 0
-
-// slotKey binds a key to a slot: commanderSlot, or 1..5 for the Nth living
-// non-command unit from the top (spec D, Q1/Q2; spec E vertical columns).
+// slotKey binds a key to a slot: 1..5 for the Nth living unit from the top
+// (spec D, Q1/Q2; spec E vertical columns).
 type slotKey struct {
 	Key  ebiten.Key
 	Slot int
 }
 
 var slotKeys = []slotKey{
-	{ebiten.KeyBackquote, commanderSlot},
 	{ebiten.KeyDigit1, 1},
 	{ebiten.KeyDigit2, 2},
 	{ebiten.KeyDigit3, 3},
@@ -33,20 +29,13 @@ var slotKeys = []slotKey{
 	{ebiten.KeyNumpad5, 5},
 }
 
-// unitForSlot returns the ID of the unit a slot names on one side: the living
-// command unit for commanderSlot, else the slot-th living non-command unit in
-// column (slice) order, top to bottom. Dead units don't count, so keys shift
-// when one dies, as the column closes up.
+// unitForSlot returns the ID of the unit a slot names on one side: the
+// slot-th living unit in column (slice) order, top to bottom, counted from 1.
+// Dead units don't count, so keys shift when one dies, as the column closes up.
 func unitForSlot(units []entity.Unit, slot int) (string, bool) {
 	n := 0
 	for _, u := range units {
 		if !u.IsAlive() {
-			continue
-		}
-		if u.IsCommand() {
-			if slot == commanderSlot {
-				return u.ID, true
-			}
 			continue
 		}
 		n++
@@ -77,14 +66,14 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 	}
 
 	// Burst selected: pick its target, enemies by default, Left Shift for the
-	// party (spec K). Commanders are never targets.
+	// party (spec K).
 	if combat.SelectedSpell != "" {
 		side := drawn.EnemyUnits
 		if shift {
 			side = drawn.PlayerUnits
 		}
 		target, ok := unitForSlot(side, slot)
-		if !ok || slot == commanderSlot {
+		if !ok {
 			return tea.ActionKey{}, false
 		}
 		return tea.KeyFor[model.SpellCast](tea.ActionKey{Spell: combat.SelectedSpell, Target: target}), true
@@ -114,10 +103,6 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 	side := drawn.PlayerUnits
 	if enemies {
 		side = drawn.EnemyUnits
-	}
-	// Commanders are never targets (spec E Q1), so ` aims at nothing.
-	if slot == commanderSlot {
-		return tea.ActionKey{}, false
 	}
 	target, ok := unitForSlot(side, slot)
 	if !ok {

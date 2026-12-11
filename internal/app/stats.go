@@ -136,7 +136,7 @@ func (a *App) findUnit(unitID string, now int64) *entity.Unit {
 		}
 	case model.PhaseInterCombat:
 		// The unit as it starts the next fight (spec G Q1): items folded in,
-		// next-fight HP. Commanders come back unfolded.
+		// next-fight HP.
 		m := a.shown()
 		for _, u := range m.PlayerRoster {
 			if u.ID == unitID {

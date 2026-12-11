@@ -266,7 +266,7 @@ func combatHint(combat model.CombatModel, now int64, undoDepth int) string {
 				hint += fmt.Sprintf("\nYou can only keep %d max mana", model.MaxStoredMana)
 			}
 		case !tea.AllPlayerDiceLocked(combat):
-			hint = fmt.Sprintf("LClick unit or 1-5/` to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
+			hint = fmt.Sprintf("LClick unit or 1-5 to lock/unlock\nR - Reroll unlocked (%d/%d)\nENTER - Done Rolling",
 				combat.RerollsRemaining, combat.InitialRerolls)
 		default:
 			hint = activationHint(combat, undoDepth)
@@ -563,7 +563,7 @@ func (a *App) pollCombatInput() {
 // activationHint builds the hint shown once all player dice are locked.
 // undoDepth is how many activations undo can take back (tea.UndoDepth); never shown.
 func activationHint(combat model.CombatModel, undoDepth int) string {
-	lines := []string{"LClick unit or 1-5/` to select", "LClick unit or 1-5 to target"}
+	lines := []string{"LClick unit or 1-5 to select", "LClick unit or 1-5 to target"}
 	if combat.SelectedUnitID != "" || combat.SelectedSpell != "" {
 		lines = append(lines, "LShift - Target other side")
 	}
@@ -769,8 +769,7 @@ func selectable(combat model.CombatModel, id string) bool {
 }
 
 // canAidTarget reports whether the selected unit's dice can shield or heal
-// player unit id: an unfired shield or heal die, and a target that is alive
-// and not a commander.
+// player unit id: an unfired shield or heal die, and a target that is alive.
 func canAidTarget(combat model.CombatModel, selected, id string) bool {
 	dice := combat.RolledDice[selected]
 	if !entity.HasUnfiredDieOfType(dice, entity.DieShield) && !entity.HasUnfiredDieOfType(dice, entity.DieHeal) {
@@ -824,7 +823,7 @@ func (a *App) do(k tea.ActionKey) bool {
 }
 
 // buildInitialRoster creates the fixed starting party (spec E Q3): the
-// player command unit plus one unit of each level-1 role, unequipped.
+// one unit of each level-1 role, unequipped.
 func (a *App) buildInitialRoster() []entity.Unit {
 	roster, err := tea.StartingRoster(a.registry.Snapshot())
 	if err != nil {

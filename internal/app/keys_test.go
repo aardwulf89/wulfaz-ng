@@ -7,6 +7,8 @@ import (
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 const testNow int64 = 42
@@ -16,11 +18,6 @@ func alive(id string) entity.Unit { return entity.Unit{ID: id, Dice: []entity.Di
 func dead(id string) entity.Unit {
 	u := alive(id)
 	u.Attributes = map[string]core.Attribute{"health": {Base: 0}}
-	return u
-}
-
-func commander(u entity.Unit) entity.Unit {
-	u.Tags = []core.Tag{"command"}
 	return u
 }
 
@@ -37,17 +34,16 @@ func fired(d []entity.RolledDie, i int) []entity.RolledDie {
 	return d
 }
 
-// keyCombat: player [pcmd, a, b], enemy [ecmd, e1, e2]; every player die locked
-// unless rolling is true. a has a damage die, b a heal die, pcmd a damage die.
+// keyCombat: player [a, b], enemy [e1, e2]; every player die locked unless
+// rolling is true. a has a damage die, b a heal die.
 func keyCombat(rolling bool) model.CombatModel {
 	locked := !rolling
 	return model.CombatModel{
-		PlayerUnits: []entity.Unit{commander(alive("pcmd")), alive("a"), alive("b")},
-		EnemyUnits:  []entity.Unit{commander(alive("ecmd")), alive("e1"), alive("e2")},
+		PlayerUnits: []entity.Unit{alive("a"), alive("b")},
+		EnemyUnits:  []entity.Unit{alive("e1"), alive("e2")},
 		RolledDice: map[string][]entity.RolledDie{
-			"pcmd": rolled(true, entity.DieDamage),
-			"a":    rolled(locked, entity.DieDamage),
-			"b":    rolled(true, entity.DieHeal),
+			"a": rolled(locked, entity.DieDamage),
+			"b": rolled(true, entity.DieHeal),
 		},
 		ActivatedDice: map[string]bool{},
 	}
@@ -80,23 +76,17 @@ func assertSlot(t *testing.T, units []entity.Unit, slot int, want string, wantOK
 }
 
 func TestUnitForSlot_TopToBottom(t *testing.T) {
-	units := []entity.Unit{commander(alive("cmd")), alive("a"), alive("b"), alive("c")}
+	units := []entity.Unit{alive("a"), alive("b"), alive("c")}
 	assertSlot(t, units, 1, "a", true)
 	assertSlot(t, units, 3, "c", true)
 	assertSlot(t, units, 4, "", false)
-	assertSlot(t, units, 0, "cmd", true)
+	assertSlot(t, units, 0, "", false)
 }
 
 func TestUnitForSlot_SkipsDead(t *testing.T) {
 	units := []entity.Unit{alive("a"), dead("b"), alive("c")}
 	assertSlot(t, units, 2, "c", true)
 	assertSlot(t, units, 3, "", false)
-}
-
-func TestUnitForSlot_DeadCommander(t *testing.T) {
-	units := []entity.Unit{commander(dead("cmd")), alive("a")}
-	assertSlot(t, units, 0, "", false)
-	assertSlot(t, units, 1, "a", true)
 }
 
 func TestSlotAction_RollingTogglesLock(t *testing.T) {
@@ -164,33 +154,19 @@ func TestSlotAction_DefaultSideFollowsUnfiredDamage(t *testing.T) {
 	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "b", Timestamp: testNow})
 }
 
-// Commanders are never targets (spec E Q1), so with a die selected the
-// backquote key aims at nothing, on either side.
-func TestSlotAction_BacktickHasNoTarget(t *testing.T) {
-	c := keyCombat(false)
-	for _, sel := range []string{"a", "b"} {
-		c.SelectedUnitID = sel
-		for _, shift := range []bool{false, true} {
-			msg, ok := slotAction(c, commanderSlot, shift, testNow)
-			assertNoMsg(t, msg, ok)
+func TestSlotAction_BacktickUnbound(t *testing.T) {
+	for _, sk := range slotKeys {
+		if sk.Key == ebiten.KeyBackquote {
+			t.Errorf("slotKeys binds the backquote key to slot %d", sk.Slot)
 		}
 	}
-
-	// Still selects the commander's own die.
-	c.SelectedUnitID = ""
-	msg, ok := slotAction(c, commanderSlot, false, testNow)
-	assertMsg(t, msg, ok, model.DieSelected{UnitID: "pcmd"})
-
-	// And still toggles the commander's lock while rolling.
-	msg, ok = slotAction(keyCombat(true), commanderSlot, false, testNow)
-	assertMsg(t, msg, ok, model.DieLockToggled{UnitID: "pcmd"})
 }
 
 // Keys count the units as drawn: a unit already dead in the model stays in
 // the column until its hit lands, so key 2 still names the unit drawn second.
 func TestSlotAction_CountsDrawnUnits(t *testing.T) {
 	c := keyCombat(false)
-	c.EnemyUnits = []entity.Unit{commander(alive("ecmd")), dead("e1"), alive("e2"), alive("e3")}
+	c.EnemyUnits = []entity.Unit{dead("e1"), alive("e2"), alive("e3")}
 	c.Schedule = []model.ScheduledAction{{
 		Seq: 1, SourceUnitID: "a", PlayAt: testNow + 1e9,
 		Targets: []model.ActionTarget{{UnitID: "e1", HealthBefore: 5}},

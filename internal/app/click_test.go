@@ -61,14 +61,13 @@ func TestLockToggleTargetIgnoresActivated(t *testing.T) {
 
 // The undo line shows the roll pool (rolls available / pool size), never
 // the number of assignments made.
-// The target line names no backquote: it only reaches a commander, never a target (spec E Q1).
 func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 	combat := model.CombatModel{
 		RerollsRemaining: 0,
 		InitialRerolls:   2,
 	}
 	got := activationHint(combat, 3)
-	want := "LClick unit or 1-5/` to select\nLClick unit or 1-5 to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
+	want := "LClick unit or 1-5 to select\nLClick unit or 1-5 to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -104,7 +103,7 @@ func TestCombatHint_RollingNamesKeys(t *testing.T) {
 	combat.RerollsRemaining = 1
 	combat.InitialRerolls = 2
 	got := combatHint(combat, 0, 0)
-	want := "LClick unit or 1-5/` to lock/unlock\nR - Reroll unlocked (1/2)\nENTER - Done Rolling"
+	want := "LClick unit or 1-5 to lock/unlock\nR - Reroll unlocked (1/2)\nENTER - Done Rolling"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -143,10 +142,10 @@ func TestLockToggleTargetMiss(t *testing.T) {
 	}
 }
 
-// activationFixture: keyCombat(false) (player [pcmd, a, b], enemy [ecmd, e1,
-// e2]; a damage, b heal, pcmd damage; all locked) with every box drawn.
-// Row i spans y 120i..120i+112; player boxes x 0..80 with the locked die at
-// the panel center (x 28..52, y +44..+68); enemy boxes x 200..280.
+// activationFixture: keyCombat(false) (player [a, b], enemy [e1, e2]; a
+// damage, b heal; all locked) with every box drawn. Row i (the unit's key,
+// from 1) spans y 120(i-1)..120(i-1)+112; player boxes x 0..80 with the locked
+// die at the panel center (x 28..52, y +44..+68); enemy boxes x 200..280.
 func activationFixture() ([]renderer.HitRegion, model.CombatModel) {
 	combat := keyCombat(false)
 	var regions []renderer.HitRegion
@@ -165,9 +164,9 @@ func activationFixture() ([]renderer.HitRegion, model.CombatModel) {
 	return regions, combat
 }
 
-func panelPt(row int) image.Point { return image.Pt(40, 120*row+20) } // player box, off the die
-func diePt(row int) image.Point   { return image.Pt(40, 120*row+56) } // player locked die
-func enemyPt(row int) image.Point { return image.Pt(240, 120*row+20) }
+func panelPt(row int) image.Point { return image.Pt(40, 120*(row-1)+20) } // player box, off the die
+func diePt(row int) image.Point   { return image.Pt(40, 120*(row-1)+56) } // player locked die
+func enemyPt(row int) image.Point { return image.Pt(240, 120*(row-1)+20) }
 
 func TestActivationClick_NothingSelectedPanelSelects(t *testing.T) {
 	regions, combat := activationFixture()
@@ -220,14 +219,6 @@ func TestActivationClick_DamageSelectedFriendlySwitches(t *testing.T) {
 	assertMsg(t, msg, ok, model.DieSelected{UnitID: "b"})
 }
 
-// Commanders are never targets (spec E Q1), so a heal die switches to one.
-func TestActivationClick_HealSelectedCommanderSwitches(t *testing.T) {
-	regions, combat := activationFixture()
-	combat.SelectedUnitID = "b"
-	msg, ok := activationClick(regions, panelPt(0), combat, testNow)
-	assertMsg(t, msg, ok, model.DieSelected{UnitID: "pcmd"})
-}
-
 // Q3: the selected unit's own box deselects when it can't target itself.
 func TestActivationClick_DamageSelectedOwnBoxDeselects(t *testing.T) {
 	regions, combat := activationFixture()
@@ -236,18 +227,11 @@ func TestActivationClick_DamageSelectedOwnBoxDeselects(t *testing.T) {
 	assertMsg(t, msg, ok, model.DieDeselected{})
 }
 
-func TestActivationClick_CommanderOwnBoxDeselects(t *testing.T) {
-	regions, combat := activationFixture()
-	combat.SelectedUnitID = "pcmd"
-	msg, ok := activationClick(regions, panelPt(0), combat, testNow)
-	assertMsg(t, msg, ok, model.DieDeselected{})
-}
-
 // A unit dead in the model but still drawn is neither a target nor selectable.
 func TestActivationClick_DeadFriendlyIgnored(t *testing.T) {
 	regions, combat := activationFixture()
 	combat.SelectedUnitID = "b"
-	combat.PlayerUnits[1] = dead("a")
+	combat.PlayerUnits[0] = dead("a")
 	msg, ok := activationClick(regions, panelPt(1), combat, testNow)
 	assertNoMsg(t, msg, ok)
 }

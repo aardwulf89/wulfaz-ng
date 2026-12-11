@@ -110,8 +110,6 @@ func TestSlotAction_BurstDefaultsToEnemies(t *testing.T) {
 	assertMsg(t, k, ok, model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "e1"})
 	k, ok = slotAction(combat, 1, true, 0)
 	assertMsg(t, k, ok, model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "a"})
-	k, ok = slotAction(combat, commanderSlot, false, 0)
-	assertNoMsg(t, k, ok)
 }
 
 func TestBackspace_DeselectsSpell(t *testing.T) {
