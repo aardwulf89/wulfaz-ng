@@ -154,6 +154,18 @@ func PanelRect(anchor, board image.Rectangle, w, h int, wide bool, s int) image.
 	return image.Rect(x, y, x+w, y+h)
 }
 
+// FaceExplanationRect places a w by h face explanation above die panel die
+// (spec M R4), s pixels clear of it, centered on it and clamped inside board.
+// With no room above, it goes below the die panel instead.
+func FaceExplanationRect(die, board image.Rectangle, w, h, s int) image.Rectangle {
+	x := min(max(die.Min.X+(die.Dx()-w)/2, board.Min.X), board.Max.X-w)
+	y := die.Min.Y - s - h
+	if y < board.Min.Y {
+		y = min(die.Max.Y+s, board.Max.Y-h)
+	}
+	return image.Rect(x, y, x+w, y+h)
+}
+
 // DiePanelFaces places up to six face boxes in a cross net inside a die
 // panel r: faces 0 to 3 in a row, face 4 above face 1 and face 5 below it.
 // The net sits under the panel's two text lines.
@@ -196,32 +208,56 @@ func unitColor(combat model.CombatModel, id string) color.RGBA {
 	return colorEnemy
 }
 
+// placeLightPanels places each panel of the stack at full size, bottom
+// first: a die panel or an enemy's explanation under its unit, a face
+// explanation above the die panel under it. A panel whose unit is gone gets
+// an empty rect.
+func placeLightPanels(panels []LightPanel, combat model.CombatModel, l Layout, board image.Rectangle, s int) []image.Rectangle {
+	out := make([]image.Rectangle, len(panels))
+	w := panelWidth * s
+	for i, p := range panels {
+		u, ok := findUnit(combat, p.UnitID)
+		unitRect, found := l.Bounds(p.UnitID)
+		if !ok || !found {
+			continue
+		}
+		wide := combat.IsEnemyUnit(p.UnitID) && GetCombatWidth(u) >= 3
+		switch p.Kind {
+		case PanelDie:
+			out[i] = PanelRect(unitRect, board, w, 2*FontSize+3*DieBoxSize+6*s, wide, s)
+		case PanelExplanation:
+			h := 2*FontSize + DieBoxSize + 4*s
+			onDie := p.FaceIndex >= 0 && i > 0 && panels[i-1].Kind == PanelDie && !out[i-1].Empty()
+			if onDie {
+				out[i] = FaceExplanationRect(out[i-1], board, w, h, s)
+				continue
+			}
+			out[i] = PanelRect(unitRect, board, w, h, wide, s)
+		}
+	}
+	return out
+}
+
 // drawLightPanels draws the stack bottom to top and returns its hit
 // regions, top panel first: for each panel its face regions, then the panel.
 // A closing panel has no regions.
 func drawLightPanels(screen *ebiten.Image, panels []LightPanel, combat model.CombatModel, l Layout, board image.Rectangle, s int, now int64) []HitRegion {
 	perPanel := make([][]HitRegion, len(panels))
-	var prevFaces []image.Rectangle // faces of the die panel just below
+	rects := placeLightPanels(panels, combat, l, board, s)
 	for i, p := range panels {
 		u, ok := findUnit(combat, p.UnitID)
-		unitRect, found := l.Bounds(p.UnitID)
-		if !ok || !found {
-			prevFaces = nil
+		if !ok || rects[i].Empty() {
 			continue
 		}
-		wide := combat.IsEnemyUnit(p.UnitID) && GetCombatWidth(u) >= 3
 		var regions []HitRegion
 		switch p.Kind {
 		case PanelDie:
-			r := PanelRect(unitRect, board, panelWidth*s, 2*FontSize+3*DieBoxSize+6*s, wide, s)
 			k := panelScale(p, now)
-			prevFaces = nil
 			if k < panelMinScale {
 				continue
 			}
-			r = scaleRect(r, k)
+			r := scaleRect(rects[i], k)
 			faces := drawDiePanel(screen, u, combat, r, s)
-			prevFaces = faces
 			if p.ClosingAt == 0 {
 				for fi, fr := range faces {
 					regions = append(regions, HitRegion{Rect: fr, Type: "panelface", UnitID: p.UnitID, Index: fi, DieIndex: -1})
@@ -229,13 +265,8 @@ func drawLightPanels(screen *ebiten.Image, panels []LightPanel, combat model.Com
 				regions = append(regions, HitRegion{Rect: r, Type: "lightpanel", UnitID: p.UnitID, Index: i, DieIndex: -1})
 			}
 		case PanelExplanation:
-			anchor := unitRect
-			if p.FaceIndex >= 0 && p.FaceIndex < len(prevFaces) {
-				anchor = prevFaces[p.FaceIndex]
-			}
-			r := PanelRect(anchor, board, panelWidth*s, 2*FontSize+DieBoxSize+4*s, wide, s)
+			r := rects[i]
 			drawExplanation(screen, u, combat, p, r, s)
-			prevFaces = nil
 			if p.ClosingAt == 0 {
 				regions = append(regions, HitRegion{Rect: r, Type: "lightpanel", UnitID: p.UnitID, Index: i, DieIndex: -1})
 			}

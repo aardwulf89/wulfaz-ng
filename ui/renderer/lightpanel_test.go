@@ -1,6 +1,7 @@
 package renderer
 
 import (
+	"fmt"
 	"image"
 	"testing"
 	"time"
@@ -94,6 +95,26 @@ func TestPanelRect(t *testing.T) {
 	}
 }
 
+func TestFaceExplanationRect(t *testing.T) {
+	board := image.Rect(0, 0, 1000, 600)
+	tests := []struct {
+		name string
+		die  image.Rectangle
+		want image.Rectangle
+	}{
+		{"above", image.Rect(425, 200, 575, 400), image.Rect(425, 116, 575, 196)},
+		{"no room above", image.Rect(425, 50, 575, 250), image.Rect(425, 254, 575, 334)},
+		{"clamped right", image.Rect(900, 200, 1000, 400), image.Rect(850, 116, 1000, 196)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := FaceExplanationRect(tt.die, board, 150, 80, 4); got != tt.want {
+				t.Errorf("FaceExplanationRect = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestDiePanelFaces(t *testing.T) {
 	r := image.Rect(100, 100, 100+84*4, 100+2*FontSize+3*DieBoxSize+6*4)
 	faces := DiePanelFaces(r, 6, 4)
@@ -120,6 +141,46 @@ func TestDiePanelFaces(t *testing.T) {
 	}
 	if faces[5].Min.X != faces[1].Min.X || faces[5].Min.Y < faces[1].Max.Y {
 		t.Errorf("face 5 %v not below face 1 %v", faces[5], faces[1])
+	}
+}
+
+// A face explanation never covers the die panel's net (spec M R4: tapping
+// another face swaps it), for a normal unit and a big enemy alike.
+func TestPlaceLightPanels_FaceExplanationClearsNet(t *testing.T) {
+	combat := model.CombatModel{
+		PlayerUnits: []entity.Unit{unit("A", 1, 1, true)},
+		EnemyUnits:  []entity.Unit{unit("e1", 1, 1, true), unit("big", 3, 1, true)},
+	}
+	boards := []struct {
+		name  string
+		board image.Rectangle
+		s     int
+	}{
+		{"min window", minCenter, 3},
+		{"big window", bigCenter, 6},
+	}
+	for _, b := range boards {
+		l := CombatLayout(b.board, combat.PlayerUnits, combat.EnemyUnits)
+		for _, id := range []string{"A", "e1", "big"} {
+			for face := range panelNetFaceRows {
+				t.Run(fmt.Sprintf("%s/%s/face %d", b.name, id, face), func(t *testing.T) {
+					panels := []LightPanel{
+						{Kind: PanelDie, UnitID: id, FaceIndex: -1},
+						{Kind: PanelExplanation, UnitID: id, FaceIndex: face},
+					}
+					rects := placeLightPanels(panels, combat, l, b.board, b.s)
+					die, exp := rects[0], rects[1]
+					if !exp.In(b.board) {
+						t.Errorf("explanation %v outside board %v", exp, b.board)
+					}
+					for fi, f := range DiePanelFaces(die, panelNetFaceRows, b.s) {
+						if exp.Overlaps(f) {
+							t.Errorf("explanation %v covers face %d %v", exp, fi, f)
+						}
+					}
+				})
+			}
+		}
 	}
 }
 
