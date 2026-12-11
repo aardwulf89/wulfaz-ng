@@ -253,7 +253,7 @@ func renderPausedOverlay(screen *ebiten.Image, settings model.Settings, cursor i
 	}
 }
 
-// overlayLine is one centred line of text, Y pixels below the overlay's title.
+// overlayLine is one centered line of text, Y pixels below the overlay's title.
 type overlayLine struct {
 	Text string
 	Y    int

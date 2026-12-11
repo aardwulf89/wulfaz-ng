@@ -30,8 +30,10 @@ func TestPauseMenuLines(t *testing.T) {
 		want   []overlayLine
 	}{
 		{"resolution row", model.PauseRowResolution, at(model.PauseRowResolution)},
-		{"target button row shows its description", model.PauseRowTargetButton,
-			at(model.PauseRowTargetButton, overlayLine{targetButtonHelp, 170})},
+		{
+			"target button row shows its description", model.PauseRowTargetButton,
+			at(model.PauseRowTargetButton, overlayLine{targetButtonHelp, 170}),
+		},
 		{"quit row", model.PauseRowQuit, at(model.PauseRowQuit)},
 	}
 	for _, tt := range tests {
