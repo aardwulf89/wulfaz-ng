@@ -53,6 +53,27 @@ func TestIntentState_LandingFade(t *testing.T) {
 	}
 }
 
+// A new run restarts FightNumber at 1, so leaving combat must forget the
+// (fight, round) seen; a panel close mid-combat must not.
+func TestIntentState_LandingFadeAfterLeavingCombat(t *testing.T) {
+	const t0, t1 = int64(1_000_000_000), int64(9_000_000_000)
+	s := newIntentState()
+	combat := intentCombat()
+	s.observe(1, combat, t0)
+
+	s.allOff()
+	s.observe(1, combat, t0+1)
+	if got := s.strengths(t0 + 1)["e1"]; got != 0 {
+		t.Errorf("allOff restarted the fade in the same round: e1 = %v", got)
+	}
+
+	s.leaveCombat()
+	s.observe(1, combat, t1)
+	if got := s.strengths(t1)["e1"]; got != 1 {
+		t.Errorf("new run fight 1 round 1: e1 = %v, want 1", got)
+	}
+}
+
 func TestIntentState_LandingFadeSkipsOtherPhases(t *testing.T) {
 	s := newIntentState()
 	combat := intentCombat()

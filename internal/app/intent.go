@@ -92,6 +92,14 @@ func (s *intentState) allOff() {
 	clear(s.landed)
 }
 
+// leaveCombat zeroes every unit outside combat and forgets the (fight, round)
+// seen: a new run restarts at fight 1, round 1, whose landing must fade again.
+// allOff keeps it, since a panel close mid-round must not restart the fade.
+func (s *intentState) leaveCombat() {
+	s.allOff()
+	s.seen = false
+}
+
 // strengths maps each unit with a nonzero arrow to its strength at now.
 func (s *intentState) strengths(now int64) map[string]float32 {
 	out := make(map[string]float32, len(s.full)+len(s.landed))

@@ -960,7 +960,7 @@ func kdlInt(v any) int {
 func (a *App) syncIntent(now int64) {
 	if a.shown().Phase != model.PhaseCombat {
 		a.panels.clear()
-		a.intent.allOff()
+		a.intent.leaveCombat()
 		return
 	}
 	combat := a.shown().Combat
