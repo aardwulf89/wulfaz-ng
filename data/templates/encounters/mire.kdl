@@ -1,14 +1,12 @@
 // Sunken Mire (spec H). KDL 1.0.
 
 encounter id="hulk_bridge" name="Hulk Bridge" zone="mire" {
-    command template="warchief"
     unit template="goblin"
     unit template="bog_hulk"
     unit template="goblin"
 }
 
 encounter id="bog_rites" name="Bog Rites" zone="mire" {
-    command template="warchief"
     unit template="orc"
     unit template="bog_shaman"
     unit template="orc"
@@ -16,13 +14,11 @@ encounter id="bog_rites" name="Bog Rites" zone="mire" {
 }
 
 encounter id="bog_hulks" name="Bog Hulks" zone="mire" {
-    command template="warchief"
     unit template="bog_hulk"
     unit template="bog_hulk"
 }
 
 encounter id="drowned_band" name="Drowned Band" zone="mire" {
-    command template="warchief"
     unit template="wight"
     unit template="bog_shaman"
     unit template="wight"
@@ -30,7 +26,6 @@ encounter id="drowned_band" name="Drowned Band" zone="mire" {
 }
 
 encounter id="hag_hollow" name="Mire Hag" zone="mire" boss=true {
-    command template="warchief"
     unit template="bog_shaman"
     unit template="hag"
     unit template="bog_shaman"

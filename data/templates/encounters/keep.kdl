@@ -1,7 +1,6 @@
 // Black Keep (spec H). KDL 1.0.
 
 encounter id="dark_knights" name="Dark Knights" zone="keep" {
-    command template="dark_priest"
     unit template="dark_knight"
     unit template="dark_knight"
     unit template="ice_slinger"
@@ -9,7 +8,6 @@ encounter id="dark_knights" name="Dark Knights" zone="keep" {
 }
 
 encounter id="keep_garrison" name="Keep Garrison" zone="keep" {
-    command template="dark_priest"
     unit template="dark_knight"
     unit template="ogre"
     unit template="dark_knight"
@@ -17,7 +15,6 @@ encounter id="keep_garrison" name="Keep Garrison" zone="keep" {
 }
 
 encounter id="keep_cult" name="Keep Cult" zone="keep" {
-    command template="dark_priest"
     unit template="wight"
     unit template="bog_shaman"
     unit template="ogre"
@@ -26,7 +23,6 @@ encounter id="keep_cult" name="Keep Cult" zone="keep" {
 }
 
 encounter id="throne_room" name="Dread Lord" zone="keep" boss=true {
-    command template="dark_priest"
     unit template="dark_knight"
     unit template="dread_lord"
     unit template="dark_knight"

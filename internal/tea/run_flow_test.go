@@ -51,7 +51,7 @@ func setHealth(u entity.Unit, hp int) entity.Unit {
 func TestRunStarted_DrawsFirstFightCard(t *testing.T) {
 	m := Model{Version: 1, Phase: model.PhaseMenu, Seed: 3}
 	m, cmd := m.Update(model.RunStarted{Content: testContent(), Roster: damagedRoster()})
-	if len(m.PlayerRoster) != 3 || len(m.Content.Encounters) != 5 {
+	if len(m.PlayerRoster) != 2 || len(m.Content.Encounters) != 5 {
 		t.Fatal("RunStarted must store roster and content")
 	}
 	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceFight || m.FightNumber != 0 {
@@ -74,7 +74,7 @@ func TestNextFightDrawn_ThenChoiceStartsCombat(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected CombatStarted, got %T", cmd())
 	}
-	if started.EncounterID != want.EncounterID || len(started.Combat.EnemyUnits) != len(want.EnemyUnits) || len(started.Combat.PlayerUnits) != 3 {
+	if started.EncounterID != want.EncounterID || len(started.Combat.EnemyUnits) != len(want.EnemyUnits) || len(started.Combat.PlayerUnits) != 2 {
 		t.Errorf("combat for %s with %d enemies, want %s with %d", started.EncounterID, len(started.Combat.EnemyUnits), want.EncounterID, len(want.EnemyUnits))
 	}
 	if m.HasNextFight {
@@ -127,16 +127,16 @@ func TestCombatEnded_LastFightNoReward(t *testing.T) {
 func TestCombatEnded_Win_RestoresAllUnits(t *testing.T) {
 	m := combatModel(1)
 	r := damagedRoster()
-	m.Combat.PlayerUnits = []entity.Unit{r[0], setHealth(r[1], 0), setHealth(r[2], 1)}
+	m.Combat.PlayerUnits = []entity.Unit{setHealth(r[0], 0), setHealth(r[1], 1)}
 
 	m, _ = m.Update(model.CombatEnded{Victor: model.VictorPlayer})
-	if len(m.PlayerRoster) != 3 || m.PlayerRoster[1].ID != "player_1" || m.PlayerRoster[2].ID != "player_2" {
-		t.Fatalf("roster = %+v, want player_cmd, player_1, player_2", m.PlayerRoster)
+	if len(m.PlayerRoster) != 2 || m.PlayerRoster[0].ID != "player_1" || m.PlayerRoster[1].ID != "player_2" {
+		t.Fatalf("roster = %+v, want player_1, player_2", m.PlayerRoster)
 	}
-	if got := health(m.PlayerRoster[1]); got != 4 {
+	if got := health(m.PlayerRoster[0]); got != 4 {
 		t.Errorf("player_1 (died, max 8) HP = %d, want 4", got)
 	}
-	if got := health(m.PlayerRoster[2]); got != 4 {
+	if got := health(m.PlayerRoster[1]); got != 4 {
 		t.Errorf("player_2 (survived, max 4) HP = %d, want 4", got)
 	}
 	if want := map[string]bool{"player_1": true, "player_2": false}; !reflect.DeepEqual(m.DiedLastFight, want) {
@@ -239,9 +239,9 @@ func TestCombatStarted_RollsDifferPerFight(t *testing.T) {
 func TestCombatEnded_Win_ClearsShields(t *testing.T) {
 	m := combatModel(1)
 	r := damagedRoster()
-	sh := r[1].Attributes["shields"]
+	sh := r[0].Attributes["shields"]
 	sh.Base = 3
-	m.Combat.PlayerUnits = []entity.Unit{r[0], withAttribute(r[1], "shields", sh), r[2]}
+	m.Combat.PlayerUnits = []entity.Unit{withAttribute(r[0], "shields", sh), r[1]}
 
 	m, _ = m.Update(model.CombatEnded{Victor: model.VictorPlayer})
 	for _, u := range m.PlayerRoster {

@@ -16,15 +16,13 @@ import (
 const ColumnHeight = 10
 
 // EncounterTemplate describes an enemy composition. Units are the regular
-// units in column order, top to bottom; Command is the command unit template,
-// drawn beside the column.
+// units in column order, top to bottom.
 type EncounterTemplate struct {
-	ID      string
-	Name    string
-	Zone    string // the route zone the encounter belongs to (spec H)
-	Boss    bool   // a boss encounter, fought as its zone's last fight
-	Command string
-	Units   []string
+	ID    string
+	Name  string
+	Zone  string // the route zone the encounter belongs to (spec H)
+	Boss  bool   // a boss encounter, fought as its zone's last fight
+	Units []string
 }
 
 // UnitLine places a player role template in its level-up line (spec E Q7).
@@ -114,12 +112,8 @@ func parseEncounter(node *document.Node, filename string) (EncounterTemplate, er
 		Zone: zone,
 		Boss: getOptBoolProp(node, "boss", false),
 	}
-	cmdNode := findChild(node, "command")
-	if cmdNode == nil {
-		return EncounterTemplate{}, perr("command", "missing command node")
-	}
-	if enc.Command, err = getStringProp(cmdNode, "template"); err != nil {
-		return EncounterTemplate{}, perr("command", err.Error())
+	if findChild(node, "command") != nil {
+		return EncounterTemplate{}, perr("command", "commanders are removed (spec L)")
 	}
 	for _, u := range findChildren(node, "unit") {
 		tid, err := getStringProp(u, "template")
@@ -137,11 +131,6 @@ func parseEncounter(node *document.Node, filename string) (EncounterTemplate, er
 func ValidateContent(reg *Registry) error {
 	var errs []string
 	for _, enc := range sortedValues(reg.encounters) {
-		if cmd, ok := reg.GetUnit(enc.Command); !ok {
-			errs = append(errs, fmt.Sprintf("encounter %q: unknown command template %q", enc.ID, enc.Command))
-		} else if !cmd.IsCommand() {
-			errs = append(errs, fmt.Sprintf("encounter %q: command template %q lacks the command tag", enc.ID, enc.Command))
-		}
 		if len(enc.Units) == 0 {
 			errs = append(errs, fmt.Sprintf("encounter %q: no board units", enc.ID))
 		}

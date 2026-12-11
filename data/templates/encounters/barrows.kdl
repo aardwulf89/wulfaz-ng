@@ -1,20 +1,17 @@
 // Barrow Downs (spec H). KDL 1.0.
 
 encounter id="skeleton_guard" name="Skeleton Guard" zone="barrows" {
-    command template="warchief"
     unit template="skeleton"
     unit template="skeleton"
     unit template="skeleton"
 }
 
 encounter id="wight_pair" name="Wight Pair" zone="barrows" {
-    command template="warchief"
     unit template="wight"
     unit template="wight"
 }
 
 encounter id="grave_robbers" name="Grave Robbers" zone="barrows" {
-    command template="warchief"
     unit template="orc"
     unit template="skeleton"
     unit template="goblin"
@@ -22,7 +19,6 @@ encounter id="grave_robbers" name="Grave Robbers" zone="barrows" {
 }
 
 encounter id="restless_dead" name="Restless Dead" zone="barrows" {
-    command template="warchief"
     unit template="skeleton"
     unit template="wight"
     unit template="warg"
@@ -30,7 +26,6 @@ encounter id="restless_dead" name="Restless Dead" zone="barrows" {
 }
 
 encounter id="barrow_throne" name="Barrow King" zone="barrows" boss=true {
-    command template="warchief"
     unit template="skeleton"
     unit template="barrow_king"
     unit template="skeleton"

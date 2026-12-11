@@ -2,6 +2,7 @@ package template
 
 import (
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -24,7 +25,6 @@ func parseFirstNode(t *testing.T, src string) *document.Node {
 
 func TestParseEncounter(t *testing.T) {
 	node := parseFirstNode(t, `encounter id="scout_pair" name="Scout Pair" zone="marches" {
-		command template="enemy_command"
 		unit template="small_mech"
 		unit template="small_mech"
 	}`)
@@ -34,19 +34,25 @@ func TestParseEncounter(t *testing.T) {
 	}
 	want := EncounterTemplate{
 		ID: "scout_pair", Name: "Scout Pair", Zone: "marches",
-		Command: "enemy_command", Units: []string{"small_mech", "small_mech"},
+		Units: []string{"small_mech", "small_mech"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
 
-func TestParseEncounter_MissingCommand(t *testing.T) {
-	node := parseFirstNode(t, `encounter id="x" name="X" zone="a" {
+func TestParseEncounter_CommandRejected(t *testing.T) {
+	node := parseFirstNode(t, `encounter id="x" name="X" zone="marches" {
+		command template="x"
 		unit template="small_mech"
 	}`)
-	if _, err := parseEncounter(node, "test.kdl"); err == nil {
-		t.Fatal("expected error for missing command")
+	_, err := parseEncounter(node, "test.kdl")
+	var pe *ParseError
+	if !errors.As(err, &pe) || pe.Field != "command" {
+		t.Fatalf("got %v, want *ParseError on command", err)
+	}
+	if !strings.Contains(err.Error(), "commanders are removed (spec L)") {
+		t.Errorf("err = %q, want it to contain %q", err, "commanders are removed (spec L)")
 	}
 }
 
@@ -71,7 +77,7 @@ func testDie(n int) entity.Die {
 }
 
 // TestValidateContent_OneDie: every unit template, referenced or not and
-// commanders included, has exactly one die of exactly 6 faces (spec G, G1).
+// has exactly one die of exactly 6 faces (spec G, G1).
 func TestValidateContent_OneDie(t *testing.T) {
 	set := func(id string, dice ...entity.Die) func(*Registry) {
 		return func(r *Registry) {
@@ -88,11 +94,6 @@ func TestValidateContent_OneDie(t *testing.T) {
 		"two dice":    {set("x", testDie(6), testDie(6)), `unit template "x": 2 dice, want 1`},
 		"five faces":  {set("x", testDie(5)), `unit template "x": die has 5 faces, want 6`},
 		"seven faces": {set("x", testDie(7)), `unit template "x": die has 7 faces, want 6`},
-		"commander with two dice": {func(r *Registry) {
-			u, _ := r.GetUnit("enemy_command")
-			u.Dice = []entity.Die{testDie(6), testDie(6)}
-			r.RegisterUnit("enemy_command", u)
-		}, `unit template "enemy_command": 2 dice, want 1`},
 	}
 	for name, c := range cases {
 		reg := validContent()
@@ -107,9 +108,6 @@ func validationRegistry() *Registry {
 	reg := NewRegistry()
 	reg.RegisterUnit("small_mech", widthUnit("small_mech", 1))
 	reg.RegisterUnit("large_mech", widthUnit("large_mech", 3))
-	cmd := widthUnit("enemy_command", 3)
-	cmd.Tags = []core.Tag{"command"}
-	reg.RegisterUnit("enemy_command", cmd)
 	return reg
 }
 
@@ -119,35 +117,35 @@ func validContent() *Registry {
 	reg := validationRegistry()
 	reg.RegisterRoute(Route{ID: "t", Zones: []Zone{{ID: "z", Name: "Zed", Fights: 2}}})
 	reg.RegisterEncounter(EncounterTemplate{
-		ID: "ok", Name: "Ok", Zone: "z", Command: "enemy_command",
+		ID: "ok", Name: "Ok", Zone: "z",
 		Units: []string{"large_mech", "large_mech", "large_mech", "small_mech"},
 	}) // width 10
-	reg.RegisterEncounter(EncounterTemplate{ID: "med", Name: "Med", Zone: "z", Command: "enemy_command", Units: []string{"small_mech"}})
-	reg.RegisterEncounter(EncounterTemplate{ID: "hard", Name: "Hard", Zone: "z", Boss: true, Command: "enemy_command", Units: []string{"large_mech"}})
+	reg.RegisterEncounter(EncounterTemplate{ID: "med", Name: "Med", Zone: "z", Units: []string{"small_mech"}})
+	reg.RegisterEncounter(EncounterTemplate{ID: "hard", Name: "Hard", Zone: "z", Boss: true, Units: []string{"large_mech"}})
 	reg.RegisterItem(ItemTemplate{ID: "ok_item", Name: "Ok", Effects: []ItemEffect{{Kind: ItemMaxHP, Amount: 1}}})
 	return reg
 }
 
 func TestValidateContent_Rules(t *testing.T) {
 	cases := map[string]func(*Registry){
-		"command template without command tag": func(r *Registry) {
-			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "z", Command: "small_mech"})
-		},
 		"command unit on the board": func(r *Registry) {
-			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "z", Command: "enemy_command", Units: []string{"enemy_command"}})
+			cmd := widthUnit("cmd_unit", 3)
+			cmd.Tags = []core.Tag{"command"}
+			r.RegisterUnit("cmd_unit", cmd)
+			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "z", Units: []string{"cmd_unit"}})
 		},
 		// A board unit without health never dies, so its fight can't be won.
 		"board unit without health": func(r *Registry) {
 			u := widthUnit("ghost_hp", 1)
 			delete(u.Attributes, "health")
 			r.RegisterUnit("ghost_hp", u)
-			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "z", Command: "enemy_command", Units: []string{"ghost_hp"}})
+			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "z", Units: []string{"ghost_hp"}})
 		},
 		"board unit without max_health": func(r *Registry) {
 			u := widthUnit("ghost_max", 1)
 			delete(u.Attributes, "max_health")
 			r.RegisterUnit("ghost_max", u)
-			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "z", Command: "enemy_command", Units: []string{"ghost_max"}})
+			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "z", Units: []string{"ghost_max"}})
 		},
 	}
 	for name, breakIt := range cases {
@@ -167,7 +165,7 @@ func TestValidateContent(t *testing.T) {
 
 	tooWide := valid()
 	tooWide.RegisterEncounter(EncounterTemplate{
-		ID: "wide", Name: "Wide", Zone: "z", Command: "enemy_command",
+		ID: "wide", Name: "Wide", Zone: "z",
 		Units: []string{"large_mech", "large_mech", "large_mech", "large_mech"},
 	}) // width 12
 	if err := ValidateContent(tooWide); err == nil || !strings.Contains(err.Error(), `encounter "wide": column height 12 exceeds 10`) {
@@ -176,24 +174,18 @@ func TestValidateContent(t *testing.T) {
 
 	ghostUnit := valid()
 	ghostUnit.RegisterEncounter(EncounterTemplate{
-		ID: "g", Name: "G", Zone: "z", Command: "enemy_command",
+		ID: "g", Name: "G", Zone: "z",
 		Units: []string{"ghost_mech"},
 	})
 	if err := ValidateContent(ghostUnit); err == nil {
 		t.Error("expected error for unknown unit template")
 	}
-
-	ghostCmd := valid()
-	ghostCmd.RegisterEncounter(EncounterTemplate{ID: "gc", Name: "GC", Zone: "z", Command: "ghost_cmd"})
-	if err := ValidateContent(ghostCmd); err == nil {
-		t.Error("expected error for unknown command template")
-	}
 }
 
 func TestSnapshot_SortedAndMarshals(t *testing.T) {
 	reg := validationRegistry()
-	reg.RegisterEncounter(EncounterTemplate{ID: "b", Zone: "z", Command: "enemy_command"})
-	reg.RegisterEncounter(EncounterTemplate{ID: "a", Zone: "z", Command: "enemy_command"})
+	reg.RegisterEncounter(EncounterTemplate{ID: "b", Zone: "z"})
+	reg.RegisterEncounter(EncounterTemplate{ID: "a", Zone: "z"})
 	reg.RegisterItem(ItemTemplate{ID: "z", Effects: []ItemEffect{{Kind: ItemMaxHP, Amount: 1}}})
 
 	snap := reg.Snapshot()
@@ -215,7 +207,7 @@ func TestSnapshot_SortedAndMarshals(t *testing.T) {
 // (spec E: a fight is won when all enemy regulars die).
 func TestValidateContent_EncounterWithoutBoardUnits(t *testing.T) {
 	reg := validContent()
-	reg.RegisterEncounter(EncounterTemplate{ID: "empty", Name: "Empty", Zone: "z", Command: "enemy_command"})
+	reg.RegisterEncounter(EncounterTemplate{ID: "empty", Name: "Empty", Zone: "z"})
 	err := ValidateContent(reg)
 	if err == nil || !strings.Contains(err.Error(), `encounter "empty": no board units`) {
 		t.Errorf("got %v, want an error naming encounter \"empty\": no board units", err)
@@ -249,8 +241,11 @@ func TestValidateContent_RoleLines(t *testing.T) {
 		want    string
 	}{
 		"command unit with a line": {func(r *Registry) {
-			r.RegisterLine("enemy_command", UnitLine{Role: "c", Level: 1})
-		}, `unit template "enemy_command": role line on a command unit`},
+			cmd := widthUnit("cmd_unit", 3)
+			cmd.Tags = []core.Tag{"command"}
+			r.RegisterUnit("cmd_unit", cmd)
+			r.RegisterLine("cmd_unit", UnitLine{Role: "c", Level: 1})
+		}, `unit template "cmd_unit": role line on a command unit`},
 		"line without max_health": {func(r *Registry) {
 			line(r, "m", "m", 1)
 			u, _ := r.GetUnit("m")

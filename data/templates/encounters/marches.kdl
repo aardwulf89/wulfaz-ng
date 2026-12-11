@@ -1,35 +1,30 @@
 // Borderlands (spec H). KDL 1.0.
 
 encounter id="goblin_pack" name="Goblin Pack" zone="marches" {
-    command template="warchief"
     unit template="goblin"
     unit template="goblin"
     unit template="goblin"
 }
 
 encounter id="warg_pack" name="Warg Pack" zone="marches" {
-    command template="warchief"
     unit template="warg"
     unit template="warg"
     unit template="warg"
 }
 
 encounter id="orc_scouts" name="Orc Scouts" zone="marches" {
-    command template="warchief"
     unit template="orc"
     unit template="goblin"
     unit template="goblin"
 }
 
 encounter id="goblin_riders" name="Goblin Riders" zone="marches" {
-    command template="warchief"
     unit template="warg"
     unit template="goblin"
     unit template="warg"
 }
 
 encounter id="goblin_court" name="Goblin King" zone="marches" boss=true {
-    command template="warchief"
     unit template="goblin"
     unit template="goblin_king"
     unit template="goblin"

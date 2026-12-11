@@ -50,21 +50,20 @@ func health(u entity.Unit) int { return u.Attributes["health"].Base }
 func testContent() template.Content {
 	return template.Content{
 		Units: map[string]entity.Unit{
-			"goblin":   runUnit("goblin", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
-			"orc":      runUnit("orc", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
-			"ogre":     runUnit("ogre", 3, 12, 12, false, dmgDie(3, 4, 4, 5, 0, 0)),
-			"warchief": runUnit("warchief", 3, 12, 12, true, dmgDie(2, 3, 0, 0, 0, 0)),
+			"goblin": runUnit("goblin", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
+			"orc":    runUnit("orc", 2, 8, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
+			"ogre":   runUnit("ogre", 3, 12, 12, false, dmgDie(3, 4, 4, 5, 0, 0)),
 		},
 		Route: template.Route{ID: "t", Zones: []template.Zone{
 			{ID: "z1", Name: "Zone One", Fights: 2},
 			{ID: "z2", Name: "Zone Two", Fights: 2},
 		}},
 		Encounters: []template.EncounterTemplate{
-			{ID: "z1_a", Name: "Goblin Pair", Zone: "z1", Command: "warchief", Units: []string{"goblin", "goblin"}},
-			{ID: "z1_b", Name: "Lone Orc", Zone: "z1", Command: "warchief", Units: []string{"orc"}},
-			{ID: "z1_boss", Name: "Ogre Chief", Zone: "z1", Boss: true, Command: "warchief", Units: []string{"ogre", "goblin"}},
-			{ID: "z2_a", Name: "Orc Pair", Zone: "z2", Command: "warchief", Units: []string{"orc", "orc"}},
-			{ID: "z2_boss", Name: "Ogre Band", Zone: "z2", Boss: true, Command: "warchief", Units: []string{"ogre", "orc", "orc"}},
+			{ID: "z1_a", Name: "Goblin Pair", Zone: "z1", Units: []string{"goblin", "goblin"}},
+			{ID: "z1_b", Name: "Lone Orc", Zone: "z1", Units: []string{"orc"}},
+			{ID: "z1_boss", Name: "Ogre Chief", Zone: "z1", Boss: true, Units: []string{"ogre", "goblin"}},
+			{ID: "z2_a", Name: "Orc Pair", Zone: "z2", Units: []string{"orc", "orc"}},
+			{ID: "z2_boss", Name: "Ogre Band", Zone: "z2", Boss: true, Units: []string{"ogre", "orc", "orc"}},
 		},
 		Items: map[string]template.ItemTemplate{
 			"a_item": {ID: "a_item", Name: "A Item", Description: "+1 max HP", Effects: []template.ItemEffect{{Kind: template.ItemMaxHP, Amount: 1}}},
@@ -75,10 +74,9 @@ func testContent() template.Content {
 	}
 }
 
-// damagedRoster: command (12 max, damaged) + medium (damaged) + small. Width 3.
+// damagedRoster: medium (damaged) + small. Width 3.
 func damagedRoster() []entity.Unit {
 	return []entity.Unit{
-		runUnit("player_cmd", 3, 10, 12, true, dmgDie(2, 3, 0, 0, 0, 0)),
 		runUnit("player_1", 2, 6, 8, false, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
 		runUnit("player_2", 1, 4, 4, false, dmgDie(1, 2, 2, 3, 0, 0)),
 	}
@@ -190,12 +188,26 @@ func TestDrawNextFight_NormalFight(t *testing.T) {
 	if f.Fight != 1 || f.Boss || f.ZoneName != "Zone One" || (f.EncounterID != "z1_a" && f.EncounterID != "z1_b") {
 		t.Errorf("fight 1 = %+v, want a normal Zone One encounter", f)
 	}
-	if len(f.EnemyUnits) == 0 || f.EnemyUnits[0].ID != "enemy_cmd" || !f.EnemyUnits[0].IsCommand() {
-		t.Error("command must be first with ID enemy_cmd")
+	if len(f.EnemyUnits) == 0 {
+		t.Fatal("fight has no enemy units")
 	}
-	for j, u := range f.EnemyUnits[1:] {
+	for j, u := range f.EnemyUnits {
 		if want := "enemy_" + string(rune('1'+j)); u.ID != want {
 			t.Errorf("unit %d: want %s, got %s", j, want, u.ID)
+		}
+	}
+}
+
+func TestInstantiateEncounter_BoardUnitsOnly(t *testing.T) {
+	c := testContent()
+	enc := template.EncounterTemplate{ID: "x", Units: []string{"goblin", "orc", "ogre"}}
+	units := instantiateEncounter(enc, c)
+	if len(units) != 3 {
+		t.Fatalf("len = %d, want 3", len(units))
+	}
+	for i, u := range units {
+		if want := fmt.Sprintf("enemy_%d", i+1); u.ID != want {
+			t.Errorf("unit %d ID = %s, want %s", i, u.ID, want)
 		}
 	}
 }
@@ -339,9 +351,9 @@ func TestStartingRoster(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantIDs := []string{"player_cmd", "player_1", "player_2", "player_3", "player_4", "player_5"}
-	wantTmpl := []string{"warlord", "warrior", "archer", "knight", "cleric", "rogue"}
-	wantPos := []int{-1, 0, 2, 4, 6, 8}
+	wantIDs := []string{"player_1", "player_2", "player_3", "player_4", "player_5"}
+	wantTmpl := []string{"warrior", "archer", "knight", "cleric", "rogue"}
+	wantPos := []int{0, 2, 4, 6, 8}
 	if len(roster) != len(wantIDs) {
 		t.Fatalf("len = %d, want %d", len(roster), len(wantIDs))
 	}
@@ -350,8 +362,10 @@ func TestStartingRoster(t *testing.T) {
 			t.Errorf("unit %d = (%s, %s, %d), want (%s, %s, %d)", i, u.ID, u.TemplateID, u.Position, wantIDs[i], wantTmpl[i], wantPos[i])
 		}
 	}
-	if !roster[0].IsCommand() {
-		t.Error("player_cmd must be the command unit")
+	for _, u := range roster {
+		if u.IsCommand() {
+			t.Errorf("%s has the command tag", u.ID)
+		}
 	}
 }
 
@@ -423,12 +437,10 @@ func lineContent() template.Content {
 	return c
 }
 
-// lineRoster is player_cmd plus player_1.. instantiated from templateIDs, at
-// positions 0, 2, 4, ...
+// lineRoster is player_1.. instantiated from templateIDs, at positions
+// 0, 2, 4, ...
 func lineRoster(c template.Content, templateIDs ...string) []entity.Unit {
-	cmd := runUnit("player_cmd", 3, 0, 0, true, dmgDie(2, 3, 0))
-	cmd.Position = -1
-	r := []entity.Unit{cmd}
+	var r []entity.Unit
 	for i, tid := range templateIDs {
 		u := instantiate(c, tid, fmt.Sprintf("player_%d", i+1))
 		u.Position = 2 * i
@@ -533,7 +545,7 @@ func TestApplyLevelUp_KeepsIdentity(t *testing.T) {
 	c := lineContent()
 	roster := lineRoster(c, "alpha", "beta")
 	out, _ := applyRewardOption(roster, nil, nil, levelUpOption(c, "player_1", "alpha_2"))
-	u := out[1]
+	u := out[0]
 	if u.ID != "player_1" || u.Position != 0 || u.TemplateID != "alpha_2" {
 		t.Errorf("got (%s, %d, %s), want (player_1, 0, alpha_2)", u.ID, u.Position, u.TemplateID)
 	}
@@ -543,7 +555,7 @@ func TestApplyLevelUp_KeepsIdentity(t *testing.T) {
 	if !reflect.DeepEqual(u.Dice, c.Units["alpha_2"].Dice) {
 		t.Errorf("dice = %+v, want alpha_2's", u.Dice)
 	}
-	if !reflect.DeepEqual(out[0], roster[0]) || !reflect.DeepEqual(out[2], roster[2]) {
+	if !reflect.DeepEqual(out[1], roster[1]) {
 		t.Error("other units changed")
 	}
 }
@@ -553,7 +565,7 @@ func TestApplyLevelUp_KeepsIdentity(t *testing.T) {
 func TestApplyLevelUp_DiedUsesNewMaxHalf(t *testing.T) {
 	c := lineContent()
 	out, _ := applyRewardOption(lineRoster(c, "alpha"), nil, map[string]bool{"player_1": true}, levelUpOption(c, "player_1", "alpha_2"))
-	if got := health(out[1]); got != 5 {
+	if got := health(out[0]); got != 5 {
 		t.Errorf("HP = %d, want 5 (floor(10/2))", got)
 	}
 }
@@ -568,8 +580,8 @@ func TestApplyRewardOption_LevelUpNoAliasing(t *testing.T) {
 	out, _ := applyRewardOption(roster, bag, nil, opt)
 	// The option stays in the previous Model's RewardOptions: the new unit must
 	// share neither its dice nor its attributes.
-	out[1].Dice[0].Faces[0].Value = 99
-	out[1].Attributes["max_health"] = core.Attribute{Name: "max_health", Base: 99}
+	out[0].Dice[0].Faces[0].Value = 99
+	out[0].Attributes["max_health"] = core.Attribute{Name: "max_health", Base: 99}
 	if !reflect.DeepEqual(roster, rosterBefore) || !reflect.DeepEqual(bag, []string{"a_item"}) {
 		t.Error("applyRewardOption modified its inputs")
 	}

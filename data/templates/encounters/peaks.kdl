@@ -1,7 +1,6 @@
 // Frostpeaks (spec H). KDL 1.0.
 
 encounter id="ice_slingers" name="Ice Slingers" zone="peaks" {
-    command template="dark_priest"
     unit template="ogre"
     unit template="ice_slinger"
     unit template="ice_slinger"
@@ -9,7 +8,6 @@ encounter id="ice_slingers" name="Ice Slingers" zone="peaks" {
 }
 
 encounter id="ogre_band" name="Ogre Band" zone="peaks" {
-    command template="dark_priest"
     unit template="ogre"
     unit template="warg"
     unit template="ogre"
@@ -17,7 +15,6 @@ encounter id="ogre_band" name="Ogre Band" zone="peaks" {
 }
 
 encounter id="frost_wargs" name="Frost Wargs" zone="peaks" {
-    command template="dark_priest"
     unit template="warg"
     unit template="ogre"
     unit template="warg"
@@ -25,14 +22,12 @@ encounter id="frost_wargs" name="Frost Wargs" zone="peaks" {
 }
 
 encounter id="stone_hulks" name="Stone Hulks" zone="peaks" {
-    command template="dark_priest"
     unit template="bog_hulk"
     unit template="ice_slinger"
     unit template="bog_hulk"
 }
 
 encounter id="giant_hall" name="Frost Giant" zone="peaks" boss=true {
-    command template="dark_priest"
     unit template="ice_slinger"
     unit template="frost_giant"
     unit template="ice_slinger"

@@ -64,16 +64,16 @@ func TestRealContent(t *testing.T) {
 		if strings.HasPrefix(e.ID, "filler_") {
 			t.Errorf("encounter %s: H1.2 filler left in", e.ID)
 		}
-		for _, tid := range append([]string{e.Command}, e.Units...) {
+		for _, tid := range e.Units {
 			switch tid {
-			case "goblin", "orc", "ogre", "warchief":
+			case "goblin", "orc", "ogre":
 			default:
 				enemies[tid] = true
 			}
 		}
 	}
 	if len(enemies) < 6 {
-		t.Errorf("%d enemy templates beyond goblin/orc/ogre/warchief, want at least 6", len(enemies))
+		t.Errorf("%d enemy templates beyond goblin/orc/ogre, want at least 6", len(enemies))
 	}
 
 	wantItems := map[string][]ItemEffect{
@@ -96,23 +96,13 @@ func TestRealContent(t *testing.T) {
 
 	heavy, ok := reg.GetEncounter("ogre_band")
 	if !ok || heavy.Name != "Ogre Band" || heavy.Zone == "" ||
-		len(heavy.Units) != 4 || heavy.Units[0] != "ogre" || heavy.Command != "dark_priest" {
+		len(heavy.Units) != 4 || heavy.Units[0] != "ogre" {
 		t.Errorf("ogre_band mismatch: %+v", heavy)
 	}
 
 	for _, id := range []string{"warlord", "warchief", "dark_priest"} {
-		u, found := reg.GetUnit(id)
-		if !found {
-			t.Errorf("%s missing", id)
-			continue
-		}
-		for _, attr := range []string{"health", "max_health", "shields"} {
-			if _, has := u.Attributes[attr]; has {
-				t.Errorf("%s: commander has %s, want none (spec E Q1)", id, attr)
-			}
-		}
-		if len(u.Dice) != 1 {
-			t.Errorf("%s: want 1 die, got %d", id, len(u.Dice))
+		if _, found := reg.GetUnit(id); found {
+			t.Errorf("%s: commander template still present (spec L)", id)
 		}
 	}
 
@@ -271,17 +261,15 @@ func TestRealContent_RoleLines(t *testing.T) {
 }
 
 // encounterThreat is an encounter's total board HP and expected damage per
-// round (damage faces / 6, commander included).
+// round (damage faces / 6).
 func encounterThreat(t *testing.T, reg *Registry, e EncounterTemplate) (hp int, ed float64) {
 	t.Helper()
-	for _, tid := range append([]string{e.Command}, e.Units...) {
+	for _, tid := range e.Units {
 		u, ok := reg.GetUnit(tid)
 		if !ok {
 			t.Fatalf("encounter %s: unknown unit %s", e.ID, tid)
 		}
-		if !u.IsCommand() {
-			hp += u.Attributes["max_health"].Base
-		}
+		hp += u.Attributes["max_health"].Base
 		for _, d := range u.Dice {
 			for _, f := range d.Faces {
 				if f.Type == entity.DieDamage {

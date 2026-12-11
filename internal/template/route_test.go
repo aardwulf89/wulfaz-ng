@@ -94,7 +94,6 @@ func TestLoadRoutesFromDir(t *testing.T) {
 
 func TestParseEncounter_ZoneAndBoss(t *testing.T) {
 	node := parseFirstNode(t, `encounter id="x" name="X" zone="a" boss=true {
-		command template="warchief"
 		unit template="goblin"
 	}`)
 	got, err := parseEncounter(node, "test.kdl")
@@ -105,7 +104,7 @@ func TestParseEncounter_ZoneAndBoss(t *testing.T) {
 		t.Errorf("got zone %q boss %v, want a, true", got.Zone, got.Boss)
 	}
 	node = parseFirstNode(t, `encounter id="y" zone="a" {
-		command template="warchief"
+		unit template="goblin"
 	}`)
 	if got, _ = parseEncounter(node, "test.kdl"); got.Boss {
 		t.Error("boss must default to false")
@@ -114,7 +113,7 @@ func TestParseEncounter_ZoneAndBoss(t *testing.T) {
 
 func TestParseEncounter_RejectsLegacyDifficultyKey(t *testing.T) {
 	node := parseFirstNode(t, `encounter id="x" zone="a" tier="easy" {
-		command template="warchief"
+		unit template="goblin"
 	}`)
 	_, err := parseEncounter(node, "test.kdl")
 	var pe *ParseError
@@ -125,7 +124,7 @@ func TestParseEncounter_RejectsLegacyDifficultyKey(t *testing.T) {
 
 func TestParseEncounter_RequiresZone(t *testing.T) {
 	node := parseFirstNode(t, `encounter id="x" {
-		command template="warchief"
+		unit template="goblin"
 	}`)
 	_, err := parseEncounter(node, "test.kdl")
 	var pe *ParseError
@@ -150,7 +149,7 @@ func TestValidateContent_Route(t *testing.T) {
 			r.RegisterRoute(Route{ID: "t", Zones: []Zone{{ID: "z", Fights: 2}, {ID: "y", Fights: 0}}})
 		}, `zone "y": fights 0, want >= 1`},
 		"unknown zone": {func(r *Registry) {
-			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "zz", Command: "enemy_command", Units: []string{"small_mech"}})
+			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "zz", Units: []string{"small_mech"}})
 		}, `encounter "x": unknown zone "zz"`},
 		"no normal encounter": {func(r *Registry) {
 			delete(r.encounters, "ok")
