@@ -495,7 +495,7 @@ func TestApplyEnemyUnitEffects_OnlyHealDice(t *testing.T) {
 	combat := model.CombatModel{
 		EnemyUnits: []entity.Unit{
 			{
-				ID: "enemy_cmd",
+				ID: "e0",
 				Attributes: map[string]core.Attribute{
 					"health":     {Base: 80},
 					"max_health": {Base: 100},
@@ -503,15 +503,15 @@ func TestApplyEnemyUnitEffects_OnlyHealDice(t *testing.T) {
 			},
 		},
 		RolledDice: map[string][]entity.RolledDie{
-			"enemy_cmd": {
+			"e0": {
 				{Faces: []entity.DieFace{{Type: entity.DieHeal, Value: 5}}, FaceIndex: 0},
 			},
 		},
 		EnemyTargets:        map[string]string{},
-		EnemyDefenseTargets: map[string]string{"enemy_cmd": "enemy_cmd"},
+		EnemyDefenseTargets: map[string]string{"e0": "e0"},
 	}
 
-	cmd := ApplyEnemyUnitEffects("enemy_cmd", combat, 1000)
+	cmd := ApplyEnemyUnitEffects("e0", combat, 1000)
 	result := cmd().(model.UnitDiceEffectsApplied)
 
 	if len(result.Results) != 1 {

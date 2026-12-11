@@ -128,12 +128,6 @@ func validContent() *Registry {
 
 func TestValidateContent_Rules(t *testing.T) {
 	cases := map[string]func(*Registry){
-		"command unit on the board": func(r *Registry) {
-			cmd := widthUnit("cmd_unit", 3)
-			cmd.Tags = []core.Tag{"command"}
-			r.RegisterUnit("cmd_unit", cmd)
-			r.RegisterEncounter(EncounterTemplate{ID: "x", Name: "X", Zone: "z", Units: []string{"cmd_unit"}})
-		},
 		// A board unit without health never dies, so its fight can't be won.
 		"board unit without health": func(r *Registry) {
 			u := widthUnit("ghost_hp", 1)
@@ -240,12 +234,6 @@ func TestValidateContent_RoleLines(t *testing.T) {
 		breakIt func(*Registry)
 		want    string
 	}{
-		"command unit with a line": {func(r *Registry) {
-			cmd := widthUnit("cmd_unit", 3)
-			cmd.Tags = []core.Tag{"command"}
-			r.RegisterUnit("cmd_unit", cmd)
-			r.RegisterLine("cmd_unit", UnitLine{Role: "c", Level: 1})
-		}, `unit template "cmd_unit": role line on a command unit`},
 		"line without max_health": {func(r *Registry) {
 			line(r, "m", "m", 1)
 			u, _ := r.GetUnit("m")

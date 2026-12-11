@@ -12,7 +12,7 @@ import (
 
 // scheduleTestModel builds a combat in player command with damage-die player
 // units A and B, damage-die enemies e1 (HP 10, shields 2) and e2 (HP 10), both
-// targeting A, command units on both sides, and a base undo snapshot.
+// targeting A, and a base undo snapshot.
 func scheduleTestModel() Model {
 	dmg := func() []entity.RolledDie {
 		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}}

@@ -1189,7 +1189,7 @@ func (m Model) handleRoundEnded(_ model.RoundEnded) (Model, model.Cmd) {
 	combat.PlayerUnits = removeDeadUnits(combat.PlayerUnits)
 	combat.EnemyUnits = removeDeadUnits(combat.EnemyUnits)
 
-	// F-154: Expire ALL shields (including command units)
+	// F-154: Expire ALL shields
 	expireShields := func(units []entity.Unit) {
 		for i := range units {
 			if s, ok := units[i].Attributes["shields"]; ok && s.Base > 0 {

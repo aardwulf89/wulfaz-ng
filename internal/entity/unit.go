@@ -1,8 +1,6 @@
 package entity
 
 import (
-	"slices"
-
 	"wulfaz/internal/core"
 )
 
@@ -17,12 +15,7 @@ type Unit struct {
 	Dice       []Die
 	Pilot      Pilot
 	HasPilot   bool
-	Position   int // Board position (0-9), -1 for off-board command units
-}
-
-// IsCommand returns true if this unit has the "command" tag.
-func (u Unit) IsCommand() bool {
-	return slices.Contains(u.Tags, "command")
+	Position   int // Board position (0-9), -1 for off-board units
 }
 
 // IsAlive returns true if unit has health > 0, or has no health attribute.

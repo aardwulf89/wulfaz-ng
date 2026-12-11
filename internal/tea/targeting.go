@@ -53,10 +53,10 @@ func targetable(units []entity.Unit) []entity.Unit {
 	return valid
 }
 
-// GetValidEnemyTargets returns the living non-command units of the opposing side.
+// GetValidEnemyTargets returns the living units of the opposing side.
 func GetValidEnemyTargets(enemies []entity.Unit) []entity.Unit { return targetable(enemies) }
 
-// GetValidAlliedTargets returns the living non-command units of the own side
+// GetValidAlliedTargets returns the living units of the own side
 // (for shield/heal targeting).
 func GetValidAlliedTargets(allies []entity.Unit) []entity.Unit { return targetable(allies) }
 

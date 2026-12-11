@@ -102,7 +102,7 @@ func TestRealContent(t *testing.T) {
 
 	for _, id := range []string{"warlord", "warchief", "dark_priest"} {
 		if _, found := reg.GetUnit(id); found {
-			t.Errorf("%s: commander template still present (spec L)", id)
+			t.Errorf("%s: removed template still present (spec L)", id)
 		}
 	}
 
@@ -154,7 +154,7 @@ func TestRealContent_RoleTemplates(t *testing.T) {
 			t.Errorf("%s: missing", id)
 			continue
 		}
-		if core.HasTag(u.Tags, "mech") || !core.HasTag(u.Tags, "medium") || u.IsCommand() {
+		if core.HasTag(u.Tags, "mech") || !core.HasTag(u.Tags, "medium") {
 			t.Errorf("%s: tags = %v, want medium and no mech", id, u.Tags)
 		}
 		for attr, v := range map[string]int{"combat_width": 2, "health": 8, "max_health": 8, "shields": 0} {

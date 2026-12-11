@@ -77,7 +77,7 @@ func TestCopyPart_RoundTrip(t *testing.T) {
 func TestCopyPilot_RoundTrip(t *testing.T) {
 	orig := Pilot{
 		ID:   "pilot_001",
-		Name: "Commander Rex",
+		Name: "Pilot Rex",
 	}
 	copied := CopyPilot(orig)
 
@@ -160,7 +160,7 @@ func TestCopyUnit_RoundTrip(t *testing.T) {
 			{Type: DieBlank, Value: 0},
 			{Type: DieBlank, Value: 0},
 		}}},
-		Pilot:    Pilot{ID: "pilot_001", Name: "Commander Rex"},
+		Pilot:    Pilot{ID: "pilot_001", Name: "Pilot Rex"},
 		HasPilot: true,
 	}
 

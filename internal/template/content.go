@@ -141,9 +141,7 @@ func ValidateContent(reg *Registry) error {
 				errs = append(errs, fmt.Sprintf("encounter %q: unknown unit template %q", enc.ID, tid))
 				continue
 			}
-			if u.IsCommand() {
-				errs = append(errs, fmt.Sprintf("encounter %q: board unit %q is a command unit", enc.ID, tid))
-			} else if attr := MissingHPAttribute(u); attr != "" {
+			if attr := MissingHPAttribute(u); attr != "" {
 				errs = append(errs, fmt.Sprintf("encounter %q: board unit %q has no %s", enc.ID, tid, attr))
 			}
 			height += UnitWidth(u)
@@ -183,9 +181,7 @@ func validateLines(reg *Registry) []string {
 			errs = append(errs, fmt.Sprintf("unit template %q: role line without a unit", id))
 			continue
 		}
-		if u.IsCommand() {
-			errs = append(errs, fmt.Sprintf("unit template %q: role line on a command unit", id))
-		} else if attr := MissingHPAttribute(u); attr != "" {
+		if attr := MissingHPAttribute(u); attr != "" {
 			errs = append(errs, fmt.Sprintf("unit template %q: role-line unit has no %s", id, attr))
 		}
 	}
