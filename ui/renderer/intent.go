@@ -70,7 +70,7 @@ func IntentLines(combat model.CombatModel, strength map[string]float32) []Intent
 func IntentTicks(combat model.CombatModel) []string {
 	var ticks []string
 	for _, e := range slices.Sorted(maps.Keys(combat.EnemyTargets)) {
-		if combat.IsPlayerUnit(combat.EnemyTargets[e]) {
+		if t := combat.EnemyTargets[e]; combat.IsPlayerUnit(t) && unitAlive(combat.PlayerUnits, t) {
 			ticks = append(ticks, e)
 		}
 	}
@@ -79,7 +79,7 @@ func IntentTicks(combat model.CombatModel) []string {
 
 // VirtualScale converts the reference's virtual pixels to ours.
 func VirtualScale(w, h int) int {
-	return max(1, min(w/290, h/155))
+	return max(1, min(max(w, h)/290, min(w, h)/155))
 }
 
 func firstDamage(dice []entity.RolledDie) (int, bool) {

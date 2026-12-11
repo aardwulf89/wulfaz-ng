@@ -82,6 +82,14 @@ func TestIntentTicks(t *testing.T) {
 	}
 }
 
+func TestIntentTicks_DeadTargetHidden(t *testing.T) {
+	c := intentCombat()
+	c.PlayerUnits[0] = unit("A", 1, 1, false)
+	if got := IntentTicks(c); got != nil {
+		t.Errorf("IntentTicks = %v, want none (hero A is dead)", got)
+	}
+}
+
 func TestVirtualScale(t *testing.T) {
 	tests := []struct {
 		name string
@@ -92,6 +100,7 @@ func TestVirtualScale(t *testing.T) {
 		{"1080p", 1920, 1080, 6},
 		{"1440p", 2560, 1440, 8},
 		{"1366x768", 1366, 768, 4},
+		{"portrait 720x1280", 720, 1280, 4},
 		{"tiny", 200, 100, 1},
 	}
 	for _, tt := range tests {
