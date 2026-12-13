@@ -400,6 +400,7 @@ func Apply(combat model.CombatModel, events []model.Event) model.CombatModel {
 			}
 			if rd, ok := combat.RolledDice[ev.TargetUnitID]; ok {
 				rd.Fired = false
+				rd.Uses = 0 // a readied die gets its full uses again (oracle 10)
 				combat.RolledDice[ev.TargetUnitID] = rd
 			}
 			if combat.ActivatedDice != nil {
@@ -412,8 +413,35 @@ func Apply(combat model.CombatModel, events []model.Event) model.CombatModel {
 					break
 				}
 			}
+		case model.EventDieUsed:
+			combat.History = append(slices.Clip(combat.History), model.DieUse{
+				UnitID:       ev.TargetUnitID,
+				Face:         ev.Face,
+				Pips:         ev.Value,
+				Keywords:     slices.Clone(ev.Keywords),
+				TargetUnitID: ev.ChosenTargetID,
+			})
+		case model.EventFled:
+			combat = flee(combat, ev.TargetUnitID)
 		case model.EventInvalid:
 		}
+	}
+	return combat
+}
+
+// flee takes unit id out of its line and records it in Fled. combat's unit
+// slices are already Apply's own; Fled is cloned by the append. An unknown
+// id is a no-op.
+func flee(combat model.CombatModel, id string) model.CombatModel {
+	match := func(u entity.Unit) bool { return u.ID == id }
+	if i := slices.IndexFunc(combat.PlayerUnits, match); i >= 0 {
+		combat.Fled = append(slices.Clip(combat.Fled), model.FledUnit{Unit: combat.PlayerUnits[i], Index: i, Hero: true})
+		combat.PlayerUnits = slices.Delete(combat.PlayerUnits, i, i+1)
+		return combat
+	}
+	if i := slices.IndexFunc(combat.EnemyUnits, match); i >= 0 {
+		combat.Fled = append(slices.Clip(combat.Fled), model.FledUnit{Unit: combat.EnemyUnits[i], Index: i})
+		combat.EnemyUnits = slices.Delete(combat.EnemyUnits, i, i+1)
 	}
 	return combat
 }
@@ -467,7 +495,8 @@ func applyEvent(attrs map[string]core.Attribute, ev model.Event) map[string]core
 			h.Base = min(h.Base, 0)
 			attrs["health"] = h
 		}
-	case model.EventInvalid, model.EventManaGained, model.EventPipsChanged, model.EventSideBlanked, model.EventDieReadied:
+	case model.EventInvalid, model.EventManaGained, model.EventPipsChanged, model.EventSideBlanked, model.EventDieReadied,
+		model.EventDieUsed, model.EventFled:
 	}
 	return attrs
 }

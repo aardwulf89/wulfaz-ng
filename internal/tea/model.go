@@ -472,6 +472,7 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 	combat.ScheduleTail = 0
 	combat.EndTurnConfirmPending = false
 	combat.UsableDiceRemaining = 0
+	combat.History = nil // the dice-use history lasts one turn (Ref §1.3)
 
 	// Turn each roll index into the unit's RolledDie
 	allUnits := getAllUnits(combat)
@@ -707,12 +708,14 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 
 	// Record the presented action on the schedule before applying the
 	// events, so each target's before-values are captured.
+	// EventDieUsed feeds the history only: it is neither played nor logged.
+	shown := presentedEvents(msg.Events)
 	var textStartedAt int64
 	if msg.Timestamp > 0 {
 		entry := model.ScheduledAction{
 			SourceUnitID: msg.SourceUnitID,
-			Targets:      actionTargetsBefore(combat, msg.Events),
-			Events:       msg.Events,
+			Targets:      actionTargetsBefore(combat, shown),
+			Events:       shown,
 		}
 		combat.NextActionSeq++
 		entry.Seq = combat.NextActionSeq
@@ -729,7 +732,7 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 	if source == "" {
 		source = "Burst"
 	}
-	for _, ev := range msg.Events {
+	for _, ev := range shown {
 		combat.Log = appendLogEntryAt(combat.Log, eventLogLine(source, ev), textStartedAt)
 	}
 
@@ -756,6 +759,17 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 	return m, nil
 }
 
+// presentedEvents is the events of evs that are played and logged, in order.
+func presentedEvents(evs []model.Event) []model.Event {
+	out := make([]model.Event, 0, len(evs))
+	for _, ev := range evs {
+		if ev.Kind.Presented() {
+			out = append(out, ev)
+		}
+	}
+	return out
+}
+
 // eventLogLine is ev's line in the combat log. Faces show 1-based.
 func eventLogLine(source string, ev model.Event) string {
 	switch ev.Kind {
@@ -772,7 +786,9 @@ func eventLogLine(source string, ev model.Event) string {
 		return ev.TargetUnitID + " dies"
 	case model.EventDieReadied:
 		return ev.TargetUnitID + "'s die is ready again"
-	case model.EventDamaged, model.EventShielded, model.EventHealed, model.EventInvalid:
+	case model.EventFled:
+		return ev.TargetUnitID + " flees"
+	case model.EventDamaged, model.EventShielded, model.EventHealed, model.EventDieUsed, model.EventInvalid:
 	}
 	return fmt.Sprintf("%s -> %s: %s %d", source, ev.TargetUnitID, ev.Kind, ev.Value)
 }

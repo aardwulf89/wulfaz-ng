@@ -193,7 +193,7 @@ func TestUndo_ReplaysActionResolvedEvents(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("replayed UndoLog has no ActionResolved entry: %+v", got.UndoLog)
 	}
-	if !slices.Equal(got.UndoLog[i].Events, hit) {
+	if !reflect.DeepEqual(got.UndoLog[i].Events, hit) {
 		t.Errorf("logged events = %+v, want %+v", got.UndoLog[i].Events, hit)
 	}
 }

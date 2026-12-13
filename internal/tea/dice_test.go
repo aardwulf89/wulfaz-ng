@@ -725,3 +725,12 @@ func TestRampage_ReadiesDie(t *testing.T) {
 		t.Errorf("e2 hp = %d, want 7 after the second use", e2.Attributes["health"].Base)
 	}
 }
+
+func TestRoundStarted_ClearsHistory(t *testing.T) {
+	m := commandModel()
+	m.Combat.History = []model.DieUse{{UnitID: "A", Pips: 3}}
+	got, _ := m.Update(model.RoundStarted{Round: 2, UnitRolls: map[string]int{"A": 0, "H": 0}})
+	if len(got.Combat.History) != 0 {
+		t.Errorf("History = %+v, want empty", got.Combat.History)
+	}
+}

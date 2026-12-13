@@ -160,7 +160,7 @@ func TestResolve(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := resolve.Resolve(tc.combat, tc.action); !slices.Equal(got, tc.want) {
+			if got := resolve.Resolve(tc.combat, tc.action); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("Resolve = %+v, want %+v", got, tc.want)
 			}
 		})
@@ -402,7 +402,7 @@ func TestResolve_SideChanges(t *testing.T) {
 			c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 5, 5, 0)},
 				map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 2, tc.kws...)})
 			got := sideEvents(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "e1"}))
-			if !slices.Equal(got, tc.want) {
+			if !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("side events = %+v, want %+v", got, tc.want)
 			}
 		})
@@ -422,4 +422,77 @@ func TestResolve_EnemyRampageReadiesNothing(t *testing.T) {
 	if n := countKind(evs, model.EventDieReadied); n != 0 {
 		t.Errorf("%d DieReadied for a monster's rampage, want 0", n)
 	}
+}
+
+func TestApply_HistoryAndFlee(t *testing.T) {
+	base := func() model.CombatModel {
+		c := combatWith(
+			[]entity.Unit{unitWith("p1", 5, 10, 0)},
+			[]entity.Unit{unitWith("A", 10, 10, 0), unitWith("B", 10, 10, 0), unitWith("C", 10, 10, 0)},
+			map[string]entity.RolledDie{"p1": {Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 2}}, Uses: 1, Fired: true}},
+		)
+		c.ActivatedDice = map[string]bool{"p1": true}
+		return c
+	}
+	t.Run("die used appends history", func(t *testing.T) {
+		c := base()
+		got := resolve.Apply(c, []model.Event{{
+			Kind: model.EventDieUsed, TargetUnitID: "p1", Value: 3, Face: 0,
+			Keywords: []entity.Keyword{entity.KeywordPair}, ChosenTargetID: "A",
+		}})
+		want := []model.DieUse{{UnitID: "p1", Face: 0, Pips: 3, Keywords: []entity.Keyword{entity.KeywordPair}, TargetUnitID: "A"}}
+		if !reflect.DeepEqual(got.History, want) {
+			t.Errorf("History = %+v, want %+v", got.History, want)
+		}
+		if c.History != nil {
+			t.Errorf("input History = %+v, want nil", c.History)
+		}
+	})
+	t.Run("fled removes the unit and records it", func(t *testing.T) {
+		got := resolve.Apply(base(), []model.Event{{Kind: model.EventFled, TargetUnitID: "B"}})
+		var ids []string
+		for _, u := range got.EnemyUnits {
+			ids = append(ids, u.ID)
+		}
+		if !slices.Equal(ids, []string{"A", "C"}) {
+			t.Errorf("EnemyUnits = %v, want [A C]", ids)
+		}
+		if len(got.Fled) != 1 || got.Fled[0].Unit.ID != "B" || got.Fled[0].Index != 1 || got.Fled[0].Hero {
+			t.Errorf("Fled = %+v, want [{B 1 false}]", got.Fled)
+		}
+	})
+	t.Run("fled hero", func(t *testing.T) {
+		got := resolve.Apply(base(), []model.Event{{Kind: model.EventFled, TargetUnitID: "p1"}})
+		if len(got.PlayerUnits) != 0 || len(got.Fled) != 1 || !got.Fled[0].Hero {
+			t.Errorf("PlayerUnits %d Fled %+v, want 0 and a hero entry", len(got.PlayerUnits), got.Fled)
+		}
+	})
+	t.Run("fled unknown changes nothing", func(t *testing.T) {
+		c := base()
+		got := resolve.Apply(c, []model.Event{{Kind: model.EventFled, TargetUnitID: "zz"}})
+		if !reflect.DeepEqual(got, c) {
+			t.Errorf("Apply of Fled on an unknown unit changed the combat: %+v", got)
+		}
+	})
+	t.Run("die readied resets uses", func(t *testing.T) {
+		got := resolve.Apply(base(), []model.Event{{Kind: model.EventDieReadied, TargetUnitID: "p1"}})
+		if got.RolledDice["p1"].Uses != 0 {
+			t.Errorf("Uses = %d, want 0", got.RolledDice["p1"].Uses)
+		}
+	})
+	t.Run("input untouched", func(t *testing.T) {
+		c := base()
+		c.History = []model.DieUse{{UnitID: "p1", Pips: 1, Keywords: []entity.Keyword{entity.KeywordChain}}}
+		c.Fled = []model.FledUnit{{Unit: unitWith("X", 1, 1, 0)}}
+		before, _ := json.Marshal(c)
+		resolve.Apply(c, []model.Event{
+			{Kind: model.EventDieUsed, TargetUnitID: "p1", Value: 2, Keywords: []entity.Keyword{entity.KeywordPair}},
+			{Kind: model.EventFled, TargetUnitID: "A"},
+			{Kind: model.EventFled, TargetUnitID: "p1"},
+		})
+		after, _ := json.Marshal(c)
+		if string(before) != string(after) {
+			t.Errorf("Apply wrote through:\nbefore %s\nafter  %s", before, after)
+		}
+	})
 }

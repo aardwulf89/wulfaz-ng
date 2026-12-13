@@ -1,7 +1,7 @@
 package resolve_test
 
 import (
-	"slices"
+	"reflect"
 	"testing"
 
 	"wulfaz/internal/entity"
@@ -57,7 +57,7 @@ func TestResolve_Golden(t *testing.T) {
 			{Kind: model.EventDamaged, TargetUnitID: "B", Value: 2},
 			{Kind: model.EventDamaged, TargetUnitID: "C", Value: 2},
 		}
-		if !slices.Equal(evs, want) {
+		if !reflect.DeepEqual(evs, want) {
 			t.Fatalf("events = %+v, want %+v", evs, want)
 		}
 		after := resolve.Apply(c, evs)
@@ -107,7 +107,7 @@ func TestResolve_Golden(t *testing.T) {
 					{Kind: model.EventDamaged, TargetUnitID: "R", Value: row.dr},
 					{Kind: model.EventHealed, TargetUnitID: "p1", Value: row.sh},
 				}
-				if !slices.Equal(evs, want) {
+				if !reflect.DeepEqual(evs, want) {
 					t.Errorf("events = %+v, want %+v", evs, want)
 				}
 			})
@@ -122,7 +122,7 @@ func TestResolve_Golden(t *testing.T) {
 			{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 30},
 			{Kind: model.EventHealed, TargetUnitID: "p1", Value: 30},
 		}
-		if got := eventsOn(evs, "p1"); !slices.Equal(got, want) {
+		if got := eventsOn(evs, "p1"); !reflect.DeepEqual(got, want) {
 			t.Errorf("source events = %+v, want %+v", got, want)
 		}
 		if countKind(evs, model.EventDied) != 0 {
@@ -165,7 +165,7 @@ func TestResolve_Golden(t *testing.T) {
 			{Kind: model.EventShielded, TargetUnitID: "p1", Value: 1},
 			{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 1},
 		}
-		if !slices.Equal(evs, want) {
+		if !reflect.DeepEqual(evs, want) {
 			t.Errorf("events = %+v, want %+v", evs, want)
 		}
 		if got := hp(resolve.Apply(c, evs), "p1"); got != 1 {
@@ -221,7 +221,7 @@ func TestResolve_DeathLoop(t *testing.T) {
 			{Kind: model.EventDied, TargetUnitID: "e1"},
 			{Kind: model.EventDied, TargetUnitID: "p1"},
 		}
-		if !slices.Equal(evs, want) {
+		if !reflect.DeepEqual(evs, want) {
 			t.Errorf("events = %+v, want %+v", evs, want)
 		}
 	})
@@ -233,7 +233,7 @@ func TestResolve_DeathLoop(t *testing.T) {
 	})
 	t.Run("rampage after a kill", func(t *testing.T) {
 		evs := run(5, 3, kwFace(entity.DieDamage, 5, entity.KeywordRampage))
-		if got := evs[len(evs)-1]; got != (model.Event{Kind: model.EventDieReadied, TargetUnitID: "p1"}) {
+		if got := evs[len(evs)-1]; !reflect.DeepEqual(got, model.Event{Kind: model.EventDieReadied, TargetUnitID: "p1"}) {
 			t.Errorf("last event = %+v, want DieReadied p1", got)
 		}
 	})
@@ -254,7 +254,7 @@ func TestResolve_DeathLoop(t *testing.T) {
 		c = resolve.Apply(c, []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 9}})
 		evs := resolve.Resolve(c, model.Action{SourceUnitID: "e1", TargetUnitID: "p1"})
 		want := []model.Event{{Kind: model.EventShielded, TargetUnitID: "e1", Value: 3}}
-		if !slices.Equal(evs, want) {
+		if !reflect.DeepEqual(evs, want) {
 			t.Errorf("events = %+v, want only the self shield", evs)
 		}
 	})

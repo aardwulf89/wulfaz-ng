@@ -64,6 +64,7 @@ type RolledDie struct {
 	FaceIndex int       // Current face index
 	Locked    bool      // Whether locked from rerolling
 	Fired     bool      // Whether this die has been activated/spent
+	Uses      int       // this turn's uses of a multi-use die (Ref §10)
 }
 
 // CurrentFace returns the die face at the current index.

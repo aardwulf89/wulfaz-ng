@@ -90,6 +90,30 @@ type CombatModel struct {
 	// groooooowth, single use), keyed by unit id, in the order they were
 	// added (spec Q, approach x). A new fight starts with none.
 	SideLayers map[string][]SideLayer
+
+	// History is this turn's dice uses, in order (Ref §1.3): hero, monster
+	// and cantrip uses, each use of a multi-use die. Only a new turn clears it.
+	History []DieUse
+	// Fled is the units that fled this fight, in order.
+	Fled []FledUnit
+}
+
+// DieUse is one dice-use history entry: the side as it stood just before the
+// use (oracle 2026-12-13, item 1).
+type DieUse struct {
+	UnitID       string
+	Face         int
+	Pips         int              // after Ref §4.1 steps 1-4, before target multipliers
+	Keywords     []entity.Keyword // copies included
+	TargetUnitID string           // the chosen target; "" for an untargeted side
+}
+
+// FledUnit is a unit that fled: its state when it fled and its index in its
+// line then.
+type FledUnit struct {
+	Unit  entity.Unit
+	Index int
+	Hero  bool
 }
 
 // AllFaces is SideLayer.Face (and Event.Face) for a change to every face.

@@ -98,6 +98,29 @@ func TestDecodeSave_RoundTrip(t *testing.T) {
 	}
 }
 
+func TestDecodeSave_RoundTripHistoryAndFled(t *testing.T) {
+	m := midFightModel(t)
+	m.Combat.History = []model.DieUse{{UnitID: "x", Face: 1, Pips: 2, Keywords: []entity.Keyword{entity.KeywordPair}, TargetUnitID: "y"}}
+	m.Combat.Fled = []model.FledUnit{{Unit: m.Combat.EnemyUnits[0], Index: 0}}
+	rd := m.Combat.RolledDice
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(rd)
+	for id, d := range m.Combat.RolledDice {
+		d.Uses = 1
+		m.Combat.RolledDice[id] = d
+	}
+	data := mustEncode(t, m)
+	got, err := DecodeSave(data, testContent())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Combat.History, m.Combat.History) || !reflect.DeepEqual(got.Combat.Fled, m.Combat.Fled) {
+		t.Errorf("history %+v fled %+v, want %+v %+v", got.Combat.History, got.Combat.Fled, m.Combat.History, m.Combat.Fled)
+	}
+	if SaveVersion != 4 {
+		t.Errorf("SaveVersion = %d, want 4", SaveVersion)
+	}
+}
+
 func TestDecodeSave(t *testing.T) {
 	enc := func(f func(*Model)) []byte {
 		m := midFightModel(t)
@@ -203,6 +226,8 @@ func TestSaveVersion_EnumsPinned(t *testing.T) {
 		{"EventSideBlanked", int(model.EventSideBlanked), 6},
 		{"EventDied", int(model.EventDied), 7},
 		{"EventDieReadied", int(model.EventDieReadied), 8},
+		{"EventDieUsed", int(model.EventDieUsed), 9},
+		{"EventFled", int(model.EventFled), 10},
 		{"KeywordInvalid", int(entity.KeywordInvalid), 0},
 		{"KeywordDamage", int(entity.KeywordDamage), 1},
 		{"KeywordStasis", int(entity.KeywordStasis), 31},

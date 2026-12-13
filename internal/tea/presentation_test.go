@@ -359,3 +359,26 @@ func TestRoundEndClick_AcceptedWhileScheduled(t *testing.T) {
 		t.Errorf("cmd() = %T, want model.ExecutionComplete", cmd())
 	}
 }
+
+func TestHandleActionResolved_DieUsedNotPresented(t *testing.T) {
+	plain := scheduleDamageMsg("A", "e1", 1e9)
+	used := plain
+	used.Events = append([]model.Event{{Kind: model.EventDieUsed, TargetUnitID: "A", Value: 3, ChosenTargetID: "e1"}}, plain.Events...)
+	want, _ := scheduleTestModel().Update(plain)
+	got, _ := scheduleTestModel().Update(used)
+	e := got.Combat.Schedule[0]
+	for _, ev := range e.Events {
+		if ev.Kind == model.EventDieUsed {
+			t.Errorf("schedule entry holds %+v", ev)
+		}
+	}
+	if !reflect.DeepEqual(e.Targets, want.Combat.Schedule[0].Targets) || e.End() != want.Combat.Schedule[0].End() {
+		t.Errorf("entry %+v, want %+v", e, want.Combat.Schedule[0])
+	}
+	if len(got.Combat.Log) != len(want.Combat.Log) {
+		t.Errorf("log %v, want %v", got.Combat.Log, want.Combat.Log)
+	}
+	if len(got.Combat.History) != 1 {
+		t.Errorf("History = %+v, want one entry", got.Combat.History)
+	}
+}

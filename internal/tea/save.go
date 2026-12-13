@@ -28,7 +28,8 @@ import (
 //
 // 2: Q1, one die per unit.
 // 3: Q2, face keywords, side layers and new event kinds.
-const SaveVersion = 3
+// 4: Q3, dice-use history, fled units, die use counts, new event kinds.
+const SaveVersion = 4
 
 // saveFile is the save file: the Model with the format it is written in.
 type saveFile struct {
