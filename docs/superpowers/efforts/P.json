@@ -91,10 +91,12 @@
     {
       "id": "P3",
       "title": "One pause menu for Escape",
-      "status": "known",
+      "status": "needs-partner",
       "depends_on": [],
       "waits_on": [],
-      "partner_questions": [],
+      "partner_questions": [
+        "Quit to title during an expedition: the save holds only the party as it set out (spec N), so Continue opens the hub and the expedition in progress is lost, the same result as Abandon expedition but with no confirm. Options: (1) offer Quit to title only in the hub, and during an expedition offer only Abandon expedition (confirmed); (2) offer Quit to title during an expedition too, with a confirm that says the expedition is lost; (3) extend the save so an expedition in progress resumes on Continue (a save-format change, likely its own phase)."
+      ],
       "spec": "docs/superpowers/specs/P.md",
       "plan": null,
       "closing": null
