@@ -45,7 +45,7 @@
           "N1: parked — the results lines show raw unit IDs (\"player_1: Warrior → Veteran\") — Ruling: stands; these are the plan's exact strings, and the roster has no display names to use instead"
         ],
         "unfinished": [
-          "Partner item: the N1 hub, results and victory screens have never been seen on screen (Task N1.4: the build sessions have no display, fbdev: eglInitialize failed; TestCampaignSmoke_HubAbandonResults drives the path through the App's dispatch instead); raised by N1; work with no phase, since only someone at a display can do it: run `go run ./cmd/wulfaz` once and step title → hub → equip an item → Borderlands → abandon → results → hub, defer it as a debt, or drop it; interim default: not done; the cost of waiting grows a little as N2 builds the title and save screens on top."
+          "Partner item: the N1 hub, results and victory screens have never been seen on screen (Task N1.4: the build sessions have no display, fbdev: eglInitialize failed; TestCampaignSmoke_HubAbandonResults drives the path through the App's dispatch instead); raised by N1; work with no phase, since only someone at a display can do it: run `go run ./cmd/wulfaz` once and step title → hub → equip an item → Borderlands → abandon → results → hub, defer it as a debt, or drop it; interim default: not done; the cost of waiting grows a little as N2 builds the title and save screens on top. [settled: N1]"
         ],
         "learned": [],
         "replan": []
@@ -90,7 +90,7 @@
           "N2: Final: Ruling: SaveCampaign now syncs the temp file before the rename, with no test that fails first — no test can observe an fsync without a power loss; the suite shows nothing broke — cost if wrong: none, a sync error only adds to the existing write-failure notice."
         ],
         "unfinished": [
-          "Partner item: the N2 title screen (Continue card, the 'Replace saved campaign?' confirm, the unusable-save notice) and the hub/results/victory save-failure hints have never been seen on screen (build sessions have no display; TestCampaignSmoke_LeaveAndContinue and the TestChooseTitle_* tests drive them through the App instead); raised by N2; work with no phase, since only someone at a display can do it: run `go run ./cmd/wulfaz` with WULFAZ_SAVE=/tmp/x.json, start, leave to the title, Continue, then New Campaign and confirm; or defer it as a debt, or drop it; interim default: not done."
+          "Partner item: the N2 title screen (Continue card, the 'Replace saved campaign?' confirm, the unusable-save notice) and the hub/results/victory save-failure hints have never been seen on screen (build sessions have no display; TestCampaignSmoke_LeaveAndContinue and the TestChooseTitle_* tests drive them through the App instead); raised by N2; work with no phase, since only someone at a display can do it: run `go run ./cmd/wulfaz` with WULFAZ_SAVE=/tmp/x.json, start, leave to the title, Continue, then New Campaign and confirm; or defer it as a debt, or drop it; interim default: not done. [settled: N2]"
         ],
         "learned": [],
         "replan": []
@@ -122,7 +122,7 @@
           "N3: the final review's minor on the expeditions-to-a-win delta (in expeditions, against a threshold in points) stands: it matches how mana dice per run and burst casts per run already compare. Cost if wrong: a 1-expedition shift goes unmarked at the default threshold 2, though the number still prints."
         ],
         "unfinished": [
-          "Partner item: Sunken Mire is not retuned to match Barrow Downs (spec N Decided, Unlocks: \"Sunken Mire is retuned down to match Barrow Downs\"; tier-1 first-pick clear spread 18.4 at -runs 200 -random 0.7); raised by N3; the user stopped all balancing mid-N3 as unsound in early rapid development, after 1 cycle (Drowned Band without its ogre: spread 3.1 at -runs 200, 6.0 at -runs 1000) failed TestRealContent_DifficultyCurve and was reverted; work with no phase: do it (first deciding what the difficulty-curve test should check for same-tier zones), defer it as a debt, or drop it; interim default: not done, Mire stays harder than Barrows."
+          "Partner item: Sunken Mire is not retuned to match Barrow Downs (spec N Decided, Unlocks: \"Sunken Mire is retuned down to match Barrow Downs\"; tier-1 first-pick clear spread 18.4 at -runs 200 -random 0.7); raised by N3; the user stopped all balancing mid-N3 as unsound in early rapid development, after 1 cycle (Drowned Band without its ogre: spread 3.1 at -runs 200, 6.0 at -runs 1000) failed TestRealContent_DifficultyCurve and was reverted; work with no phase: do it (first deciding what the difficulty-curve test should check for same-tier zones), defer it as a debt, or drop it; interim default: not done, Mire stays harder than Barrows. [settled: N3]"
         ],
         "learned": [
           "TestRealContent_DifficultyCurve (internal/template/content_data_test.go) requires each zone's mean non-boss HP and expected damage to exceed the previous zone's in route order (spec H). Spec N's same-tier matching conflicts with it: N3's one Mire retune (Drowned Band without its ogre) made Mire's mean eD 4.00, under Barrows' 4.38 and Borderlands' 4.08, and failed it. Any later retune of Mire down to Barrows must first decide what that test should check.",

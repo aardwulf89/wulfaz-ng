@@ -340,6 +340,7 @@ the campaign. A campaign cannot be lost.
   retune), Within an expedition, Hub and Campaign above, except the
   title-screen Continue/confirm (N2). Sim: the fixed policy and
   `-max-expeditions` (default 30, stalled campaigns counted).
+  End round (Record): the N1 screens never seen on a display (hub, results, victory) are the user's own manual check, done the next time they run the game, together with N2's; not tracked: `WULFAZ_SAVE=/tmp/x.json go run ./cmd/wulfaz`, title → New Campaign → hub → equip an item → Borderlands → abandon → results → hub → leave → Continue → New Campaign → confirm.
 - **Proposed:** Route data, Model, Msgs, Screens and the N1 part of Sim
   under Proposed above.
 - **Depends on:** none
@@ -354,7 +355,9 @@ the campaign. A campaign cannot be lost.
 - **Limits:** One slot, no migration, no saving mid-expedition beyond
   the expedition-start save. The sim never saves.
 - **Decided:** Everything under Saving above; the title-screen items
-  under Campaign.
+  under Campaign. End round (Record): the N2 title and save screens never
+  seen on a display are part of the same manual walkthrough recorded
+  under N1; not tracked.
 - **Proposed:** Saving (N2) under Proposed above.
 - **Depends on:** N1
 - **Waits on:** none
@@ -370,7 +373,11 @@ the campaign. A campaign cannot be lost.
   balance is out of scope unless the report shows a zone the policy
   cannot clear at all (then report it, don't fix it here).
 - **Decided:** The report contents under Sim above; same-tier zones
-  matched by retuning Mire down.
+  matched by retuning Mire down. End round (Record): no retune now; the
+  user ruled balancing unsound during early, rapid development (mid-N3).
+  The sim's tier lines (`-random 0.7`) stay for later; a later retune
+  first decides what `TestRealContent_DifficultyCurve` checks for
+  same-tier zones.
 - **Proposed:** The tie-break and "matched" threshold under Sim and
   Tuning above.
 - **Depends on:** N1
