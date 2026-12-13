@@ -4,8 +4,10 @@ import (
 	"image/color"
 	"testing"
 
+	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 )
 
 func TestGetDieStateIgnoresLock(t *testing.T) {
@@ -73,5 +75,42 @@ func TestDieTypeColor(t *testing.T) {
 				t.Errorf("DieTypeColor(%v) = %v, want %v", tt.typ, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestPipsLabel(t *testing.T) {
+	tests := []struct {
+		name string
+		face entity.DieFace
+		pips int
+		want string
+	}{
+		{"damage", entity.DieFace{Type: entity.DieDamage, Value: 1}, 3, "D3"},
+		{"shield", entity.DieFace{Type: entity.DieShield, Value: 1}, 4, "S4"},
+		{"heal", entity.DieFace{Type: entity.DieHeal, Value: 2}, 2, "H2"},
+		{"mana", entity.DieFace{Type: entity.DieMana, Value: 2}, 0, "M0"},
+		{"blank", entity.DieFace{Type: entity.DieBlank}, 5, "x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := PipsLabel(tt.face, tt.pips); got != tt.want {
+				t.Errorf("PipsLabel = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// A steel side with 2 shields reads 2 above its face value.
+func TestPipsLabel_Steel(t *testing.T) {
+	u := unit("A", 1, 1, true)
+	u.Attributes["shields"] = core.Attribute{Name: "shields", Base: 2}
+	c := model.CombatModel{
+		PlayerUnits: []entity.Unit{u},
+		RolledDice: map[string]entity.RolledDie{"A": {Faces: []entity.DieFace{
+			{Type: entity.DieShield, Value: 1, Keywords: []entity.Keyword{entity.KeywordSteel}},
+		}}},
+	}
+	if got := PipsLabel(resolve.CurrentPips(c, "A")); got != "S3" {
+		t.Errorf("label = %q, want S3", got)
 	}
 }

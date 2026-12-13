@@ -43,6 +43,9 @@ const (
 	ColorTextDamage = 0xFF5050FF // Red
 	ColorTextHeal   = 0x50FF50FF // Green
 	ColorTextShield = 0xAAAAAAFF // Grey
+	ColorTextMana   = 0xB070FFFF // Violet, the mana die color
+	ColorTextDied   = 0x888888FF // Dim grey
+	ColorTextReady  = 0xFFFFFFFF // White
 )
 
 type GamePhase int

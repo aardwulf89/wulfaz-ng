@@ -16,8 +16,8 @@ import (
 func FloatingTexts(schedule []model.ScheduledAction) []model.FloatingText {
 	var texts []model.FloatingText
 	for _, e := range schedule {
-		at := e.Impact()
-		for _, ev := range e.Events {
+		for i, ev := range e.Events {
+			at := e.EventAt(i)
 			offset := textsShowing(texts, ev.TargetUnitID, at)
 			add := func(text string, color uint32) {
 				texts = append(texts, model.FloatingText{UnitID: ev.TargetUnitID, Text: text, ColorRGBA: color, StartedAt: at, YOffset: offset})
@@ -35,8 +35,14 @@ func FloatingTexts(schedule []model.ScheduledAction) []model.FloatingText {
 				add(fmt.Sprintf("+%d", ev.Value), model.ColorTextHeal)
 			case model.EventShielded:
 				add(fmt.Sprintf("+%d", ev.Value), model.ColorTextShield)
-			case model.EventInvalid, model.EventManaGained, model.EventPipsChanged, model.EventSideBlanked, model.EventDied, model.EventDieReadied:
-				// texts for the Q2 kinds arrive with Q2.9
+			case model.EventManaGained:
+				add(fmt.Sprintf("+%d mana", ev.Value), model.ColorTextMana)
+			case model.EventDied:
+				add("dies", model.ColorTextDied)
+			case model.EventDieReadied:
+				add("ready", model.ColorTextReady)
+			case model.EventInvalid, model.EventPipsChanged, model.EventSideBlanked:
+				// no text: the die face shows a side change
 			}
 		}
 	}

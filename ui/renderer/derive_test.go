@@ -11,7 +11,7 @@ func hit(target string, kind model.EventKind, value, absorbed int) model.Event {
 	return model.Event{Kind: kind, TargetUnitID: target, Value: value, ShieldAbsorbed: absorbed}
 }
 
-func TestFloatingTexts_OnePerResultAtImpact(t *testing.T) {
+func TestFloatingTexts_OnePerResultStaggered(t *testing.T) {
 	e := model.ScheduledAction{Seq: 1, SourceUnitID: "A", PlayAt: 1e9, Events: []model.Event{
 		hit("e1", model.EventDamaged, 5, 2), hit("A", model.EventHealed, 3, 0), hit("A", model.EventShielded, 4, 0), hit("e1", model.EventInvalid, 0, 0),
 	}}
@@ -19,8 +19,8 @@ func TestFloatingTexts_OnePerResultAtImpact(t *testing.T) {
 	want := []model.FloatingText{
 		{UnitID: "e1", Text: "-2", ColorRGBA: model.ColorTextShield, StartedAt: e.Impact()},
 		{UnitID: "e1", Text: "-3", ColorRGBA: model.ColorTextDamage, StartedAt: e.Impact(), YOffset: 1},
-		{UnitID: "A", Text: "+3", ColorRGBA: model.ColorTextHeal, StartedAt: e.Impact()},
-		{UnitID: "A", Text: "+4", ColorRGBA: model.ColorTextShield, StartedAt: e.Impact(), YOffset: 1},
+		{UnitID: "A", Text: "+3", ColorRGBA: model.ColorTextHeal, StartedAt: e.Impact() + model.EventStagger},
+		{UnitID: "A", Text: "+4", ColorRGBA: model.ColorTextShield, StartedAt: e.Impact() + 2*model.EventStagger, YOffset: 1},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("FloatingTexts =\n%+v\nwant\n%+v", got, want)
@@ -35,5 +35,23 @@ func TestFloatingTexts_StackIgnoresTextsNotOnScreen(t *testing.T) {
 	texts := FloatingTexts([]model.ScheduledAction{first, showing, last})
 	if got := texts[len(texts)-1].YOffset; got != 1 {
 		t.Errorf("YOffset = %d, want 1 (the first text has expired)", got)
+	}
+}
+
+func TestFloatingTexts(t *testing.T) {
+	e := model.ScheduledAction{Seq: 1, SourceUnitID: "A", PlayAt: 1e9, Events: []model.Event{
+		hit("e1", model.EventDamaged, 5, 0), hit("e1", model.EventDied, 0, 0), hit("A", model.EventManaGained, 2, 0),
+		{Kind: model.EventPipsChanged, TargetUnitID: "A", Value: 1},
+		hit("A", model.EventDieReadied, 0, 0),
+	}}
+	got := FloatingTexts([]model.ScheduledAction{e})
+	want := []model.FloatingText{
+		{UnitID: "e1", Text: "-5", ColorRGBA: model.ColorTextDamage, StartedAt: e.Impact()},
+		{UnitID: "e1", Text: "dies", ColorRGBA: model.ColorTextDied, StartedAt: e.Impact() + 80_000_000, YOffset: 1},
+		{UnitID: "A", Text: "+2 mana", ColorRGBA: model.ColorTextMana, StartedAt: e.Impact() + 160_000_000},
+		{UnitID: "A", Text: "ready", ColorRGBA: model.ColorTextReady, StartedAt: e.Impact() + 320_000_000, YOffset: 1},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("FloatingTexts =\n%+v\nwant\n%+v", got, want)
 	}
 }

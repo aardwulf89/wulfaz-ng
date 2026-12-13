@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"wulfaz/internal/core"
+
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 )
@@ -177,5 +179,28 @@ func TestIntentLineEnds(t *testing.T) {
 	x0, y0, x1, y1, ok := intentLineEnds(l, IntentLine{SourceUnitID: "e1", TargetUnitID: "A"})
 	if !ok || x0 != 600 || y0 != 120 || x1 != 150 || y1 != 120 {
 		t.Errorf("ends = (%v,%v)-(%v,%v) ok=%v, want (600,120)-(150,120) ok", x0, y0, x1, y1, ok)
+	}
+}
+
+func TestIncomingBadges(t *testing.T) {
+	c := intentCombat()
+	got := IncomingBadges(c)
+	if want := map[string]int{"A": 48}; !reflect.DeepEqual(got, want) {
+		t.Errorf("IncomingBadges = %v, want %v", got, want)
+	}
+	c.EnemyTargets = map[string]string{}
+	if got := IncomingBadges(c); len(got) != 0 {
+		t.Errorf("IncomingBadges with nothing queued = %v, want none", got)
+	}
+}
+
+// The line width follows the computed pips: steel adds e1's 2 shields.
+func TestIntentLines_ComputedPips(t *testing.T) {
+	c := intentCombat()
+	c.EnemyUnits[0].Attributes["shields"] = core.Attribute{Name: "shields", Base: 2}
+	c.RolledDice["e1"] = entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3, Keywords: []entity.Keyword{entity.KeywordSteel}}}}
+	got := IntentLines(c, map[string]float32{"e1": 1})
+	if len(got) != 1 || got[0].Width != 6 {
+		t.Errorf("IntentLines = %+v, want one line of width 6", got)
 	}
 }

@@ -9,6 +9,7 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -54,7 +55,7 @@ func IntentLines(combat model.CombatModel, strength map[string]float32) []Intent
 		if !unitAlive(combat.EnemyUnits, e) || !combat.IsPlayerUnit(t) {
 			continue
 		}
-		value, ok := damageValue(combat.RolledDice, e)
+		value, ok := damageValue(combat, e)
 		if !ok {
 			continue
 		}
@@ -86,11 +87,29 @@ func VirtualScale(w, h int) int {
 	return max(1, min(max(w, h)/290, min(w, h)/155))
 }
 
-func damageValue(rolled map[string]entity.RolledDie, id string) (int, bool) {
-	if f := rolled[id].CurrentFace(); f.Type == entity.DieDamage {
-		return f.Value, true
+// damageValue is enemy id's computed damage pips, if its face deals damage.
+func damageValue(combat model.CombatModel, id string) (int, bool) {
+	if _, ok := combat.RolledDice[id]; !ok {
+		return 0, false
+	}
+	if f, pips := resolve.CurrentPips(combat, id); f.Type == entity.DieDamage {
+		return pips, true
 	}
 	return 0, false
+}
+
+// IncomingBadges maps each living hero the queued enemy actions will hurt
+// to the hp they take after shields, overkill included (resolve.Project).
+// The board recomputes it every frame, so it follows every action.
+func IncomingBadges(combat model.CombatModel) map[string]int {
+	loss := resolve.Project(combat).Loss
+	out := map[string]int{}
+	for _, u := range combat.PlayerUnits {
+		if n := loss[u.ID]; n > 0 && u.IsAlive() {
+			out[u.ID] = n
+		}
+	}
+	return out
 }
 
 // unitAlive reports whether id is one of units and alive.
