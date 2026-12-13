@@ -420,3 +420,50 @@ func TestPollCombatInput_SlotKeys(t *testing.T) {
 		})
 	}
 }
+
+// In active combat Escape closes open panels, else deselects, else pauses
+// (spec P, Escape).
+func TestPollInput_Escape(t *testing.T) {
+	tests := []struct {
+		name      string
+		setup     func(c *model.CombatModel)
+		panel     bool
+		wantPhase model.CombatPhase
+		wantSel   string
+	}{
+		{name: "panel open closes it", panel: true, wantPhase: model.CombatActive},
+		{name: "selection deselects", setup: func(c *model.CombatModel) { c.SelectedUnitID = "H" }, wantPhase: model.CombatActive},
+		{name: "nothing pauses", wantPhase: model.CombatPaused},
+		{name: "confirm with panel closes it", setup: func(c *model.CombatModel) { c.EndTurnConfirmPending = true }, panel: true, wantPhase: model.CombatActive},
+		{
+			name:      "confirm with selection pauses",
+			setup:     func(c *model.CombatModel) { c.EndTurnConfirmPending = true; c.SelectedUnitID = "H" },
+			wantPhase: model.CombatPaused,
+			wantSel:   "H",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			if tt.setup != nil {
+				tt.setup(&combat)
+			}
+			a, in := inputApp(combat)
+			if tt.panel {
+				a.panels.apply(panelAction{Kind: actOpenDie, UnitID: "A"}, a.intent, 0)
+			}
+			in.key(ebiten.KeyEscape)
+			a.pollInput()
+			got := a.rt.Model().Combat
+			if got.Phase != tt.wantPhase {
+				t.Errorf("combat phase = %v, want %v", got.Phase, tt.wantPhase)
+			}
+			if got.SelectedUnitID != tt.wantSel {
+				t.Errorf("selected = %q, want %q", got.SelectedUnitID, tt.wantSel)
+			}
+			if open := openPanels(&a.panels); len(open) != 0 {
+				t.Errorf("open panels = %+v, want none", open)
+			}
+		})
+	}
+}

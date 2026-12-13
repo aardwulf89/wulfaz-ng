@@ -384,12 +384,13 @@ func formatSettings(s model.Settings) string {
 
 // pollInput checks for player input and dispatches appropriate messages
 func (a *App) pollInput() {
-	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-		// Combat: ESC toggles pause
+	if a.in().IsKeyJustPressed(ebiten.KeyEscape) {
+		// Combat: ESC closes the panels, else drops a selection, else
+		// toggles pause (spec P).
 		if a.shown().Phase == model.PhaseCombat {
 			switch a.shown().Combat.Phase {
 			case model.CombatActive:
-				a.do(tea.KeyFor[model.PlayerPaused](tea.ActionKey{}))
+				a.escapeCombat()
 			case model.CombatPaused:
 				a.do(tea.KeyFor[model.PlayerResumed](tea.ActionKey{}))
 			case model.CombatSetup, model.CombatResolved:
@@ -438,6 +439,23 @@ func (a *App) pollInput() {
 			a.do(tea.KeyFor[model.TitleReturned](tea.ActionKey{}))
 		}
 	}
+}
+
+// escapeCombat is Escape in active combat: it closes open panels if any;
+// else it drops a selected die or spell; else it pauses (spec P).
+func (a *App) escapeCombat() {
+	if topOpen(a.panels.stack) >= 0 {
+		a.closePanels()
+		return
+	}
+	combat := a.shown().Combat
+	if combat.SelectedSpell != "" && a.do(tea.KeyFor[model.SpellDeselected](tea.ActionKey{})) {
+		return
+	}
+	if combat.SelectedUnitID != "" && a.do(tea.KeyFor[model.DieDeselected](tea.ActionKey{})) {
+		return
+	}
+	a.do(tea.KeyFor[model.PlayerPaused](tea.ActionKey{}))
 }
 
 // screenCardTriggered reports SPACE, Enter, or a click on the end screen's
