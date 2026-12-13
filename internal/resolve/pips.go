@@ -20,7 +20,7 @@ func FacePips(combat model.CombatModel, unitID string, face int) int {
 	if face < 0 || face >= len(faces) {
 		return 0
 	}
-	return userPips(combat, unitID, faces[face], 0)
+	return userPips(combat, unitID, withCopies(combat, faces[face]), 0)
 }
 
 // CurrentPips returns unitID's current effective face and its computed pips.
@@ -35,14 +35,15 @@ func currentPips(combat model.CombatModel, unitID string, depth int) (entity.Die
 	return f, userPips(combat, unitID, f, depth)
 }
 
-// currentFace is unitID's current effective face, blank when it has none.
+// currentFace is unitID's current effective face with copycat's copies,
+// blank when it has none.
 func currentFace(combat model.CombatModel, unitID string) entity.DieFace {
 	faces := EffectiveFaces(combat, unitID)
 	i := combat.RolledDice[unitID].FaceIndex
 	if i < 0 || i >= len(faces) {
 		return entity.DieFace{Type: entity.DieBlank}
 	}
-	return faces[i]
+	return withCopies(combat, faces[i])
 }
 
 // userPips is f's value with its ClassUser keywords applied in order on the
@@ -52,8 +53,15 @@ func currentFace(combat model.CombatModel, unitID string) entity.DieFace {
 // acceptance. Ref §20 fact 11 has a monster read the projection too [L]; the
 // two differ only when a monster's own queued self cost (pain, death, guilt)
 // projects it hurt, and no monster side carries deathwish or defy.
+//
+// echo (Ref §4.1 step 3) runs first wherever it is authored: with a die used
+// before it this turn, the value becomes that die's recorded pips (oracle 6).
+// pair, trio, chain and inspired read the history at their position.
 func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth int) int {
 	v := clampPips(f.Value)
+	if prev, ok := lastUse(combat.History); ok && f.Has(entity.KeywordEcho) {
+		v = clampPips(prev.Pips)
+	}
 	u, _ := findUnit(combat, unitID)
 	projects := depth == 0 && combat.IsPlayerUnit(unitID)
 	var proj *Projection
@@ -65,6 +73,10 @@ func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth i
 		return *proj
 	}
 	for _, k := range f.Keywords {
+		if mult, ok := historyCondition(k, v, f, combat.History); ok {
+			v = clampPips(v * mult)
+			continue
+		}
 		switch k {
 		case entity.KeywordPristine:
 			if health(u) == maxHealth(u) {
@@ -105,11 +117,12 @@ func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth i
 	return v
 }
 
-// targetMultiplied is v with f's target-condition keywords (engage, cruel)
-// applied in order against target t (Ref §4.1 step 5).
-func targetMultiplied(v int, f entity.DieFace, t entity.Unit) int {
+// targetMultiplied is v with f's target-condition keywords (engage, cruel,
+// focus) applied in order against target t (Ref §4.1 step 5). h is the
+// history as the action started.
+func targetMultiplied(v int, f entity.DieFace, t entity.Unit, h []model.DieUse) int {
 	for _, k := range f.Keywords {
-		if targetCondition(k, t) {
+		if targetCondition(k, t, h) {
 			v = clampPips(v * 2)
 		}
 	}
@@ -117,13 +130,15 @@ func targetMultiplied(v int, f entity.DieFace, t entity.Unit) int {
 }
 
 // targetCondition reports whether k is a target-condition keyword whose
-// condition holds for t.
-func targetCondition(k entity.Keyword, t entity.Unit) bool {
+// condition holds for t, given history h.
+func targetCondition(k entity.Keyword, t entity.Unit, h []model.DieUse) bool {
 	switch k {
 	case entity.KeywordEngage:
 		return health(t) == maxHealth(t)
 	case entity.KeywordCruel:
 		return health(t) <= maxHealth(t)/2
+	case entity.KeywordFocus:
+		return focused(t, h)
 	case entity.KeywordInvalid, entity.KeywordDamage, entity.KeywordShield, entity.KeywordHeal,
 		entity.KeywordCleave, entity.KeywordDescend, entity.KeywordHeavy, entity.KeywordEliminate,
 		entity.KeywordPristine, entity.KeywordDeathwish, entity.KeywordSteel, entity.KeywordBloodlust,
@@ -132,7 +147,7 @@ func targetCondition(k entity.Keyword, t entity.Unit) bool {
 		entity.KeywordGrowth, entity.KeywordDecay, entity.KeywordGroooooowth, entity.KeywordSingleUse,
 		entity.KeywordRampage, entity.KeywordRescue, entity.KeywordGuilt, entity.KeywordRepel,
 		entity.KeywordSticky, entity.KeywordStasis, entity.KeywordMandatory,
-		entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
+		entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired,
 		entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
 		entity.KeywordFierce:
 	}

@@ -160,7 +160,7 @@ func TestResolve(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := resolve.Resolve(tc.combat, tc.action); !reflect.DeepEqual(got, tc.want) {
+			if got := effects(resolve.Resolve(tc.combat, tc.action)); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("Resolve = %+v, want %+v", got, tc.want)
 			}
 		})
@@ -495,4 +495,15 @@ func TestApply_HistoryAndFlee(t *testing.T) {
 			t.Errorf("Apply wrote through:\nbefore %s\nafter  %s", before, after)
 		}
 	})
+}
+
+// effects is evs without the history's EventDieUsed: what the action did.
+func effects(evs []model.Event) []model.Event {
+	var out []model.Event
+	for _, ev := range evs {
+		if ev.Kind != model.EventDieUsed {
+			out = append(out, ev)
+		}
+	}
+	return out
 }

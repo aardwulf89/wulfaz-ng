@@ -32,6 +32,7 @@ func resolveAction(combat model.CombatModel, action model.Action, depth int) []m
 	if !ok {
 		return nil
 	}
+	r.recordUse()
 	r.selfEffects()
 	r.hitAll()
 	r.selfCosts()
@@ -56,13 +57,14 @@ type actionRun struct {
 	aliveAtStart map[string]bool
 	died         map[string]bool
 	depth        int
+	history      []model.DieUse // the history as the action started
 	events       []model.Event
 }
 
 // newActionRun freezes the action's face, pips, hits and self amount. It
 // reports false for an action that does nothing.
 func newActionRun(combat model.CombatModel, action model.Action, depth int) (*actionRun, bool) {
-	r := &actionRun{start: combat, work: combat, action: action, source: action.SourceUnitID, depth: depth}
+	r := &actionRun{start: combat, work: combat, action: action, source: action.SourceUnitID, depth: depth, history: combat.History}
 	switch action.Spell {
 	case "":
 		if !aliveIn(combat, r.source) {
@@ -108,7 +110,7 @@ func (r *actionRun) selfAmount() int {
 		all := true
 		for _, id := range r.hits {
 			u, _ := findUnit(r.start, id)
-			all = all && r.aliveAtStart[id] && targetCondition(k, u)
+			all = all && r.aliveAtStart[id] && targetCondition(k, u, r.history)
 		}
 		if all {
 			v = clampPips(v * 2)
@@ -124,6 +126,27 @@ func (r *actionRun) emit(ev model.Event) {
 	if ev.Kind == model.EventDied {
 		r.died[ev.TargetUnitID] = true
 	}
+}
+
+// recordUse adds a die use to the history (Ref §1.3): the side as it stood
+// before the use, and its chosen target, "" for an untargeted mana face. A
+// spell is not a die use (oracle 8).
+func (r *actionRun) recordUse() {
+	if r.action.Spell != "" {
+		return
+	}
+	target := r.action.TargetUnitID
+	if r.face.Type == entity.DieMana {
+		target = ""
+	}
+	r.emit(model.Event{
+		Kind:           model.EventDieUsed,
+		TargetUnitID:   r.source,
+		Value:          r.pips,
+		Face:           r.start.RolledDice[r.source].FaceIndex,
+		Keywords:       slices.Clone(r.face.Keywords),
+		ChosenTargetID: target,
+	})
 }
 
 // selfEffects is Ref §8.1 step 3: self shield and mana gain in keyword order,
@@ -165,7 +188,7 @@ func (r *actionRun) hitAll() {
 		if !ok {
 			continue
 		}
-		value := targetMultiplied(r.pips, r.face, u)
+		value := targetMultiplied(r.pips, r.face, u, r.history)
 		if value <= 0 {
 			continue
 		}

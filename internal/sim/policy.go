@@ -21,6 +21,7 @@ var ScoreReads = []string{"Phase", "FightNumber", "Campaign.Cleared", "Expeditio
 // purpose, each with its reason. The report warns about a changed field in
 // neither list: a new mechanic the bot's Score cannot see (J1 final review).
 var ScoreIgnores = map[string]string{
+	"Combat.History":               "the turn's dice-use record: Score reads what the uses did, not the record",
 	"ChoiceType":                   "run flow: Score reads where the run got to, not the screens on the way",
 	"RewardOptions":                "run flow: Score reads where the run got to, not the screens on the way",
 	"NextFight":                    "run flow: Score reads where the run got to, not the screens on the way",

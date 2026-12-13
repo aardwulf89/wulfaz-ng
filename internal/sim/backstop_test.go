@@ -78,12 +78,10 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"Combat.SideLayers":   "no shipped side changes its die (Q2 content pass)",
 		"UndoBase.SideLayers": "no shipped side changes its die (Q2 content pass)",
 		"SaveNotice":          "the sim never saves (spec N: SavePath is empty)",
-		// Interim (Q3.2): Resolve records no uses until Q3.3, and no shipped
-		// side carries fierce until the Q3.8 content pass.
-		"Combat.History":   "nothing records a die use until Q3.3",
-		"UndoBase.History": "nothing records a die use until Q3.3",
-		"Combat.Fled":      "no shipped side carries fierce until Q3.8",
-		"UndoBase.Fled":    "no shipped side carries fierce until Q3.8",
+		// Interim (Q3.2): no shipped side carries fierce until the Q3.8
+		// content pass.
+		"Combat.Fled":   "no shipped side carries fierce until Q3.8",
+		"UndoBase.Fled": "no shipped side carries fierce until Q3.8",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {

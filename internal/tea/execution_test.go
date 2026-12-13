@@ -391,10 +391,10 @@ func TestResolveAction_EnemyDamageWithShieldAbsorption(t *testing.T) {
 	if result.SourceUnitID != "enemy1" {
 		t.Errorf("SourceUnitID = %s, want enemy1", result.SourceUnitID)
 	}
-	if len(result.Events) != 1 {
+	if len(presentedEvents(result.Events)) != 1 {
 		t.Fatalf("len(Events) = %d, want 1", len(result.Events))
 	}
-	r := result.Events[0]
+	r := presentedEvents(result.Events)[0]
 	if r.TargetUnitID != "player1" {
 		t.Errorf("TargetUnitID = %s, want player1", r.TargetUnitID)
 	}
@@ -430,7 +430,7 @@ func TestResolveAction_EnemyHealCappedAtMaxHealth(t *testing.T) {
 	result := ResolveAction(combat, resolve.EnemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
-	if len(result.Events) != 1 {
+	if len(presentedEvents(result.Events)) != 1 {
 		t.Fatalf("len(Events) = %d, want 1", len(result.Events))
 	}
 	if got := attrBase(after, "enemy1", "health"); got != 50 {
@@ -466,7 +466,7 @@ func TestResolveAction_EnemyOnlyDamageDice(t *testing.T) {
 	result := ResolveAction(combat, resolve.EnemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
-	if len(result.Events) != 1 {
+	if len(presentedEvents(result.Events)) != 1 {
 		t.Fatalf("len(Events) = %d, want 1", len(result.Events))
 	}
 	// The die: 3 dmg -> 97 HP
@@ -496,11 +496,11 @@ func TestResolveAction_EnemyOnlyHealDice(t *testing.T) {
 	result := ResolveAction(combat, resolve.EnemyAction(combat, "e0"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
-	if len(result.Events) != 1 {
+	if len(presentedEvents(result.Events)) != 1 {
 		t.Fatalf("len(Events) = %d, want 1", len(result.Events))
 	}
-	if result.Events[0].Kind != model.EventHealed {
-		t.Errorf("Kind = %v, want heal", result.Events[0].Kind)
+	if presentedEvents(result.Events)[0].Kind != model.EventHealed {
+		t.Errorf("Kind = %v, want heal", presentedEvents(result.Events)[0].Kind)
 	}
 	if got := attrBase(after, "e0", "health"); got != 85 {
 		t.Errorf("health after = %d, want 85", got)
@@ -551,7 +551,7 @@ func TestEnemyExecution_E21(t *testing.T) {
 	if len(acts) != 1 || acts[0].SourceUnitID != "e2" {
 		t.Fatalf("actions = %+v, want one from e2", acts)
 	}
-	if ev := acts[0].Events; len(ev) != 1 || ev[0].TargetUnitID != "H" || ev[0].ShieldAbsorbed != 3 {
+	if ev := presentedEvents(acts[0].Events); len(ev) != 1 || ev[0].TargetUnitID != "H" || ev[0].ShieldAbsorbed != 3 {
 		t.Errorf("e2's events = %+v, want 3 on H, all absorbed", ev)
 	}
 	if hp := findUnitByID(got.Combat, "H").Attributes["health"].Base; hp != 10 {

@@ -51,7 +51,7 @@ func TestResolve_Golden(t *testing.T) {
 			[]entity.Unit{unitWith("B", 5, 5, 0), unitWith("A", 5, 5, 0), unitWith("C", 3, 5, 0)},
 			map[string]entity.RolledDie{"p1": side, "p2": entity.CopyRolledDie(side)},
 		)
-		evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "A"})
+		evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "A"}))
 		want := []model.Event{
 			{Kind: model.EventDamaged, TargetUnitID: "A", Value: 2},
 			{Kind: model.EventDamaged, TargetUnitID: "B", Value: 2},
@@ -71,7 +71,7 @@ func TestResolve_Golden(t *testing.T) {
 			map[string]entity.RolledDie{"p1": kwFace(entity.DieShield, 1, entity.KeywordManaGain, entity.KeywordGrowth)})
 		wantUse, wantTotal := []int{1, 2, 3}, []int{1, 3, 6}
 		for i := range 3 {
-			evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"})
+			evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"}))
 			gained := 0
 			for _, ev := range evs {
 				if ev.Kind == model.EventManaGained {
@@ -100,7 +100,7 @@ func TestResolve_Golden(t *testing.T) {
 				c := combatWith([]entity.Unit{unitWith("p1", 1, 10, 0)},
 					[]entity.Unit{unitWith("L", row.l, 10, 0), unitWith("T", row.t, 10, 0), unitWith("R", row.r, 10, 0)},
 					map[string]entity.RolledDie{"p1": side})
-				evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "T"})
+				evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "T"}))
 				want := []model.Event{
 					{Kind: model.EventDamaged, TargetUnitID: "T", Value: row.dt},
 					{Kind: model.EventDamaged, TargetUnitID: "L", Value: row.dl},
@@ -117,7 +117,7 @@ func TestResolve_Golden(t *testing.T) {
 	t.Run("E10", func(t *testing.T) {
 		c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 50, 50, 0)},
 			map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 30, entity.KeywordPain, entity.KeywordSelfHeal)})
-		evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "e1"})
+		evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "e1"}))
 		want := []model.Event{
 			{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 30},
 			{Kind: model.EventHealed, TargetUnitID: "p1", Value: 30},
@@ -140,7 +140,7 @@ func TestResolve_Golden(t *testing.T) {
 				"e1": kwFace(entity.DieDamage, 4),
 			},
 			map[string]string{"e1": "p1"})
-		evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"})
+		evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"}))
 		if countKind(evs, model.EventDieReadied) != 1 {
 			t.Fatalf("first use events = %+v, want a DieReadied", evs)
 		}
@@ -148,7 +148,7 @@ func TestResolve_Golden(t *testing.T) {
 		if resolve.Project(c).Doomed("p1") {
 			t.Error("hero still doomed after the rescue")
 		}
-		if evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"}); countKind(evs, model.EventDieReadied) != 0 {
+		if evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"})); countKind(evs, model.EventDieReadied) != 0 {
 			t.Errorf("second use events = %+v, want no DieReadied", evs)
 		}
 	})
@@ -160,7 +160,7 @@ func TestResolve_Golden(t *testing.T) {
 				"e1": kwFace(entity.DieDamage, 3),
 			},
 			map[string]string{"e1": "p1"})
-		evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"})
+		evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"}))
 		want := []model.Event{
 			{Kind: model.EventShielded, TargetUnitID: "p1", Value: 1},
 			{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 1},
@@ -177,7 +177,7 @@ func TestResolve_Golden(t *testing.T) {
 		c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)},
 			[]entity.Unit{unitWith("A", 5, 5, 0), unitWith("B", 5, 5, 0), unitWith("C", 5, 5, 0)},
 			map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 3, entity.KeywordCleave)})
-		evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "B"})
+		evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "B"}))
 		if countKind(evs, model.EventDamaged) != 3 || countKind(evs, model.EventDied) != 0 || countKind(evs, model.EventDieReadied) != 0 {
 			t.Fatalf("events = %+v, want three hits, no death, no ready", evs)
 		}
@@ -193,7 +193,7 @@ func TestResolve_Golden(t *testing.T) {
 func TestResolve_NegativeHPDies(t *testing.T) {
 	c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 50, 50, 0)},
 		map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 30, entity.KeywordPain)})
-	evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "e1"})
+	evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "e1"}))
 	if n := countKind(eventsOn(evs, "p1"), model.EventDied); n != 1 {
 		t.Fatalf("source deaths = %d in %+v, want 1", n, evs)
 	}
@@ -206,7 +206,7 @@ func TestResolve_DeathLoop(t *testing.T) {
 	run := func(heroHP, foeHP int, f entity.RolledDie) []model.Event {
 		c := combatWith([]entity.Unit{unitWith("p1", heroHP, 5, 0)}, []entity.Unit{unitWith("e1", foeHP, 10, 0)},
 			map[string]entity.RolledDie{"p1": f})
-		return resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "e1"})
+		return effects(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "e1"}))
 	}
 	t.Run("death keyword kills the source at full hp", func(t *testing.T) {
 		evs := run(5, 10, kwFace(entity.DieDamage, 1, entity.KeywordDeath))
@@ -252,7 +252,7 @@ func TestResolve_DeathLoop(t *testing.T) {
 		c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 10, 10, 0)},
 			map[string]entity.RolledDie{"e1": kwFace(entity.DieDamage, 3, entity.KeywordSelfShield)})
 		c = resolve.Apply(c, []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 9}})
-		evs := resolve.Resolve(c, model.Action{SourceUnitID: "e1", TargetUnitID: "p1"})
+		evs := effects(resolve.Resolve(c, model.Action{SourceUnitID: "e1", TargetUnitID: "p1"}))
 		want := []model.Event{{Kind: model.EventShielded, TargetUnitID: "e1", Value: 3}}
 		if !reflect.DeepEqual(evs, want) {
 			t.Errorf("events = %+v, want only the self shield", evs)
@@ -264,6 +264,58 @@ func TestResolve_DeathLoop(t *testing.T) {
 		c = resolve.Apply(c, []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 12}})
 		if evs := resolve.Resolve(c, model.Action{SourceUnitID: "e1", TargetUnitID: "p1"}); evs != nil {
 			t.Errorf("events = %+v, want none", evs)
+		}
+	})
+}
+
+// usesOn resolves len(targets) uses of p1's die in turn, folding each, and
+// returns the damage each use dealt to its target.
+func usesOn(c model.CombatModel, targets ...string) (model.CombatModel, []int) {
+	var hits []int
+	for _, tgt := range targets {
+		evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: tgt})
+		dealt := 0
+		for _, ev := range eventsOn(evs, tgt) {
+			if ev.Kind == model.EventDamaged {
+				dealt += ev.Value
+			}
+		}
+		hits = append(hits, dealt)
+		c = resolve.Apply(c, evs)
+	}
+	return c, hits
+}
+
+func TestResolve_GoldenHistory(t *testing.T) {
+	t.Run("E2", func(t *testing.T) {
+		c := combatWith(
+			[]entity.Unit{unitWith("p1", 5, 5, 0)},
+			[]entity.Unit{unitWith("A", 5, 5, 0), unitWith("B", 5, 5, 0), unitWith("C", 5, 5, 0)},
+			map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 1, entity.KeywordBloodlust, entity.KeywordQuadUse)},
+		)
+		got, hits := usesOn(c, "A", "A", "B", "C")
+		if want := []int{1, 2, 2, 3}; !reflect.DeepEqual(hits, want) {
+			t.Errorf("hits = %v, want %v", hits, want)
+		}
+		if hp(got, "A") != 2 {
+			t.Errorf("A hp = %d, want 2 (down 3)", hp(got, "A"))
+		}
+		if len(got.History) != 4 {
+			t.Errorf("History = %d entries, want 4", len(got.History))
+		}
+	})
+	t.Run("E3", func(t *testing.T) {
+		c := combatWith(
+			[]entity.Unit{unitWith("p1", 5, 5, 0)},
+			[]entity.Unit{unitWith("e1", 9, 9, 0)},
+			map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 1, entity.KeywordEngage, entity.KeywordDoubleUse)},
+		)
+		got, hits := usesOn(c, "e1", "e1")
+		if want := []int{2, 1}; !reflect.DeepEqual(hits, want) {
+			t.Errorf("hits = %v, want %v", hits, want)
+		}
+		if hp(got, "e1") != 6 {
+			t.Errorf("e1 hp = %d, want 6", hp(got, "e1"))
 		}
 	})
 }
