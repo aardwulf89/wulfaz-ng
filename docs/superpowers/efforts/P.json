@@ -4,8 +4,8 @@
   "learned": [
     "Slice & Dice reference answers for this effort (desktop default, 3.3.14) came from oracle conversation 6c8379d5-71a1-43e4-a488-c525f9911d52; ask the snd-oracle agent to continue it for any further reference question.",
     "Light panels are app view state only: lightPanels in internal/app/panels.go (stack, apply, open, closeAll, closeTop, prune, clear); unitClick/panelClick decide whether a click is consumed; no Msg or Update is involved.",
-    "Combat input order per frame: App.Update -> pollInput (Escape, then pollCombatInput) -> syncIntent (panels.prune, intent.observe, intent.setHold); hit regions come from the previous Draw (a.hitRegions), first match wins in renderer order (ui/renderer/ebiten.go:239-243).",
-    "Lock-phase click path: handleLeftClick -> lockToggleTarget (internal/app/app.go:792) -> DieLockToggled; dice-use path: activationClick; right-click: rightClickAction (app.go:808); empty board: emptySpaceClick (app.go:941); slot keys: slotKeyPressed then slotAction (internal/app/keys.go:33, :63).",
+    "Combat input order per frame: App.Update -> trackClicks (the click tracker, internal/app/click.go) -> pollInput (Escape, then pollCombatInput) -> syncIntent (panels.prune, intent.observe, intent.setHold); hit regions come from the previous Draw (a.hitRegions), first match wins in renderer order (ui/renderer/ebiten.go:239-243).",
+    "Lock-phase click path: handleLeftClick -> lockToggleTarget (internal/app/app.go:804) -> DieLockToggled; dice-use path: activationClick; right-click: rightClickAction (app.go:820); empty board: emptySpaceClick (app.go:953); slot keys: slotKeyPressed then slotAction (internal/app/keys.go:33, :63).",
     "App tests drive input through fakeInput (internal/app/input_test.go:17); panel routing tables live in internal/app/panels_test.go (TestPanelClick, TestLightPanels_Apply); key tests in internal/app/keys_test.go.",
     "Ruled out: Ebitenui buttons for board regions (the board is not drawn with Ebitenui); per-call-site release checks (the same-target rule would be duplicated); a new Msg for preview lock (two synchronous a.do calls already sequence it).",
     "Reference facts not to re-litigate: the reference has no click-to-continue preview (its enemy-rolling phase auto-advances ~0.5 s after monster dice land, and a hero tap there opens info); popups close only on inputs (undo, confirm, cancel, end turn, background tap, Escape, die use, victory), never on phase changes; number keys act as a tap on that hero."
@@ -46,9 +46,6 @@
           "Partner item: P1's tasks-file status churn (docs/superpowers/plans/P1.md.tasks.json commits) was bookkeeping the final reviewer set aside; raised by P1; options: keep committing task status per phase, or stop committing it; interim default: keep, as the executor does now."
         ],
         "learned": [
-          "For P2: every combat input acts on press today; pollCombatInput (internal/app/app.go) takes, in order, the preview branch (a slot key from slotKeyPressed in internal/app/keys.go preempts the click; else a left click sends PreviewDone then DieLockToggled for lockToggleTarget), then the lock/dice-use paths; in player command a slot key also preempts a click in the same frame. Moving clicks to release must keep that one-action-per-frame rule.",
-          "For P2: acting inputs close light panels on press through App.closePanels (internal/app/app.go), called before a.do; Escape in active combat goes through App.escapeCombat (closes panels, else SpellDeselected/DieDeselected, else PlayerPaused). P2's release clicks should not change these key paths.",
-          "For P2: a right-click whose action is DieDeselected or SpellDeselected and that a.do accepts also opens the die panel of the living unit under the pointer (switch on k.Type after rightClickAction); an accepted DieUnlocked closes panels.",
           "Test fixtures: inputApp (internal/app/input_test.go) now primes lightPanels as a running game's prune would (fight, round, selUnit, selSpell, activated), so the first syncIntent after an input sees only that input's change. panelCombat must carry a non-nil PlayerTargets map: tea.Actions dry-runs DiceActivated on a model with a selection and panics on a nil map."
         ],
         "replan": []
@@ -88,7 +85,7 @@
           "Board and screen clicks act on release over the pressed target: App.Update steps clickTracker (internal/app/click.go, trackClicks) before input; consumers read a.clicks.clicked(button), which gives the release point. A target is a hit region's identity: unit and die collapse to one, a lightpanel is its unit plus panel kind, and empty board matches only inside the game area. A press and its release must share clickScope (game phase and combat phase). Item pick-up (pickupAction), drop (releaseAction) and the target-button hold (targetButtonHeld) stay press-based.",
           "Test fixtures: fakeInput (internal/app/input_test.go) has release(b); clickAt(a, in, b, pt) runs a press frame and a release frame through trackClicks and leaves the release frame current, so a test adds keys after it. partyApp (internal/app/party_test.go) records dispatched Msgs with rt.SetObserver."
         ],
-        "replan": null
+        "replan": []
       }
     }
   ]
