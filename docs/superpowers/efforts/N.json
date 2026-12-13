@@ -1,0 +1,52 @@
+{
+  "umbrella": "docs/superpowers/specs/N.md",
+  "base": "main",
+  "learned": [
+    "Run flow is in internal/tea/model.go: the Update switch handles RunStarted, CombatStarted, RunAbandoned, TitleReturned inline; handleCombatEnded, drawReward, drawNextFight, handleRewardOptionsDrawn, handleNextFightDrawn, handleChoiceSelected follow it. Tests: internal/tea/run_flow_test.go.",
+    "Draws and roster helpers are in internal/tea/run.go: DrawNextFight, DrawRewardOptions, applyRewardOption, levelUpEligible, rosterAfterWin, StartingRoster, newCombat, FightLabel, RewardIsLevelUp, drawSeed.",
+    "Route parsing and validation are in internal/template/route.go (parseRoute, validateRoute: exactly 1 route, every encounter in a known zone, every zone has a boss encounter).",
+    "Every player input Msg must be listed in internal/tea/actions.go (candidates per phase, with CategoryPlay/CategoryMeta); the app and the sim take input only from that list. RunAbandoned and TitleReturned are listed there as meta.",
+    "App glue per phase is in internal/app/app.go: syncUIState (sidebar texts), the input switch (title/end use screenCardTriggered), ESC handling; settings.kdl is written by saveSettings there. Renderer phase switch: ui/renderer/ebiten.go (renderTitle, renderParty, renderRunEnded in endscreen.go).",
+    "Sim: internal/sim/run.go Run ends at PhaseRunEnded or RunAbandoned and handles Config.JumpTo (-fight); internal/sim/report.go keys FightRow by the global fight number and warns about a changed Model field in neither ScoreReads nor ScoreIgnores (internal/sim/policy.go); report_test.go TestScoreIgnores_NotStale checks those lists.",
+    "The codebase-memory index was stale for internal/tea/model.go during the brainstorm (source_drift); read that file's source directly or reindex first."
+  ],
+  "phases": [
+    {
+      "id": "N1",
+      "title": "Campaign flow",
+      "status": "known",
+      "depends_on": [],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/N.md",
+      "plan": null,
+      "closing": null
+    },
+    {
+      "id": "N2",
+      "title": "Saving",
+      "status": "known",
+      "depends_on": [
+        "N1"
+      ],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/N.md",
+      "plan": null,
+      "closing": null
+    },
+    {
+      "id": "N3",
+      "title": "Campaign report and tier tuning",
+      "status": "known",
+      "depends_on": [
+        "N1"
+      ],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/N.md",
+      "plan": null,
+      "closing": null
+    }
+  ]
+}
