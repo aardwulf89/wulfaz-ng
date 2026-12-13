@@ -78,8 +78,29 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/Q.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/Q2.md",
+      "closing": {
+        "rulings": [
+          "Plan Q2: the writing-plans Execution Handoff was answered by the chaining-plans standing approval: Native (this session).",
+          "Plan Q2: kept as one plan of 11 tasks despite its size; the four-phase cut is the partner's, and writing-plans never cuts a phase for size.",
+          "Plan Q2: consulted the snd-oracle (conversation 2dc46921) on 16 facts the umbrella and Ref left open: hp goes negative mid-action and stays negative when dead; hero cleave/descend skip dead monsters while monster cleave and descend use the start-of-turn hero line; era = completed turns (round - 1); the fit shapes of all 32 keywords; repel hits every enemy whose action's hit list includes the ally, after that ally's target multipliers; stasis blocks every later side change including groooooowth from another side; groooooowth skips blanks and decay has no floor; rescue is heroes only, on the deathwish projection; defy = projected hp loss after shields, overkill included; the game refuses to end the turn with an unused usable mandatory die; sticky locks on landing and can't be unlocked; self shield absorbs same-side pain; monster bloodlust excludes dead heroes; a death-keyword self-kill counts as a kill. Q2.10 writes these into Ref section 20.",
+          "Plan Q2: departure from the Proposed golden-test list: E21 lives in internal/tea, not internal/resolve, because it tests queue orchestration (inert dead source, no re-pick).",
+          "Plan Q2: unknown, ruled: hit order is the chosen target first, then the other hit units top to bottom (Ref 1.1 and 11 don't give the order).",
+          "Plan Q2: unknown, ruled: inside a projection, deathwish is false, defy is 0 and rescue never fires, so projections never nest; no base monster side carries them.",
+          "Plan Q2: unknown, ruled: cleave and descend on one side (allowed when descend comes first) hit the union: target, above, below.",
+          "Plan Q2: mana faces now resolve through the engine (EventManaGained) instead of handleManaDieUsed adding mana directly, so keywords on mana sides work (D7).",
+          "Plan Q2: unknown, ruled: a unit killed above 0 hp (death, guilt) has its health set to 0 by EventDied; its stored hp is not observable in Slice & Dice.",
+          "Plan Q2: rescue and rampage firing together give one DieReadied.",
+          "Plan Q2: the mandatory end-turn refusal is a hint in the app plus a pure Update rejection, not a model change.",
+          "Plan Q2: Q1's TestApply row 'overkill stops at 0 hp' changes its expected value to negative hp, per the oracle; Q1's identity rule ended with Q1.",
+          "Plan Q2: E19's variant lists pass 2 as H1-H3 though H4 is only projected dead, which pass 2 allows; the rule is followed, and the golden test pins Ref's numbers with H4 actually dead plus a rule-following row with H4 projected dead.",
+          "Plan Q2: content pass chosen: warrior index 3 cleave, knight index 2 steel, rogue index 2 cruel, cleric index 2 rescue (all three levels); goblin_king index 2 bloodlust, ogre index 2 heavy, warg index 4 eliminate, wight index 1 cleave.",
+          "Plan Q2: no native work tasks were made at plan time; executing-plans reads docs/superpowers/plans/Q2.md.tasks.json, whose 11 task descriptions carry Goal, Files, Acceptance Criteria, Verify and a json:metadata fence (counts checked)."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "Q3",
