@@ -1,0 +1,14 @@
+{
+  "rulings": [
+    "Task P2.1: Ruling: added TestTrackClicks (App-level clickAt over inputApp) beyond the plan's tests, so clickAt has a user in P2.1 and the App wiring (hit regions, game area) is pinned; it was written after trackClicks existed and passed at once — cost if wrong: none, it adds coverage only.",
+    "Task P2.3: Ruling: TestPickupAction keeps its card row with want none (the plan said 'without the card row'), and its drag-active check moved to the bag cell, so the split is pinned from both sides — cost if wrong: none, test-only.",
+    "P2: Final: Ruling: Escape, a preview number key or a hub 1-5 key in the release frame drops the click — pre-existing (P1 partner item), now on the release frame; stands as the interim default — cost if wrong: a later spec lets the click act too.",
+    "P2: Final: Ruling: a left and right click in one frame offer only the left to the panels, and a taken left also blocks the right — unchanged from before P2 — cost if wrong: a simultaneous right-click is lost, which needs a two-button release in one tick.",
+    "P2: Final: Ruling: hit regions are last frame's; the tracker turns stale regions only into a lost click, never a wrong one — stands — cost if wrong: a rare dead click right after a phase change.",
+    "P2: Final: Ruling: a key that swaps the cards in the same scope while the mouse is held, then a release over the same card index, acts on the new card — too contrived to change; stands — cost if wrong: a held-mouse plus key combo picks the new card.",
+    "P2: Final: Ruling: units moving or dying under the cursor during a press can lose an advance click; the spec's identity rule accepts this — cost if wrong: the player clicks again.",
+    "P2: Final: Ruling: a click pressed in one dice phase and released in another within active combat acts in the new phase (DicePhase is out of clickScope by plan design) — stands — cost if wrong: a press held across rolling→preview acts in preview.",
+    "P2: parked — a point can change region during a die panel's 400ms open animation (body to face, unit to panel) and lose a click — Ruling: stands; the box is still growing under the pointer, so the press and release really are over different things, and the player clicks again; no wrong action is possible."
+  ],
+  "unfinished": []
+}
