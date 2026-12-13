@@ -146,8 +146,26 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/P.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/P3b.md",
+      "closing": {
+        "rulings": [
+          "P3b Plan: the Execution Handoff of writing-plans was answered by the standing approval of chaining-plans: Native (this session).",
+          "P3b Plan: Exit game never confirms, on any screen, departing from Proposed ('Exit game, with a confirm, on the title, results and victory screens'): the Decided line sorts exits by loss and Save and exit game is lossless; on the title and victory there is nothing to lose.",
+          "P3b Plan: row labels follow the Decided names ('Save and quit to title', 'Save and exit game'), with 'Exit game' on the title and victory screens where no campaign is in progress.",
+          "P3b Plan: Exit game is app-side (the app sets a.exit), with no Msg: the save already holds the state after the last action (P3a learned).",
+          "P3b Plan: model.Menu.Confirm also carries the title's New Campaign confirm (menu closed, via a new NewCampaignRequested Msg the app sends only when a save file exists), so every confirm has one form, renderer and key path; Y on it is the app's startCampaign.",
+          "P3b Plan: the 400 ms guard is kept for every confirm's Yes (app view state, a.confirmAt), read as 'Y/N replaces click-twice; the 400 ms guard stays'.",
+          "P3b Plan: CombatPaused and Combat.PauseMenuCursor go; one blockedByMenu guard at the top of Update refuses every Input Msg but the menu's own while the menu or a confirm is up. Renames: PlayerPaused->MenuOpened, PlayerResumed->MenuClosed, PauseMenuNavigated->MenuNavigated, PauseRow*->MenuRow*.",
+          "P3b Plan: Quit to title is CampaignLeft, now accepted only from the open menu in the hub, between fights, in combat and on results; ExpeditionAbandoned is accepted only under the Abandon confirm (AbandonRequested opens it).",
+          "P3b Plan: MenuOpened is refused while the end-turn confirm is pending or an item drag is active (Escape clears those first); blockedByEndTurnPrompt's allow list shrinks to EndTurnConfirmed and EndTurnCanceled.",
+          "P3b Plan: resume opens the menu for a saved fight and closes it (and any confirm) on every other screen, since every menu action saves.",
+          "P3b Plan: a click on a settings row moves the cursor there and cycles it (+1); a click on an action row acts as Enter on it.",
+          "P3b Plan: the sim's greedy bot never takes CampaignLeft, also on a random step, and closes any menu or confirm it opened."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     }
   ]
 }
