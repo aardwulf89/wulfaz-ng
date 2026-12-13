@@ -242,9 +242,10 @@ func TestGreedy_HubIgnoresRandom(t *testing.T) {
 
 func TestExplorer_NeverTakesCampaignLeft(t *testing.T) {
 	m := hubOf(t, map[string]bool{}, "")
+	m.Menu = model.Menu{Open: true}
 	acts := tea.Actions(m, 0)
 	if _, ok := find(acts, "CampaignLeft"); !ok {
-		t.Fatal("fixture: CampaignLeft not listed in the hub")
+		t.Fatal("fixture: CampaignLeft not listed in the hub's menu")
 	}
 	e := NewExplorer(1.0, NewGreedy(0))
 	rng := rand.New(rand.NewSource(1))
@@ -252,5 +253,44 @@ func TestExplorer_NeverTakesCampaignLeft(t *testing.T) {
 		if k := acts[e.Choose(m, acts, rng)].Key(); k.Type == "CampaignLeft" {
 			t.Fatal("explorer took CampaignLeft")
 		}
+	}
+}
+
+// Quit to title would end the campaign: not even a random step takes it.
+func TestGreedy_NeverTakesCampaignLeft(t *testing.T) {
+	m := combatAt(t, repoContent(t)).Model()
+	m.Menu = model.Menu{Open: true}
+	acts := tea.Actions(m, 0)
+	if _, ok := find(acts, "CampaignLeft"); !ok {
+		t.Fatal("fixture: CampaignLeft not listed in the combat menu")
+	}
+	g := NewGreedy(1.0)
+	for seed := range int64(200) {
+		if k := acts[g.Choose(m, acts, rand.New(rand.NewSource(seed)))].Key(); k.Type == "CampaignLeft" {
+			t.Fatalf("seed %d: greedy(1.0) took CampaignLeft", seed)
+		}
+	}
+}
+
+// The bot closes a menu it opened and backs out of a confirm.
+func TestGreedy_ClosesMenu(t *testing.T) {
+	base := combatAt(t, repoContent(t)).Model()
+	tests := []struct {
+		name string
+		menu model.Menu
+		want string
+	}{
+		{"menu open", model.Menu{Open: true}, "MenuClosed"},
+		{"abandon confirm", model.Menu{Open: true, Confirm: model.ConfirmAbandon}, "ConfirmCanceled"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := base
+			m.Menu = tt.menu
+			acts := tea.Actions(m, 0)
+			if k := acts[NewGreedy(0).Choose(m, acts, rand.New(rand.NewSource(1)))].Key().Type; k != tt.want {
+				t.Errorf("greedy took %s, want %s", k, tt.want)
+			}
+		})
 	}
 }

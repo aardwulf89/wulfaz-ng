@@ -96,12 +96,24 @@ func TestRun_Until(t *testing.T) {
 	}
 }
 
-// abandoner takes ExpeditionAbandoned whenever it is listed, else the first action.
+// abandoner abandons through the menu whenever it can: ExpeditionAbandoned
+// on the confirm, else AbandonRequested in the open menu, else MenuOpened
+// when that menu offers Abandon; else the first action.
 type abandoner struct{}
 
 func (abandoner) Choose(_ tea.Model, acts []tea.Action, _ *rand.Rand) int {
+	for _, typ := range []string{"ExpeditionAbandoned", "AbandonRequested"} {
+		for i, a := range acts {
+			if a.Key().Type == typ {
+				return i
+			}
+		}
+	}
 	for i, a := range acts {
-		if a.Key().Type == "ExpeditionAbandoned" {
+		if a.Key().Type != "MenuOpened" {
+			continue
+		}
+		if offers := tea.ActionsWhere(a.Next(), 0, func(k tea.ActionKey) bool { return k.Type == "AbandonRequested" }); len(offers) > 0 {
 			return i
 		}
 	}

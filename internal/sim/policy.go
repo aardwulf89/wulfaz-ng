@@ -63,7 +63,7 @@ var ScoreIgnores = map[string]string{
 	"UndoBase":                     "undo bookkeeping: a copy of the round start and the Msgs since",
 	"UndoLog":                      "undo bookkeeping: a copy of the round start and the Msgs since",
 	"HasUndo":                      "undo bookkeeping: a copy of the round start and the Msgs since",
-	"Combat.PauseMenuCursor":       "meta (chaos runs): pause menu, settings, setup; not play",
+	"Menu":                         "meta (chaos runs): pause menu, settings, setup; not play",
 	"Settings":                     "meta (chaos runs): pause menu, settings, setup; not play",
 	"Seed":                         "meta (chaos runs): pause menu, settings, setup; not play",
 	"Content":                      "meta (chaos runs): pause menu, settings, setup; not play",
@@ -127,17 +127,23 @@ type greedy struct {
 // turn; between fights it equips bag items into empty slots and picks the
 // best-scoring choice. With probability randomRate it takes a random
 // action, except in the hub, where it plays the fixed hub policy (spec N):
-// equip, then pickZone.
+// equip, then pickZone. It never takes CampaignLeft (Quit to title would end
+// the campaign); it closes a menu it opened and backs out of a confirm.
 func NewGreedy(randomRate float64) Policy {
 	return &greedy{rate: randomRate}
 }
 
 func (g *greedy) Choose(m tea.Model, acts []tea.Action, rng *rand.Rand) int {
 	if m.Phase == model.PhaseHub {
+		if i, ok := answerMenu(m, acts); ok {
+			return i
+		}
 		return g.hub(m, acts, rng)
 	}
 	if rng.Float64() < g.rate {
-		return rng.Intn(len(acts))
+		if i, ok := randomStaying(acts, rng); ok {
+			return i
+		}
 	}
 	if i, ok := g.decide(m, acts, rng); ok {
 		return i
@@ -145,7 +151,37 @@ func (g *greedy) Choose(m tea.Model, acts []tea.Action, rng *rand.Rand) int {
 	return best(m, acts, rng, func(tea.Action) bool { return true })
 }
 
+// randomStaying draws a random action that keeps the campaign: any but
+// CampaignLeft. With only CampaignLeft listed, ok is false.
+func randomStaying(acts []tea.Action, rng *rand.Rand) (int, bool) {
+	stay := make([]int, 0, len(acts))
+	for i, a := range acts {
+		if a.Key().Type != "CampaignLeft" {
+			stay = append(stay, i)
+		}
+	}
+	if len(stay) == 0 {
+		return 0, false
+	}
+	return stay[rng.Intn(len(stay))], true
+}
+
+// answerMenu backs out of the pause menu (P3b): ConfirmCanceled on a
+// confirm, MenuClosed in the open menu. ok is false with neither up.
+func answerMenu(m tea.Model, acts []tea.Action) (int, bool) {
+	switch {
+	case m.Menu.Confirm != model.ConfirmNone:
+		return find(acts, "ConfirmCanceled")
+	case m.Menu.Open:
+		return find(acts, "MenuClosed")
+	}
+	return -1, false
+}
+
 func (g *greedy) decide(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bool) {
+	if i, ok := answerMenu(m, acts); ok {
+		return i, true
+	}
 	c := m.Combat
 	switch {
 	case m.Phase == model.PhaseCombat && c.DicePhase == model.DicePhasePlayerCommand:

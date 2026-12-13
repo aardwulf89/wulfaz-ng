@@ -16,13 +16,14 @@ func TestBackstop_MsgCoverage(t *testing.T) {
 		// Unreachable (J1.10 finding, deferred to the user): the trigger
 		// cascade is a closed loop no input or result enters, and no content
 		// declares triggers; AdvanceDicePhase has no caller.
-		"TriggersCollected": "unreachable: only EffectsResolved's follow-up produces it",
-		"EffectsResolved":   "unreachable: only TriggersCollected's resolution produces it",
-		"DicePhaseAdvanced": "unreachable: AdvanceDicePhase has no caller",
-		"CampaignLeft":      "the sim never leaves the campaign (spec N: a run that does is a violation); tea and app tests cover it",
-		"CampaignResumed":   "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
-		"CampaignSaved":     "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
-		"SaveDeleted":       "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
+		"TriggersCollected":    "unreachable: only EffectsResolved's follow-up produces it",
+		"EffectsResolved":      "unreachable: only TriggersCollected's resolution produces it",
+		"DicePhaseAdvanced":    "unreachable: AdvanceDicePhase has no caller",
+		"CampaignLeft":         "the sim never leaves the campaign (spec N: a run that does is a violation); tea and app tests cover it",
+		"NewCampaignRequested": "the sim starts campaigns by setup on the title; tea and app tests cover it",
+		"CampaignResumed":      "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
+		"CampaignSaved":        "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
+		"SaveDeleted":          "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
 	}
 	kinds, err := MsgKinds(ModelDir)
 	if err != nil {
@@ -64,16 +65,16 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		// Set once by CampaignStarted, before the first step, and reset only
 		// by TitleReturned after the run (checked by the leak check) or by
 		// CampaignLeft, which the sim never takes (spec N).
-		"Seed":                "set once per campaign by CampaignStarted, before the first step",
-		"Content.Encounters":  "set once per campaign by CampaignStarted, before the first step",
-		"Content.Items":       "set once per campaign by CampaignStarted, before the first step",
-		"Content.Lines":       "set once per campaign by CampaignStarted, before the first step",
-		"Content.Route.ID":    "set once per campaign by CampaignStarted, before the first step",
-		"Content.Route.Zones": "set once per campaign by CampaignStarted, before the first step",
-		"Content.Units":       "set once per campaign by CampaignStarted, before the first step",
-		"Campaign.Replay":     "the fixed hub policy never replays a cleared zone (spec N); tea tests cover replays",
-		"SavePath":            "the sim never saves (spec N: SavePath is empty)",
-		"SaveNotice":          "the sim never saves (spec N: SavePath is empty)",
+		"Seed":                  "set once per campaign by CampaignStarted, before the first step",
+		"Content.Encounters":    "set once per campaign by CampaignStarted, before the first step",
+		"Content.Items":         "set once per campaign by CampaignStarted, before the first step",
+		"Content.Lines":         "set once per campaign by CampaignStarted, before the first step",
+		"Content.Route.ID":      "set once per campaign by CampaignStarted, before the first step",
+		"Content.Route.Zones":   "set once per campaign by CampaignStarted, before the first step",
+		"Content.Units":         "set once per campaign by CampaignStarted, before the first step",
+		"Settings.TargetButton": "its row is the fourth: three MenuNavigated in one menu visit, which neither the bot (it closes the menu) nor the explorer (one tour step at a time) strings together; tea tests cycle every settings row",
+		"SavePath":              "the sim never saves (spec N: SavePath is empty)",
+		"SaveNotice":            "the sim never saves (spec N: SavePath is empty)",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {
