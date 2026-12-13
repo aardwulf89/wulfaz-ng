@@ -595,3 +595,71 @@ func TestEnemyExecution_DeadSourceInert(t *testing.T) {
 		}
 	}
 }
+
+// logHas reports whether c's log holds the line text.
+func logHas(c model.CombatModel, text string) bool {
+	return slices.ContainsFunc(c.Log, func(l model.LogLine) bool { return l.Text == text })
+}
+
+// fierceOn returns m in the hero phase with A's die a 3-pip fierce damage
+// side used on target, every die locked.
+func fierceOn(t *testing.T, m Model, target string) Model {
+	t.Helper()
+	m.Combat.DicePhase = model.DicePhasePlayerCommand
+	rd := m.Combat.RolledDice["A"]
+	rd.Faces = []entity.DieFace{{Type: entity.DieDamage, Value: 3, Keywords: []entity.Keyword{entity.KeywordFierce}}}
+	m.Combat.RolledDice["A"] = rd
+	setLocked(&m, "A", true)
+	setLocked(&m, "H", true)
+	return useDie(t, m.startUndo(), "A", target)
+}
+
+func TestEnemyExecution_FledInert(t *testing.T) {
+	m := execModel(map[string]string{"e1": "A", "e2": "H"})
+	m.Combat.EnemyUnits[0] = setHealth(m.Combat.EnemyUnits[0], 5)
+	m = fierceOn(t, m, "e1")
+	if findUnitByID(m.Combat, "e1") != nil {
+		t.Fatal("e1 did not flee")
+	}
+	m.Combat.DicePhase = model.DicePhaseExecution
+	history := len(m.Combat.History)
+	got, acts := runExecution(m)
+	if len(acts) != 1 || acts[0].SourceUnitID != "e2" {
+		t.Fatalf("actions = %+v, want one from e2", acts)
+	}
+	for _, u := range got.Combat.History[history:] {
+		if u.UnitID == "e1" {
+			t.Errorf("history holds an e1 use: %+v", u)
+		}
+	}
+	if hp := findUnitByID(got.Combat, "A").Attributes["health"].Base; hp != 10 {
+		t.Errorf("A hp = %d, want 10", hp)
+	}
+	if !logHas(got.Combat, "e1 flees") || logHas(got.Combat, "e1 dies") {
+		t.Errorf("log = %+v, want e1 flees and no e1 dies", got.Combat.Log)
+	}
+}
+
+func TestFlee_LastMonsterWins(t *testing.T) {
+	m := commandModel()
+	m.Combat.EnemyUnits = []entity.Unit{setHealth(m.Combat.EnemyUnits[0], 3)}
+	m.Combat.DicePhase = model.DicePhasePlayerCommand
+	rd := m.Combat.RolledDice["A"]
+	rd.Faces = []entity.DieFace{{Type: entity.DieDamage, Value: 2, Keywords: []entity.Keyword{entity.KeywordFierce}}} // 3 hp - 2 = 1, at most 2
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	m.Combat.RolledDice["A"] = rd
+	setLocked(&m, "A", true)
+	setLocked(&m, "H", true)
+	m, _ = m.startUndo().Update(model.DieSelected{UnitID: "A"})
+	m, cmd := m.Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
+	got, end := m.Update(cmd())
+	if end == nil {
+		t.Fatal("no Cmd after the last monster fled")
+	}
+	if ce, ok := end().(model.CombatEnded); !ok || ce.Victor != model.VictorPlayer {
+		t.Errorf("Msg = %+v, want CombatEnded for the player", end())
+	}
+	if !logHas(got.Combat, "e1 flees") || logHas(got.Combat, "e1 dies") {
+		t.Errorf("log = %+v, want e1 flees and no e1 dies", got.Combat.Log)
+	}
+}

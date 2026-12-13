@@ -43,6 +43,8 @@ func TestFloatingTexts(t *testing.T) {
 		hit("e1", model.EventDamaged, 5, 0), hit("e1", model.EventDied, 0, 0), hit("A", model.EventManaGained, 2, 0),
 		{Kind: model.EventPipsChanged, TargetUnitID: "A", Value: 1},
 		hit("A", model.EventDieReadied, 0, 0),
+		hit("A", model.EventDieUsed, 2, 0),
+		hit("e2", model.EventFled, 0, 0),
 	}}
 	got := FloatingTexts([]model.ScheduledAction{e})
 	want := []model.FloatingText{
@@ -50,6 +52,7 @@ func TestFloatingTexts(t *testing.T) {
 		{UnitID: "e1", Text: "dies", ColorRGBA: model.ColorTextDied, StartedAt: e.Impact() + 80_000_000, YOffset: 1},
 		{UnitID: "A", Text: "+2 mana", ColorRGBA: model.ColorTextMana, StartedAt: e.Impact() + 160_000_000},
 		{UnitID: "A", Text: "ready", ColorRGBA: model.ColorTextReady, StartedAt: e.Impact() + 320_000_000, YOffset: 1},
+		{UnitID: "e2", Text: "flees", ColorRGBA: model.ColorTextDied, StartedAt: e.Impact() + 480_000_000},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("FloatingTexts =\n%+v\nwant\n%+v", got, want)

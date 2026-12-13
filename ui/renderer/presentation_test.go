@@ -175,3 +175,30 @@ func TestPresentedCombat_StaggeredTargets(t *testing.T) {
 		t.Errorf("at e2's hit: e2 hp %d alive %v; want 0, dead", hp(got, 1), got.EnemyUnits[1].IsAlive())
 	}
 }
+
+func TestPresentedCombat_FledUntilEnd(t *testing.T) {
+	fled := entity.Unit{ID: "e0", Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 2}}}
+	a := model.ScheduledAction{
+		Seq: 1, SourceUnitID: "p1", PlayAt: 1000,
+		Targets: []model.ActionTarget{{UnitID: "e0", HealthBefore: 5}},
+		Events:  []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e0", Value: 3}, {Kind: model.EventFled, TargetUnitID: "e0"}},
+	}
+	c := model.CombatModel{
+		EnemyUnits: []entity.Unit{{ID: "e1"}},
+		Fled:       []model.FledUnit{{Unit: fled, Index: 0}},
+		Schedule:   []model.ScheduledAction{a},
+	}
+	before := PresentedCombat(c, a.Impact()-1)
+	if len(before.EnemyUnits) != 2 || before.EnemyUnits[0].ID != "e0" || before.EnemyUnits[0].Attributes["health"].Base != 5 {
+		t.Fatalf("before impact: %+v, want e0 first at 5 hp", before.EnemyUnits)
+	}
+	if mid := PresentedCombat(c, a.End()-1); len(mid.EnemyUnits) != 2 || mid.EnemyUnits[0].Attributes["health"].Base != 2 {
+		t.Errorf("before End: %+v, want e0 still shown at 2 hp", mid.EnemyUnits)
+	}
+	if after := PresentedCombat(c, a.End()); len(after.EnemyUnits) != 1 || after.EnemyUnits[0].ID != "e1" {
+		t.Errorf("at End: %+v, want e1 only", after.EnemyUnits)
+	}
+	if len(c.EnemyUnits) != 1 {
+		t.Error("input mutated")
+	}
+}

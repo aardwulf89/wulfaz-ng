@@ -123,3 +123,15 @@ func TestResolve_Repel(t *testing.T) {
 		t.Errorf("repel hit %v, want cl and on", got)
 	}
 }
+
+func TestProject_FledSkipped(t *testing.T) {
+	c := queued([]entity.Unit{unitWith("h1", 5, 5, 0)}, []entity.Unit{unitWith("m1", 4, 9, 0)},
+		map[string]entity.RolledDie{"m1": kwFace(entity.DieDamage, 3)}, map[string]string{"m1": "h1"})
+	if p := resolve.Project(c); p.Loss["h1"] != 3 {
+		t.Fatalf("loss before the flee = %d, want 3", p.Loss["h1"])
+	}
+	c = resolve.Apply(c, []model.Event{{Kind: model.EventFled, TargetUnitID: "m1"}})
+	if p := resolve.Project(c); p.Loss["h1"] != 0 {
+		t.Errorf("loss after the flee = %d, want 0", p.Loss["h1"])
+	}
+}

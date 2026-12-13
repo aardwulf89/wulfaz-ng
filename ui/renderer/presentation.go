@@ -1,6 +1,8 @@
 package renderer
 
 import (
+	"slices"
+
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
@@ -47,10 +49,49 @@ func BumpOffsets(schedule []model.ScheduledAction, now int64) map[string]float32
 // scheduled action show their pre-action health and shields. The first such entry
 // in schedule order wins. The input is not mutated; a unit slice is copied only
 // when one of its units has a pending entry.
+//
+// A fled unit is back in its line, at min(Index, len), until the action that
+// holds its EventFled ends: its hits and its text play on its panel, then it
+// vanishes (Q3 design: Flee).
 func PresentedCombat(c model.CombatModel, now int64) model.CombatModel {
+	c.PlayerUnits, c.EnemyUnits = withFleeing(c, now)
 	c.PlayerUnits = presentUnits(c.PlayerUnits, c.Schedule, now)
 	c.EnemyUnits = presentUnits(c.EnemyUnits, c.Schedule, now)
 	return c
+}
+
+// withFleeing returns c's lines with each fled unit whose flee hasn't finished
+// playing at now put back at its index. It copies a line only when it adds to it.
+func withFleeing(c model.CombatModel, now int64) (players, enemies []entity.Unit) {
+	players, enemies = c.PlayerUnits, c.EnemyUnits
+	for _, f := range c.Fled {
+		if !fleePlaying(f.Unit.ID, c.Schedule, now) {
+			continue
+		}
+		line := &enemies
+		if f.Hero {
+			line = &players
+		}
+		i := min(f.Index, len(*line))
+		*line = slices.Insert(slices.Clone(*line), i, f.Unit)
+	}
+	return players, enemies
+}
+
+// fleePlaying reports whether a scheduled action holding unitID's EventFled
+// hasn't reached its End at now.
+func fleePlaying(unitID string, schedule []model.ScheduledAction, now int64) bool {
+	for _, a := range schedule {
+		if now >= a.End() {
+			continue
+		}
+		for _, ev := range a.Events {
+			if ev.Kind == model.EventFled && ev.TargetUnitID == unitID {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // PresentedUnit returns u as PresentedCombat would show it at now. It returns
