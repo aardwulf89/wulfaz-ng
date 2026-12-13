@@ -460,6 +460,40 @@ abandons the expedition).
   - A Quit to title row leaves the run saved, with no confirm; Continue
     on the title resumes it. In the hub it replaces Escape leaving the
     campaign.
+  - Intent round (P3): the save is the whole Model, one file
+    `{format, model}`, without `Content` (re-attached from
+    `data/templates`), `Settings`, `SavePath` and `SaveNotice`.
+    `CampaignSave`, `SavedUnit` and rebuilding heroes from templates on
+    resume go away. One save system for the campaign, the expedition and
+    the fight.
+  - The game saves after every accepted player action (the existing
+    atomic temp-file-and-rename write). A window close or crash loses
+    nothing; no close handler.
+  - Continue resumes exactly where the save was made: hub, between
+    fights, results, or mid-fight with dice, locks, rerolls and undo
+    intact. A fight resumes with the pause menu open.
+  - A resumed run keeps its units and items as saved. A save is refused
+    only when an id it references is missing.
+  - No migration and no compatibility code: a save the build can't read
+    is ignored with the title's notice, left on disk, and overwritten by
+    the next save.
+  - Winning still deletes the save. Settings stay in `settings.kdl`,
+    outside the save.
+  - Exits are sorted by loss. Lossless ("Save and quit to title", "Save
+    and exit game") never confirm. Destructive (Abandon expedition, New
+    Campaign over a save) always confirm, and the confirm states the
+    loss.
+  - Every confirm takes the end-turn confirm's form: Y confirms, N or
+    Escape backs out. The title's New Campaign confirm moves to it,
+    replacing click-twice with a 400 ms guard.
+  - Save and exit game is on every screen. Save and quit to title is on
+    every screen of a campaign in progress (hub, between fights, combat,
+    results), not on the title or victory.
+  - No single key exits or destroys anything.
+  - In the menu, Enter activates the action rows; Left/Right cycle only
+    the settings rows. Rows and the confirm's Y/N are clickable on
+    release, through P2's click tracker.
+  - The save system is built first, as its own part of P3.
 - **Proposed:** a phase-independent menu state on the Model (open,
   cursor, a pending confirm) in place of `Combat.PauseMenuCursor`; combat
   pause becomes the menu open in combat. Rows: the settings rows; Quit to
