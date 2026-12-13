@@ -578,10 +578,14 @@ func (a *App) pollCombatInput() {
 	leftClick := onBoard && in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
 	rightClick := onBoard && in.IsMouseButtonJustPressed(ebiten.MouseButtonRight)
 
-	// PREVIEW PHASE: any click advances to PlayerCommand
+	// PREVIEW PHASE: any click advances to PlayerCommand; a click on a hero
+	// also toggles its lock, as in the lock phase (spec P).
 	if combat.DicePhase == model.DicePhasePreview {
 		if leftClick {
 			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
+			if id, ok := lockToggleTarget(a.hitRegions, image.Pt(in.CursorPosition()), combat); ok {
+				a.do(tea.KeyFor[model.DieLockToggled](tea.ActionKey{Unit: id}))
+			}
 		}
 		return
 	}

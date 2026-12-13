@@ -117,6 +117,14 @@ func unitClick(id string, combat model.CombatModel, stack []renderer.LightPanel,
 		}
 		return panelAction{Kind: actOpenExplanation, UnitID: id}, true
 	}
+	if combat.DicePhase == model.DicePhasePreview {
+		// Spec P: a hero click in preview ends preview and locks; with a
+		// panel open it only closes the panel.
+		if topOpen(stack) >= 0 {
+			return panelAction{Kind: actCloseAll}, true
+		}
+		return panelAction{}, false
+	}
 	if combat.DicePhase != model.DicePhasePlayerCommand {
 		return toggleDie(id, stack), true // D2
 	}

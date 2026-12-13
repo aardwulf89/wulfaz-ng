@@ -120,6 +120,8 @@ func TestPanelClick(t *testing.T) {
 		{name: "activated hero dice use", pt: ptA, want: panelAction{Kind: actOpenDie, UnitID: "A"}, wantConsumed: true},
 		{name: "blank hero dice use", setup: func(c *model.CombatModel) { c.RolledDice["H"] = rolled(true, entity.DieBlank) }, pt: ptH, want: panelAction{Kind: actOpenDie, UnitID: "H"}, wantConsumed: true},
 		{name: "activated hero, own panel open", stack: []renderer.LightPanel{diePanel("A")}, pt: ptA, want: closeAll, wantConsumed: true},
+		{name: "preview hero left with no panel goes to the lock", setup: func(c *model.CombatModel) { c.DicePhase = model.DicePhasePreview; lockPhase(c) }, pt: ptH, want: none},
+		{name: "preview hero left with a panel open closes it", setup: func(c *model.CombatModel) { c.DicePhase = model.DicePhasePreview; lockPhase(c) }, stack: []renderer.LightPanel{exp("e1")}, pt: ptH, want: closeAll, wantConsumed: true},
 		{name: "hero in execution", setup: func(c *model.CombatModel) { c.DicePhase = model.DicePhaseExecution }, pt: ptH, want: panelAction{Kind: actOpenDie, UnitID: "H"}, wantConsumed: true},
 		{name: "hero in round end", setup: func(c *model.CombatModel) { c.DicePhase = model.DicePhaseRoundEnd }, pt: ptH, want: panelAction{Kind: actOpenDie, UnitID: "H"}, wantConsumed: true},
 		{name: "empty board, panel open", stack: []renderer.LightPanel{exp("e1")}, pt: ptEmpty, want: closeAll, wantConsumed: true},

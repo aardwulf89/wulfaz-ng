@@ -280,3 +280,35 @@ func TestPollCombatInput_SidebarClick(t *testing.T) {
 		})
 	}
 }
+
+// In preview a hero left-click ends preview and toggles that hero's lock in
+// the same click (spec P, Hero clicks).
+func TestPollCombatInput_PreviewHeroClick(t *testing.T) {
+	tests := []struct {
+		name      string
+		pt        image.Point
+		wantPhase model.DicePhase
+		wantHLock bool
+	}{
+		{name: "hero locks", pt: ptH, wantPhase: model.DicePhasePlayerCommand, wantHLock: true},
+		{name: "monster opens info", pt: ptE1, wantPhase: model.DicePhasePreview},
+		{name: "activated hero only continues", pt: ptA, wantPhase: model.DicePhasePlayerCommand},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			combat.DicePhase = model.DicePhasePreview
+			lockPhase(&combat)
+			a, in := inputApp(combat)
+			in.press(ebiten.MouseButtonLeft, tt.pt)
+			a.pollCombatInput()
+			got := a.rt.Model().Combat
+			if got.DicePhase != tt.wantPhase {
+				t.Errorf("dice phase = %v, want %v", got.DicePhase, tt.wantPhase)
+			}
+			if locked := got.RolledDice["H"][0].Locked; locked != tt.wantHLock {
+				t.Errorf("H locked = %v, want %v", locked, tt.wantHLock)
+			}
+		})
+	}
+}
