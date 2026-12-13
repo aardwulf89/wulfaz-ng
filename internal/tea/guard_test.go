@@ -160,17 +160,18 @@ var (
 		m.Content, m.FightNumber = testContent(), 1
 		m.Campaign = model.Campaign{ZoneID: "z1", HasSnapshot: true}
 	}), model.ExpeditionAbandoned{}}
-	acAbandonBetween = accepted{interReward, model.ExpeditionAbandoned{}}
-	acZone           = accepted{hubModel, model.ZoneSelected{ZoneID: "z1"}}
-	acCampaignLeft   = accepted{hubModel, model.CampaignLeft{}}
-	acResultsClosed  = accepted{resultsModel, model.ResultsClosed{}}
-	acTitle          = accepted{with(commandModel, func(m *Model) { m.Phase = model.PhaseCampaignWon }), model.TitleReturned{}}
-	acCombatEnded    = accepted{commandModel, model.CombatEnded{Victor: model.VictorEnemy}}
-	acCombatStart    = accepted{fightCardModel, model.CombatStarted{Combat: model.CombatModel{Phase: model.CombatActive}, EncounterID: "z1_a"}}
-	acRoundStart     = accepted{commandModel, model.RoundStarted{Round: 2}}
-	acAITargets      = accepted{commandModel, model.AITargetsComputed{Targets: map[string]string{"e1": "A"}}}
-	onTitle          = func(m *Model) { m.Phase = model.PhaseMenu }
-	campaignWon      = func(m *Model) { m.Phase = model.PhaseCampaignWon }
+	acAbandonBetween  = accepted{interReward, model.ExpeditionAbandoned{}}
+	acZone            = accepted{hubModel, model.ZoneSelected{ZoneID: "z1"}}
+	acCampaignResumed = accepted{titleModel, model.CampaignResumed{Save: validSave(), Content: testContent()}}
+	acCampaignLeft    = accepted{hubModel, model.CampaignLeft{}}
+	acResultsClosed   = accepted{resultsModel, model.ResultsClosed{}}
+	acTitle           = accepted{with(commandModel, func(m *Model) { m.Phase = model.PhaseCampaignWon }), model.TitleReturned{}}
+	acCombatEnded     = accepted{commandModel, model.CombatEnded{Victor: model.VictorEnemy}}
+	acCombatStart     = accepted{fightCardModel, model.CombatStarted{Combat: model.CombatModel{Phase: model.CombatActive}, EncounterID: "z1_a"}}
+	acRoundStart      = accepted{commandModel, model.RoundStarted{Round: 2}}
+	acAITargets       = accepted{commandModel, model.AITargetsComputed{Targets: map[string]string{"e1": "A"}}}
+	onTitle           = func(m *Model) { m.Phase = model.PhaseMenu }
+	campaignWon       = func(m *Model) { m.Phase = model.PhaseCampaignWon }
 
 	acDragStart  = accepted{itemModel, model.ItemDragStarted{From: bagAt(0)}}
 	acDrop       = accepted{dragModel, model.ItemDropped{To: slot("player_2", 0)}}
@@ -396,6 +397,8 @@ var guardCases = []guardCase{
 	{"ExpeditionAbandoned/boss reward screen", acAbandonBetween, func(m *Model) { m.FightNumber = 2 }, nil},
 	{"TitleReturned/not campaign won", acTitle, inCombatPhase, nil},
 
+	{"CampaignResumed/not on title", acCampaignResumed, inCombatPhase, nil},
+	{"CampaignResumed/invalid save", acCampaignResumed, noChange, model.CampaignResumed{Save: model.CampaignSave{Format: 99}, Content: testContent()}},
 	{"ZoneSelected/not in hub", acZone, inCombatPhase, nil},
 	{"ZoneSelected/unknown zone", acZone, noChange, model.ZoneSelected{ZoneID: "nope"}},
 	{"ZoneSelected/locked zone", acZone, noChange, model.ZoneSelected{ZoneID: "z2"}},

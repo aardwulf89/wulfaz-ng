@@ -46,10 +46,12 @@ func (m Model) startExpedition(zoneID string) (Model, model.Cmd) {
 	c.ZoneID = zoneID
 	c.Replay = c.Cleared[zoneID]
 	m.Campaign = c
+	save := m.autosave() // the party as it sets out, the expedition counted
 	m.FightNumber, m.DrawCounter, m.CurrentEncounterID = 0, 0, ""
 	m.DiedLastFight = nil
 	m.Phase = model.PhaseInterCombat
-	return m.drawNextFight()
+	m, draw := m.drawNextFight()
+	return m, withSave(save, draw)
 }
 
 // canAbandon reports whether ExpeditionAbandoned is accepted: an expedition
@@ -67,15 +69,16 @@ func (m Model) canAbandon() bool {
 // reward ends the expedition cleared; any other draws the next fight.
 func (m Model) afterReward() (Model, model.Cmd) {
 	if m.FightNumber >= m.zone().Fights {
-		return m.endExpedition(model.OutcomeCleared, ""), nil
+		return m.endExpedition(model.OutcomeCleared, "")
 	}
 	return m.drawNextFight()
 }
 
 // endExpedition is the one place an expedition ends. A clear marks the zone;
 // a defeat or an abandon restores the snapshot. Either way the party is
-// healed and the results screen shows what changed.
-func (m Model) endExpedition(outcome model.ExpeditionOutcome, lostTo string) Model {
+// healed, the results screen shows what changed, and the campaign is saved
+// as the hub will hold it (so quitting on the results screen keeps it).
+func (m Model) endExpedition(outcome model.ExpeditionOutcome, lostTo string) (Model, model.Cmd) {
 	c := m.Campaign
 	levelUps, items := partyDiff(c.Snapshot, model.PartySnapshot{Roster: m.PlayerRoster, Bag: m.Bag, Equipped: m.Equipped})
 	res := model.ExpeditionResult{
@@ -115,18 +118,22 @@ func (m Model) endExpedition(outcome model.ExpeditionOutcome, lostTo string) Mod
 	m.Campaign = c
 	m.Expedition = res
 	m.Phase = model.PhaseExpeditionEnded
-	return m
+	return m, m.autosave()
 }
 
 // winCampaign ends the campaign after the final zone's boss: the zone is
-// cleared and the snapshot dropped. There is no reward.
-func (m Model) winCampaign() Model {
+// cleared and the snapshot dropped. There is no reward. The save is deleted:
+// the campaign is over, and a kept save would let it be won again.
+func (m Model) winCampaign() (Model, model.Cmd) {
 	c := m.Campaign
 	c.Cleared = clearedWith(c.Cleared, c.ZoneID)
 	c.HasSnapshot, c.Snapshot = false, model.PartySnapshot{}
 	m.Campaign = c
 	m.Phase = model.PhaseCampaignWon
-	return m
+	if m.SavePath == "" {
+		return m, nil
+	}
+	return m, DeleteSave(m.SavePath)
 }
 
 // clearedWith returns a copy of cleared with zoneID added.

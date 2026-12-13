@@ -69,7 +69,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		if !m.canAbandon() {
 			return m, nil
 		}
-		return m.endExpedition(model.OutcomeAbandoned, ""), nil
+		return m.endExpedition(model.OutcomeAbandoned, "")
 	case model.TitleReturned:
 		if m.Phase != model.PhaseCampaignWon {
 			return m, nil
@@ -94,7 +94,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleCombatEnded(msg)
 
 	case model.CampaignResumed:
-		return m, nil
+		return m.resume(msg)
 	case model.CampaignSaved:
 		m.SaveNotice = ""
 		if msg.Code != 0 {
@@ -122,6 +122,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 			return m, nil
 		}
 		m = m.fresh()
+		m.SavePath = msg.SavePath
 		m.Seed = msg.Seed
 		m.Content = msg.Content
 		m.PlayerRoster = DeepCopyUnits(msg.Roster)
@@ -131,7 +132,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		}
 		m.Campaign = model.Campaign{Cleared: map[string]bool{}}
 		m.Phase = model.PhaseHub
-		return m, nil
+		return m, m.autosave()
 	case model.RewardOptionsDrawn:
 		return m.handleRewardOptionsDrawn(msg)
 	case model.NextFightDrawn:
@@ -1373,14 +1374,14 @@ func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
 	}
 	m = m.clearUndo() // a fight can end inside the command phase
 	if msg.Victor != model.VictorPlayer {
-		return m.endExpedition(model.OutcomeDefeated, m.encounterName(m.CurrentEncounterID)), nil
+		return m.endExpedition(model.OutcomeDefeated, m.encounterName(m.CurrentEncounterID))
 	}
 	// Spec E Q2: every unit returns; HP resets, half for units that died.
 	m.PlayerRoster, m.DiedLastFight = rosterAfterWin(m.PlayerRoster, m.Combat.PlayerUnits)
 	final, _ := m.Content.Route.FinalZone()
 	if m.FightNumber >= m.zone().Fights && m.Campaign.ZoneID == final.ID {
 		// Spec N: beating the final zone's boss wins the campaign, with no reward.
-		return m.winCampaign(), nil
+		return m.winCampaign()
 	}
 	m.Phase = model.PhaseInterCombat
 	return m.drawReward()

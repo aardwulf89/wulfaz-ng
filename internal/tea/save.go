@@ -5,9 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
+	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/template"
 )
@@ -128,4 +131,74 @@ func DeleteSave(path string) model.Cmd {
 		}
 		return model.SaveDeleted{}
 	}
+}
+
+// CampaignSave is the campaign as the save file holds it: the progress and
+// the live party (in the hub, or at an expedition's start, the party the
+// expedition set out with).
+func (m Model) CampaignSave() model.CampaignSave {
+	roster := make([]model.SavedUnit, len(m.PlayerRoster))
+	for i, u := range m.PlayerRoster {
+		roster[i] = model.SavedUnit{ID: u.ID, TemplateID: u.TemplateID, Position: u.Position}
+	}
+	return model.CampaignSave{
+		Format:      model.SaveFormat,
+		Seed:        m.Seed,
+		Cleared:     maps.Clone(m.Campaign.Cleared),
+		Expeditions: m.Campaign.Expeditions,
+		Roster:      roster,
+		Bag:         slices.Clone(m.Bag),
+		Equipped:    maps.Clone(m.Equipped),
+	}
+}
+
+// autosave is the Cmd that writes m's campaign to m.SavePath, or nil when
+// m has no SavePath.
+func (m Model) autosave() model.Cmd {
+	if m.SavePath == "" {
+		return nil
+	}
+	return SaveCampaign(m.SavePath, m.CampaignSave())
+}
+
+// withSave runs save before cmd. With no save it is cmd unchanged, so a
+// Model without a SavePath returns exactly the Cmds it would without saving.
+func withSave(save, cmd model.Cmd) model.Cmd {
+	switch {
+	case save == nil:
+		return cmd
+	case cmd == nil:
+		return save
+	}
+	return model.Batch(save, cmd)
+}
+
+// resume handles CampaignResumed: on the title, with a save valid for its
+// content, the campaign continues in the hub. Each unit is rebuilt from its
+// template at full HP, as the hub holds it.
+func (m Model) resume(msg model.CampaignResumed) (Model, model.Cmd) {
+	if m.Phase != model.PhaseMenu || ValidateSave(msg.Save, msg.Content) != nil {
+		return m, nil
+	}
+	s := msg.Save
+	m = m.fresh()
+	m.Seed = s.Seed
+	m.Content = msg.Content
+	m.SavePath = msg.SavePath
+	roster := make([]entity.Unit, len(s.Roster))
+	for i, su := range s.Roster {
+		u := instantiate(msg.Content, su.TemplateID, su.ID)
+		u.Position = su.Position
+		roster[i] = nextFightVitals(u, false)
+	}
+	m.PlayerRoster = roster
+	m.Bag = slices.Clone(s.Bag)
+	m.Equipped = maps.Clone(s.Equipped)
+	cleared := maps.Clone(s.Cleared)
+	if cleared == nil {
+		cleared = map[string]bool{}
+	}
+	m.Campaign = model.Campaign{Cleared: cleared, Expeditions: s.Expeditions}
+	m.Phase = model.PhaseHub
+	return m, nil
 }

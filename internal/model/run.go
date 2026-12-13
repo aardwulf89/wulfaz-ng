@@ -42,6 +42,8 @@ type CampaignStarted struct {
 	Seed    int64 // the campaign's seed; every draw and roll derives from it
 	Content template.Content
 	Roster  []entity.Unit
+	// SavePath is where the campaign's autosaves go (spec N, N2); "" = never save
+	SavePath string
 }
 
 func (CampaignStarted) msgKind() Kind { return KindSetup }
