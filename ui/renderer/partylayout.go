@@ -30,7 +30,7 @@ var netCells = [6]image.Point{{1, 0}, {0, 1}, {1, 1}, {2, 1}, {3, 1}, {1, 2}}
 
 // Party is the rest geometry of the party view.
 type Party struct {
-	Cards     [3]image.Rectangle            // card i in column i
+	Cards     []image.Rectangle             // card i in column i
 	Order     []string                      // tile order: units in roster order
 	Tiles     map[string]image.Rectangle    // by unit ID
 	NetOrigin map[string]image.Point        // top-left of each tile's 4x3 net
@@ -53,8 +53,10 @@ func FaceCell(origin image.Point, cell, i int) image.Rectangle {
 	return NetCell(origin, cell, netCells[i].X, netCells[i].Y)
 }
 
-// PartyLayout lays out the party view in center. Pure.
-func PartyLayout(center image.Rectangle, roster []entity.Unit) Party {
+// PartyLayout lays out the party view in center, with cards columns in the
+// card strip (StripCards). The strip's height and everything below it do
+// not depend on cards. Pure.
+func PartyLayout(center image.Rectangle, roster []entity.Unit, cards int) Party {
 	m := boardMargin
 	left, right := center.Min.X+m, center.Max.X-m
 	width := right - left
@@ -64,13 +66,14 @@ func PartyLayout(center image.Rectangle, roster []entity.Unit) Party {
 		Slots:     map[string][2]image.Rectangle{},
 	}
 
-	// Cards: 3 fixed columns.
+	// Cards: cards equal columns.
+	cards = max(cards, 1)
 	y := center.Min.Y + m
 	cardH := min(max(center.Dy()*cardHPct/100, minCardH), maxCardH)
-	cardW := (width - 2*partyGap) / 3
-	for i := range p.Cards {
+	cardW := (width - (cards-1)*partyGap) / cards
+	for i := range cards {
 		x := left + i*(cardW+partyGap)
-		p.Cards[i] = image.Rect(x, y, x+cardW, y+cardH)
+		p.Cards = append(p.Cards, image.Rect(x, y, x+cardW, y+cardH))
 	}
 	y += cardH + partyGap
 

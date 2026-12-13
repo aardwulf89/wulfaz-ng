@@ -19,7 +19,7 @@ import (
 func (a *App) updateHoveredUnit() {
 	mx, my := ebiten.CursorPosition()
 	pt := image.Point{mx, my}
-	if a.shown().Phase == model.PhaseInterCombat {
+	if a.shown().Phase == model.PhaseInterCombat || a.shown().Phase == model.PhaseHub {
 		a.hoveredUnitID, a.hoveredItemID = hoverInfo(a.hitRegions, pt, a.shown())
 		if !a.gameUI.IsMouseInGameArea(mx, my) && !a.shown().ItemDrag.Active {
 			a.hoveredUnitID, a.hoveredItemID = "", ""
@@ -64,7 +64,7 @@ func hoverInfo(regions []renderer.HitRegion, pt image.Point, m tea.Model) (unitI
 		case "bag":
 			return "", itemAtLoc(m, r.Loc)
 		case "card":
-			if m.ChoiceType == model.ChoiceReward && r.Index < len(m.RewardOptions) &&
+			if m.Phase == model.PhaseInterCombat && m.ChoiceType == model.ChoiceReward && r.Index < len(m.RewardOptions) &&
 				m.RewardOptions[r.Index].Kind == model.KindItem {
 				return "", m.RewardOptions[r.Index].ItemID
 			}
@@ -134,7 +134,7 @@ func (a *App) findUnit(unitID string, now int64) *entity.Unit {
 				}
 			}
 		}
-	case model.PhaseInterCombat:
+	case model.PhaseInterCombat, model.PhaseHub:
 		// The unit as it starts the next fight (spec G Q1): items folded in,
 		// next-fight HP.
 		m := a.shown()
@@ -144,7 +144,7 @@ func (a *App) findUnit(unitID string, now int64) *entity.Unit {
 				return &eff
 			}
 		}
-	case model.PhaseMenu, model.PhaseCampaignWon:
+	case model.PhaseMenu, model.PhaseExpeditionEnded, model.PhaseCampaignWon:
 		// No units to look up in these phases
 	}
 	return nil

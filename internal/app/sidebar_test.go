@@ -91,3 +91,19 @@ func TestFindUnit_InterCombatEffective(t *testing.T) {
 		t.Error("findUnit changed the roster")
 	}
 }
+
+func TestScreenSidebar(t *testing.T) {
+	for _, tc := range []struct {
+		phase model.GamePhase
+		want  sidebarText
+	}{
+		{model.PhaseMenu, sidebarText{Round: "WULFAZ", Keys: "SPACE=Start  ESC=Quit"}},
+		{model.PhaseHub, sidebarText{Round: "HUB", Keys: "1-5=Zone  ESC=Title", Hint: "Pick a zone. Drag items between slots and bag"}},
+		{model.PhaseExpeditionEnded, sidebarText{Round: "EXPEDITION OVER", Keys: "SPACE=Hub  ESC=Quit"}},
+		{model.PhaseCampaignWon, sidebarText{Round: "CAMPAIGN WON", Keys: "SPACE=Title  ESC=Quit"}},
+	} {
+		if got := screenSidebar(tea.Model{Phase: tc.phase}); got != tc.want {
+			t.Errorf("phase %d: %+v, want %+v", tc.phase, got, tc.want)
+		}
+	}
+}

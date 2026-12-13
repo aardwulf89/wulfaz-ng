@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"image"
+	"slices"
 	"testing"
 
 	"wulfaz/internal/model"
@@ -68,7 +69,7 @@ func partyModel(bagLen int) tea.Model {
 
 func TestPartyRegions_Order(t *testing.T) {
 	m := partyModel(3)
-	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster)
+	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster, 3)
 	rs := PartyRegions(p, m, 0)
 	if len(rs) < 2 || rs[0].Type != "card" || rs[0].Index != 0 || rs[1].Type != "card" || rs[1].Index != 1 {
 		t.Fatalf("first regions = %+v, want cards 0 and 1", rs[:min(2, len(rs))])
@@ -113,7 +114,7 @@ func firstBag(rs []HitRegion) HitRegion {
 
 func TestPartyRegions_BagIndexUsesScroll(t *testing.T) {
 	m := partyModel(20)
-	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster)
+	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster, 3)
 	p.BagRows = 2
 	p.BagCells = p.BagCells[:2*BagCols]
 	if got := firstBag(PartyRegions(p, m, 1)).Loc; got != bagLoc(6) {
@@ -129,7 +130,7 @@ func TestPartyRegions_FightCards(t *testing.T) {
 	m := partyModel(0)
 	m.ChoiceType = model.ChoiceFight
 	m.NextFight, m.HasNextFight = model.FightOption{Fight: 1}, true
-	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster)
+	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster, 3)
 	n := 0
 	for _, r := range PartyRegions(p, m, 0) {
 		if r.Type == "card" {
@@ -157,7 +158,7 @@ func TestPartyRegions_NoSlotsWithoutEquippedEntry(t *testing.T) {
 	m := partyModel(0)
 	gone := m.PlayerRoster[0].ID
 	delete(m.Equipped, gone)
-	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster)
+	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster, 3)
 	slots := 0
 	for _, r := range PartyRegions(p, m, 0) {
 		if r.Type == "slot" {
@@ -183,7 +184,7 @@ func TestPartyRegions_EveryBagCellIsAListedDrop(t *testing.T) {
 		m.Equipped[k] = [2]string{}
 	}
 	m.Equipped["p1"] = [2]string{"a", ""}
-	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster)
+	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster, 3)
 	for _, r := range PartyRegions(p, m, 0) {
 		if r.Type != "bag" {
 			continue
@@ -192,5 +193,33 @@ func TestPartyRegions_EveryBagCellIsAListedDrop(t *testing.T) {
 		if !rt.DoKey(tea.KeyFor[model.ItemDropped](tea.ActionKey{Loc: r.Loc}), 0) {
 			t.Errorf("bag cell drop %+v is not a listed action", r.Loc)
 		}
+	}
+}
+
+// Review Focus 5: a locked zone's card has no hit region.
+func TestPartyRegions_HubCardsOnlyOpenZones(t *testing.T) {
+	m := partyModel(0)
+	m.Phase = model.PhaseHub
+	m.Content = campaignContent()
+	m.Campaign.Cleared = map[string]bool{}
+	p := PartyLayout(image.Rect(224, 30, 896, 590), m.PlayerRoster, StripCards(m))
+	var cards []int
+	for _, r := range PartyRegions(p, m, 0) {
+		if r.Type == "card" {
+			cards = append(cards, r.Index)
+		}
+	}
+	if !slices.Equal(cards, []int{0}) {
+		t.Errorf("card regions = %v, want only z1's (0)", cards)
+	}
+	m.Campaign.Cleared = map[string]bool{"z1": true}
+	cards = nil
+	for _, r := range PartyRegions(p, m, 0) {
+		if r.Type == "card" {
+			cards = append(cards, r.Index)
+		}
+	}
+	if !slices.Equal(cards, []int{0, 1, 2}) {
+		t.Errorf("card regions after z1 = %v, want z1, z2 and any-of (0 1 2)", cards)
 	}
 }

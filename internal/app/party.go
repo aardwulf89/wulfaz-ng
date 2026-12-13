@@ -30,10 +30,24 @@ func pressAction(regions []renderer.HitRegion, pt image.Point, m tea.Model) (tea
 	}
 	for _, r := range regions {
 		if r.Type == "card" && pt.In(r.Rect) {
-			return tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: r.Index}), true
+			return choiceKey(m, r.Index)
 		}
 	}
 	return tea.ActionKey{}, false
+}
+
+// choiceKey is the action of strip card i (key i+1): in the hub, the zone
+// HubOrder()[i], else option i of the choice screen. Update refuses a locked
+// zone or a missing option; ok is false only past the hub's zones.
+func choiceKey(m tea.Model, i int) (tea.ActionKey, bool) {
+	if m.Phase != model.PhaseHub {
+		return tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: i}), true
+	}
+	zones := m.Content.Route.HubOrder()
+	if i < 0 || i >= len(zones) {
+		return tea.ActionKey{}, false
+	}
+	return tea.KeyFor[model.ZoneSelected](tea.ActionKey{Zone: zones[i].ID}), true
 }
 
 // holdsItem reports whether loc holds an item in m.
@@ -57,10 +71,14 @@ func releaseAction(regions []renderer.HitRegion, pt image.Point, m tea.Model, pr
 	return tea.KeyFor[model.ItemDropped](tea.ActionKey{Loc: renderer.DropTarget(regions, pt, m.Equipped)}), true
 }
 
-// escapeAction is ESC between fights: cancel a drag, else abandon the run.
+// escapeAction is ESC in the party view: cancel a drag, else leave the
+// campaign from the hub or abandon the expedition between fights.
 func escapeAction(m tea.Model) tea.ActionKey {
-	if m.Phase == model.PhaseInterCombat && m.ItemDrag.Active {
+	if m.ItemDrag.Active && (m.Phase == model.PhaseInterCombat || m.Phase == model.PhaseHub) {
 		return tea.KeyFor[model.ItemDragCancelled](tea.ActionKey{})
+	}
+	if m.Phase == model.PhaseHub {
+		return tea.KeyFor[model.CampaignLeft](tea.ActionKey{})
 	}
 	return tea.KeyFor[model.ExpeditionAbandoned](tea.ActionKey{})
 }

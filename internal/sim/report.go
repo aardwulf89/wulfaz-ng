@@ -109,7 +109,7 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 			}
 		}
 		cheatedEnd := len(l.Fights) > 0 && l.Fights[len(l.Fights)-1].Cheated
-		if l.Final.Phase == model.PhaseCampaignWon && l.Final.Result.Victory && !cheatedEnd { // -fight past the route: not a win
+		if l.Final.Phase == model.PhaseCampaignWon && !cheatedEnd { // -fight past the route: not a win
 			r.RunWins++
 		}
 		for _, s := range l.Steps {

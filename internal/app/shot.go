@@ -146,10 +146,14 @@ func writePNG(path string, img image.Image) error {
 }
 
 // EnableShots turns on the screenshot sequence with the given path prefix.
-// It starts a run and takes the fight-1 card, so the sequence begins in combat.
+// It starts a campaign, picks the first zone and takes its fight-1 card, so
+// the sequence begins in combat.
 func (a *App) EnableShots(prefix string) {
 	a.shots = newShooter(prefix)
-	a.startRun()
+	a.startCampaign()
+	if k, ok := choiceKey(a.shown(), 0); ok {
+		a.do(k)
+	}
 	a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))
 }
 
@@ -210,8 +214,8 @@ func (a *App) shotWinToItems(act shotAction) {
 			a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))
 		case model.PhaseCombat:
 			a.cheat("win")
-		case model.PhaseMenu, model.PhaseCampaignWon:
-			shotSkip(act, "the run ended before an item screen")
+		case model.PhaseMenu, model.PhaseHub, model.PhaseExpeditionEnded, model.PhaseCampaignWon:
+			shotSkip(act, "the expedition ended before an item screen")
 			return
 		}
 	}

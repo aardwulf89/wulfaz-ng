@@ -63,10 +63,7 @@ var ScoreIgnores = map[string]string{
 // race, then items and role levels.
 func Score(m tea.Model) float64 {
 	if m.Phase == model.PhaseCampaignWon {
-		if m.Result.Victory {
-			return 1e12
-		}
-		return -1e12
+		return 1e12
 	}
 	s := float64(m.FightNumber) * 1e6
 	if m.Phase == model.PhaseCombat {

@@ -249,7 +249,7 @@ func (l *RunLog) recordFight(before, after tea.Model) {
 		})
 	case was && !in && len(l.Fights) > 0:
 		l.Fights[len(l.Fights)-1].Won = after.Phase == model.PhaseInterCombat ||
-			(after.Phase == model.PhaseCampaignWon && after.Result.Victory)
+			after.Phase == model.PhaseCampaignWon
 	}
 }
 

@@ -57,13 +57,14 @@ func nextSeed() int64 {
 	return time.Now().UnixNano()
 }
 
-// startRun starts a run with a fresh seed, the loaded content and the
-// starting roster. It resets the impact tracker: action Seqs restart in every
-// combat, so the last run's fight 1 count would silence this run's fight 1.
-func (a *App) startRun() {
+// startCampaign starts a campaign with a fresh seed, the loaded content and
+// the starting roster; it opens on the hub. It resets the impact tracker:
+// action Seqs restart in every combat, so the last campaign's fight 1 count
+// would silence this one's fight 1.
+func (a *App) startCampaign() {
 	a.impacts = impactTracker{}
 	if err := a.rt.Send(model.CampaignStarted{Seed: nextSeed(), Content: a.registry.Snapshot(), Roster: a.buildInitialRoster()}); err != nil {
-		log.Fatalf("start run: %v", err)
+		log.Fatalf("start campaign: %v", err)
 	}
 }
 
@@ -200,14 +201,8 @@ func interCombatHint(m tea.Model) string {
 // syncUIState updates the sidebar UI widgets from the current model state
 func (a *App) syncUIState() {
 	switch a.shown().Phase {
-	case model.PhaseMenu:
-		a.gameUI.SetRoundText("WULFAZ")
-		a.gameUI.SetKeysText("SPACE=Start  ESC=Quit")
-		a.gameUI.SetHintText("")
-		a.gameUI.SetLogText("")
-
 	case model.PhaseInterCombat:
-		a.gameUI.SetRoundText(tea.FightLabel(a.shown().Content, a.shown().FightNumber+1))
+		a.gameUI.SetRoundText(tea.FightLabel(a.shown().Content, a.shown().Campaign.ZoneID, a.shown().FightNumber+1))
 
 		// The choices are cards in the party view (spec G Q8).
 		n := len(a.shown().RewardOptions)
@@ -221,15 +216,16 @@ func (a *App) syncUIState() {
 		a.gameUI.SetHintText(interCombatHint(a.shown()))
 		a.gameUI.SetLogText("")
 
-	case model.PhaseCampaignWon:
-		a.gameUI.SetRoundText("RUN OVER")
-		a.gameUI.SetKeysText("SPACE=Title  ESC=Quit")
-		a.gameUI.SetHintText("")
+	case model.PhaseMenu, model.PhaseHub, model.PhaseExpeditionEnded, model.PhaseCampaignWon:
+		s := screenSidebar(a.shown())
+		a.gameUI.SetRoundText(s.Round)
+		a.gameUI.SetKeysText(s.Keys)
+		a.gameUI.SetHintText(s.Hint)
 		a.gameUI.SetLogText("")
 
 	case model.PhaseCombat:
 		combat := a.shown().Combat
-		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.shown().Content, a.shown().FightNumber), combat.Round))
+		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.shown().Content, a.shown().Campaign.ZoneID, a.shown().FightNumber), combat.Round))
 		a.gameUI.SetKeysText(combatKeysText(combat))
 
 		// Phase-specific hints
@@ -368,12 +364,15 @@ func (a *App) pollInput() {
 			}
 			return
 		}
-		// Title and end screens: ESC exits the game.
-		if a.shown().Phase == model.PhaseMenu || a.shown().Phase == model.PhaseCampaignWon {
+		// Title, results and victory screens: ESC exits the game.
+		switch a.shown().Phase {
+		case model.PhaseMenu, model.PhaseExpeditionEnded, model.PhaseCampaignWon:
 			a.exit = true
 			return
+		case model.PhaseCombat, model.PhaseInterCombat, model.PhaseHub:
 		}
-		// Between fights: cancel an item drag, else abandon the run.
+		// Hub and between fights: cancel an item drag, else leave the
+		// campaign or abandon the expedition.
 		a.do(escapeAction(a.shown()))
 		return
 	}
@@ -381,7 +380,7 @@ func (a *App) pollInput() {
 	switch a.shown().Phase {
 	case model.PhaseMenu:
 		if a.screenCardTriggered() {
-			a.startRun()
+			a.startCampaign()
 		}
 	case model.PhaseCombat:
 		switch a.shown().Combat.Phase {
@@ -392,8 +391,12 @@ func (a *App) pollInput() {
 		case model.CombatSetup, model.CombatResolved:
 			// no input outside active or paused combat
 		}
-	case model.PhaseInterCombat:
-		a.pollInterCombatInput()
+	case model.PhaseInterCombat, model.PhaseHub:
+		a.pollPartyInput()
+	case model.PhaseExpeditionEnded:
+		if a.screenCardTriggered() {
+			a.do(tea.KeyFor[model.ResultsClosed](tea.ActionKey{}))
+		}
 	case model.PhaseCampaignWon:
 		if a.screenCardTriggered() {
 			a.do(tea.KeyFor[model.TitleReturned](tea.ActionKey{}))
@@ -441,18 +444,22 @@ func (a *App) pollPauseMenuInput() {
 	}
 }
 
-// pollInterCombatInput handles inter-combat phase input (spec G Q8, Q12-Q14):
-// keys 1/2/3 and card clicks pick a reward or the next fight; the mouse drags
-// items through ItemDrag* Msgs; the wheel scrolls the bag over its area.
-func (a *App) pollInterCombatInput() {
-	party := renderer.PartyLayout(a.gameUI.CenterRect, a.shown().PlayerRoster)
+// pollPartyInput handles the party view's input in the hub and between
+// fights (spec G Q8, Q12-Q14; spec N): keys 1-5 and card clicks pick a zone,
+// a reward or the next fight; the mouse drags items through ItemDrag* Msgs;
+// the wheel scrolls the bag over its area.
+func (a *App) pollPartyInput() {
+	party := renderer.PartyLayout(a.gameUI.CenterRect, a.shown().PlayerRoster, renderer.StripCards(a.shown()))
 	a.bagScroll = renderer.ClampBagScroll(a.bagScroll, len(a.shown().Bag), party.BagRows)
 
-	for i, key := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3} {
-		if inpututil.IsKeyJustPressed(key) {
-			a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: i}))
-			return
+	for i, key := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4, ebiten.Key5} {
+		if !inpututil.IsKeyJustPressed(key) {
+			continue
 		}
+		if k, ok := choiceKey(a.shown(), i); ok {
+			a.do(k)
+		}
+		return
 	}
 
 	if a.shots != nil {
@@ -986,4 +993,22 @@ func (a *App) targetButtonHeld() bool {
 		a.buttonPressed = false
 	}
 	return a.buttonPressed && onButton
+}
+
+// sidebarText is the sidebar's round, keys and hint text on a screen.
+type sidebarText struct{ Round, Keys, Hint string }
+
+// screenSidebar is the sidebar on the title, hub, results and victory
+// screens (spec N).
+func screenSidebar(m tea.Model) sidebarText {
+	switch m.Phase {
+	case model.PhaseHub:
+		return sidebarText{Round: "HUB", Keys: "1-5=Zone  ESC=Title", Hint: "Pick a zone. Drag items between slots and bag"}
+	case model.PhaseExpeditionEnded:
+		return sidebarText{Round: "EXPEDITION OVER", Keys: "SPACE=Hub  ESC=Quit"}
+	case model.PhaseCampaignWon:
+		return sidebarText{Round: "CAMPAIGN WON", Keys: "SPACE=Title  ESC=Quit"}
+	case model.PhaseMenu, model.PhaseCombat, model.PhaseInterCombat:
+	}
+	return sidebarText{Round: "WULFAZ", Keys: "SPACE=Start  ESC=Quit"}
 }

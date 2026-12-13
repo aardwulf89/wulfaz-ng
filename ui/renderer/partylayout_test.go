@@ -64,7 +64,7 @@ func checkPartyInvariants(t *testing.T, center image.Rectangle, p Party) {
 
 func TestPartyLayout_FiveTilesFit(t *testing.T) {
 	center := image.Rect(0, 0, 1120, 630)
-	p := PartyLayout(center, partyRoster())
+	p := PartyLayout(center, partyRoster(), 3)
 	if want := []string{"p1", "p2", "p3", "p4", "p5"}; !slices.Equal(p.Order, want) {
 		t.Fatalf("Order = %v, want %v", p.Order, want)
 	}
@@ -91,7 +91,7 @@ func TestPartyLayout_FiveTilesFit(t *testing.T) {
 
 func TestPartyLayout_MinCenter(t *testing.T) {
 	center := image.Rect(224, 30, 896, 590) // 672x560
-	p := PartyLayout(center, partyRoster())
+	p := PartyLayout(center, partyRoster(), 3)
 	checkPartyInvariants(t, center, p)
 	if p.Cell < 16 {
 		t.Errorf("Cell = %d, want >= 16", p.Cell)
@@ -103,7 +103,7 @@ func TestPartyLayout_MinCenter(t *testing.T) {
 
 func TestPartyLayout_LargeCenter(t *testing.T) {
 	center := image.Rect(384, 30, 1536, 1030) // 1152x1000
-	p := PartyLayout(center, partyRoster())
+	p := PartyLayout(center, partyRoster(), 3)
 	checkPartyInvariants(t, center, p)
 	if p.Cell != 32 {
 		t.Errorf("Cell = %d, want 32", p.Cell)
@@ -111,7 +111,7 @@ func TestPartyLayout_LargeCenter(t *testing.T) {
 }
 
 func TestPartyLayout_SlotCells(t *testing.T) {
-	p := PartyLayout(image.Rect(224, 30, 896, 590), partyRoster())
+	p := PartyLayout(image.Rect(224, 30, 896, 590), partyRoster(), 3)
 	s, ok := p.Slots["p1"]
 	if !ok {
 		t.Fatal("p1 has no slots")
@@ -149,5 +149,22 @@ func TestBagRowsHidden(t *testing.T) {
 	above, below = BagRowsHidden(9, 7, 3) // clamped to 0; 2 rows fit
 	if above != 0 || below != 0 {
 		t.Errorf("BagRowsHidden(9, 7, 3) = %d, %d; want 0, 0", above, below)
+	}
+}
+
+// The hub's strip holds one card per zone; the rest of the view does not move.
+func TestPartyLayout_CardCount(t *testing.T) {
+	center := image.Rect(224, 30, 896, 590)
+	five, three := PartyLayout(center, partyRoster(), 5), PartyLayout(center, partyRoster(), 3)
+	if len(five.Cards) != 5 || len(three.Cards) != 3 {
+		t.Fatalf("cards = %d and %d, want 5 and 3", len(five.Cards), len(three.Cards))
+	}
+	if five.BagArea != three.BagArea || five.Cards[0].Dy() != three.Cards[0].Dy() {
+		t.Errorf("bag area %v vs %v: the card count moved the view", five.BagArea, three.BagArea)
+	}
+	for i := 1; i < len(five.Cards); i++ {
+		if five.Cards[i].Min.X <= five.Cards[i-1].Max.X-1 {
+			t.Errorf("cards %d and %d overlap", i-1, i)
+		}
 	}
 }

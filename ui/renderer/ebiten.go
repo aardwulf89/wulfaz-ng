@@ -181,10 +181,12 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 		return renderTitle(screen, centerRect)
 	case model.PhaseCombat:
 		return renderCombat(screen, centerRect, m.Combat, m.Settings, diceOut, bump, intent)
-	case model.PhaseInterCombat:
+	case model.PhaseInterCombat, model.PhaseHub:
 		return renderParty(screen, centerRect, m, view)
+	case model.PhaseExpeditionEnded:
+		return renderExpeditionEnded(screen, centerRect, m)
 	case model.PhaseCampaignWon:
-		return renderRunEnded(screen, centerRect, m)
+		return renderCampaignWon(screen, centerRect, m)
 	default:
 		DrawText(screen, "Unknown phase", 0, 0)
 		return nil

@@ -120,11 +120,11 @@ func itemAbbrev(name string) string {
 	return strings.ToUpper(string(r0) + string(r1))
 }
 
-// fightCardLines is the fight card's text (spec H): the fight's place in a
-// route of total fights, BOSS for a boss, the encounter's name, then the
+// fightCardLines is the fight card's text (specs H, N): the fight's place
+// in its expedition, BOSS for a boss, the encounter's name, then the
 // enemies grouped by template in first-appearance order.
-func fightCardLines(opt model.FightOption, total int) []string {
-	lines := []string{fmt.Sprintf("Fight %d/%d — %s", opt.Fight, total, opt.ZoneName)}
+func fightCardLines(opt model.FightOption) []string {
+	lines := []string{fmt.Sprintf("Fight %d/%d — %s", opt.Fight, opt.Fights, opt.ZoneName)}
 	if opt.Boss {
 		lines = append(lines, "BOSS")
 	}
@@ -203,7 +203,7 @@ func itemName(m tea.Model, id string) string {
 
 // renderParty draws the party view (spec G Q6) and returns its hit regions.
 func renderParty(screen *ebiten.Image, center image.Rectangle, m tea.Model, view PartyView) []HitRegion {
-	p := PartyLayout(center, m.PlayerRoster)
+	p := PartyLayout(center, m.PlayerRoster, StripCards(m))
 	scroll := ClampBagScroll(view.BagScroll, len(m.Bag), p.BagRows)
 	regions := PartyRegions(p, m, scroll)
 	target := model.ItemLoc{Kind: model.ItemLocNone}
@@ -253,16 +253,24 @@ func firstDie(u entity.Unit) []entity.DieFace {
 func drawCards(screen *ebiten.Image, p Party, m tea.Model) {
 	for i := range min(choiceCount(m), len(p.Cards)) {
 		r := p.Cards[i]
+		open := cardOpen(m, i)
+		textColor, frame := color.Color(color.White), color.Color(color.White)
+		if !open {
+			textColor, frame = colorDim, colorDim
+		}
 		fillRect(screen, r, colorCard)
-		strokeRect(screen, r, FrameStroke, color.White)
+		strokeRect(screen, r, FrameStroke, frame)
 		x, y := r.Min.X+textPadding*2, r.Min.Y+textPadding
 		w := r.Dx() - textPadding*4
 		DrawTextColor(screen, fmt.Sprintf("[%d]", i+1), x, y, colorDim)
 		y += partyLineH
 		var lines []string
-		if m.ChoiceType == model.ChoiceFight {
-			lines = fightCardLines(m.NextFight, m.Content.Route.Length())
-		} else {
+		switch {
+		case m.Phase == model.PhaseHub:
+			lines = HubCardLines(m.Content, m.Content.Route.HubOrder()[i], m.Campaign.Cleared)
+		case m.ChoiceType == model.ChoiceFight:
+			lines = fightCardLines(m.NextFight)
+		default:
 			opt := m.RewardOptions[i]
 			if opt.Kind == model.KindLevelUp {
 				drawLevelUpCard(screen, r, x, y, w, m, opt)
@@ -275,10 +283,44 @@ func drawCards(screen *ebiten.Image, p Party, m tea.Model) {
 		}
 		room := max(0, (r.Max.Y-y)/partyLineH)
 		for _, l := range clipLines(lines, room, w, MeasureTextWidth) {
-			DrawText(screen, fitText(l, w, MeasureTextWidth), x, y)
+			DrawTextColor(screen, fitText(l, w, MeasureTextWidth), x, y, textColor)
 			y += partyLineH
 		}
 	}
+}
+
+// HubCardLines is a zone card's text in the hub (spec N): the name, its
+// tier, then New or Cleared and its length; or, while locked, what opens it.
+func HubCardLines(c template.Content, z template.Zone, cleared map[string]bool) []string {
+	lines := []string{z.Name, fmt.Sprintf("Tier %d", c.Route.Tier(z.ID))}
+	if !c.Route.Unlocked(z.ID, cleared) {
+		names := make([]string, 0, len(z.Requires))
+		for _, id := range z.Requires {
+			names = append(names, zoneName(c, id))
+		}
+		join := " and "
+		if z.AnyOf {
+			join = " or "
+		}
+		return append(lines, "Locked", "Needs: "+strings.Join(names, join))
+	}
+	status := "New"
+	if cleared[z.ID] {
+		status = "Cleared"
+	}
+	fights := fmt.Sprintf("%d fights", z.Fights)
+	if z.Fights == 1 {
+		fights = "1 fight"
+	}
+	return append(lines, status, fights)
+}
+
+// zoneName is the name of zone id, or id if the route has none.
+func zoneName(c template.Content, id string) string {
+	if z, ok := c.Route.Zone(id); ok {
+		return z.Name
+	}
+	return id
 }
 
 // drawLevelUpCard draws a level-up card: the unit and its new template, and

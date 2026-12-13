@@ -7,9 +7,21 @@ import (
 	"wulfaz/internal/tea"
 )
 
-// choiceCount is the number of options on the active choice screen: the
-// one fight card once it is drawn, or the reward cards.
+// StripCards is the number of card columns in the party view: one per
+// zone in the hub, else the 3 of a choice screen.
+func StripCards(m tea.Model) int {
+	if m.Phase == model.PhaseHub {
+		return len(m.Content.Route.HubOrder())
+	}
+	return 3
+}
+
+// choiceCount is the number of cards on the strip: every zone in the hub,
+// the one fight card once it is drawn, or the reward cards.
 func choiceCount(m tea.Model) int {
+	if m.Phase == model.PhaseHub {
+		return len(m.Content.Route.HubOrder())
+	}
 	if m.ChoiceType == model.ChoiceFight {
 		if m.HasNextFight {
 			return 1
@@ -22,9 +34,13 @@ func choiceCount(m tea.Model) int {
 // PartyRegions returns the party view's hit regions: cards, slots, bag
 // cells (scroll-mapped, empty cells included), then unit tiles. Item
 // regions come before tiles so first-match lookups find the item first.
+// In the hub a locked zone's card has no region.
 func PartyRegions(p Party, m tea.Model, scroll int) []HitRegion {
 	var rs []HitRegion
 	for i := range min(choiceCount(m), len(p.Cards)) {
+		if !cardOpen(m, i) {
+			continue
+		}
 		rs = append(rs, HitRegion{Rect: p.Cards[i], Type: "card", Index: i, DieIndex: -1})
 	}
 	for _, id := range p.Order {
@@ -81,4 +97,14 @@ func DropTarget(regions []HitRegion, pt image.Point, equipped map[string][2]stri
 		return model.ItemLoc{Kind: model.ItemLocSlot, UnitID: r.UnitID, Slot: slot}
 	}
 	return model.ItemLoc{Kind: model.ItemLocNone}
+}
+
+// cardOpen reports whether strip card i can be chosen: every card can but
+// a locked zone's in the hub.
+func cardOpen(m tea.Model, i int) bool {
+	if m.Phase != model.PhaseHub {
+		return true
+	}
+	zones := m.Content.Route.HubOrder()
+	return i < len(zones) && m.Content.Route.Unlocked(zones[i].ID, m.Campaign.Cleared)
 }

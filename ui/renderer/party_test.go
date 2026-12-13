@@ -67,16 +67,16 @@ func TestDisplayName(t *testing.T) {
 }
 
 func TestFightCardLines(t *testing.T) {
-	opt := model.FightOption{Name: "Goblin Chief", ZoneName: "Borderlands", Fight: 4, Boss: true, EnemyUnits: []entity.Unit{
+	opt := model.FightOption{Name: "Goblin Chief", ZoneName: "Borderlands", Fight: 4, Fights: 4, Boss: true, EnemyUnits: []entity.Unit{
 		{TemplateID: "goblin"},
 		{TemplateID: "goblin"},
 	}}
-	want := []string{"Fight 4/20 — Borderlands", "BOSS", "Goblin Chief", "2× Goblin"}
-	if got := fightCardLines(opt, 20); !reflect.DeepEqual(got, want) {
+	want := []string{"Fight 4/4 — Borderlands", "BOSS", "Goblin Chief", "2× Goblin"}
+	if got := fightCardLines(opt); !reflect.DeepEqual(got, want) {
 		t.Errorf("fightCardLines = %q, want %q", got, want)
 	}
 	opt.Boss = false
-	if got := fightCardLines(opt, 20); slices.Contains(got, "BOSS") {
+	if got := fightCardLines(opt); slices.Contains(got, "BOSS") {
 		t.Errorf("normal fight lines %q contain BOSS", got)
 	}
 }

@@ -7,6 +7,7 @@ import (
 
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
+	"wulfaz/internal/template"
 	"wulfaz/ui/renderer"
 )
 
@@ -117,5 +118,54 @@ func TestWheelRows(t *testing.T) {
 		if rows != tc.rows || math.Abs(rest-tc.rest) > 1e-9 {
 			t.Errorf("wheelRows(%v, %v) = %d, %v; want %d, %v", tc.acc, tc.yoff, rows, rest, tc.rows, tc.rest)
 		}
+	}
+}
+
+// hubFixture is partyFixture's regions over a hub of a 2-zone route: z1
+// open, z2 locked behind it.
+func hubFixture() ([]renderer.HitRegion, tea.Model) {
+	regions, m := partyFixture()
+	m.Phase = model.PhaseHub
+	m.Content = template.Content{Route: template.Route{Zones: []template.Zone{
+		{ID: "z1", Name: "Zone One", Fights: 2},
+		{ID: "z2", Name: "Zone Two", Fights: 2, Requires: []string{"z1"}},
+	}}}
+	m.Campaign.Cleared = map[string]bool{}
+	return regions, m
+}
+
+// Review Focus 4: ESC in the hub cancels a drag before it leaves.
+func TestEscapeAction_Hub(t *testing.T) {
+	_, m := hubFixture()
+	if got := escapeAction(m); got != tea.KeyOf(model.CampaignLeft{}) {
+		t.Errorf("hub, no drag: %#v, want CampaignLeft", got)
+	}
+	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
+	if got := escapeAction(m); got != tea.KeyOf(model.ItemDragCancelled{}) {
+		t.Errorf("hub, drag: %#v, want ItemDragCancelled", got)
+	}
+}
+
+func TestChoiceKey(t *testing.T) {
+	_, hub := hubFixture()
+	if k, ok := choiceKey(hub, 0); !ok || k != tea.KeyOf(model.ZoneSelected{ZoneID: "z1"}) {
+		t.Errorf("hub key 1 = %#v, %v; want ZoneSelected z1", k, ok)
+	}
+	if k, ok := choiceKey(hub, 1); !ok || k != tea.KeyOf(model.ZoneSelected{ZoneID: "z2"}) {
+		t.Errorf("hub key 2 = %#v, %v; want ZoneSelected z2 (Update refuses it while locked)", k, ok)
+	}
+	if _, ok := choiceKey(hub, 5); ok {
+		t.Error("hub key 6 maps past the zones")
+	}
+	_, between := partyFixture()
+	if k, ok := choiceKey(between, 1); !ok || k != tea.KeyOf(model.ChoiceSelected{Index: 1}) {
+		t.Errorf("between fights key 2 = %#v, %v; want ChoiceSelected 1", k, ok)
+	}
+}
+
+func TestPressAction_HubCard(t *testing.T) {
+	regions, m := hubFixture()
+	if k, ok := pressAction(regions, image.Pt(50, 40), m); !ok || k != tea.KeyOf(model.ZoneSelected{ZoneID: "z1"}) {
+		t.Errorf("hub card press = %#v, %v; want ZoneSelected z1", k, ok)
 	}
 }
