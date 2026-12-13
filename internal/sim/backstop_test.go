@@ -22,7 +22,6 @@ func TestBackstop_MsgCoverage(t *testing.T) {
 		"SaveDeleted":          "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
 		"QuitUnsavedRequested": "only a failed save write offers it, and the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
 		"ExitUnsavedRequested": "only a failed save write offers it, and the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
-		"CantripsFired":        "no shipped side carries cantrip until Q3.8; tea tests cover it",
 	}
 	kinds, err := MsgKinds(ModelDir)
 	if err != nil {
@@ -76,13 +75,9 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"SavePath":              "the sim never saves (spec N: SavePath is empty)",
 		// No shipped side carries growth, decay, groooooowth or single use
 		// (Q2 content pass); resolve's TestEffectiveFaces and TestApply cover them.
-		"Combat.SideLayers":   "no shipped side changes its die (Q2 content pass)",
-		"UndoBase.SideLayers": "no shipped side changes its die (Q2 content pass)",
-		"SaveNotice":          "the sim never saves (spec N: SavePath is empty)",
+		"SaveNotice": "the sim never saves (spec N: SavePath is empty)",
 		// Interim (Q3.2): no shipped side carries fierce until the Q3.8
 		// content pass.
-		"Combat.Fled":   "no shipped side carries fierce until Q3.8",
-		"UndoBase.Fled": "no shipped side carries fierce until Q3.8",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {

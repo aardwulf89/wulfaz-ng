@@ -4,6 +4,8 @@ Spec Q ports the Slice & Dice keywords that appear on base hero and monster die 
 
 Q2 shipped the 32 keywords on base die sides that need no missing host system: damage, shield, heal, cleave, descend, heavy, eliminate, engage, cruel, pristine, deathwish, steel, bloodlust, defy, charged, era, pain, self heal, self shield, mana gain, death, growth, decay, groooooowth, single use, rampage, rescue, guilt, repel, sticky, stasis and mandatory. None of them is deferred. Where a section below names one, only the system that grants it to dice waits.
 
+Q3 shipped 11 more: pair, trio, chain, inspired, focus, echo, copycat, cantrip, double use, quad use and fierce. Monster history reads (Q-reference §20, Q3 fact 9's [L] quirk) are unknown, ruled: a monster reads the previous entry like a hero (Q-reference §21).
+
 ## On base die sides, deferred
 
 | Keyword | Missing host system |
@@ -11,6 +13,7 @@ Q2 shipped the 32 keywords on base die sides that need no missing host system: d
 | ranged | A back row; the targets' on-hit passives (traits) |
 | boned | Traits: the bones unit's on-death splash (1 damage to adjacent monsters, Q-reference §20). Also a reinforcement queue or column overflow for summons into a full enemy column (`template.ColumnHeight`) |
 | shifter | Every other keyword: shifter picks from the entire keyword list (Q-reference §20), so a smaller pool would be a deviation |
+| fierce on a side that targets allies | A fled hero's place in the roster: a fled hero counts as dead (Q3 fact 22), but `rosterAfterWin` would drop it. Q3's fierce fits damage faces only, and no base fierce side targets an ally |
 
 ## Damage-order steps reserved as empty pass-throughs
 

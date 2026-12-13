@@ -22,6 +22,8 @@ var ScoreReads = []string{"Phase", "FightNumber", "Campaign.Cleared", "Expeditio
 // neither list: a new mechanic the bot's Score cannot see (J1 final review).
 var ScoreIgnores = map[string]string{
 	"Combat.History":               "the turn's dice-use record: Score reads what the uses did, not the record",
+	"Combat.Fled":                  "a fled monster has left EnemyUnits, which Score reads; the list only replays its exit",
+	"Combat.SideLayers":            "turn state: a single-use side blanks for the fight; Score reads its outcome in unit health",
 	"ChoiceType":                   "run flow: Score reads where the run got to, not the screens on the way",
 	"RewardOptions":                "run flow: Score reads where the run got to, not the screens on the way",
 	"NextFight":                    "run flow: Score reads where the run got to, not the screens on the way",

@@ -818,6 +818,32 @@ All [V] unless marked.
 15. bloodlust adds the number of living opposing units below max hp.
 16. Rampage counts the source's own death as a kill.
 
+**Q3 facts (oracle, 2026-12-13).** The numbers are the ones the Q3 plan cites.
+1. The history records each use's side as it stood just before the use: its pips after side changes, copies, and user and history bonuses, before any per-target multiplier, and its keyword list including copies. Cantrip and monster uses are recorded the same way.
+2. pair and trio compare the side's running value at their position in the keyword list, not its printed pips. Authored sides keep their authored order. A blank previous die never matches [L].
+3. inspired uses the same running value and holds only if the previous die's recorded pips are strictly greater.
+4. chain compares keyword lists: the previous die's recorded list against this side's current list, copies included. The effect type is not a keyword, so a plain side never chains. chain itself counts.
+5. focus is a per-target multiplier: a target qualifies if it was the previous die's chosen target (cleave and descend count only the chosen one; a self-targeted die matches its user). An untargeted previous die, or none, matches nothing.
+6. echo runs before every pip bonus: it sets the pips to the previous die's recorded pips, overwriting items and growth. With no previous die it does nothing. After a blank or 0-pip die it sets 0, so the side is unusable.
+7. copycat copies the previous die's recorded keyword list and stays on the side. Added keywords go in by priority: effect keywords before conditionals, user and history bonuses after the existing user ones, target conditions last. The copies are live.
+8. Spells are not dice uses: they enter no history and don't change the previous die.
+9. Monster uses enter the same history, which clears only at turn start. A monster's chain, inspired, focus and first may read the last hero die instead of the monster before it [L]; no base monster side has them.
+10. Readying a multi-use die (rampage, rescue) resets its use count: it gets all its uses again, on any use.
+11. A multi-use die's later use reads its side as it is then: growth applies, and the history counts its own earlier use, so its pair compares against its first use. With single use the side blanks after the first use.
+12. copycat copying double or quad use gives the copycat die the extra uses.
+13. A cantrip picks uniformly from its recommended targets, or from every valid target if none: damage, every enemy; shield, allies projected to take damage; heal, allies below max hp; a side with the damage or mana gain keyword (and others Q doesn't ship), any valid target. cleave and descend add the legal neighbours of the recommended targets.
+14. Cantrips fire in the order the dice stop moving, each on the state the ones before it left. A locked die doesn't roll, so doesn't re-fire.
+15. Cantrips fire on the initial roll and on every reroll, after the monsters have committed.
+16. A cantrip with no valid target does nothing: no after-use keywords, no history. One that fires enters the history with its chosen target, and doesn't use the die.
+17. Only hero dice fire cantrips [L]; no base monster side has one.
+18. After-use keywords run after a cantrip: a single-use cantrip side blanks for the fight.
+19. fierce compares the target's current hp with N, that target's own value after its multipliers, right after each target's hit. A hit fully absorbed by shields still flees a target already at or below N.
+20. A fierce hit that leaves the target at 0 hp or less kills it: flee needs hp above 0.
+21. A fled unit counts as dead from then on and leaves the line when the action ends. The fight is won when no monster remains, fled and dead alike.
+22. No base monster side has fierce [L]. A fierce side isn't restricted by team, and a fled hero counts as dead; base fierce sides all target enemies.
+23. When a monster flees, its queued action is skipped and the incoming-damage preview updates at once.
+24. Base hero sides (a static scan of side slots [L]): pair and trio on mana sides; copycat on 1-pip damage and shield sides; cantrip on 1-pip damage and mana sides, among others; double use on 2-pip damage and heal sides; quad use on 1-pip damage; fierce on one 2-pip damage single-use side.
+
 ## 21. Unknowns: policy for the port
 
 Spec Q's rule: when a fact matters to a shipped keyword and the oracle can't settle it, the builder rules a best guess, logs it as a ruling in the phase plan, and marks it here as "unknown, ruled X".
@@ -828,3 +854,8 @@ Q2's unknowns (rulings in [the Q2 plan](../plans/Q2.md), Design, "Departures and
 - **cleave + descend on one side** (ruling 4). Unknown, ruled: the side hits the union of both shapes.
 - **Stored hp of a unit killed above 0 hp** by death or guilt (ruling 6). Unknown, ruled: its health is set to 0.
 - **Ref §13.3's E19 example** (ruling 10). Example inconsistency, ruled: pass 2 keeps projected-dead heroes as the rule says. The golden test pins Ref's numbers with H4 actually dead, and a second row has H4 only projected dead.
+
+Q3's unknowns (rulings in [the Q3 plan](../plans/Q3.md), Design, "Departures and rulings"):
+- **Cantrip order within one roll** (ruling 1). Slice & Dice fires cantrips in the order the dice stop moving (Q3 fact 14), which is physical. Unknown, ruled: heroes top to bottom.
+- **Monster history reads** (ruling 2). Unknown, ruled: a monster's chain, inspired and focus read the previous entry of the history, like a hero's (Q3 fact 9's [L] says they may read the last hero die). No monster side has them.
+- **Cantrip with descend** (ruling 5). Unknown, ruled: the unit directly above a recommended target joins the pool, since its descend reaches the target (Q3 fact 13 says "neighbours").

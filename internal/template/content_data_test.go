@@ -114,41 +114,33 @@ func TestRealContent(t *testing.T) {
 		}
 	}
 
-	// Q2's content pass: one keyword side per unit, at every level.
-	for _, kc := range []struct {
-		id    string
-		index int
-		kw    entity.Keyword
-	}{
-		{"warrior", 3, entity.KeywordCleave},
-		{"warrior_2", 3, entity.KeywordCleave},
-		{"warrior_3", 3, entity.KeywordCleave},
-		{"knight", 2, entity.KeywordSteel},
-		{"knight_2", 2, entity.KeywordSteel},
-		{"knight_3", 2, entity.KeywordSteel},
-		{"rogue", 2, entity.KeywordCruel},
-		{"rogue_2", 2, entity.KeywordCruel},
-		{"rogue_3", 2, entity.KeywordCruel},
-		{"cleric", 2, entity.KeywordRescue},
-		{"cleric_2", 2, entity.KeywordRescue},
-		{"cleric_3", 2, entity.KeywordRescue},
-		{"goblin_king", 2, entity.KeywordBloodlust},
-		{"ogre", 2, entity.KeywordHeavy},
-		{"warg", 4, entity.KeywordEliminate},
-		{"wight", 1, entity.KeywordCleave},
-	} {
-		u, found := reg.GetUnit(kc.id)
+	// The keyword sides, at every level: Q2's content pass, then Q3's
+	// (Q3 design: Content pass). Every other face has no keywords.
+	type side = map[int][]entity.Keyword
+	k := func(ks ...entity.Keyword) []entity.Keyword { return ks }
+	sides := map[string]side{
+		"warrior":     {3: k(entity.KeywordCleave), 1: k(entity.KeywordDoubleUse)},
+		"knight":      {2: k(entity.KeywordSteel), 4: k(entity.KeywordFierce, entity.KeywordSingleUse)},
+		"rogue":       {2: k(entity.KeywordCruel), 1: k(entity.KeywordCopycat)},
+		"cleric":      {2: k(entity.KeywordRescue), 5: k(entity.KeywordPair)},
+		"archer":      {3: k(entity.KeywordCantrip)},
+		"goblin_king": {2: k(entity.KeywordBloodlust)},
+		"ogre":        {2: k(entity.KeywordHeavy)},
+		"warg":        {4: k(entity.KeywordEliminate)},
+		"wight":       {1: k(entity.KeywordCleave)},
+	}
+	for _, hero := range []string{"warrior", "knight", "rogue", "cleric", "archer"} {
+		sides[hero+"_2"], sides[hero+"_3"] = sides[hero], sides[hero]
+	}
+	for id, want := range sides {
+		u, found := reg.GetUnit(id)
 		if !found || !u.HasDie() {
-			t.Errorf("%s: missing or has no die", kc.id)
+			t.Errorf("%s: missing or has no die", id)
 			continue
 		}
 		for i, f := range u.Die.Faces {
-			want := []entity.Keyword(nil)
-			if i == kc.index {
-				want = []entity.Keyword{kc.kw}
-			}
-			if !slices.Equal(f.Keywords, want) {
-				t.Errorf("%s face %d keywords = %v, want %v", kc.id, i, f.Keywords, want)
+			if !slices.Equal(f.Keywords, want[i]) {
+				t.Errorf("%s face %d keywords = %v, want %v", id, i, f.Keywords, want[i])
 			}
 		}
 	}
