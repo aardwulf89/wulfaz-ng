@@ -64,8 +64,20 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/P.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/P2.md",
+      "closing": {
+        "rulings": [
+          "P2 Plan: the Execution Handoff of writing-plans was answered by the standing approval of chaining-plans: Native (this session).",
+          "P2 Plan: a clickScope (game phase and combat phase) recorded at press must match at release, so a pause or screen change between press and release fires no click (spec P left the reset to the builder); a dice-phase change does not reset it.",
+          "P2 Plan: App.Update steps the tracker before the presentingNow check, every frame; a click fired while the last fight's ending holds input goes unused.",
+          "P2 Plan: screenCardTriggered's and pollTitleInput's key reads also move to a.in(), beyond the mouse reads the spec names, so the title and results release tests drive one input source.",
+          "P2 Plan: pressAction is split into pickupAction (slot and bag, on press) and cardAction (cards, on the click) rather than one function with a flag, since the halves fire on different edges.",
+          "P2 Plan: the shared test helper is clickAt(a, in, button, pt): a press frame and a release frame, each followed by a.trackClicks(), leaving the release frame current."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     }
   ]
 }
