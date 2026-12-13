@@ -572,8 +572,11 @@ func (a *App) pollCombatInput() {
 	clickTaken := a.routePanelClick(combat) ||
 		in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) &&
 			targetRegionAt(a.hitRegions, image.Pt(in.CursorPosition()))
-	leftClick := !clickTaken && in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
-	rightClick := !clickTaken && in.IsMouseButtonJustPressed(ebiten.MouseButtonRight)
+	// A click outside the game area (the sidebar) does nothing on the board
+	// (spec P).
+	onBoard := !clickTaken && a.gameUI.IsMouseInGameArea(in.CursorPosition())
+	leftClick := onBoard && in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
+	rightClick := onBoard && in.IsMouseButtonJustPressed(ebiten.MouseButtonRight)
 
 	// PREVIEW PHASE: any click advances to PlayerCommand
 	if combat.DicePhase == model.DicePhasePreview {

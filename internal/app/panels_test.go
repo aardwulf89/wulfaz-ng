@@ -35,6 +35,7 @@ func panelCombat() model.CombatModel {
 			"e2": rolled(true, entity.DieDamage),
 		},
 		ActivatedDice: map[string]bool{"A": true},
+		PlayerTargets: map[string]string{},
 	}
 }
 

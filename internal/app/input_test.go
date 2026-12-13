@@ -235,3 +235,48 @@ func TestSyncIntent_DragOntoTargetButtonDoesNotHold(t *testing.T) {
 	a.syncIntent(4)
 	assertHeroes(t, a, 4, 1)
 }
+
+// A click outside the game area (the sidebar) does nothing on the board
+// (spec P, Clicks outside the board).
+func TestPollCombatInput_SidebarClick(t *testing.T) {
+	tests := []struct {
+		name   string
+		setup  func(c *model.CombatModel)
+		button ebiten.MouseButton
+		check  func(t *testing.T, c model.CombatModel)
+	}{
+		{
+			name:   "left in preview",
+			setup:  func(c *model.CombatModel) { c.DicePhase = model.DicePhasePreview },
+			button: ebiten.MouseButtonLeft,
+			check: func(t *testing.T, c model.CombatModel) {
+				t.Helper()
+				if c.DicePhase != model.DicePhasePreview {
+					t.Errorf("dice phase = %v, want preview", c.DicePhase)
+				}
+			},
+		},
+		{
+			name:   "right with a selection",
+			setup:  func(c *model.CombatModel) { c.SelectedUnitID = "H" },
+			button: ebiten.MouseButtonRight,
+			check: func(t *testing.T, c model.CombatModel) {
+				t.Helper()
+				if c.SelectedUnitID != "H" {
+					t.Errorf("selected = %q, want H", c.SelectedUnitID)
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			tt.setup(&combat)
+			a, in := inputApp(combat)
+			a.gameUI.CenterRect = image.Rect(500, 500, 1000, 1000) // ptEmpty is outside
+			in.press(tt.button, ptEmpty)
+			a.pollCombatInput()
+			tt.check(t, a.rt.Model().Combat)
+		})
+	}
+}
