@@ -19,8 +19,21 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/P.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/P1.md",
+      "closing": {
+        "rulings": [
+          "P1 Plan: the Execution Handoff of writing-plans was answered by the standing approval of chaining-plans: Native (this session).",
+          "P1 Plan: the acting-key close is one helper, App.closePanels, called before a.do at each call site (spec P left the factoring to the builder).",
+          "P1 Plan: Escape is read through App.in() so tests can drive it; only the Escape check moves off inpututil.",
+          "P1 Plan: Backspace and Z are one check (Backspace || Z), so both in one frame act once.",
+          "P1 Plan: the new lightPanels field is round int; inputApp sets it from the fixture's combat.Round.",
+          "P1 Plan: right-click with a selection opens the unit's die panel only if a.do accepted the deselect, and only for a living unit.",
+          "P1 Plan: hint wording: preview 'LClick hero or 1-5 to lock\\nClick to continue...', keys text 'ESC=Close/Pause  TAB=Targeting', BKSP lines become 'BKSP/Z - ...'."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "P2",
