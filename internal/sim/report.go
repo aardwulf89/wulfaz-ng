@@ -343,7 +343,14 @@ func (r Report) Text(base *Report, threshold float64) string {
 	}
 	p("runs %d  seeds %d..%d  violations %d\n", r.Runs, r.FirstSeed, r.LastSeed, r.Violations)
 	winRate := pct(r.CampaignWins, r.Runs)
-	p("campaign win rate %.1f%%%s (%d/%d)  stalled %d  mean zones cleared %.2f\n", winRate, delta(winRate, pct(base.CampaignWins, base.Runs), hb, threshold), r.CampaignWins, r.Runs, r.Stalled, r.MeanCleared)
+	toWin := "-"
+	if r.CampaignWins > 0 {
+		mean := float64(r.WinExpeditions) / float64(r.CampaignWins)
+		// A baseline saved before N3 has no expedition totals: no delta.
+		baseMean := perRun(base.WinExpeditions, base.CampaignWins)
+		toWin = fmt.Sprintf("%.2f%s (%d..%d)", mean, delta(mean, baseMean, hb && base.WinExpeditions > 0, threshold), r.MinWinExpeditions, r.MaxWinExpeditions)
+	}
+	p("campaign win rate %.1f%%%s (%d/%d)  stalled %d  mean zones cleared %.2f  expeditions to a win %s\n", winRate, delta(winRate, pct(base.CampaignWins, base.Runs), hb, threshold), r.CampaignWins, r.Runs, r.Stalled, r.MeanCleared, toWin)
 	mana, baseMana := perRun(r.ManaDiceUsed, r.Runs), perRun(base.ManaDiceUsed, base.Runs)
 	burst, baseBurst := perRun(r.BurstCasts, r.Runs), perRun(base.BurstCasts, base.Runs)
 	p("mana dice used / run %.2f%s  burst casts / run %.2f%s\n", mana, delta(mana, baseMana, hb, threshold), burst, delta(burst, baseBurst, hb, threshold))
@@ -358,6 +365,8 @@ func (r Report) Text(base *Report, threshold float64) string {
 		o, ok := bf[fightKey{f.Zone, f.Fight}]
 		p("%-10s %5d  %7d  %5.1f%s  %4d\n", f.Zone, f.Fight, f.Entered, w, delta(w, pct(o.Won, o.Entered), hb && ok, threshold), f.DiedAt)
 	}
+
+	writeZones(&b, r, *base, hb, threshold)
 
 	p("\nencounter  seen  win%%\n")
 	be := map[string]EncRow{}
