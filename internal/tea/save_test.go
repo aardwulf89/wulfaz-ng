@@ -194,6 +194,10 @@ func TestSaveVersion_EnumsPinned(t *testing.T) {
 		{"ConfirmNewCampaign", int(model.ConfirmNewCampaign), 2},
 		{"ConfirmQuitUnsaved", int(model.ConfirmQuitUnsaved), 3},
 		{"ConfirmExitUnsaved", int(model.ConfirmExitUnsaved), 4},
+		{"EventInvalid", int(model.EventInvalid), 0},
+		{"EventDamaged", int(model.EventDamaged), 1},
+		{"EventShielded", int(model.EventShielded), 2},
+		{"EventHealed", int(model.EventHealed), 3},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("%s = %d, pinned at %d: bump SaveVersion (%d) and update this table", tc.name, tc.got, tc.want, SaveVersion)

@@ -1,0 +1,280 @@
+package resolve_test
+
+import (
+	"encoding/json"
+	"reflect"
+	"slices"
+	"testing"
+
+	"wulfaz/internal/core"
+	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
+)
+
+// unitWith builds a unit with the attributes the templates carry. A negative
+// value leaves that attribute out.
+func unitWith(id string, health, maxHealth, shields int) entity.Unit {
+	attrs := map[string]core.Attribute{}
+	if health >= 0 {
+		attrs["health"] = core.Attribute{Name: "health", Base: health, Min: 0}
+	}
+	if maxHealth >= 0 {
+		attrs["max_health"] = core.Attribute{Name: "max_health", Base: maxHealth}
+	}
+	if shields >= 0 {
+		attrs["shields"] = core.Attribute{Name: "shields", Base: shields, Min: 0}
+	}
+	return entity.Unit{ID: id, Attributes: attrs}
+}
+
+// combatWith is a fight between players and enemies with the given dice.
+func combatWith(players, enemies []entity.Unit, rolled map[string]entity.RolledDie) model.CombatModel {
+	return model.CombatModel{PlayerUnits: players, EnemyUnits: enemies, RolledDice: rolled}
+}
+
+// face is a rolled die showing one face.
+func face(t entity.DieType, v int) entity.RolledDie {
+	return entity.RolledDie{Faces: []entity.DieFace{{Type: t, Value: v}}}
+}
+
+// attr is unit id's attribute name in c, and whether it is there.
+func attr(c model.CombatModel, id, name string) (core.Attribute, bool) {
+	for _, u := range slices.Concat(c.PlayerUnits, c.EnemyUnits) {
+		if u.ID == id {
+			a, ok := u.Attributes[name]
+			return a, ok
+		}
+	}
+	return core.Attribute{}, false
+}
+
+func TestResolve(t *testing.T) {
+	heroes := func() []entity.Unit {
+		return []entity.Unit{unitWith("p1", 10, 10, 0), unitWith("p2", 6, 10, 0)}
+	}
+	foes := func(e1Shields int) []entity.Unit {
+		return []entity.Unit{unitWith("e1", 10, 10, e1Shields), unitWith("e2", 8, 10, 0)}
+	}
+	die := func(id string, t entity.DieType, v int) map[string]entity.RolledDie {
+		return map[string]entity.RolledDie{id: face(t, v)}
+	}
+	fired := face(entity.DieDamage, 3)
+	fired.Fired = true
+	shieldedHero := heroes()
+	shieldedHero[0] = unitWith("p1", 10, 10, 1)
+	bareFoe := []entity.Unit{unitWith("e1", 10, 10, -1)}
+
+	for _, tc := range []struct {
+		name   string
+		combat model.CombatModel
+		action model.Action
+		want   []model.Event
+	}{
+		{
+			name:   "damage face on enemy, no shields",
+			combat: combatWith(heroes(), foes(0), die("p1", entity.DieDamage, 3)),
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
+			want:   []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 3}},
+		},
+		{
+			name:   "damage face absorbed in part",
+			combat: combatWith(heroes(), foes(1), die("p1", entity.DieDamage, 3)),
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
+			want:   []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 3, ShieldAbsorbed: 1}},
+		},
+		{
+			name:   "damage face fully absorbed",
+			combat: combatWith(heroes(), foes(5), die("p1", entity.DieDamage, 2)),
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
+			want:   []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 2, ShieldAbsorbed: 2}},
+		},
+		{
+			name:   "damage onto target without shields attr",
+			combat: combatWith(heroes(), bareFoe, die("p1", entity.DieDamage, 3)),
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
+			want:   []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 3}},
+		},
+		{
+			name:   "fired die still resolves its face",
+			combat: combatWith(heroes(), foes(0), map[string]entity.RolledDie{"p1": fired}),
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
+			want:   []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 3}},
+		},
+		{
+			name:   "shield face on hero",
+			combat: combatWith(heroes(), foes(0), die("p1", entity.DieShield, 2)),
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "p2"},
+			want:   []model.Event{{Kind: model.EventShielded, TargetUnitID: "p2", Value: 2}},
+		},
+		{
+			name:   "heal face on hero",
+			combat: combatWith(heroes(), foes(0), die("p1", entity.DieHeal, 3)),
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "p2"},
+			want:   []model.Event{{Kind: model.EventHealed, TargetUnitID: "p2", Value: 3}},
+		},
+		{
+			name:   "enemy damage on hero with shields",
+			combat: combatWith(shieldedHero, foes(0), die("e1", entity.DieDamage, 4)),
+			action: model.Action{SourceUnitID: "e1", TargetUnitID: "p1"},
+			want:   []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 4, ShieldAbsorbed: 1}},
+		},
+		{
+			name:   "enemy shield on ally",
+			combat: combatWith(heroes(), foes(0), die("e1", entity.DieShield, 2)),
+			action: model.Action{SourceUnitID: "e1", TargetUnitID: "e2"},
+			want:   []model.Event{{Kind: model.EventShielded, TargetUnitID: "e2", Value: 2}},
+		},
+		{
+			name:   "blank face",
+			combat: combatWith(heroes(), foes(0), die("p1", entity.DieBlank, 0)),
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
+		},
+		{
+			name:   "mana face",
+			combat: combatWith(heroes(), foes(0), die("p1", entity.DieMana, 2)),
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
+		},
+		{
+			name:   "burst on enemy",
+			combat: combatWith(heroes(), foes(0), nil),
+			action: model.Action{Spell: model.SpellBurst, TargetUnitID: "e1"},
+			want:   []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: model.BurstValue}},
+		},
+		{
+			name:   "burst on hero",
+			combat: combatWith(heroes(), foes(0), nil),
+			action: model.Action{Spell: model.SpellBurst, TargetUnitID: "p1"},
+			want:   []model.Event{{Kind: model.EventShielded, TargetUnitID: "p1", Value: model.BurstValue}},
+		},
+		{
+			name:   "unknown spell",
+			combat: combatWith(heroes(), foes(0), nil),
+			action: model.Action{Spell: "x", TargetUnitID: "e1"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolve.Resolve(tc.combat, tc.action); !slices.Equal(got, tc.want) {
+				t.Errorf("Resolve = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestApply(t *testing.T) {
+	type want struct {
+		attr string
+		base int
+		has  bool
+	}
+	for _, tc := range []struct {
+		name   string
+		target entity.Unit
+		events []model.Event
+		want   []want
+	}{
+		{
+			name:   "damage through shields",
+			target: unitWith("p1", 10, 10, 1),
+			events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 3, ShieldAbsorbed: 1}},
+			want:   []want{{"health", 8, true}, {"shields", 0, true}},
+		},
+		{
+			name:   "overkill stops at 0",
+			target: unitWith("p1", 2, 10, 0),
+			events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 9}},
+			want:   []want{{"health", 0, true}, {"shields", 0, true}},
+		},
+		{
+			name:   "heal capped at max",
+			target: unitWith("p1", 7, 8, 0),
+			events: []model.Event{{Kind: model.EventHealed, TargetUnitID: "p1", Value: 3}},
+			want:   []want{{"health", 8, true}},
+		},
+		{
+			name:   "heal without max_health caps at current",
+			target: unitWith("p1", 5, -1, 0),
+			events: []model.Event{{Kind: model.EventHealed, TargetUnitID: "p1", Value: 3}},
+			want:   []want{{"health", 5, true}},
+		},
+		{
+			name:   "shield adds",
+			target: unitWith("p1", 5, 10, 1),
+			events: []model.Event{{Kind: model.EventShielded, TargetUnitID: "p1", Value: 2}},
+			want:   []want{{"shields", 3, true}},
+		},
+		{
+			name:   "shield creates attr",
+			target: unitWith("p1", 5, 10, -1),
+			events: []model.Event{{Kind: model.EventShielded, TargetUnitID: "p1", Value: 2}},
+			want:   []want{{"shields", 2, true}},
+		},
+		{
+			name:   "events apply in order",
+			target: unitWith("p1", 6, 10, 0),
+			events: []model.Event{
+				{Kind: model.EventShielded, TargetUnitID: "p1", Value: 2},
+				{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 3, ShieldAbsorbed: 2},
+			},
+			want: []want{{"shields", 0, true}, {"health", 5, true}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := combatWith([]entity.Unit{tc.target}, []entity.Unit{unitWith("e1", 10, 10, 0)}, nil)
+			got := resolve.Apply(c, tc.events)
+			for _, w := range tc.want {
+				a, ok := attr(got, "p1", w.attr)
+				if ok != w.has || a.Base != w.base {
+					t.Errorf("%s = %+v (present %v), want %d (present %v)", w.attr, a, ok, w.base, w.has)
+				}
+			}
+		})
+	}
+
+	t.Run("shield creates attr with name and min", func(t *testing.T) {
+		c := combatWith([]entity.Unit{unitWith("p1", 5, 10, -1)}, nil, nil)
+		got := resolve.Apply(c, []model.Event{{Kind: model.EventShielded, TargetUnitID: "p1", Value: 2}})
+		if a, _ := attr(got, "p1", "shields"); a != (core.Attribute{Name: "shields", Base: 2, Min: 0}) {
+			t.Errorf("shields = %+v, want {shields 2 0}", a)
+		}
+	})
+	t.Run("unknown target", func(t *testing.T) {
+		c := combatWith([]entity.Unit{unitWith("p1", 5, 10, 1)}, []entity.Unit{unitWith("e1", 10, 10, 0)}, nil)
+		got := resolve.Apply(c, []model.Event{{Kind: model.EventDamaged, TargetUnitID: "zz", Value: 3}})
+		if !reflect.DeepEqual(got, c) {
+			t.Errorf("Apply on an unknown target changed the combat: %+v", got)
+		}
+	})
+	t.Run("invalid event", func(t *testing.T) {
+		c := combatWith([]entity.Unit{unitWith("p1", 5, 10, 1)}, nil, nil)
+		got := resolve.Apply(c, []model.Event{{TargetUnitID: "p1", Value: 3}})
+		if !reflect.DeepEqual(got, c) {
+			t.Errorf("Apply of EventInvalid changed the combat: %+v", got)
+		}
+	})
+}
+
+func TestApply_LeavesInputUnchanged(t *testing.T) {
+	c := combatWith(
+		[]entity.Unit{unitWith("p1", 10, 10, 1), unitWith("p2", 4, 10, -1)},
+		[]entity.Unit{unitWith("e1", 10, 10, 2)},
+		nil,
+	)
+	snapshot, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolve.Apply(c, []model.Event{
+		{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 4, ShieldAbsorbed: 2},
+		{Kind: model.EventShielded, TargetUnitID: "p2", Value: 3},
+		{Kind: model.EventHealed, TargetUnitID: "p1", Value: 1},
+		{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 2, ShieldAbsorbed: 1},
+	})
+	after, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(snapshot) {
+		t.Errorf("Apply wrote through to its input:\nbefore %s\nafter  %s", snapshot, after)
+	}
+}
