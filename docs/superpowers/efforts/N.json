@@ -47,12 +47,7 @@
         "unfinished": [
           "Partner item: the N1 hub, results and victory screens have never been seen on screen (Task N1.4: the build sessions have no display, fbdev: eglInitialize failed; TestCampaignSmoke_HubAbandonResults drives the path through the App's dispatch instead); raised by N1; work with no phase, since only someone at a display can do it: run `go run ./cmd/wulfaz` once and step title → hub → equip an item → Borderlands → abandon → results → hub, defer it as a debt, or drop it; interim default: not done; the cost of waiting grows a little as N2 builds the title and save screens on top."
         ],
-        "learned": [
-          "For N3: the sim plays whole campaigns. sim.Config.MaxExpeditions (default 30) caps a campaign, and RunLog.Stalled marks one stopped at the cap. The report (internal/sim/report.go) already has CampaignWins, Stalled and MeanCleared (mean zones cleared), and FightRow is keyed by (zone, fight) in route order. FightRecord carries Expedition, Zone, Lost and Abandoned, which per-zone and per-attempt clear rates can be built from.",
-          "For N3: under the fixed greedy policy the sim wins every campaign (20/20 at seeds 1..20, all 5 zones cleared, 0 stalled), so the tuning starts from a policy that clears everything. Under -chaos the explorer tours ExpeditionAbandoned and stalls at 30 expeditions with 0 zones cleared, so chaos runs give no clear rates.",
-          "For N3: the sim's backstop allowlist (internal/sim/policy.go) lists Campaign.Replay, because the fixed policy never replays a cleared zone. If N3 makes the sim replay zones, take that entry out so the backstop sees the field.",
-          "For N3: -cheat item=X now lands in the hub (tea accepts ItemGranted in PhaseHub; the sim applies pending cheats in the hub once Expeditions >= -fight), before the expedition's snapshot, so a defeat keeps the item. HealthSet still waits for a live fight."
-        ],
+        "learned": [],
         "replan": []
       }
     },
@@ -97,10 +92,7 @@
         "unfinished": [
           "N2: Partner item: the N2 title screen (Continue card, the 'Replace saved campaign?' confirm, the unusable-save notice) and the hub/results/victory save-failure hints have never been seen on screen (build sessions have no display; TestCampaignSmoke_LeaveAndContinue and the TestChooseTitle_* tests drive them through the App instead); raised by N2; work with no phase, since only someone at a display can do it: run `go run ./cmd/wulfaz` with WULFAZ_SAVE=/tmp/x.json, start, leave to the title, Continue, then New Campaign and confirm; or defer it as a debt, or drop it; interim default: not done."
         ],
-        "learned": [
-          "For N3: saving is off when Model.SavePath is \"\": Model.autosave (internal/tea/save.go) returns nil and withSave passes the other Cmd through unchanged, and the sim never sets CampaignStarted.SavePath, so sim runs write no files and produce the same Cmds as before N2. The sim backstop allowlists in internal/sim/backstop_test.go list CampaignResumed, CampaignSaved, SaveDeleted and the Model fields SavePath and SaveNotice for that reason.",
-          "For N3: N2's tea tests replay real content: TestResume_RoundTrip and TestResume_ReplaysLikeTheOriginal (internal/tea/save_test.go) clear the marches zone and draw barrows' first fight, so retuning Sunken Mire leaves them alone, but a change to marches or barrows encounters or reward draws can move their fixtures."
-        ],
+        "learned": [],
         "replan": []
       }
     },
@@ -121,11 +113,22 @@
           "N3 Plan: departs from Proposed Tuning ('matched' over -runs 200 at the default bot): matched is measured under -random 0.7, because at the default -random 0.1 every zone clears at 100% (200/200 wins, every fight 100.0% on 2026-12-13), so the rule holds vacuously; at -random 0.7 Barrows' fights stay at 100% and Mire's are 95.2/96.3/96.2/100.",
           "N3 Plan: adds a second matched check at -runs 1000 -random 0.7: at -runs 200 each tier-1 zone is first pick in about 100 runs, a standard error near 3 points, too noisy alone for a 5-point gate.",
           "N3 Plan: the Mire retune may change only mire.kdl and hag.kdl: bog_hulk is also in peaks.kdl and bog_shaman in keep.kdl, so changing them would move other zones against N3's Limits.",
-          "N3 Plan: expeditions are recorded in a new RunLog.Expeditions list rather than derived from FightRecords: an expedition abandoned before its first fight has no fight record, and the final zone's boss win reaches PhaseCampaignWon with no PhaseExpeditionEnded."
+          "N3 Plan: expeditions are recorded in a new RunLog.Expeditions list rather than derived from FightRecords: an expedition abandoned before its first fight has no fight record, and the final zone's boss win reaches PhaseCampaignWon with no PhaseExpeditionEnded.",
+          "Task N3.3: the expeditions-to-a-win delta needs base.WinExpeditions > 0, not base.CampaignWins > 0 as the plan said: a pre-N3 baseline has campaign wins but no expedition totals, and the plan's condition would print a bogus +5.00▲ against it (Review Focus 1). Cost if wrong: none; a real baseline with wins always has WinExpeditions >= wins.",
+          "Task N3.3: fixed N3.1's recordExpedition switch (golangci-lint exhaustive) in a fix(N3.1) commit inside N3.3's range. Cost if wrong: none.",
+          "Task N3.4: stopped after tuning cycle 1, by the user's mid-build instruction \"No more balancing after this\". Cost if wrong: Mire stays unmatched.",
+          "Task N3.4: reverted the cycle-1 Mire retune (Drowned Band without its ogre: tier-1 first-pick spread 18.4 to 3.1 at -runs 200, 6.0 at -runs 1000, -random 0.7) and left TestRealContent_DifficultyCurve untouched: the retune broke that test (Mire's mean eD 4.00 under Borderlands' 4.08, even checked by tier), and the user said balancing is unsound in early rapid development and that tuning numbers in tests would leave unsound tests a later reader can't see through. Cost if wrong: Mire stays harder than Barrows (spread 18.4).",
+          "Task N3.4: CLAUDE.md documents the sim's tier line (-random 0.7) with no pass/fail threshold, not the plan's \"matched: <= 5 points\", for the same reason. Cost if wrong: a later tuner re-derives the gate from spec N's Tuning line.",
+          "N3: the final review's minor on the expeditions-to-a-win delta (in expeditions, against a threshold in points) stands: it matches how mana dice per run and burst casts per run already compare. Cost if wrong: a 1-expedition shift goes unmarked at the default threshold 2, though the number still prints."
         ],
-        "unfinished": [],
-        "learned": null,
-        "replan": null
+        "unfinished": [
+          "Partner item: Sunken Mire is not retuned to match Barrow Downs (spec N Decided, Unlocks: \"Sunken Mire is retuned down to match Barrow Downs\"; tier-1 first-pick clear spread 18.4 at -runs 200 -random 0.7); raised by N3; the user stopped all balancing mid-N3 as unsound in early rapid development, after 1 cycle (Drowned Band without its ogre: spread 3.1 at -runs 200, 6.0 at -runs 1000) failed TestRealContent_DifficultyCurve and was reverted; work with no phase: do it (first deciding what the difficulty-curve test should check for same-tier zones), defer it as a debt, or drop it; interim default: not done, Mire stays harder than Barrows."
+        ],
+        "learned": [
+          "TestRealContent_DifficultyCurve (internal/template/content_data_test.go) requires each zone's mean non-boss HP and expected damage to exceed the previous zone's in route order (spec H). Spec N's same-tier matching conflicts with it: N3's one Mire retune (Drowned Band without its ogre) made Mire's mean eD 4.00, under Barrows' 4.38 and Borderlands' 4.08, and failed it. Any later retune of Mire down to Barrows must first decide what that test should check.",
+          "The sim's default bot (-random 0.1) clears every zone at 100%, so zone difficulty is only visible under a weaker bot; at -random 0.7 (-runs 200, 2026-12-13) the tier-1 first-pick clear rates were Barrows 100.0% and Mire 81.6% (spread 18.4), and Black Keep's first-attempt clear rate was 83.5%. The zone table and tier lines are written by writeZones in internal/sim/zones.go."
+        ],
+        "replan": []
       }
     }
   ]
