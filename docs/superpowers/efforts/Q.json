@@ -23,8 +23,20 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/Q.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/Q1.md",
+      "closing": {
+        "rulings": [
+          "Plan Q1: the writing-plans Execution Handoff was answered by the chaining-plans standing approval: Native (this session).",
+          "Plan Q1: Resolve takes (combat, action) with no rolls parameter, a departure from the umbrella's Resolve(combat, action, rolls). No Q1 action consumes randomness and D14 has no consumer in Q; pre-drawn values arrive later as a field of model.Action, so the signature stays.",
+          "Plan Q1: no content pass in Q1. Across-phases asks each phase for one, but Q1's Limits (no keywords) and its Decided line (sim report identical) override it; Q1's recorded sim delta is none.",
+          "Plan Q1: tests that exercise more than one die per unit are deleted, not changed, because D6 removes the state they test: the three TestHandleDiceActivated_SplitActivation_* tests, the \"two dice\" case of TestValidateContent_OneDie, and the two-die parseUnitDice test.",
+          "Plan Q1: the dormant effect cascade gets one compile fix despite the Limit 'untouched': internal/effect/handler.go copies Die: entity.CopyDie(u.Die) instead of the Dice slice.",
+          "Plan Q1: templates author a bare die node under the unit; a leftover dice block is a parse error. ValidateContent keeps its strings ('0 dice, want 1' for a unit with no die)."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "Q2",
