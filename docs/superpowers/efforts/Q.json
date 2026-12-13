@@ -256,8 +256,22 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/Q.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/Q4.md",
+      "closing": {
+        "rulings": [
+          "Plan Q4: the writing-plans Execution Handoff was answered by the chaining-plans standing approval: Native (this session).",
+          "Plan Q4: turn-scoped side changes live in a new CombatModel.Statuses map (merge, block, cleanse rules) and EffectiveFaces derives them on read, beside SideLayers (approach x holds; Q2's learned note offered this).",
+          "Plan Q4: order of side changes is fight layers, duplicate, petrify, exert, pip deltas, inflicted keywords (unknown, ruled; Ref §21).",
+          "Plan Q4: duplicate copies the used side's effective face; a second duplicate in a turn replaces the first; a second exert with the same tick status does nothing (each unknown, ruled; Ref §21).",
+          "Plan Q4: overturns Q2's parked ruling on 0-pip committed sides: per oracle 8 such an action does nothing and only enters the history (record-only).",
+          "Plan Q4: upkeep is its own Cmd/Msg (UpkeepResolved) after the enemy actions, presented like an action; dead-unit removal stays at RoundEnded.",
+          "Plan Q4: statuses show in the hover sidebar and as floating texts only, no on-panel marker (D23); oracle 18 says S&D shows them on the unit, so the build lists it in Unfinished.",
+          "Plan Q4: the cleanse budget clears at the upkeep tick (oracle 11), equivalent to a turn-start reset with no Update-side write."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     }
   ]
 }
