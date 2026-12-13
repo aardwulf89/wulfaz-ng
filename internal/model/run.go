@@ -42,7 +42,8 @@ type CampaignStarted struct {
 	Seed    int64 // the campaign's seed; every draw and roll derives from it
 	Content template.Content
 	Roster  []entity.Unit
-	// SavePath is where the campaign's autosaves go (spec N, N2); "" = never save
+	// SavePath is where the Runtime saves the Model after each action (spec
+	// N, P3a); "" = never save
 	SavePath string
 }
 

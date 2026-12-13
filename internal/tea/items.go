@@ -122,9 +122,6 @@ func (m Model) handleItemDropped(msg model.ItemDropped) (Model, model.Cmd) {
 	}
 	m.Bag, m.Equipped = MoveItem(m.Bag, m.Equipped, m.ItemDrag.From, msg.To)
 	m.ItemDrag = model.ItemDragState{}
-	if m.Phase == model.PhaseHub {
-		return m, m.autosave() // the hub party is the campaign's
-	}
 	return m, nil
 }
 

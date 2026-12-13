@@ -46,12 +46,10 @@ func (m Model) startExpedition(zoneID string) (Model, model.Cmd) {
 	c.ZoneID = zoneID
 	c.Replay = c.Cleared[zoneID]
 	m.Campaign = c
-	save := m.autosave() // the party as it sets out, the expedition counted
 	m.FightNumber, m.DrawCounter, m.CurrentEncounterID = 0, 0, ""
 	m.DiedLastFight = nil
 	m.Phase = model.PhaseInterCombat
-	m, draw := m.drawNextFight()
-	return m, withSave(save, draw)
+	return m.drawNextFight()
 }
 
 // canAbandon reports whether ExpeditionAbandoned is accepted: an expedition
@@ -76,8 +74,7 @@ func (m Model) afterReward() (Model, model.Cmd) {
 
 // endExpedition is the one place an expedition ends. A clear marks the zone;
 // a defeat or an abandon restores the snapshot. Either way the party is
-// healed, the results screen shows what changed, and the campaign is saved
-// as the hub will hold it (so quitting on the results screen keeps it).
+// healed and the results screen shows what changed.
 func (m Model) endExpedition(outcome model.ExpeditionOutcome, lostTo string) (Model, model.Cmd) {
 	c := m.Campaign
 	levelUps, items := partyDiff(c.Snapshot, model.PartySnapshot{Roster: m.PlayerRoster, Bag: m.Bag, Equipped: m.Equipped})
@@ -118,7 +115,7 @@ func (m Model) endExpedition(outcome model.ExpeditionOutcome, lostTo string) (Mo
 	m.Campaign = c
 	m.Expedition = res
 	m.Phase = model.PhaseExpeditionEnded
-	return m, m.autosave()
+	return m, nil
 }
 
 // winCampaign ends the campaign after the final zone's boss: the zone is

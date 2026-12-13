@@ -31,6 +31,7 @@ func (r *Runtime) Send(msg model.Msg) error {
 	switch k {
 	case model.KindSetup:
 		r.dispatch(msg)
+		r.run(r.model.autosave())
 		return nil
 	case model.KindInput, model.KindResult, model.KindCheat:
 		// Refused below: these arrive through Do, Cmds and Cheat.
@@ -46,6 +47,7 @@ func (r *Runtime) Do(a Action) {
 	}
 	r.model = a.next
 	r.run(a.cmd)
+	r.run(r.model.autosave())
 }
 
 // DoKey dispatches the action with key k if Actions lists it at now.

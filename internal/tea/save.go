@@ -242,25 +242,16 @@ func DeleteSave(path string) model.Cmd {
 	}
 }
 
-// autosave is the Cmd that writes m's save to m.SavePath, or nil when m
-// has no SavePath.
+// autosave is the Cmd that writes m's save to m.SavePath. The Runtime runs
+// it once an action's or a setup Msg's whole Cmd chain has settled, so the
+// save never holds a state with a Cmd still pending. It is nil with no
+// SavePath, on the title (no campaign), and after the win (its save is
+// deleted).
 func (m Model) autosave() model.Cmd {
-	if m.SavePath == "" {
+	if m.SavePath == "" || m.Phase == model.PhaseMenu || m.Phase == model.PhaseCampaignWon {
 		return nil
 	}
 	return SaveCampaign(m.SavePath, m)
-}
-
-// withSave runs save before cmd. With no save it is cmd unchanged, so a
-// Model without a SavePath returns exactly the Cmds it would without saving.
-func withSave(save, cmd model.Cmd) model.Cmd {
-	switch {
-	case save == nil:
-		return cmd
-	case cmd == nil:
-		return save
-	}
-	return model.Batch(save, cmd)
 }
 
 // resume handles CampaignResumed: on the title, a save that decodes with

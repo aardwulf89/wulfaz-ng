@@ -302,40 +302,15 @@ func savedRuntime(t *testing.T) (*Runtime, string, template.Content) {
 	}
 	path := filepath.Join(t.TempDir(), "campaign.json")
 	r := NewRuntime(titleModel())
-	r.dispatch(model.CampaignStarted{Seed: 21, Content: c, Roster: roster, SavePath: path})
+	if err := r.Send(model.CampaignStarted{Seed: 21, Content: c, Roster: roster, SavePath: path}); err != nil {
+		t.Fatal(err)
+	}
 	return r, path, c
 }
 
 // clearZone plays zone's every fight to a win and takes each reward's first
 // option, ending on the results screen.
-func clearZone(t *testing.T, r *Runtime, zone string) {
-	t.Helper()
-	r.dispatch(model.ZoneSelected{ZoneID: zone})
-	for r.model.Phase == model.PhaseInterCombat {
-		r.dispatch(model.ChoiceSelected{Index: 0}) // fight card
-		r.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
-		if r.model.Phase == model.PhaseInterCombat && r.model.ChoiceType == model.ChoiceReward {
-			r.dispatch(model.ChoiceSelected{Index: 0})
-		}
-	}
-	if r.model.Phase != model.PhaseExpeditionEnded || r.model.Expedition.Outcome != model.OutcomeCleared {
-		t.Fatalf("phase %d result %+v, want %s cleared", r.model.Phase, r.model.Expedition, zone)
-	}
-}
-
 // equipFirstBagItem drags the bag's first item into player_1's slot 0.
-func equipFirstBagItem(t *testing.T, r *Runtime) {
-	t.Helper()
-	if len(r.model.Bag) == 0 {
-		t.Fatal("fixture: empty bag")
-	}
-	r.dispatch(model.ItemDragStarted{From: bagAt(0)})
-	r.dispatch(model.ItemDropped{To: slot("player_1", 0)})
-	if r.model.Equipped["player_1"][0] == "" {
-		t.Fatal("fixture: drop not taken")
-	}
-}
-
 func fileBytes(t *testing.T, path string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -343,16 +318,6 @@ func fileBytes(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return data
-}
-
-// readSaveIn decodes the save at path with content c.
-func readSaveIn(t *testing.T, path string, c template.Content) Model {
-	t.Helper()
-	m, err := DecodeSave(fileBytes(t, path), c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return m
 }
 
 // resumeFrom is what Continue does after a quit: a fresh title model resumes
@@ -366,92 +331,219 @@ func resumeFrom(t *testing.T, path string, c template.Content) Model {
 	return m
 }
 
-func TestAutosave_Points(t *testing.T) {
-	r, path, c := savedRuntime(t)
-	check := func(step string, expeditions int, cleared bool) {
-		t.Helper()
-		s := readSaveIn(t, path, c)
-		if s.Campaign.Expeditions != expeditions || s.Campaign.Cleared["marches"] != cleared {
-			t.Errorf("%s: file expeditions %d cleared %v, want %d %v", step, s.Campaign.Expeditions, s.Campaign.Cleared["marches"], expeditions, cleared)
-		}
-	}
-	check("CampaignStarted", 0, false)
-	r.dispatch(model.ZoneSelected{ZoneID: "marches"})
-	check("ZoneSelected", 1, false)
-	r.dispatch(model.ExpeditionAbandoned{})
-	check("abandon", 1, false)
-	r.dispatch(model.ResultsClosed{})
-	clearZone(t, r, "marches")
-	check("clear", 2, true)
-	r.dispatch(model.ResultsClosed{})
-	equipFirstBagItem(t, r)
-	if s := readSaveIn(t, path, c); !reflect.DeepEqual(s.Equipped, r.model.Equipped) {
-		t.Errorf("hub ItemDropped: file equipped %v, want %v", s.Equipped, r.model.Equipped)
-	}
-}
-
-func TestAutosave_NoPathNoCmd(t *testing.T) {
-	if _, cmd := titleModel().Update(model.CampaignStarted{Seed: 1, Content: testContent(), Roster: damagedRoster()}); cmd != nil {
-		t.Error("CampaignStarted without a path returned a Cmd")
-	}
-	_, cmd := hubModel().Update(model.ZoneSelected{ZoneID: "z1"})
-	if _, ok := cmd().(model.NextFightDrawn); !ok {
-		t.Error("ZoneSelected without a path must return only the draw")
-	}
-	if _, endCmd := interModel(model.ChoiceReward).Update(model.ExpeditionAbandoned{}); endCmd != nil {
-		t.Error("an expedition end without a path returned a Cmd")
-	}
-	hub := hubModel()
-	hub.Bag = []string{"a_item"}
-	hub.ItemDrag = model.ItemDragState{Active: true, From: bagAt(0)}
-	m, dropCmd := hub.Update(model.ItemDropped{To: slot("player_1", 0)})
-	if dropCmd != nil || m.Equipped["player_1"][0] != "a_item" {
-		t.Errorf("hub drop without a path: cmd %v slot %q", dropCmd != nil, m.Equipped["player_1"][0])
-	}
-}
-
-func TestResume_ReplaysLikeTheOriginal(t *testing.T) {
-	r, path, c := savedRuntime(t)
-	clearZone(t, r, "marches")
-	resumed := NewRuntime(resumeFrom(t, path, c))
-	for _, rt := range []*Runtime{r, resumed} {
-		rt.dispatch(model.ResultsClosed{})
-		rt.dispatch(model.ZoneSelected{ZoneID: "barrows"})
-	}
-	if !r.model.HasNextFight || !reflect.DeepEqual(resumed.model.NextFight, r.model.NextFight) {
-		t.Errorf("resumed draws %+v, original %+v", resumed.model.NextFight, r.model.NextFight)
-	}
-}
-
-func TestWin_DeletesSave(t *testing.T) {
-	final := func() Model {
-		m := combatModel(2)
-		m.Campaign.ZoneID = "z2"
-		m.Campaign.Cleared = map[string]bool{"z1": true}
-		m.CurrentEncounterID = "z2_boss"
-		return m
-	}
-	path := filepath.Join(t.TempDir(), "campaign.json")
-	if err := os.WriteFile(path, []byte("{}"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	m := final()
-	m.SavePath = path
-	r := NewRuntime(m)
-	r.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
-	if r.model.Phase != model.PhaseCampaignWon {
-		t.Fatalf("phase %d, want the victory screen", r.model.Phase)
-	}
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Errorf("save still there after the win: %v", err)
-	}
-	if _, cmd := final().Update(model.CombatEnded{Victor: model.VictorPlayer}); cmd != nil {
-		t.Error("a win without a path returned a Cmd")
-	}
-}
-
 // Final review minor: notices stay short — the OS cause without paths, a
 // fixed phrase for undecodable JSON, validation messages as they are.
+// now is the fixed clock the runtime tests act at: time only stamps the
+// presentation record.
+const now = int64(1)
+
+// playFirst takes n play actions, the i-th being the (i mod count)-th play
+// action listed, so a run does not stall on one toggle. It fails the test if
+// none is listed, and returns the keys taken.
+func playFirst(t *testing.T, r *Runtime, n int) []ActionKey {
+	t.Helper()
+	keys := make([]ActionKey, 0, n)
+	for i := range n {
+		var play []Action
+		for _, a := range Actions(r.Model(), now) {
+			if a.Category() == CategoryPlay {
+				play = append(play, a)
+			}
+		}
+		if len(play) == 0 {
+			t.Fatalf("step %d: no play action in phase %d", i, r.Model().Phase)
+		}
+		a := play[i%len(play)]
+		r.Do(a)
+		keys = append(keys, a.Key())
+	}
+	return keys
+}
+
+// attack is the play action that wins a fight soonest: a die at an enemy,
+// else locking, selecting or ending the turn, else the first listed.
+func attack(t *testing.T, m Model) Action {
+	t.Helper()
+	enemy := map[string]bool{}
+	for _, u := range m.Combat.EnemyUnits {
+		enemy[u.ID] = true
+	}
+	var play []Action
+	for _, a := range Actions(m, now) {
+		if a.Category() == CategoryPlay {
+			play = append(play, a)
+		}
+	}
+	if len(play) == 0 {
+		t.Fatalf("no play action in phase %d", m.Phase)
+	}
+	rank := func(a Action) int {
+		if hit, ok := a.Msg().(model.DiceActivated); ok && enemy[hit.TargetUnitID] {
+			return 0
+		}
+		order := []ActionKey{
+			KeyFor[model.AllDiceLocked](ActionKey{}),
+			KeyFor[model.DieSelected](ActionKey{}),
+			KeyFor[model.EndTurnRequested](ActionKey{}),
+			KeyFor[model.EndTurnConfirmed](ActionKey{}),
+		}
+		for i, want := range order {
+			if a.Key().Type == want.Type {
+				return i + 1
+			}
+		}
+		return len(order) + 1
+	}
+	return slices.MinFunc(play, func(a, b Action) int { return rank(a) - rank(b) })
+}
+
+// fileIsModel fails the test unless the file at path is r's Model saved.
+func fileIsModel(t *testing.T, r *Runtime, path, step string) {
+	t.Helper()
+	if got := fileBytes(t, path); !bytes.Equal(got, mustEncode(t, r.Model())) {
+		t.Errorf("%s: the file is not the runtime's Model", step)
+	}
+}
+
+func TestAutosave_AfterEveryAction(t *testing.T) {
+	r, path, _ := savedRuntime(t)
+	fileIsModel(t, r, path, "CampaignStarted")
+	if !r.DoKey(KeyFor[model.ZoneSelected](ActionKey{Zone: "marches"}), now) {
+		t.Fatal("ZoneSelected not listed")
+	}
+	fileIsModel(t, r, path, "ZoneSelected")
+	for i := range 30 {
+		playFirst(t, r, 1)
+		fileIsModel(t, r, path, fmt.Sprintf("play %d (phase %d)", i, r.Model().Phase))
+	}
+}
+
+func TestAutosave_UpdateReturnsNoSave(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "never.json")
+	run := func(cmd model.Cmd) {
+		if cmd != nil {
+			cmd() // a Batch runs every part
+		}
+	}
+	_, cmd := titleModel().Update(model.CampaignStarted{Seed: 1, Content: testContent(), Roster: damagedRoster(), SavePath: path})
+	run(cmd)
+	hub := hubModel()
+	hub.SavePath = path
+	_, cmd = hub.Update(model.ZoneSelected{ZoneID: "z1"})
+	run(cmd)
+	hub.Bag = []string{"a_item"}
+	hub.ItemDrag = model.ItemDragState{Active: true, From: bagAt(0)}
+	_, cmd = hub.Update(model.ItemDropped{To: slot("player_1", 0)})
+	run(cmd)
+	inter := interModel(model.ChoiceReward)
+	inter.SavePath = path
+	_, cmd = inter.Update(model.ExpeditionAbandoned{})
+	run(cmd)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("an Update Cmd wrote the save: %v", err)
+	}
+}
+
+func TestAutosave_NoPathAndCheatsWriteNothing(t *testing.T) {
+	saved, path, c := savedRuntime(t) // reads the content before the Chdir below
+	dir := t.TempDir()
+	r := NewRuntime(hubModel())
+	t.Chdir(dir)
+	if !r.DoKey(KeyFor[model.ZoneSelected](ActionKey{Zone: "z1"}), now) {
+		t.Fatal("ZoneSelected not listed")
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("a Model without a SavePath wrote %d files", len(entries))
+	}
+	before := fileBytes(t, path)
+	item := slices.Sorted(maps.Keys(c.Items))[0]
+	if err := saved.Cheat(model.ItemGranted{ItemID: item}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(fileBytes(t, path), before) {
+		t.Error("a cheat rewrote the save")
+	}
+}
+
+func TestResume_MidFightPlaysOnLikeTheOriginal(t *testing.T) {
+	r, path, c := savedRuntime(t)
+	if !r.DoKey(KeyFor[model.ZoneSelected](ActionKey{Zone: "marches"}), now) {
+		t.Fatal("ZoneSelected not listed")
+	}
+	for r.Model().Phase != model.PhaseCombat || r.Model().Combat.DicePhase != model.DicePhasePlayerCommand {
+		playFirst(t, r, 1)
+	}
+	playFirst(t, r, 3)
+	resumed := NewRuntime(resumeFrom(t, path, c))
+	if !resumed.DoKey(KeyFor[model.PlayerResumed](ActionKey{}), now) {
+		t.Fatal("the resumed fight did not open paused")
+	}
+	if !bytes.Equal(mustEncode(t, resumed.Model()), mustEncode(t, r.Model())) {
+		t.Fatal("resumed and unpaused, the fight differs from the original")
+	}
+	for i := range 40 {
+		for _, k := range playFirst(t, r, 1) {
+			if !resumed.DoKey(k, now) {
+				t.Fatalf("step %d: the resumed run does not list %s", i, k.Type)
+			}
+		}
+		if !bytes.Equal(mustEncode(t, resumed.Model()), mustEncode(t, r.Model())) {
+			t.Fatalf("step %d: the resumed run differs from the original", i)
+		}
+	}
+}
+
+func TestResume_UndoSurvives(t *testing.T) {
+	m := midFightModel(t)
+	m.SavePath = filepath.Join(t.TempDir(), "campaign.json")
+	before := m.Combat.ActivatedDice
+	r := NewRuntime(m)
+	target := m.Combat.EnemyUnits[0].ID
+	if !r.DoKey(KeyFor[model.DiceActivated](ActionKey{Unit: m.Combat.SelectedUnitID, Target: target}), now) {
+		t.Fatal("DiceActivated not listed")
+	}
+	if reflect.DeepEqual(r.Model().Combat.ActivatedDice, before) {
+		t.Fatal("fixture: the activation changed nothing")
+	}
+	resumed := NewRuntime(resumeFrom(t, m.SavePath, testContent()))
+	if !resumed.DoKey(KeyFor[model.PlayerResumed](ActionKey{}), now) || !resumed.DoKey(KeyFor[model.UndoRequested](ActionKey{}), now) {
+		t.Fatal("resume then undo not listed")
+	}
+	if got := resumed.Model().Combat.ActivatedDice; len(got) != len(before) || !maps.Equal(got, before) {
+		t.Errorf("activated after undo %v, want %v", got, before)
+	}
+}
+
+func TestWin_DeletesSaveThroughDo(t *testing.T) {
+	m := interModel(model.ChoiceFight)
+	m.Campaign.ZoneID = "z2"
+	m.Campaign.Cleared = map[string]bool{"z1": true}
+	m.CurrentEncounterID = "z2_a"
+	m, _ = m.Update(DrawNextFight(m.Content, m.ExpeditionSeed(), "z2", 2, 1, "z2_a")())
+	m.SavePath = filepath.Join(t.TempDir(), "campaign.json")
+	if err := os.WriteFile(m.SavePath, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := NewRuntime(m)
+	if !r.DoKey(KeyFor[model.ChoiceSelected](ActionKey{Index: 0}), now) {
+		t.Fatal("the boss card's fight not listed")
+	}
+	for _, u := range r.Model().Combat.EnemyUnits {
+		if err := r.Cheat(model.HealthSet{UnitID: u.ID, HP: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; r.Model().Phase != model.PhaseCampaignWon; i++ {
+		if i == 500 || r.Model().Phase != model.PhaseCombat {
+			t.Fatalf("step %d: phase %d, want the boss fight won", i, r.Model().Phase)
+		}
+		r.Do(attack(t, r.Model()))
+	}
+	if _, err := os.Stat(m.SavePath); !os.IsNotExist(err) {
+		t.Errorf("save there after the win: %v", err)
+	}
+}
+
 func TestSaveErrorReason(t *testing.T) {
 	_, jsonErr := DecodeSave([]byte("{"), testContent())
 	_, typeErr := DecodeSave([]byte(`{"model": 3}`), testContent())

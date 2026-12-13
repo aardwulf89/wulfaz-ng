@@ -44,7 +44,8 @@ type Model struct {
 	Campaign model.Campaign
 	// Expedition is the results screen's data (PhaseExpeditionEnded)
 	Expedition model.ExpeditionResult
-	// SavePath is where autosaves go (spec N, N2); "" = never save (the sim, tests)
+	// SavePath is where the Runtime saves the Model after each action (spec
+	// N, P3a); "" = never save (the sim, tests)
 	SavePath string
 	// SaveNotice is one line for the screen: the last save or delete failed
 	SaveNotice string
@@ -132,7 +133,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		}
 		m.Campaign = model.Campaign{Cleared: map[string]bool{}}
 		m.Phase = model.PhaseHub
-		return m, m.autosave()
+		return m, nil
 	case model.RewardOptionsDrawn:
 		return m.handleRewardOptionsDrawn(msg)
 	case model.NextFightDrawn:
