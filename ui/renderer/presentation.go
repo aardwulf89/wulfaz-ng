@@ -64,7 +64,9 @@ func PresentedCombat(c model.CombatModel, now int64) model.CombatModel {
 // playing at now put back at its index. It copies a line only when it adds to it.
 func withFleeing(c model.CombatModel, now int64) (players, enemies []entity.Unit) {
 	players, enemies = c.PlayerUnits, c.EnemyUnits
-	for _, f := range c.Fled {
+	// Each Index was taken after the earlier flees left the line, so undo
+	// them latest first.
+	for _, f := range slices.Backward(c.Fled) {
 		if !fleePlaying(f.Unit.ID, c.Schedule, now) {
 			continue
 		}

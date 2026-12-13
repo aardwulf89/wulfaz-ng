@@ -2,6 +2,7 @@ package renderer
 
 import (
 	"math"
+	"slices"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -200,5 +201,26 @@ func TestPresentedCombat_FledUntilEnd(t *testing.T) {
 	}
 	if len(c.EnemyUnits) != 1 {
 		t.Error("input mutated")
+	}
+}
+
+// Two flees playing at once: each Index was taken after the earlier flee
+// left the line, so they go back in reverse flee order.
+func TestPresentedCombat_TwoFleesKeepSlots(t *testing.T) {
+	a := model.ScheduledAction{
+		Seq: 1, SourceUnitID: "p1", PlayAt: 1000,
+		Events: []model.Event{{Kind: model.EventFled, TargetUnitID: "A"}, {Kind: model.EventFled, TargetUnitID: "B"}},
+	}
+	c := model.CombatModel{
+		EnemyUnits: []entity.Unit{{ID: "C"}},
+		Fled:       []model.FledUnit{{Unit: entity.Unit{ID: "A"}, Index: 0}, {Unit: entity.Unit{ID: "B"}, Index: 0}},
+		Schedule:   []model.ScheduledAction{a},
+	}
+	var ids []string
+	for _, u := range PresentedCombat(c, a.Impact()).EnemyUnits {
+		ids = append(ids, u.ID)
+	}
+	if want := []string{"A", "B", "C"}; !slices.Equal(ids, want) {
+		t.Errorf("line = %v, want %v", ids, want)
 	}
 }
