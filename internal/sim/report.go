@@ -18,25 +18,31 @@ var ModelDir = "internal/model"
 // "Win rate" is per fight unless it says campaign; "held" means at fight
 // start.
 type Report struct {
-	Runs            int            `json:"runs"`
-	FirstSeed       int64          `json:"first_seed"`
-	LastSeed        int64          `json:"last_seed"`
-	Violations      int            `json:"violations"`
-	FirstViolations []Violation    `json:"first_violations,omitempty"`
-	CampaignWins    int            `json:"campaign_wins"`
-	Stalled         int            `json:"stalled"` // campaigns stopped at the expedition cap
-	MeanCleared     float64        `json:"mean_zones_cleared"`
-	ManaDiceUsed    int            `json:"mana_dice_used"` // ManaDieUsed steps over all runs (spec K)
-	BurstCasts      int            `json:"burst_casts"`    // SpellCast steps over all runs
-	Fights          []FightRow     `json:"fights"`
-	Encounters      []EncRow       `json:"encounters"`
-	Items           []ItemRow      `json:"items"`
-	Roles           []RoleRow      `json:"roles"`
-	NeverSeen       NeverSeen      `json:"never_seen"`
-	NeverTaken      []string       `json:"never_taken"`
-	Checks          map[string]int `json:"checks"` // Msg type → determinism and mutation checks run
-	ScoreWarning    []string       `json:"score_warning"`
-	Errors          []string       `json:"errors,omitempty"`
+	Runs            int         `json:"runs"`
+	FirstSeed       int64       `json:"first_seed"`
+	LastSeed        int64       `json:"last_seed"`
+	Violations      int         `json:"violations"`
+	FirstViolations []Violation `json:"first_violations,omitempty"`
+	CampaignWins    int         `json:"campaign_wins"`
+	Stalled         int         `json:"stalled"` // campaigns stopped at the expedition cap
+	MeanCleared     float64     `json:"mean_zones_cleared"`
+	// WinExpeditions sums Final.Campaign.Expeditions over the counted
+	// campaign wins; Min and Max bound it (spec N, N3).
+	WinExpeditions    int            `json:"win_expeditions"`
+	MinWinExpeditions int            `json:"min_win_expeditions"`
+	MaxWinExpeditions int            `json:"max_win_expeditions"`
+	Zones             []ZoneRow      `json:"zones"`
+	ManaDiceUsed      int            `json:"mana_dice_used"` // ManaDieUsed steps over all runs (spec K)
+	BurstCasts        int            `json:"burst_casts"`    // SpellCast steps over all runs
+	Fights            []FightRow     `json:"fights"`
+	Encounters        []EncRow       `json:"encounters"`
+	Items             []ItemRow      `json:"items"`
+	Roles             []RoleRow      `json:"roles"`
+	NeverSeen         NeverSeen      `json:"never_seen"`
+	NeverTaken        []string       `json:"never_taken"`
+	Checks            map[string]int `json:"checks"` // Msg type → determinism and mutation checks run
+	ScoreWarning      []string       `json:"score_warning"`
+	Errors            []string       `json:"errors,omitempty"`
 }
 
 // FightRow is one fight of a zone's expeditions: played fights there that
@@ -122,6 +128,12 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 		cheatedEnd := len(l.Fights) > 0 && l.Fights[len(l.Fights)-1].Cheated
 		if l.Final.Phase == model.PhaseCampaignWon && !cheatedEnd { // -fight past the route: not a win
 			r.CampaignWins++
+			n := l.Final.Campaign.Expeditions
+			r.WinExpeditions += n
+			if r.CampaignWins == 1 || n < r.MinWinExpeditions {
+				r.MinWinExpeditions = n
+			}
+			r.MaxWinExpeditions = max(r.MaxWinExpeditions, n)
 		}
 		if l.Stalled {
 			r.Stalled++
@@ -196,6 +208,7 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 		r.MeanCleared = float64(cleared) / float64(len(logs))
 	}
 	r.Fights = fightRows(fights, c.Route)
+	r.Zones = zoneRows(logs, c.Route)
 	for _, k := range sortedKeys(encs) {
 		r.Encounters = append(r.Encounters, *encs[k])
 		if encs[k].Seen == 0 {
