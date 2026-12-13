@@ -1,0 +1,69 @@
+{
+  "umbrella": "docs/superpowers/specs/Q.md",
+  "base": "main",
+  "learned": [
+    "Player die path today: handleDiceActivated (internal/tea/model.go, grep 'func (m Model) handleDiceActivated') marks compatible unfired dice Fired and returns the Cmd ApplyCompatibleDiceEffects (internal/tea/cmd.go), which emits UnitDiceEffectsApplied; handleUnitDiceEffectsApplied (internal/tea/model.go) records a ScheduledAction, applies HP/shields, logs, prunes dead targets (pruneDeadTargets), checks combat end and chains enemy execution or PlayerCommandDone.",
+    "Enemy path today: handleRoundStarted (internal/tea/model.go, grep 'func (m Model) handleRoundStarted') calls ComputeAITargets (internal/tea/cmd.go, grep 'func ComputeAITargets'), which filters doomed heroes (FilterDoomedTargets) then picks at random and sends enemy shield/heal to the lowest-hp ally; enemies then act one at a time, each via ApplyEnemyUnitEffects (internal/tea/cmd.go), chained from internal/tea/model.go (grep 'ApplyEnemyUnitEffects(').",
+    "Mana and spells: handleManaDieUsed and handleSpellCast live in internal/tea/mana.go; CastBurst (internal/tea/cmd.go) builds a synthetic die and reuses ApplyCompatibleDiceEffects; MaxStoredMana, BurstCost and BurstValue are in internal/model/combat.go.",
+    "Round end: handleRoundEnded (internal/tea/model.go, grep 'func (m Model) handleRoundEnded') removes dead units (removeDeadUnits) and then expires every shield (F-154). Until then dead units stay in PlayerUnits/EnemyUnits, whose slice order is line order (index 0 = top).",
+    "A new face type today touches: the DieType consts (internal/entity/die.go), parseDieType (internal/template/parse.go), the switches in ApplyCompatibleDiceEffects and ApplyEnemyUnitEffects, handleUnitDiceEffectsApplied, the fire/validate checks in handleDiceActivated, ComputeAITargets, and DieFaceLabel (ui/renderer/dieface.go).",
+    "Items: template.EffectiveUnit and applyItemEffect (internal/template/fold.go) bake set_side, add_pips and max_hp item effects into Dice[0] before combat; spec Q D21 adds the stasis guard there.",
+    "Undo: tea.Model's UndoBase, UndoLog and HasUndo (internal/tea/undo.go) replay the Msgs since the command phase's floor, so action results must be fully carried in Msgs.",
+    "Seeds: the campaign Seed is in internal/model/run.go (field Seed) and tea.Model.Seed; tea.Model.FightSeed (internal/tea/model.go, grep 'func (m Model) FightSeed') is the per-fight base seed for dice and AI.",
+    "Enemy column budget: template.ColumnHeight = 10 half-rows (internal/template/content.go), checked at load and tested to equal the renderer's 2*PlayerRows (ui/renderer/combatlayout_test.go).",
+    "The sim invariant in internal/sim/invariants.go asserts Mana >= 0; it needs loosening only when a mana cost keyword ships (none does in Q).",
+    "Slice & Dice facts came from the snd-oracle (3.3.14; oracle conversation 2dc46921-1aa1-4fb6-9d24-1755b3e15cde) and are reconciled in docs/superpowers/specs/Q-reference.md. Ask the snd-oracle agent for anything further; never read Slice & Dice code. Its sign-in expires between 2026-12-17 and 2026-12-20."
+  ],
+  "phases": [
+    {
+      "id": "Q1",
+      "title": "Foundation",
+      "status": "known",
+      "depends_on": [],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/Q.md",
+      "plan": null,
+      "closing": null
+    },
+    {
+      "id": "Q2",
+      "title": "Core keywords",
+      "status": "known",
+      "depends_on": [
+        "Q1"
+      ],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/Q.md",
+      "plan": null,
+      "closing": null
+    },
+    {
+      "id": "Q3",
+      "title": "History and flee",
+      "status": "known",
+      "depends_on": [
+        "Q2"
+      ],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/Q.md",
+      "plan": null,
+      "closing": null
+    },
+    {
+      "id": "Q4",
+      "title": "Statuses and side overrides",
+      "status": "known",
+      "depends_on": [
+        "Q2"
+      ],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/Q.md",
+      "plan": null,
+      "closing": null
+    }
+  ]
+}
