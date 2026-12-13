@@ -45,12 +45,13 @@ type IntentView struct {
 
 // IntentLines derives the lines to draw. Per enemy in ID order, one line if
 // its own panel has strength, then one if its target's panel has. Only a
-// planned damage attack on a living hero draws.
+// living enemy's planned damage attack on a hero draws; a hero who died
+// keeps the line, since the attack still lands on its slot (Ref §20).
 func IntentLines(combat model.CombatModel, strength map[string]float32) []IntentLine {
 	var lines []IntentLine
 	for _, e := range slices.Sorted(maps.Keys(combat.EnemyTargets)) {
 		t := combat.EnemyTargets[e]
-		if !unitAlive(combat.PlayerUnits, t) {
+		if !unitAlive(combat.EnemyUnits, e) || !combat.IsPlayerUnit(t) {
 			continue
 		}
 		value, ok := damageValue(combat.RolledDice, e)
@@ -68,12 +69,12 @@ func IntentLines(combat model.CombatModel, strength map[string]float32) []Intent
 	return lines
 }
 
-// IntentTicks lists the enemies that plan to hit a hero, sorted by ID,
-// whatever their strength.
+// IntentTicks lists the living enemies that plan to hit a hero, sorted by
+// ID, whatever their strength.
 func IntentTicks(combat model.CombatModel) []string {
 	var ticks []string
 	for _, e := range slices.Sorted(maps.Keys(combat.EnemyTargets)) {
-		if unitAlive(combat.PlayerUnits, combat.EnemyTargets[e]) {
+		if unitAlive(combat.EnemyUnits, e) && combat.IsPlayerUnit(combat.EnemyTargets[e]) {
 			ticks = append(ticks, e)
 		}
 	}
@@ -92,8 +93,7 @@ func damageValue(rolled map[string]entity.RolledDie, id string) (int, bool) {
 	return 0, false
 }
 
-// unitAlive reports whether id is one of units and alive: with
-// PlayerUnits it also says id is a hero.
+// unitAlive reports whether id is one of units and alive.
 func unitAlive(units []entity.Unit, id string) bool {
 	for _, u := range units {
 		if u.ID == id {

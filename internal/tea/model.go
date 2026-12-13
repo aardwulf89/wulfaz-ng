@@ -439,31 +439,6 @@ func removeDeadUnits(units []entity.Unit) []entity.Unit {
 	return alive
 }
 
-// pruneDeadTargets removes entries from a target map where the source or destination unit is dead.
-func pruneDeadTargets(targets map[string]string, sources, dests []entity.Unit) map[string]string {
-	if len(targets) == 0 {
-		return targets
-	}
-	alive := make(map[string]bool, len(sources)+len(dests))
-	for _, u := range sources {
-		if u.IsAlive() {
-			alive[u.ID] = true
-		}
-	}
-	for _, u := range dests {
-		if u.IsAlive() {
-			alive[u.ID] = true
-		}
-	}
-	pruned := make(map[string]string, len(targets))
-	for src, dst := range targets {
-		if alive[src] && alive[dst] {
-			pruned[src] = dst
-		}
-	}
-	return pruned
-}
-
 // applyModifications applies serialized modifications to a unit
 func applyModifications(unit entity.Unit, mods model.ModifiedUnit) entity.Unit {
 	// Copy attributes map
@@ -875,10 +850,6 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 		combat.Log = appendLogEntryAt(combat.Log, eventLogLine(source, ev), textStartedAt)
 	}
 
-	// Prune target entries for dead units so subsequent execution steps skip them.
-	combat.EnemyTargets = pruneDeadTargets(combat.EnemyTargets, combat.EnemyUnits, combat.PlayerUnits)
-	combat.EnemyDefenseTargets = pruneDeadTargets(combat.EnemyDefenseTargets, combat.EnemyUnits, combat.EnemyUnits)
-
 	m.Combat = combat
 	m = m.logUndo(msg)
 
@@ -1245,8 +1216,11 @@ func (m Model) handleExecutionAdvanceClicked(msg model.ExecutionAdvanceClicked) 
 	return m.advanceEnemyExecution("", msg.Timestamp)
 }
 
-// advanceEnemyExecution finds the next enemy unit after afterUnitID with targets and fires its Cmd.
-// When all units are processed, transitions to DicePhaseRoundEnd.
+// advanceEnemyExecution fires the action of the next enemy after afterUnitID
+// that is alive and has a committed target, marking its die fired. A dead
+// enemy is inert; a committed target that has died still takes the action,
+// which reaches its slot's neighbors (Ref §20). Commitments are never
+// pruned. When every enemy is done, the phase moves to DicePhaseRoundEnd.
 func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model, model.Cmd) {
 	combat := m.Combat
 	found := afterUnitID == ""
@@ -1259,9 +1233,15 @@ func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model
 		}
 		_, hasDmg := combat.EnemyTargets[unit.ID]
 		_, hasDef := combat.EnemyDefenseTargets[unit.ID]
-		if hasDmg || hasDef {
-			return m, ResolveAction(m.Combat, resolve.EnemyAction(m.Combat, unit.ID), timestamp)
+		if !unit.IsAlive() || (!hasDmg && !hasDef) {
+			continue
 		}
+		combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
+		rd := combat.RolledDice[unit.ID]
+		rd.Fired = true // it has acted: projections no longer count it
+		combat.RolledDice[unit.ID] = rd
+		m.Combat = combat
+		return m, ResolveAction(m.Combat, resolve.EnemyAction(m.Combat, unit.ID), timestamp)
 	}
 	// All enemy units processed
 	combat.DicePhase = model.DicePhaseRoundEnd

@@ -73,8 +73,6 @@ func (m Model) handleHealthSet(msg model.HealthSet) (Model, model.Cmd) {
 		v := min(max(msg.HP, 0), top)
 		updateUnitHealth(combat.PlayerUnits, msg.UnitID, v)
 		updateUnitHealth(combat.EnemyUnits, msg.UnitID, v)
-		combat.EnemyTargets = pruneDeadTargets(combat.EnemyTargets, combat.EnemyUnits, combat.PlayerUnits)
-		combat.EnemyDefenseTargets = pruneDeadTargets(combat.EnemyDefenseTargets, combat.EnemyUnits, combat.EnemyUnits)
 		m.Combat = combat
 		if m.HasUndo {
 			m = m.startUndo() // undo replays from its floor: never past a cheat

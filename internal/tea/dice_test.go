@@ -601,8 +601,8 @@ func TestUndo_RevivedEnemyKeepsTargets(t *testing.T) {
 	m.Combat.EnemyUnits[0].Attributes["health"] = core.Attribute{Name: "health", Base: 3}
 	m = m.startUndo()
 	m = undoActivate(t, m, "A", "e1")
-	if _, ok := m.Combat.EnemyTargets["e1"]; ok {
-		t.Fatal("expected dead e1 target to be pruned")
+	if got := m.Combat.EnemyTargets["e1"]; got != "A" {
+		t.Fatalf("EnemyTargets[e1] = %q after e1 died, want A kept (commitments are never pruned)", got)
 	}
 	m, _ = m.Update(model.UndoRequested{})
 	if got := undoEnemyHP(m, "e1"); got != 3 {

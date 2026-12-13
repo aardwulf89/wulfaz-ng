@@ -68,9 +68,9 @@ func TestIntentLines_NoLine(t *testing.T) {
 		strength map[string]float32
 	}{
 		{
-			name:     "dead target",
-			setup:    func(c *model.CombatModel) { c.PlayerUnits[0] = unit("A", 1, 1, false) },
-			strength: map[string]float32{"e1": 1, "e2": 1},
+			name:     "dead source",
+			setup:    func(c *model.CombatModel) { c.EnemyUnits[0] = unit("e1", 1, 1, false) },
+			strength: map[string]float32{"e1": 1},
 		},
 		{
 			name:     "no damage die",
@@ -102,11 +102,24 @@ func TestIntentTicks(t *testing.T) {
 	}
 }
 
-func TestIntentTicks_DeadTargetHidden(t *testing.T) {
+func TestIntentTicks_DeadSourceHidden(t *testing.T) {
+	c := intentCombat()
+	c.EnemyUnits[0] = unit("e1", 1, 1, false)
+	if got, want := IntentTicks(c), []string{"e2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("IntentTicks = %v, want %v (e1 is dead)", got, want)
+	}
+}
+
+// A committed target that died keeps its line: the attack still lands on
+// its slot's neighbors (Ref §20).
+func TestIntent_DeadTargetKept(t *testing.T) {
 	c := intentCombat()
 	c.PlayerUnits[0] = unit("A", 1, 1, false)
-	if got := IntentTicks(c); got != nil {
-		t.Errorf("IntentTicks = %v, want none (hero A is dead)", got)
+	if got, want := IntentTicks(c), []string{"e1", "e2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("IntentTicks = %v, want %v", got, want)
+	}
+	if got := IntentLines(c, map[string]float32{"e1": 1}); len(got) != 1 || got[0].TargetUnitID != "A" {
+		t.Errorf("IntentLines = %+v, want e1's line to A", got)
 	}
 }
 
