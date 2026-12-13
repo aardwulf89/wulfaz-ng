@@ -1,0 +1,393 @@
+# P: Hero click input and panel lifecycle
+
+## Intent
+
+Clicking a hero used to lock or unlock its die. Since spec M added light
+panels, clicking a hero at the start of a round opens its die panel
+instead, and the lock seems broken. In Slice & Dice, a tap on a hero
+does one thing that depends on context: it locks while rolling, uses or
+targets with a die, and opens info only where nothing else applies.
+
+The user compared our input flow and panel lifecycle with Slice & Dice
+3.3.14 (desktop default: mouse, smartphone controls off) and settled
+what to change over two rounds of questions. Where this doc says
+"Decided", the user decided it. Where it says "Proposed" or "builder's
+call", the author worked it out and the builder may depart from it,
+logging the ruling.
+
+### Root cause
+
+Every round opens in `DicePhasePreview` (`handleRoundStarted`,
+`internal/tea/model.go:649`). The light-panel router runs before the
+preview branch (`pollCombatInput`, `internal/app/app.go:560`). For a hero
+clicked outside player command, `unitClick` (`internal/app/panels.go:103`)
+toggles its die panel and takes the click (spec M D2), so `PreviewDone`
+is never sent. No key closes a panel, and `lightPanels.prune`
+(`panels.go:256`) closes them only on a new fight, a new selection, a
+hero becoming fully activated, a unit dying, or the fight resolving. So
+a panel opened in preview, or in dice use before going back to rolling,
+stays open into the lock phase, where the next hero click only closes it
+(`panels.go:120-123`).
+
+### How the reference closes panels
+
+In Slice & Dice, a popup closes because of what the player did, not
+because the phase changed: confirming the roll, ending the turn, the
+reroll button, undo, using a die, a background tap, Escape, or victory.
+A phase change that happens by itself closes nothing. Keys and buttons
+close popups and then act; a tap on a unit while a popup is open in the
+rolling phase only closes it. Number keys behave exactly like a tap on
+that hero.
+
+## Goals
+
+- The first hero click of a round locks that hero, and so does every
+  hero click in the lock phase that is not dismissing a panel.
+- Panels close when the player does something that acts, as in Slice &
+  Dice, plus at the start of each round.
+- Escape closes what is open before it pauses.
+- Z is a second undo key.
+- Clicks act on release, over the same thing that was pressed, across the
+  whole app.
+
+## Non-goals
+
+Kept as they are today:
+
+- Right-click keeps spec F's meanings: deselect with a selection; unlock
+  a hero in dice use with rerolls left (spec M D3). It gains opening the
+  unit's die panel when it deselects (see Decided).
+- With a die selected, clicking a friendly hero still switches the
+  selection, aids, or deselects (spec M D4).
+- An empty-board click still keeps a selection whose dice are not all
+  fired (spec F).
+- The end-turn confirm keeps blocking input as it does today. Only Y
+  gains closing panels.
+
+Out of scope:
+
+- Reason messages and error sounds for refused actions (needs an
+  in-combat message display and a sound asset; a later spec).
+- Target highlights and an explanation popup on selecting (spec M D5,
+  D6), monster passives, lock refusals (auto-lock, stun), gating locks on
+  the roll animation, table dice and double-click scatter, Q to I ability
+  keys, an on-screen undo button, long-press.
+- A non-blocking end-turn confirm (the reference's confirm is a light
+  popup that unit taps, Backspace and Z close).
+- Arrow pins of open panels being dropped when a Tab or button hold ends
+  or a new round starts (spec M's intent display, not input).
+
+## Anti-goals
+
+- Any change to the Model, Msgs or Update. This is app-layer input
+  routing and view state; every action already exists.
+- A click that does two different things depending on how long the
+  button was held.
+- Calling a behaviour a quirk. Each rule here is either intended or a bug
+  to fix.
+
+## Constraints
+
+- Project CLAUDE.md: TEA rules, layer rules, Ebitengine calls verified
+  against the module cache (`hajimehoshi/ebiten/v2@v2.10.6`).
+- Actions reach the runtime through `App.do` → `Runtime.DoKey`
+  (`internal/tea/runtime.go:52`). It is synchronous, runs the whole Cmd
+  chain, dispatches a key only if `Actions` lists it in the current
+  Model, and returns whether it did. Two `a.do` calls in one frame run in
+  order; the second is a no-op if the first moved the Model somewhere it
+  is not listed.
+- Each frame, `pollInput` runs before `syncIntent`, which runs
+  `panels.prune` (`app.go:120-161`, `1038-1049`). Hit regions come from
+  the previous frame's Draw.
+- `inpututil.IsMouseButtonJustReleased` exists at v2.10.6
+  (`inpututil/inpututil.go:225`).
+
+## Approaches (for the release-based click)
+
+- **A. One click tracker for the whole app (chosen).** On press, the app
+  records the button and the identity of what is under the cursor; on
+  release over the same identity, one click fires. Every click consumer
+  reads it. One "same target" rule; panels that move between press and
+  release still match by identity. Cost: all consumers and the fake-input
+  tests change together.
+- **B. Convert each call site separately.** Shippable piecemeal, but the
+  same-target rule is written five times and can drift, against the
+  user's reason for applying it app-wide.
+- **C. Rebuild board regions as Ebitenui buttons** (which fire on
+  release). The board is not drawn with Ebitenui; this is a renderer
+  rewrite. Rejected as far too big.
+
+The user picked A.
+
+## Decided
+
+### Hero clicks
+
+- In preview, a hero left-click ends preview and toggles that hero's lock
+  in the same click. A monster click in preview still opens its
+  explanation. Right-click still gives a hero's die panel in preview.
+- While rolling with a panel open, a hero click only closes the panel and
+  does not lock (unchanged; the reference does the same).
+- Number keys 1 to 5 behave exactly like a left-click on that hero with
+  respect to panels: with a panel open where a click would only close it,
+  the key only closes it.
+
+### When panels close
+
+- The original "close panels whenever the phase changes" is withdrawn.
+- An input that acts closes all open panels first, then acts: Enter (lock
+  all, or request end turn), R (reroll), Backspace and Z (cancel, undo,
+  unlock all), right-click unlock, and Y (confirm end turn).
+- A phase change on its own closes nothing (preview to rolling, the
+  auto-lock when rerolls run out, execution, round end), with one
+  exception: **the start of a new round closes all open panels.** The
+  new round has new dice, and a panel kept open would cost the round's
+  first hero click.
+- When a unit dies, only that unit's panels close. Other panels stay.
+  (Already true today: see Unit death under Proposed.)
+- Selecting a die or spell, and a hero becoming fully activated, still
+  close panels (unchanged). Victory and leaving combat still close them.
+
+### Escape
+
+- In active combat, Escape closes open panels if any; otherwise it clears
+  a selected die or spell; otherwise it pauses. Paused combat and other
+  screens are unchanged.
+
+### Right-click with a selection
+
+- A right-click on a unit while a die or spell is selected deselects (as
+  today) and also opens that unit's die panel, in one click. A
+  right-click on empty board with a selection only deselects.
+
+### Undo key
+
+- Z is a second undo key with exactly Backspace's behaviour.
+
+### Click on release
+
+- Clicks act on release, only when released over the same thing that was
+  pressed. Scope: the whole app (combat board and screen cards). It ships
+  as its own phase, after the rest. Build approach A.
+- The hub's item drag keeps press-to-pick-up, release-to-drop.
+
+## Proposed
+
+### Closing on acting inputs (P1)
+
+- Each acting key closes panels only when its action actually happens:
+  if `a.do` reports the key was listed, close all panels
+  (`lightPanels.closeAll`, so the close animation plays). A key that
+  does nothing (R with no rerolls, Backspace with nothing to undo)
+  changes nothing. (G1)
+- N (cancel end turn) does not close panels; it only cancels the
+  confirm. (G2)
+- Right-click unlock (`rightClickAction` returning `DieUnlocked`) closes
+  panels when it is accepted. A right-click on a hero whose panel was
+  opened by the right-click-with-selection rule therefore unlocks it and
+  closes the panel in one click, which matches "right-click on its own
+  panel closes it" with no extra rule. (G3)
+- Keys act through an open panel; a hero click in the lock phase does
+  not. This matches the reference (buttons and keys act, a tap on a unit
+  dismisses) and must not be "fixed".
+
+### Round start (P1)
+
+`lightPanels` records the combat round it last saw, beside the fight.
+When the round changes within a fight, `prune` closes all panels. The
+first prune of a fight only records the round.
+
+### Unit death (P1)
+
+No code change. `lightPanels.open` closes every panel before opening
+one, and a face explanation only stacks on the same unit's die panel, so
+all open panels always belong to one unit, and `closeAll` skips panels
+already closing. `prune`'s dead-unit branch (`panels.go:274-279`)
+therefore already closes only the dead unit's panels, and removes them
+at once (`panels.go:280-282`). P1 adds a regression test that pins this:
+a unit's death leaves a panel that is still closing for another unit
+untouched, and closes the dead unit's own panels.
+
+### Escape (P1)
+
+In `pollInput` (`app.go:387`), during `PhaseCombat` with `CombatActive`,
+in this order:
+1. if any light panel is open and not closing, close all panels;
+2. else, if a die or spell is selected, send `DieDeselected` or
+   `SpellDeselected`; if `a.do` accepted it, stop there;
+3. else pause as today.
+
+During the end-turn confirm, step 1 still applies: panels are already
+interactive during the confirm (clicks open and close them), so Escape
+closing them does not touch the confirm. Deselect Msgs are refused then,
+so with no panel open Escape falls through to pause, as today.
+
+### Z (P1)
+
+In player command, `KeyZ` does exactly what `KeyBackspace` does
+(`backspaceAction`, `internal/app/keys.go:114`), including closing panels
+when it acts. The keys text lines that say `BKSP - …` (`app.go:709-713`)
+say `BKSP/Z - …`. Z is bound nowhere else today.
+
+### Hero click in preview (P1)
+
+- `unitClick`: a left click on a living hero in `DicePhasePreview` no
+  longer toggles its die panel. With a panel open it closes all panels
+  and takes the click. With none open it does not take the click.
+- `pollCombatInput`, preview branch: a left click sends `PreviewDone`.
+  If the click was on a living hero (its `unit` or `die` region, the
+  same test `lockToggleTarget` uses), it then sends that hero's lock
+  toggle, as a lock-phase click would. If `PreviewDone` auto-advanced
+  (all dice blank), the lock key is not listed and nothing happens.
+- Unchanged: execution and round end (a hero click toggles its die
+  panel, spec M D2); monster clicks in every phase; right-click in
+  preview; an empty-board click in preview (closes panels if any are
+  open, else sends `PreviewDone`).
+- Spec M's R4 and D2 gain a one-line note that spec P replaces them for
+  heroes in preview.
+
+### Number keys (P1)
+
+Slot keys (`slotKeys`, `app.go:617-626`) gain a panel step before
+`slotAction`:
+- in preview or the lock phase, with any panel open: close all panels
+  and do nothing else;
+- in preview with no panel open: send `PreviewDone`, then what the same
+  key does in the lock phase (toggle that hero's lock; Shift as in the
+  lock phase);
+- in dice use: close any open panels, then act as today. A number key
+  never opens a panel.
+
+### Right-click with a selection (P1)
+
+When `rightClickAction` would deselect (a die or spell is selected) and
+the click is on a living unit, the app sends the deselect and then opens
+that unit's die panel (`actOpenDie`). Because a deselect is not a prune
+trigger, the panel survives the frame. On empty board it only deselects.
+The rule applies only outside the end-turn confirm. During the confirm,
+right-click routing stays exactly as today: where spec F's right-click
+would act (a selection, or a hero with rerolls left), `panelClick` passes
+the click on and the confirm branch drops it, so nothing happens.
+
+### Sidebar hints (P1)
+
+The keys and hint text match the new behaviour: Escape closes or
+deselects before pausing, BKSP/Z both undo, and a hero click in preview
+locks. Wording is the builder's call. (G4)
+
+### The click tracker (P2)
+
+- `inputSource` gains `IsMouseButtonJustReleased`; `ebitenInput` uses
+  `inpututil.IsMouseButtonJustReleased`; the test fake follows.
+- A tracker on `App`, updated once per frame before any input handling,
+  for the left and right buttons:
+  - on a just-pressed edge, record the identity of the first hit region
+    under the cursor (the same first-match order the renderer builds),
+    or "empty" if none, and whether the point was inside the game area;
+  - on a just-released edge, if a press was recorded for that button and
+    the identity under the cursor equals it, a click on that button fires
+    this frame, at the release point. The record is then cleared either
+    way.
+- Identity is a region's `Type`, `UnitID`, `DieIndex`, `Index` and `Loc`,
+  never its `Rect`. Two empty points match only if both are inside the
+  game area, so a press on the empty board released over the sidebar is
+  not a click.
+- Consumers that move from the pressed edge to the click:
+  - combat: `routePanelClick`, the left and right clicks in
+    `pollCombatInput`, and the click that starts on the target button
+    (still never reaches the board);
+  - title, results and victory: `clickedCard`;
+  - hub and between fights: the card branch of `pressAction` (zone and
+    choice cards).
+- Stay press-based: picking up an item (`pressAction`'s slot and bag
+  branch) and dropping it (`releaseAction`), and holding the target
+  button (`targetButtonHeld`).
+- Keys are unchanged. The Ebitenui sidebar is unchanged.
+- Existing tests that fake a click as one pressed frame gain a release
+  frame through a shared helper.
+- `clickedCard`, `pollPartyInput` and the Escape handling read
+  `ebiten`/`inpututil` directly today. They move to `a.in()` or the
+  tracker so the title, results and hub release tests can drive them.
+
+## Left to the builder
+
+- Names and placement of the tracker, its helper and the new
+  `lightPanels` fields.
+- Whether Escape reads through `App.in()` so tests can drive it.
+- What resets the tracker when the screen or pause state changes between
+  press and release (identity mismatch already covers most cases).
+- A press and release inside one frame: handle the press before the
+  release so the click still fires.
+- How the acting-key close is factored (a helper around `a.do` or a
+  check at each call site).
+
+## Verification
+
+- `go test ./...`, `golangci-lint run ./...`.
+- P1 app tests:
+  - a preview hero click leaves the Model in player command with that
+    hero locked; a monster click in preview stays in preview;
+  - a preview number key with no panel open locks; with a panel open it
+    only closes the panel;
+  - a panel open in dice use closes when Backspace unlocks all, when Z
+    undoes, and when a right-click unlocks; Enter and R close panels when
+    they act and leave them when refused; N leaves them;
+  - a panel open at round end is gone when the next round starts;
+  - a unit dying closes only its own panels (regression test; passes
+    today);
+  - Escape during the end-turn confirm closes an open panel without
+    pausing, and pauses when none is open;
+  - Escape with a panel open closes it and does not pause; with a
+    selection and no panel it deselects; otherwise it pauses;
+  - a right-click on a unit with a die selected deselects and opens that
+    unit's die panel.
+- P2 tests: press and release on the same unit clicks; press on one unit
+  and release on another does nothing; press and release on empty board
+  clicks; press on empty board and release over the sidebar does not; a
+  held target button still holds; an item drag still picks up on press;
+  title, results and hub cards choose on release.
+- The user plays one round: click a hero during preview and see it lock.
+
+## Phases
+
+The order below is the order of work. Each phase gets its own plan,
+branch and session.
+
+**Across phases:** the project's CLAUDE.md rules (TEA: Model is plain
+data with no pointers, Msgs past-tense and serializable, Update pure,
+sequential effects through intermediate Msgs, `json.Marshal(model)`
+works; the layer rules; UI calls checked against the module cache
+source). No Model, Msg or Update changes. Spec F's right-click unlock
+and selection behaviour, spec M's D4 to D6 and the blocking end-turn
+confirm stay as they are.
+
+### P1: Lock fix and panel lifecycle
+
+- **Purpose:** Make a hero click lock from the first click of a round,
+  and make panels close the way the reference does: on the inputs that
+  act, at the start of each round, and per unit on death. Escape closes
+  or deselects before pausing, right-click with a selection also opens
+  info, number keys respect panels, and Z undoes.
+- **Limits:** Clicks still act on press (P2). No change to the end-turn
+  confirm's blocking, spec F's empty-board rule, or spec M's D4 to D6.
+- **Decided:** everything under Decided above except Click on release.
+- **Proposed:** everything under Proposed above except The click
+  tracker.
+- **Depends on:** none
+- **Waits on:** none
+- **Issues:** none
+
+### P2: Click on release
+
+- **Purpose:** Every board and screen-card click acts on release over the
+  same target it was pressed on, through one click tracker.
+- **Limits:** Item drag and the target-button hold stay press-based. Keys
+  and the Ebitenui sidebar are unchanged.
+- **Decided:** Click on release under Decided above: approach A,
+  whole-app scope, and the hub's item drag keeping press and release.
+- **Proposed:** The click tracker under Proposed above.
+- **Depends on:** P1
+- **Waits on:** none
+- **Issues:** none
+
+**Carried:** none
