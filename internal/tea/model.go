@@ -542,8 +542,8 @@ func (m Model) handleDieLockToggled(msg model.DieLockToggled) (Model, model.Cmd)
 	combat := m.Combat
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
 
-	if rd, ok := combat.RolledDice[msg.UnitID]; ok && rd.Locked && stickyLocked(combat, msg.UnitID) {
-		return m, nil // a sticky die stays locked
+	if rd, ok := combat.RolledDice[msg.UnitID]; ok && rd.Locked && (stickyLocked(combat, msg.UnitID) || rd.Uses > 0) {
+		return m, nil // a sticky die, or one partway through its uses, stays locked
 	}
 	if rd, ok := combat.RolledDice[msg.UnitID]; ok {
 		rd.Locked = !rd.Locked
@@ -1120,7 +1120,7 @@ func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
 
 	combat := m.Combat
 	rd, exists := combat.RolledDice[msg.UnitID]
-	if !exists || !rd.Locked || combat.ActivatedDice[msg.UnitID] || stickyLocked(combat, msg.UnitID) {
+	if !exists || !rd.Locked || rd.Uses > 0 || combat.ActivatedDice[msg.UnitID] || stickyLocked(combat, msg.UnitID) {
 		return m, nil
 	}
 
@@ -1154,7 +1154,7 @@ func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (M
 		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
-		if rd, ok := combat.RolledDice[u.ID]; ok && !combat.ActivatedDice[u.ID] && !stickyLocked(combat, u.ID) {
+		if rd, ok := combat.RolledDice[u.ID]; ok && rd.Uses == 0 && !combat.ActivatedDice[u.ID] && !stickyLocked(combat, u.ID) {
 			rd.Locked = false
 			combat.RolledDice[u.ID] = rd
 		}

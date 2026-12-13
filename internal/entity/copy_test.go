@@ -405,3 +405,10 @@ func TestCopyDie_DeepCopiesKeywords(t *testing.T) {
 		t.Errorf("CopyRolledDie shares keywords: orig now %v", rd.Faces[0].Keywords)
 	}
 }
+
+func TestCopyRolledDie_KeepsUses(t *testing.T) {
+	rd := RolledDie{Faces: []DieFace{{Type: DieDamage, Value: 2}}, Uses: 1}
+	if got := CopyRolledDie(rd); got.Uses != 1 {
+		t.Errorf("Uses = %d, want 1", got.Uses)
+	}
+}

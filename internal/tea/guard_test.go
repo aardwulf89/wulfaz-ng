@@ -318,6 +318,8 @@ var guardCases = []guardCase{
 	{"DiceActivated heal/end turn pending", acHeal, endTurnPending, nil},
 	{"UndoRequested/end turn pending", acUndo, endTurnPending, nil},
 	{"DieUnlocked/end turn pending", acUnlocked, endTurnPending, nil},
+	{"DieUnlocked/partly used", acUnlocked, usedOnce, nil},
+	{"DieLockToggled/unlock a partly used die", acLockOff, usedOnce, nil},
 	{"UnlockAllDiceRequested/end turn pending", acUnlockAll, endTurnPending, nil},
 	{"AllDiceLocked/end turn pending", acAllLocked, endTurnPending, nil},
 
@@ -549,4 +551,11 @@ func hubSave() []byte {
 		panic(err)
 	}
 	return data
+}
+
+func usedOnce(m *Model) {
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	rd := m.Combat.RolledDice["A"]
+	rd.Uses = 1
+	m.Combat.RolledDice["A"] = rd
 }

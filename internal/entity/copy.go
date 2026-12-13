@@ -103,6 +103,7 @@ func CopyRolledDie(rd RolledDie) RolledDie {
 		FaceIndex: rd.FaceIndex,
 		Locked:    rd.Locked,
 		Fired:     rd.Fired,
+		Uses:      rd.Uses,
 	}
 }
 

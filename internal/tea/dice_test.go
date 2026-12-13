@@ -842,3 +842,25 @@ func TestMultiUse_MandatoryAfterOneUse(t *testing.T) {
 		t.Errorf("MandatoryUnused = %d, want 1: one use left", MandatoryUnused(m.Combat))
 	}
 }
+
+func TestMultiUse_OtherDieKeepsCount(t *testing.T) {
+	m := multiUseModel(entity.KeywordDoubleUse)
+	m = useDie(t, m, "A", "e1")
+	m = useDie(t, m, "H", "A")
+	if rd := m.Combat.RolledDice["A"]; rd.Uses != 1 || rd.Fired {
+		t.Fatalf("after H's use: A uses %d fired %v, want 1 and unfired", rd.Uses, rd.Fired)
+	}
+	m = useDie(t, m, "A", "e1")
+	if !m.Combat.RolledDice["A"].Fired {
+		t.Error("A not fired after its 2 uses")
+	}
+}
+
+func TestUnlockAll_KeepsPartlyUsedDieLocked(t *testing.T) {
+	m := multiUseModel(entity.KeywordDoubleUse)
+	m = useDie(t, m, "A", "e1")
+	got, _ := m.Update(model.UnlockAllDiceRequested{})
+	if !got.Combat.RolledDice["A"].Locked {
+		t.Error("partly used A unlocked: it could be rerolled into a fresh face")
+	}
+}
