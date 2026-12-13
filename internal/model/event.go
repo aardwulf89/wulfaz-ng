@@ -37,10 +37,25 @@ const (
 	EventDieUsed
 	// EventFled: the target flees, leaving its line. A flee is not a kill.
 	EventFled
+	// EventStatusGained: the target gains Status worth Value (nothing for
+	// exert, duplicate and the inflicts), with SkipTick; a duplicate
+	// carries its side in CopyFace. A debuff first spends the target's
+	// cleanse budget.
+	EventStatusGained
+	// EventCleansed: the target gains Value of cleanse budget, which removes
+	// poison, weaken, petrify and inflicts at once and blocks new ones.
+	EventCleansed
+	// EventMaxHealthGained: the target's max_health rises by Value; its
+	// health doesn't change.
+	EventMaxHealthGained
+	// EventUpkeepTicked: the target's timed statuses tick and its cleanse
+	// budget clears. It is never presented.
+	EventUpkeepTicked
 )
 
 // String returns the kind's word in the combat log: "damage", "shield",
-// "heal", "mana", "pips", "blank", "death", "ready", "used", "fled", or "invalid" for
+// "heal", "mana", "pips", "blank", "death", "ready", "used", "fled", "status",
+// "cleanse", "max hp", "tick", or "invalid" for
 // EventInvalid and unknown kinds.
 func (k EventKind) String() string {
 	switch k {
@@ -64,6 +79,14 @@ func (k EventKind) String() string {
 		return "used"
 	case EventFled:
 		return "fled"
+	case EventStatusGained:
+		return "status"
+	case EventCleansed:
+		return "cleanse"
+	case EventMaxHealthGained:
+		return "max hp"
+	case EventUpkeepTicked:
+		return "tick"
 	case EventInvalid:
 		return "invalid"
 	}
@@ -71,8 +94,8 @@ func (k EventKind) String() string {
 }
 
 // Presented reports whether events of kind k are played and logged.
-// EventDieUsed feeds the history only.
-func (k EventKind) Presented() bool { return k != EventDieUsed }
+// EventDieUsed feeds the history only, and EventUpkeepTicked the timers.
+func (k EventKind) Presented() bool { return k != EventDieUsed && k != EventUpkeepTicked }
 
 // Event is one effect an action had on one unit.
 type Event struct {
@@ -85,6 +108,11 @@ type Event struct {
 	Keywords []entity.Keyword
 	// EventDieUsed: the chosen target; "" for an untargeted side.
 	ChosenTargetID string
+	// EventStatusGained: the status, whether its first tick is skipped,
+	// and a duplicate's side.
+	Status   StatusKind
+	SkipTick bool
+	CopyFace entity.DieFace
 }
 
 // Action is what resolves: a unit's rolled die on a target, or a spell

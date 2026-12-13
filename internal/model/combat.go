@@ -90,6 +90,9 @@ type CombatModel struct {
 	// groooooowth, single use), keyed by unit id, in the order they were
 	// added (spec Q, approach x). A new fight starts with none.
 	SideLayers map[string][]SideLayer
+	// Statuses are each unit's statuses, keyed by unit id (phase Q4). The
+	// turn-scoped side changes derive from them on every read.
+	Statuses map[string]UnitStatus
 
 	// History is this turn's dice uses, in order (Ref §1.3): hero, monster
 	// and cantrip uses, each use of a multi-use die. Only a new turn clears it.

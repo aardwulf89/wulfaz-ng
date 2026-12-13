@@ -420,9 +420,18 @@ func Apply(combat model.CombatModel, events []model.Event) model.CombatModel {
 	}
 	combat.PlayerUnits = slices.Clone(combat.PlayerUnits)
 	combat.EnemyUnits = slices.Clone(combat.EnemyUnits)
-	ownLayers, ownDice := false, false
+	ownLayers, ownDice, ownStatuses := false, false, false
 	for _, ev := range events {
 		switch ev.Kind {
+		case model.EventStatusGained, model.EventCleansed, model.EventUpkeepTicked:
+			if _, ok := findUnit(combat, ev.TargetUnitID); !ok {
+				continue
+			}
+			if !ownStatuses {
+				combat.Statuses = model.CopyStatuses(combat.Statuses)
+				ownStatuses = true
+			}
+			combat.Statuses[ev.TargetUnitID] = applyStatus(combat.Statuses[ev.TargetUnitID], ev)
 		case model.EventManaGained:
 			combat.Mana += ev.Value
 		case model.EventPipsChanged, model.EventSideBlanked:
@@ -449,7 +458,7 @@ func Apply(combat model.CombatModel, events []model.Event) model.CombatModel {
 			if combat.ActivatedDice != nil {
 				combat.ActivatedDice[ev.TargetUnitID] = false
 			}
-		case model.EventDamaged, model.EventShielded, model.EventHealed, model.EventDied:
+		case model.EventDamaged, model.EventShielded, model.EventHealed, model.EventDied, model.EventMaxHealthGained:
 			for _, units := range [][]entity.Unit{combat.PlayerUnits, combat.EnemyUnits} {
 				if i := slices.IndexFunc(units, func(u entity.Unit) bool { return u.ID == ev.TargetUnitID }); i >= 0 {
 					units[i].Attributes = applyEvent(units[i].Attributes, ev)
@@ -532,6 +541,12 @@ func applyEvent(attrs map[string]core.Attribute, ev model.Event) map[string]core
 			h.Base = min(h.Base+ev.Value, top)
 			attrs["health"] = h
 		}
+	case model.EventMaxHealthGained:
+		attrs = core.CopyAttributes(attrs)
+		if mh, ok := attrs["max_health"]; ok {
+			mh.Base += ev.Value
+			attrs["max_health"] = mh
+		}
 	case model.EventDied:
 		attrs = core.CopyAttributes(attrs)
 		if h, ok := attrs["health"]; ok {
@@ -539,7 +554,7 @@ func applyEvent(attrs map[string]core.Attribute, ev model.Event) map[string]core
 			attrs["health"] = h
 		}
 	case model.EventInvalid, model.EventManaGained, model.EventPipsChanged, model.EventSideBlanked, model.EventDieReadied,
-		model.EventDieUsed, model.EventFled:
+		model.EventDieUsed, model.EventFled, model.EventStatusGained, model.EventCleansed, model.EventUpkeepTicked:
 	}
 	return attrs
 }

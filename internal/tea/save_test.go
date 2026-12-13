@@ -116,8 +116,25 @@ func TestDecodeSave_RoundTripHistoryAndFled(t *testing.T) {
 	if !reflect.DeepEqual(got.Combat.History, m.Combat.History) || !reflect.DeepEqual(got.Combat.Fled, m.Combat.Fled) {
 		t.Errorf("history %+v fled %+v, want %+v %+v", got.Combat.History, got.Combat.Fled, m.Combat.History, m.Combat.Fled)
 	}
-	if SaveVersion != 4 {
-		t.Errorf("SaveVersion = %d, want 4", SaveVersion)
+	if SaveVersion != 5 {
+		t.Errorf("SaveVersion = %d, want 5", SaveVersion)
+	}
+}
+
+func TestDecodeSave_RoundTripStatuses(t *testing.T) {
+	m := midFightModel(t)
+	id := m.Combat.PlayerUnits[0].ID
+	m.Combat.Statuses = map[string]model.UnitStatus{id: {
+		Poison: 2, Petrified: []int{0, -1},
+		Timed:   []model.TimedStatus{{Kind: model.StatusDuplicate, Copy: entity.DieFace{Type: entity.DieDamage, Value: 2, Keywords: []entity.Keyword{entity.KeywordCleave}}}},
+		Cleanse: model.CleanseBudget{Poison: 1},
+	}}
+	got, err := DecodeSave(mustEncode(t, m), testContent())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Combat.Statuses, m.Combat.Statuses) {
+		t.Errorf("statuses %+v, want %+v", got.Combat.Statuses, m.Combat.Statuses)
 	}
 }
 
@@ -228,6 +245,13 @@ func TestSaveVersion_EnumsPinned(t *testing.T) {
 		{"EventDieReadied", int(model.EventDieReadied), 8},
 		{"EventDieUsed", int(model.EventDieUsed), 9},
 		{"EventFled", int(model.EventFled), 10},
+		{"EventStatusGained", int(model.EventStatusGained), 11},
+		{"EventCleansed", int(model.EventCleansed), 12},
+		{"EventMaxHealthGained", int(model.EventMaxHealthGained), 13},
+		{"EventUpkeepTicked", int(model.EventUpkeepTicked), 14},
+		{"StatusInvalid", int(model.StatusInvalid), 0},
+		{"StatusPoison", int(model.StatusPoison), 1},
+		{"StatusInflictDeath", int(model.StatusInflictDeath), 14},
 		{"KeywordInvalid", int(entity.KeywordInvalid), 0},
 		{"KeywordDamage", int(entity.KeywordDamage), 1},
 		{"KeywordStasis", int(entity.KeywordStasis), 31},

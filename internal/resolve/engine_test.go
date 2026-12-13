@@ -576,3 +576,214 @@ func TestResolve_Fierce(t *testing.T) {
 		}
 	})
 }
+
+// statusCombat is a fight with one hero h1 (5/5) and one enemy e1, and
+// h1's statuses st.
+func statusCombat(st model.UnitStatus) model.CombatModel {
+	c := combatWith([]entity.Unit{unitWith("h1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 10, 10, 0)}, nil)
+	c.Statuses = map[string]model.UnitStatus{"h1": st}
+	return c
+}
+
+func gained(k model.StatusKind, v int, skip bool) model.Event {
+	return model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: k, Value: v, SkipTick: skip}
+}
+
+func cleansed(v int) model.Event {
+	return model.Event{Kind: model.EventCleansed, TargetUnitID: "h1", Value: v}
+}
+
+func dupOf(v int) model.Event {
+	ev := gained(model.StatusDuplicate, 0, false)
+	ev.CopyFace = entity.DieFace{Type: entity.DieDamage, Value: v}
+	return ev
+}
+
+func TestApply_StatusGained(t *testing.T) {
+	timed := func(k model.StatusKind, v int, skip bool) model.TimedStatus {
+		return model.TimedStatus{Kind: k, Value: v, SkipTick: skip}
+	}
+	for _, tc := range []struct {
+		name   string
+		events []model.Event
+		want   model.UnitStatus
+	}{
+		{"poison adds", []model.Event{gained(model.StatusPoison, 2, false), gained(model.StatusPoison, 3, true)}, model.UnitStatus{Poison: 5}},
+		{
+			"weaken merges same skip",
+			[]model.Event{gained(model.StatusWeaken, 1, false), gained(model.StatusWeaken, 2, false)},
+			model.UnitStatus{Timed: []model.TimedStatus{timed(model.StatusWeaken, 3, false)}},
+		},
+		{
+			"weaken keeps skips apart",
+			[]model.Event{gained(model.StatusWeaken, 1, false), gained(model.StatusWeaken, 2, true)},
+			model.UnitStatus{Timed: []model.TimedStatus{timed(model.StatusWeaken, 1, false), timed(model.StatusWeaken, 2, true)}},
+		},
+		{
+			"boost never merges",
+			[]model.Event{gained(model.StatusBoost, 1, false), gained(model.StatusBoost, 1, false)},
+			model.UnitStatus{Timed: []model.TimedStatus{timed(model.StatusBoost, 1, false), timed(model.StatusBoost, 1, false)}},
+		},
+		{
+			"vulnerable merges",
+			[]model.Event{gained(model.StatusVulnerable, 2, false), gained(model.StatusVulnerable, 2, false)},
+			model.UnitStatus{Timed: []model.TimedStatus{timed(model.StatusVulnerable, 4, false)}},
+		},
+		{
+			"regen and perma boost add",
+			[]model.Event{gained(model.StatusRegen, 1, false), gained(model.StatusRegen, 2, false), gained(model.StatusPermaBoost, 1, false)},
+			model.UnitStatus{Regen: 3, PermaBoost: 1},
+		},
+		{"petrify fills in order", []model.Event{gained(model.StatusPetrify, 3, false)}, model.UnitStatus{Petrified: []int{0, 2, 4}}},
+		{
+			"petrify past six adds empties",
+			[]model.Event{gained(model.StatusPetrify, 3, false), gained(model.StatusPetrify, 4, false)},
+			model.UnitStatus{Petrified: []int{0, 2, 4, 3, 5, 1, -1}},
+		},
+		{
+			"inflict doesn't stack",
+			[]model.Event{gained(model.StatusInflictPain, 0, true), gained(model.StatusInflictPain, 0, false)},
+			model.UnitStatus{Timed: []model.TimedStatus{timed(model.StatusInflictPain, 0, true)}},
+		},
+		{
+			"exert once per skip",
+			[]model.Event{gained(model.StatusExert, 0, true), gained(model.StatusExert, 0, true)},
+			model.UnitStatus{Timed: []model.TimedStatus{timed(model.StatusExert, 0, true)}},
+		},
+		{
+			"duplicate replaces",
+			[]model.Event{dupOf(2), dupOf(4)},
+			model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusDuplicate, Copy: entity.DieFace{Type: entity.DieDamage, Value: 4}}}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := resolve.Apply(statusCombat(model.UnitStatus{}), tc.events).Statuses["h1"]
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("status = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+	t.Run("unknown target changes nothing", func(t *testing.T) {
+		ev := gained(model.StatusPoison, 2, false)
+		ev.TargetUnitID = "nobody"
+		if got := resolve.Apply(statusCombat(model.UnitStatus{}), []model.Event{ev}); len(got.Statuses) != 1 {
+			t.Errorf("statuses = %+v, want only h1", got.Statuses)
+		}
+	})
+}
+
+func TestApply_Cleanse(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		events []model.Event
+		want   model.UnitStatus
+	}{
+		{
+			"removes poison",
+			[]model.Event{gained(model.StatusPoison, 3, false), cleansed(2)},
+			model.UnitStatus{Poison: 1, Cleanse: model.CleanseBudget{Weaken: 2, Petrify: 2, Inflict: 2}},
+		},
+		{
+			"weaken newest first",
+			[]model.Event{gained(model.StatusWeaken, 2, false), gained(model.StatusWeaken, 3, true), cleansed(4)},
+			model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusWeaken, Value: 1}}, Cleanse: model.CleanseBudget{Poison: 4, Petrify: 4, Inflict: 4}},
+		},
+		{
+			"petrify newest first",
+			[]model.Event{gained(model.StatusPetrify, 3, false), cleansed(2)},
+			model.UnitStatus{Petrified: []int{0}, Cleanse: model.CleanseBudget{Poison: 2, Weaken: 2, Inflict: 2}},
+		},
+		{
+			"surplus first",
+			[]model.Event{gained(model.StatusPetrify, 5, false), gained(model.StatusPetrify, 2, false), cleansed(1)},
+			model.UnitStatus{Petrified: []int{0, 2, 4, 3, 5, 1}, Cleanse: model.CleanseBudget{Poison: 1, Weaken: 1, Inflict: 1}},
+		},
+		{
+			"inflict one point each",
+			[]model.Event{gained(model.StatusInflictPain, 0, false), gained(model.StatusInflictDeath, 0, false), cleansed(1)},
+			model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusInflictPain}}, Cleanse: model.CleanseBudget{Poison: 1, Weaken: 1, Petrify: 1}},
+		},
+		{
+			"leftover blocks enemy poison",
+			[]model.Event{cleansed(2), gained(model.StatusPoison, 3, true)},
+			model.UnitStatus{Poison: 1, Cleanse: model.CleanseBudget{Weaken: 2, Petrify: 2, Inflict: 2}},
+		},
+		{
+			"leftover blocks an inflict",
+			[]model.Event{cleansed(1), gained(model.StatusInflictPain, 0, true)},
+			model.UnitStatus{Cleanse: model.CleanseBudget{Poison: 1, Weaken: 1, Petrify: 1}},
+		},
+		{
+			"two cleanses add",
+			[]model.Event{gained(model.StatusPoison, 2, false), cleansed(1), cleansed(1)},
+			model.UnitStatus{Cleanse: model.CleanseBudget{Weaken: 2, Petrify: 2, Inflict: 2}},
+		},
+		{
+			"vulnerable stays",
+			[]model.Event{gained(model.StatusVulnerable, 2, false), cleansed(5)},
+			model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusVulnerable, Value: 2}}, Cleanse: model.CleanseBudget{Poison: 5, Weaken: 5, Petrify: 5, Inflict: 5}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := resolve.Apply(statusCombat(model.UnitStatus{}), tc.events).Statuses["h1"]
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("status = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestApply_UpkeepTicked(t *testing.T) {
+	st := model.UnitStatus{
+		Poison: 2,
+		Timed: []model.TimedStatus{
+			{Kind: model.StatusWeaken, Value: 1},
+			{Kind: model.StatusExert, SkipTick: true},
+			{Kind: model.StatusVulnerable, Value: 2},
+		},
+		Cleanse: model.CleanseBudget{Poison: 1, Weaken: 1, Petrify: 1, Inflict: 1},
+	}
+	tick := model.Event{Kind: model.EventUpkeepTicked, TargetUnitID: "h1"}
+	got := resolve.Apply(statusCombat(st), []model.Event{tick})
+	want := model.UnitStatus{Poison: 2, Timed: []model.TimedStatus{{Kind: model.StatusExert}}}
+	if !reflect.DeepEqual(got.Statuses["h1"], want) {
+		t.Errorf("after one tick %+v, want %+v", got.Statuses["h1"], want)
+	}
+	got = resolve.Apply(got, []model.Event{tick})
+	if want := (model.UnitStatus{Poison: 2}); !reflect.DeepEqual(got.Statuses["h1"], want) {
+		t.Errorf("after two ticks %+v, want %+v", got.Statuses["h1"], want)
+	}
+}
+
+func TestApply_MaxHealthGained(t *testing.T) {
+	c := combatWith([]entity.Unit{unitWith("h1", 4, 5, 0)}, nil, nil)
+	got := resolve.Apply(c, []model.Event{{Kind: model.EventMaxHealthGained, TargetUnitID: "h1", Value: 3}})
+	if mh, _ := attr(got, "h1", "max_health"); mh.Base != 8 {
+		t.Errorf("max_health = %d, want 8", mh.Base)
+	}
+	if h, _ := attr(got, "h1", "health"); h.Base != 4 {
+		t.Errorf("health = %d, want 4", h.Base)
+	}
+}
+
+func TestApply_LeavesStatusesUnchanged(t *testing.T) {
+	c := statusCombat(model.UnitStatus{
+		Petrified: []int{0},
+		Timed:     []model.TimedStatus{{Kind: model.StatusWeaken, Value: 2}, {Kind: model.StatusInflictPain}},
+	})
+	snapshot, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolve.Apply(c, []model.Event{
+		gained(model.StatusWeaken, 1, false), gained(model.StatusPetrify, 2, false), cleansed(1),
+		{Kind: model.EventUpkeepTicked, TargetUnitID: "h1"},
+	})
+	after, err := json.Marshal(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(snapshot) {
+		t.Errorf("Apply wrote through to its input:\nbefore %s\nafter  %s", snapshot, after)
+	}
+}

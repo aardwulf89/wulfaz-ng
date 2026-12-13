@@ -78,6 +78,10 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"SaveNotice": "the sim never saves (spec N: SavePath is empty)",
 		// Interim (Q3.2): no shipped side carries fierce until the Q3.8
 		// content pass.
+		// Interim (Q4.2): nothing places a status until Q4.4, and no shipped
+		// side carries a status keyword until the Q4.8 content pass.
+		"Combat.Statuses":   "interim (Q4.2): no shipped side places a status until Q4.8",
+		"UndoBase.Statuses": "interim (Q4.2): no shipped side places a status until Q4.8",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {

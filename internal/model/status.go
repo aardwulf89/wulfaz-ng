@@ -1,0 +1,122 @@
+package model
+
+import (
+	"maps"
+	"slices"
+
+	"wulfaz/internal/entity"
+)
+
+// StatusKind is one kind of per-unit status (spec Q, phase Q4; Ref §8.2).
+type StatusKind int
+
+// The status kinds. The values are saved: append, never renumber.
+const (
+	StatusInvalid StatusKind = iota
+	StatusPoison
+	StatusRegen
+	StatusWeaken
+	StatusBoost
+	StatusSmith
+	StatusVulnerable
+	StatusPermaBoost
+	StatusPetrify
+	StatusExert
+	StatusDuplicate
+	StatusInflictPain
+	StatusInflictExert
+	StatusInflictSingleUse
+	StatusInflictDeath
+)
+
+var statusWords = map[StatusKind]string{
+	StatusPoison:           "poison",
+	StatusRegen:            "regen",
+	StatusWeaken:           "weaken",
+	StatusBoost:            "boost",
+	StatusSmith:            "smith",
+	StatusVulnerable:       "vulnerable",
+	StatusPermaBoost:       "perma boost",
+	StatusPetrify:          "petrify",
+	StatusExert:            "exert",
+	StatusDuplicate:        "duplicate",
+	StatusInflictPain:      "inflict pain",
+	StatusInflictExert:     "inflict exert",
+	StatusInflictSingleUse: "inflict single use",
+	StatusInflictDeath:     "inflict death",
+}
+
+// String returns the status's display word ("poison", "inflict pain"), or
+// "invalid" for StatusInvalid and unknown kinds.
+func (k StatusKind) String() string {
+	if w, ok := statusWords[k]; ok {
+		return w
+	}
+	return "invalid"
+}
+
+// PetrifyOrder is the face order petrify fills: the 1st, 3rd, 5th, 4th, 6th
+// and 2nd sides (Ref §8.2).
+var PetrifyOrder = [6]int{0, 2, 4, 3, 5, 1}
+
+// UnitStatus is one unit's statuses in a fight.
+type UnitStatus struct {
+	Poison     int // permanent; netted against Regen at upkeep
+	Regen      int // permanent
+	PermaBoost int // pips on every non-blank side, for the fight
+	// Petrified is the faces turned to stone, in petrify order; -1 is a
+	// surplus entry past the sixth, which cleanse removes first.
+	Petrified []int
+	// Timed is the statuses that end at an upkeep tick, oldest first.
+	Timed []TimedStatus
+	// Cleanse is what is left of this turn's cleanse; it blocks new
+	// debuffs until the upkeep tick clears it.
+	Cleanse CleanseBudget
+}
+
+// TimedStatus is one status that ends at an upkeep tick.
+type TimedStatus struct {
+	Kind     StatusKind
+	Value    int  // weaken, boost, smith, vulnerable
+	SkipTick bool // the next upkeep tick passes it by
+	// Copy is StatusDuplicate's side.
+	Copy entity.DieFace
+}
+
+// CleanseBudget is the cleanse a unit has left this turn, per status type.
+type CleanseBudget struct{ Poison, Weaken, Petrify, Inflict int }
+
+// Total is the summed Value of s's timed statuses of kind k.
+func (s UnitStatus) Total(k StatusKind) int {
+	n := 0
+	for _, t := range s.Timed {
+		if t.Kind == k {
+			n += t.Value
+		}
+	}
+	return n
+}
+
+// Has reports whether s has a timed status of kind k.
+func (s UnitStatus) Has(k StatusKind) bool {
+	return slices.ContainsFunc(s.Timed, func(t TimedStatus) bool { return t.Kind == k })
+}
+
+// Clone returns a copy of s that shares no backing array with it.
+func (s UnitStatus) Clone() UnitStatus {
+	s.Petrified = slices.Clone(s.Petrified)
+	s.Timed = slices.Clone(s.Timed)
+	for i := range s.Timed {
+		s.Timed[i].Copy.Keywords = slices.Clone(s.Timed[i].Copy.Keywords)
+	}
+	return s
+}
+
+// CopyStatuses deep-copies m. It returns a non-nil map.
+func CopyStatuses(m map[string]UnitStatus) map[string]UnitStatus {
+	out := make(map[string]UnitStatus, len(m)+1)
+	for id, s := range maps.All(m) {
+		out[id] = s.Clone()
+	}
+	return out
+}

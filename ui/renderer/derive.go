@@ -43,7 +43,8 @@ func FloatingTexts(schedule []model.ScheduledAction) []model.FloatingText {
 				add("ready", model.ColorTextReady)
 			case model.EventFled:
 				add("flees", model.ColorTextDied)
-			case model.EventInvalid, model.EventPipsChanged, model.EventSideBlanked, model.EventDieUsed:
+			case model.EventInvalid, model.EventPipsChanged, model.EventSideBlanked, model.EventDieUsed,
+				model.EventStatusGained, model.EventCleansed, model.EventMaxHealthGained, model.EventUpkeepTicked:
 				// no text: the die face shows a side change
 			}
 		}
