@@ -611,9 +611,11 @@ func (a *App) pollCombatInput() {
 		// Confirmation blocks all other input
 		if combat.EndTurnConfirmPending {
 			if in.IsKeyJustPressed(ebiten.KeyY) {
+				a.closePanels()
 				a.do(tea.KeyFor[model.EndTurnConfirmed](tea.ActionKey{}))
 			}
 			if in.IsKeyJustPressed(ebiten.KeyN) {
+				a.closePanels()
 				a.do(tea.KeyFor[model.EndTurnCanceled](tea.ActionKey{}))
 			}
 			return
@@ -634,6 +636,7 @@ func (a *App) pollCombatInput() {
 
 		// ENTER key = Done Rolling or End Turn
 		if in.IsKeyJustPressed(ebiten.KeyEnter) {
+			a.closePanels()
 			if !tea.AllPlayerDiceLocked(combat) {
 				a.do(tea.KeyFor[model.AllDiceLocked](tea.ActionKey{}))
 			} else {
@@ -653,8 +656,13 @@ func (a *App) pollCombatInput() {
 			a.do(tea.KeyFor[model.RerollClicked](tea.ActionKey{}))
 		}
 
-		// Backspace = Cancel selection, else Undo or Unlock All (only when all dice locked)
-		if in.IsKeyJustPressed(ebiten.KeyBackspace) {
+		// Backspace or Z = Cancel selection, else Undo or Unlock All (only when
+		// all dice locked). Once all dice are locked they close the panels
+		// first (spec P); both in one frame act once.
+		if in.IsKeyJustPressed(ebiten.KeyBackspace) || in.IsKeyJustPressed(ebiten.KeyZ) {
+			if tea.AllPlayerDiceLocked(combat) {
+				a.closePanels()
+			}
 			if k, ok := backspaceAction(combat, tea.UndoDepth(a.shown())); ok {
 				a.do(k)
 			}
@@ -670,10 +678,18 @@ func (a *App) pollCombatInput() {
 		if rightClick {
 			mx, my := in.CursorPosition()
 			if k, ok := rightClickAction(a.hitRegions, image.Point{mx, my}, combat); ok {
-				a.do(k)
+				if a.do(k) && k == tea.KeyFor[model.DieUnlocked](tea.ActionKey{Unit: k.Unit}) {
+					a.closePanels() // an unlock acts: it closes the panels (spec P)
+				}
 			}
 		}
 	}
+}
+
+// closePanels closes every light panel, with the close animation. The
+// inputs that act call it on the press, before their action (spec P).
+func (a *App) closePanels() {
+	a.panels.closeAll(a.intent, time.Now().UnixNano())
 }
 
 // routePanelClick offers a left or right click in the game area to the

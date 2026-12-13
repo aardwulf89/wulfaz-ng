@@ -170,7 +170,9 @@ func TestPollCombatInput_ConsumedClickKeepsKeys(t *testing.T) {
 		pt         image.Point
 		wantPanels []renderer.LightPanel
 	}{
-		{name: "panel click", pt: ptE1, wantPanels: []renderer.LightPanel{exp("e1")}},
+		// N closes every panel on its press (spec P), the one this click
+		// opened included.
+		{name: "panel click", pt: ptE1},
 		{name: "target button click", pt: ptTarget},
 	}
 	for _, tt := range tests {
@@ -310,5 +312,65 @@ func TestPollCombatInput_PreviewHeroClick(t *testing.T) {
 				t.Errorf("H locked = %v, want %v", locked, tt.wantHLock)
 			}
 		})
+	}
+}
+
+// Keys and buttons that act close every panel on the press, whatever their
+// action's result (spec P, When panels close).
+func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
+	confirm := func(c *model.CombatModel) { c.EndTurnConfirmPending = true }
+	rolling := func(c *model.CombatModel) { lockPhase(c); c.RerollsRemaining = 1 }
+	tests := []struct {
+		name     string
+		setup    func(c *model.CombatModel)
+		act      func(in *fakeInput)
+		wantOpen bool
+	}{
+		{name: "backspace in dice use with nothing to undo", act: func(in *fakeInput) { in.key(ebiten.KeyBackspace) }},
+		{name: "z in dice use with nothing to undo", act: func(in *fakeInput) { in.key(ebiten.KeyZ) }},
+		{name: "enter in dice use", act: func(in *fakeInput) { in.key(ebiten.KeyEnter) }},
+		{name: "y on the confirm", setup: confirm, act: func(in *fakeInput) { in.key(ebiten.KeyY) }},
+		{name: "n on the confirm", setup: confirm, act: func(in *fakeInput) { in.key(ebiten.KeyN) }},
+		{name: "r while rolling", setup: rolling, act: func(in *fakeInput) { in.key(ebiten.KeyR) }, wantOpen: true},
+		{name: "backspace while rolling", setup: rolling, act: func(in *fakeInput) { in.key(ebiten.KeyBackspace) }, wantOpen: true},
+		{
+			name:  "right-click unlock",
+			setup: func(c *model.CombatModel) { c.RerollsRemaining = 1 },
+			act:   func(in *fakeInput) { in.press(ebiten.MouseButtonRight, ptH) },
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			if tt.setup != nil {
+				tt.setup(&combat)
+			}
+			a, in := inputApp(combat)
+			a.panels.apply(panelAction{Kind: actOpenDie, UnitID: "A"}, a.intent, 0)
+			tt.act(in)
+			a.pollCombatInput()
+			if open := len(openPanels(&a.panels)) > 0; open != tt.wantOpen {
+				t.Errorf("panel open = %v, want %v", open, tt.wantOpen)
+			}
+		})
+	}
+}
+
+// Backspace and Z pressed in one frame act once: acting twice would
+// deselect, then unlock all.
+func TestPollCombatInput_BackspaceAndZActOnce(t *testing.T) {
+	combat := panelCombat()
+	combat.SelectedUnitID = "H"
+	combat.RerollsRemaining = 1
+	a, in := inputApp(combat)
+	in.key(ebiten.KeyBackspace)
+	in.key(ebiten.KeyZ)
+	a.pollCombatInput()
+	got := a.rt.Model().Combat
+	if got.SelectedUnitID != "" {
+		t.Errorf("selected = %q, want none", got.SelectedUnitID)
+	}
+	if !got.RolledDice["H"][0].Locked {
+		t.Error("H unlocked, want still locked (one action only)")
 	}
 }
