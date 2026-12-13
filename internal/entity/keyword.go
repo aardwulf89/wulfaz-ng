@@ -52,6 +52,24 @@ const (
 	KeywordDoubleUse
 	KeywordQuadUse
 	KeywordFierce
+	KeywordPoison
+	KeywordRegen
+	KeywordVulnerable
+	KeywordWeaken
+	KeywordBoost
+	KeywordSmith
+	KeywordPermaBoost
+	KeywordPetrify
+	KeywordVitality
+	KeywordCleanse
+	KeywordSelfCleanse
+	KeywordExert
+	KeywordDuplicate
+	KeywordInflictPain
+	KeywordInflictExert
+	KeywordInflictSingleUse
+	KeywordInflictDeath
+	KeywordPlague
 	keywordCount
 )
 
@@ -153,6 +171,25 @@ var keywordTable = [keywordCount]KeywordInfo{
 	KeywordDoubleUse:   {"double_use", ClassEffect, FitNonBlank, StageDice},
 	KeywordQuadUse:     {"quad_use", ClassEffect, FitNonBlank, StageDice},
 	KeywordFierce:      {"fierce", ClassEffect, FitEnemyTargetedPips, StageHit},
+	// Q4 (oracle 2026-12-13, item 1): the side, not the keyword, picks the team.
+	KeywordPoison:           {"poison", ClassEffect, FitTargetedPips, StageHit},
+	KeywordRegen:            {"regen", ClassEffect, FitTargetedPips, StageHit},
+	KeywordVulnerable:       {"vulnerable", ClassEffect, FitTargetedPips, StageHit},
+	KeywordWeaken:           {"weaken", ClassEffect, FitTargetedPips, StageHit},
+	KeywordBoost:            {"boost", ClassEffect, FitTargetedPips, StageHit},
+	KeywordSmith:            {"smith", ClassEffect, FitTargetedPips, StageHit},
+	KeywordPermaBoost:       {"perma_boost", ClassEffect, FitTargetedPips, StageHit},
+	KeywordPetrify:          {"petrify", ClassEffect, FitTargetedPips, StageHit},
+	KeywordVitality:         {"vitality", ClassEffect, FitTargetedPips, StageHit},
+	KeywordCleanse:          {"cleanse", ClassEffect, FitTargetedPips, StageHit},
+	KeywordSelfCleanse:      {"self_cleanse", ClassEffect, FitPips, StageSelf},
+	KeywordExert:            {"exert", ClassEffect, FitNonBlank, StageAfterUse | StageSides},
+	KeywordDuplicate:        {"duplicate", ClassEffect, FitNonBlank, StageSides},
+	KeywordInflictPain:      {"inflict_pain", ClassEffect, FitChosenTarget, StageHit},
+	KeywordInflictExert:     {"inflict_exert", ClassEffect, FitChosenTarget, StageHit},
+	KeywordInflictSingleUse: {"inflict_single_use", ClassEffect, FitChosenTarget, StageHit},
+	KeywordInflictDeath:     {"inflict_death", ClassEffect, FitChosenTarget, StageHit},
+	KeywordPlague:           {"plague", ClassUser, FitPips, StagePips},
 }
 
 // Info returns k's metadata row. An out-of-range keyword returns the zero row.
@@ -189,6 +226,20 @@ func AllKeywords() []Keyword {
 		out = append(out, k)
 	}
 	return out
+}
+
+// Inflicted returns the keyword that inflict keyword k adds to every side of
+// its target for a turn (Ref §8.2). ok is false for any other keyword.
+func (k Keyword) Inflicted() (Keyword, bool) {
+	added, ok := inflicted[k]
+	return added, ok
+}
+
+var inflicted = map[Keyword]Keyword{
+	KeywordInflictPain:      KeywordPain,
+	KeywordInflictExert:     KeywordExert,
+	KeywordInflictSingleUse: KeywordSingleUse,
+	KeywordInflictDeath:     KeywordDeath,
 }
 
 // Priority is the slot of a keyword added to a face by a copy (Ref §4.1,

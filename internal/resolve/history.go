@@ -82,7 +82,8 @@ func historyCondition(k entity.Keyword, v int, f entity.DieFace, h []model.DieUs
 		entity.KeywordGroooooowth, entity.KeywordSingleUse, entity.KeywordRampage, entity.KeywordRescue,
 		entity.KeywordGuilt, entity.KeywordRepel, entity.KeywordSticky, entity.KeywordStasis,
 		entity.KeywordMandatory, entity.KeywordFocus, entity.KeywordEcho, entity.KeywordCopycat,
-		entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse, entity.KeywordFierce:
+		entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse, entity.KeywordFierce,
+		entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
 		return 0, false
 	}
 	if !hold {

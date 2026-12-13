@@ -168,7 +168,8 @@ func (r *actionRun) selfEffects() {
 			entity.KeywordSticky, entity.KeywordStasis, entity.KeywordMandatory,
 			entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
 			entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
-			entity.KeywordFierce:
+			entity.KeywordFierce,
+			entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
 		}
 	}
 	if r.face.Type == entity.DieMana {
@@ -213,7 +214,8 @@ func (r *actionRun) hitAll() {
 				entity.KeywordMandatory,
 				entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
 				entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
-				entity.KeywordFierce:
+				entity.KeywordFierce,
+				entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
 			}
 		}
 		if r.face.Has(entity.KeywordFierce) {
@@ -323,7 +325,8 @@ func (r *actionRun) afterUse() {
 			entity.KeywordMandatory,
 			entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
 			entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
-			entity.KeywordFierce:
+			entity.KeywordFierce,
+			entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
 		}
 	}
 	if r.face.Has(entity.KeywordDeath) {

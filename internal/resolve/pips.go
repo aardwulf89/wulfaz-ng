@@ -109,7 +109,8 @@ func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth i
 			entity.KeywordStasis, entity.KeywordMandatory,
 			entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
 			entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
-			entity.KeywordFierce:
+			entity.KeywordFierce,
+			entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
 			// not a user-condition keyword
 		}
 		v = clampPips(v)
@@ -149,7 +150,8 @@ func targetCondition(k entity.Keyword, t entity.Unit, h []model.DieUse) bool {
 		entity.KeywordSticky, entity.KeywordStasis, entity.KeywordMandatory,
 		entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired,
 		entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
-		entity.KeywordFierce:
+		entity.KeywordFierce,
+		entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
 	}
 	return false
 }

@@ -12,6 +12,9 @@ func TestKeywordTable(t *testing.T) {
 		"mana_gain", "death", "growth", "decay", "groooooowth", "single_use", "rampage", "rescue", "guilt", "repel",
 		"sticky", "stasis", "mandatory",
 		"pair", "trio", "chain", "inspired", "focus", "echo", "copycat", "cantrip", "double_use", "quad_use", "fierce",
+		"poison", "regen", "vulnerable", "weaken", "boost", "smith", "perma_boost", "petrify", "vitality",
+		"cleanse", "self_cleanse", "exert", "duplicate", "inflict_pain", "inflict_exert", "inflict_single_use",
+		"inflict_death", "plague",
 	}
 	all := AllKeywords()
 	got := make([]string, 0, len(all))
@@ -50,7 +53,7 @@ func TestKeywordTable(t *testing.T) {
 func TestKeywordClasses(t *testing.T) {
 	user := []Keyword{
 		KeywordPristine, KeywordDeathwish, KeywordSteel, KeywordBloodlust, KeywordDefy, KeywordCharged, KeywordEra,
-		KeywordPair, KeywordTrio, KeywordChain, KeywordInspired,
+		KeywordPair, KeywordTrio, KeywordChain, KeywordInspired, KeywordPlague,
 	}
 	target := []Keyword{KeywordEngage, KeywordCruel, KeywordFocus}
 	for _, k := range AllKeywords() {
@@ -115,6 +118,22 @@ func TestKeywordFits(t *testing.T) {
 		{"focus on heal", KeywordFocus, DieHeal, true},
 		{"focus on mana", KeywordFocus, DieMana, false},
 		{"pair on mana", KeywordPair, DieMana, true},
+		{"poison on damage", KeywordPoison, DieDamage, true},
+		{"poison on shield", KeywordPoison, DieShield, true},
+		{"poison on heal", KeywordPoison, DieHeal, true},
+		{"poison on mana", KeywordPoison, DieMana, false},
+		{"poison on blank", KeywordPoison, DieBlank, false},
+		{"vitality on heal", KeywordVitality, DieHeal, true},
+		{"cleanse on mana", KeywordCleanse, DieMana, false},
+		{"petrify on damage", KeywordPetrify, DieDamage, true},
+		{"inflict pain on shield", KeywordInflictPain, DieShield, true},
+		{"inflict death on mana", KeywordInflictDeath, DieMana, false},
+		{"self cleanse on mana", KeywordSelfCleanse, DieMana, true},
+		{"self cleanse on blank", KeywordSelfCleanse, DieBlank, false},
+		{"exert on mana", KeywordExert, DieMana, true},
+		{"exert on blank", KeywordExert, DieBlank, false},
+		{"duplicate on shield", KeywordDuplicate, DieShield, true},
+		{"plague on damage", KeywordPlague, DieDamage, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -137,6 +156,9 @@ func TestKeyword_Priority(t *testing.T) {
 		{KeywordPair, 1},
 		{KeywordEngage, 2},
 		{KeywordFocus, 2},
+		{KeywordPlague, 1},
+		{KeywordPoison, 0},
+		{KeywordInflictPain, 0},
 	} {
 		if got := tc.k.Priority(); got != tc.want {
 			t.Errorf("%s.Priority() = %d, want %d", tc.k, got, tc.want)
@@ -157,5 +179,27 @@ func TestDieFace_HasEqual(t *testing.T) {
 	}
 	if !(DieFace{Type: DieBlank}).Equal(DieFace{Type: DieBlank, Keywords: []Keyword{}}) {
 		t.Error("nil and empty keywords differ")
+	}
+}
+
+func TestKeyword_Inflicted(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		k    Keyword
+		want Keyword
+		ok   bool
+	}{
+		{"inflict pain", KeywordInflictPain, KeywordPain, true},
+		{"inflict exert", KeywordInflictExert, KeywordExert, true},
+		{"inflict single use", KeywordInflictSingleUse, KeywordSingleUse, true},
+		{"inflict death", KeywordInflictDeath, KeywordDeath, true},
+		{"poison", KeywordPoison, KeywordInvalid, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := tc.k.Inflicted()
+			if got != tc.want || ok != tc.ok {
+				t.Errorf("%s.Inflicted() = %v, %v; want %v, %v", tc.k, got, ok, tc.want, tc.ok)
+			}
+		})
 	}
 }
