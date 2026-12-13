@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -187,5 +188,206 @@ func TestSnapshot_RouteZonesNotShared(t *testing.T) {
 	a.Route.Zones[0].Name = "changed"
 	if b := reg.Snapshot(); b.Route.Zones[0].Name != "Zed" {
 		t.Errorf("second snapshot zone name = %q, want Zed", b.Route.Zones[0].Name)
+	}
+}
+
+// treeRoute is spec N's unlock shape: a opens b and c; either opens d; d opens e.
+func treeRoute() Route {
+	return Route{ID: "t", Zones: []Zone{
+		{ID: "a", Name: "A", Fights: 4},
+		{ID: "b", Name: "B", Fights: 4, Requires: []string{"a"}},
+		{ID: "c", Name: "C", Fights: 4, Requires: []string{"a"}},
+		{ID: "d", Name: "D", Fights: 4, Requires: []string{"b", "c"}, AnyOf: true},
+		{ID: "e", Name: "E", Fights: 4, Requires: []string{"d"}},
+	}}
+}
+
+func TestParseRoute_Requires(t *testing.T) {
+	node := parseFirstNode(t, `route id="t" {
+		zone id="a" fights=4
+		zone id="b" fights=4 requires="a"
+		zone id="d" fights=4 requires-any="b c"
+	}`)
+	got, err := parseRoute(node, "test.kdl")
+	if err != nil {
+		t.Fatalf("parseRoute: %v", err)
+	}
+	if z := got.Zones[0]; z.Requires != nil || z.AnyOf {
+		t.Errorf("start zone = %+v, want no requirements", z)
+	}
+	if z := got.Zones[1]; !reflect.DeepEqual(z.Requires, []string{"a"}) || z.AnyOf {
+		t.Errorf("all-of zone = %+v, want Requires [a], AnyOf false", z)
+	}
+	if z := got.Zones[2]; !reflect.DeepEqual(z.Requires, []string{"b", "c"}) || !z.AnyOf {
+		t.Errorf("any-of zone = %+v, want Requires [b c], AnyOf true", z)
+	}
+}
+
+func TestParseRoute_RequiresErrors(t *testing.T) {
+	cases := map[string]string{
+		"both properties": `route id="t" {
+			zone id="a" fights=4 requires="x" requires-any="y"
+		}`,
+		"empty requires": `route id="t" {
+			zone id="a" fights=4 requires=""
+		}`,
+		"empty requires-any": `route id="t" {
+			zone id="a" fights=4 requires-any=" "
+		}`,
+	}
+	for name, src := range cases {
+		_, err := parseRoute(parseFirstNode(t, src), "test.kdl")
+		var pe *ParseError
+		if !errors.As(err, &pe) || pe.Field != "requires" {
+			t.Errorf("%s: got %v, want *ParseError on requires", name, err)
+		}
+	}
+}
+
+func TestRoute_Zone(t *testing.T) {
+	r := treeRoute()
+	if z, ok := r.Zone("c"); !ok || z.Name != "C" {
+		t.Errorf("Zone(c) = %+v, %v", z, ok)
+	}
+	if _, ok := r.Zone("nope"); ok {
+		t.Error("Zone(nope) found a zone")
+	}
+}
+
+func TestRoute_Tier(t *testing.T) {
+	r := treeRoute()
+	for id, want := range map[string]int{"a": 0, "b": 1, "c": 1, "d": 2, "e": 3, "nope": -1} {
+		if got := r.Tier(id); got != want {
+			t.Errorf("Tier(%s) = %d, want %d", id, got, want)
+		}
+	}
+	// all-of takes the deepest prerequisite, any-of the shallowest.
+	for _, anyOf := range []bool{false, true} {
+		r := treeRoute()
+		r.Zones = append(r.Zones, Zone{ID: "x", Fights: 1, Requires: []string{"a", "b"}, AnyOf: anyOf})
+		want := 2
+		if anyOf {
+			want = 1
+		}
+		if got := r.Tier("x"); got != want {
+			t.Errorf("anyOf=%v: Tier(x) = %d, want %d", anyOf, got, want)
+		}
+	}
+	cyc := Route{Zones: []Zone{{ID: "p", Requires: []string{"q"}}, {ID: "q", Requires: []string{"p"}}}}
+	if got := cyc.Tier("p"); got != -1 {
+		t.Errorf("cycle: Tier(p) = %d, want -1", got)
+	}
+}
+
+func TestRoute_Unlocked(t *testing.T) {
+	r := treeRoute()
+	r.Zones = append(r.Zones, Zone{ID: "x", Fights: 1, Requires: []string{"a", "b"}})
+	set := func(ids ...string) map[string]bool {
+		m := map[string]bool{}
+		for _, id := range ids {
+			m[id] = true
+		}
+		return m
+	}
+	cases := []struct {
+		id      string
+		cleared map[string]bool
+		want    bool
+	}{
+		{"a", set(), true},
+		{"b", set(), false},
+		{"b", set("a"), true},
+		{"d", set("a", "b"), true},
+		{"d", set("a"), false},
+		{"e", set("a", "b"), false},
+		{"e", set("d"), true},
+		{"x", set("a"), false},
+		{"x", set("a", "b"), true},
+		{"nope", set("a"), false},
+	}
+	for _, c := range cases {
+		if got := r.Unlocked(c.id, c.cleared); got != c.want {
+			t.Errorf("Unlocked(%s, %v) = %v, want %v", c.id, c.cleared, got, c.want)
+		}
+	}
+}
+
+func TestRoute_HubOrder(t *testing.T) {
+	ids := func(zs []Zone) []string {
+		var out []string
+		for _, z := range zs {
+			out = append(out, z.ID)
+		}
+		return out
+	}
+	if got := ids(treeRoute().HubOrder()); !reflect.DeepEqual(got, []string{"a", "b", "c", "d", "e"}) {
+		t.Errorf("HubOrder = %v", got)
+	}
+	r := Route{Zones: []Zone{{ID: "b", Requires: []string{"a"}}, {ID: "a"}}}
+	if got := ids(r.HubOrder()); !reflect.DeepEqual(got, []string{"a", "b"}) {
+		t.Errorf("HubOrder = %v, want [a b]", got)
+	}
+}
+
+func TestRoute_FinalZone(t *testing.T) {
+	if z, ok := treeRoute().FinalZone(); !ok || z.ID != "e" {
+		t.Errorf("FinalZone = %+v, %v; want e", z, ok)
+	}
+	if _, ok := (Route{}).FinalZone(); ok {
+		t.Error("empty route has a final zone")
+	}
+}
+
+// treeRegistry is validContent with treeRoute and a normal and a boss
+// encounter in every zone, so only the tree rules can fail.
+func treeRegistry(r Route) *Registry {
+	reg := validContent()
+	reg.encounters = map[string]EncounterTemplate{}
+	reg.RegisterRoute(r)
+	for _, z := range r.Zones {
+		reg.RegisterEncounter(EncounterTemplate{ID: z.ID + "_n", Name: "N", Zone: z.ID, Units: []string{"small_mech"}})
+		reg.RegisterEncounter(EncounterTemplate{ID: z.ID + "_b", Name: "B", Zone: z.ID, Boss: true, Units: []string{"large_mech"}})
+	}
+	return reg
+}
+
+func TestValidateContent_RouteTree(t *testing.T) {
+	if err := ValidateContent(treeRegistry(treeRoute())); err != nil {
+		t.Fatalf("treeRoute: got %v, want valid", err)
+	}
+	edit := func(f func(*Route)) Route {
+		r := treeRoute()
+		r.Zones = slices.Clone(r.Zones)
+		f(&r)
+		return r
+	}
+	cases := map[string]struct {
+		route Route
+		want  string
+	}{
+		"unknown":  {edit(func(r *Route) { r.Zones[1].Requires = []string{"z"} }), `requires unknown zone "z"`},
+		"self":     {edit(func(r *Route) { r.Zones[1].Requires = []string{"b"} }), "cycle"},
+		"cycle":    {edit(func(r *Route) { r.Zones[0].Requires = []string{"e"}; r.Zones[1].Requires = []string{"c"}; r.Zones[2].Requires = []string{"b"} }), "cycle"},
+		"no start": {edit(func(r *Route) { r.Zones[0].Requires = []string{"b"} }), "no start zone"},
+		"final required": {edit(func(r *Route) {
+			r.Zones = append(r.Zones, Zone{ID: "f", Name: "F", Fights: 4, Requires: []string{"e"}})
+			r.Zones[4], r.Zones[5] = r.Zones[5], r.Zones[4] // f before e: e is now the final zone
+		}), `requires the final zone`},
+	}
+	for name, c := range cases {
+		err := ValidateContent(treeRegistry(c.route))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want an error containing %q", name, err, c.want)
+		}
+	}
+}
+
+// P4: a snapshot's zones must not share their Requires with the registry.
+func TestSnapshot_RouteRequiresNotShared(t *testing.T) {
+	reg := treeRegistry(treeRoute())
+	a := reg.Snapshot()
+	a.Route.Zones[1].Requires[0] = "changed"
+	if b := reg.Snapshot(); b.Route.Zones[1].Requires[0] != "a" {
+		t.Errorf("second snapshot requires = %v, want [a]", b.Route.Zones[1].Requires)
 	}
 }

@@ -87,6 +87,9 @@ func (r *Registry) route() Route {
 	}
 	for _, rt := range r.routes {
 		rt.Zones = slices.Clone(rt.Zones) // snapshots never share zones (P4)
+		for i := range rt.Zones {
+			rt.Zones[i].Requires = slices.Clone(rt.Zones[i].Requires)
+		}
 		return rt
 	}
 	return Route{}

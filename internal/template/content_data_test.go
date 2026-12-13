@@ -38,13 +38,18 @@ func TestRealContent(t *testing.T) {
 
 	wantZones := []Zone{
 		{ID: "marches", Name: "Borderlands", Fights: 4},
-		{ID: "barrows", Name: "Barrow Downs", Fights: 4},
-		{ID: "mire", Name: "Sunken Mire", Fights: 4},
-		{ID: "peaks", Name: "Frostpeaks", Fights: 4},
-		{ID: "keep", Name: "Black Keep", Fights: 4},
+		{ID: "barrows", Name: "Barrow Downs", Fights: 4, Requires: []string{"marches"}},
+		{ID: "mire", Name: "Sunken Mire", Fights: 4, Requires: []string{"marches"}},
+		{ID: "peaks", Name: "Frostpeaks", Fights: 4, Requires: []string{"barrows", "mire"}, AnyOf: true},
+		{ID: "keep", Name: "Black Keep", Fights: 4, Requires: []string{"peaks"}},
 	}
-	if !reflect.DeepEqual(snap.Route.Zones, wantZones) || snap.Route.Length() != 20 {
-		t.Errorf("route = %+v, want the five 4-fight zones of spec H", snap.Route)
+	if snap.Route.ID != "campaign" || !reflect.DeepEqual(snap.Route.Zones, wantZones) {
+		t.Errorf("route = %+v, want spec N's campaign tree of five 4-fight zones", snap.Route)
+	}
+	for id, want := range map[string]int{"marches": 0, "barrows": 1, "mire": 1, "peaks": 2, "keep": 3} {
+		if got := snap.Route.Tier(id); got != want {
+			t.Errorf("Tier(%s) = %d, want %d", id, got, want)
+		}
 	}
 	normal, boss := map[string]int{}, map[string]int{}
 	for _, e := range snap.Encounters {

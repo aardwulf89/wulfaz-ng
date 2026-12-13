@@ -1,0 +1,12 @@
+// The campaign's zones (specs H, N). KDL 1.0.
+// A zone's last fight is its boss fight. requires="a b" opens a zone once
+// every listed zone is cleared; requires-any="a b" once any one is. A zone
+// with neither is open from the start. The last zone is the final zone:
+// beating its boss wins the campaign.
+route id="campaign" {
+    zone id="marches" name="Borderlands" fights=4
+    zone id="barrows" name="Barrow Downs" fights=4 requires="marches"
+    zone id="mire" name="Sunken Mire" fights=4 requires="marches"
+    zone id="peaks" name="Frostpeaks" fights=4 requires-any="barrows mire"
+    zone id="keep" name="Black Keep" fights=4 requires="peaks"
+}
