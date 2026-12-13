@@ -1,0 +1,21 @@
+{
+  "phase": "P3a",
+  "rulings": [
+    "Task P3a.1: Ruling: TestAutosave_Points kept until P3a.2 checks the file's decoded Expeditions/Cleared/Equipped, not bytes against r.model \u2014 in P3a.1 saves still come from Update (ZoneSelected saves before the draw), so a byte-compare with the settled model cannot hold \u2014 cost if wrong: none, P3a.2 replaces the test with the byte-exact one.",
+    "Task P3a.1: Ruling: added damagedRoster's templates (player_1, player_2) to testContent's Units in internal/tea/run_test.go, a file the brief does not list \u2014 DecodeSave refuses a roster whose template ids the content lacks, so every save of the tea fixtures needs them; nothing iterates Content.Units, so no draw changes \u2014 cost if wrong: a test fixture edit, suite stayed green.",
+    "Task P3a.2: Ruling: TestWin_DeletesSaveThroughDo wins the z2 boss fight through Do with a HealthSet cheat (enemies at 1 HP) and a test-only attack policy (enemy-targeted dice first) \u2014 playFirst's cycling aims dice at allies and loses; the test passed before the hook (no save existed to resurrect), so a mutation (drop PhaseCampaignWon from autosave) was run and made it fail \u2014 cost if wrong: none, test-only.",
+    "Task P3a.2: Ruling: removed the now-unused test helpers clearZone and equipFirstBagItem with the tests they served \u2014 the brief's replacement tests drive play through DoKey and need neither \u2014 cost if wrong: none.",
+    "Task P3a.4: Ruling: Run called checkSerialize only at a run's start and end, so the brief's Step 3 alone would not meet the task's goal (\"round-trips each step's Model\"); added checkResumable (the save round trip, without the fixed type walk) beside checkModel at each of run.go's three per-step checks \u2014 the game now saves after every action, so every reachable state is a save \u2014 cost: `go run ./cmd/sim -runs 200` 19s \u2192 48s and `go test ./internal/sim` 13s \u2192 36s; if that slows balance work too much, sample the check (e.g. chaos/smoke runs only).",
+    "Task P3a.4: Ruling: internal/sim/invariants_test.go already existed, so the tests were appended to it rather than created \u2014 cost if wrong: none.",
+    "Task P3a.4: Ruling: TestCheckResumable was written after checkResumable; it was proven by mutation (checkResumable returning nil made it fail) \u2014 cost if wrong: none.",
+    "P3a: Final: Ruling: hand-edited saves that pass the shape check (bad indices, empty roster) may misbehave \u2014 the file is the player's own, and the spec limits refusal to missing ids \u2014 cost if wrong: a crash only for someone who hand-edits their save.",
+    "P3a: Final: Ruling: ids checkRefs does not check (Expedition.Unlocked/LevelUps/Items, Campaign.ZoneID without a snapshot) \u2014 the renderer tolerates missing ones, and they are display-only \u2014 cost if wrong: a blank name on the results screen.",
+    "P3a: Final: Ruling: template edits between sessions on the same build keep the saved units \u2014 the spec decides this (\"keeps its units and items as saved\") \u2014 cost if wrong: none beyond the spec.",
+    "P3a: Final: Ruling: sim 19s\u219248s \u2014 already ruled at P3a.4; sampling is the fallback \u2014 cost if wrong: slower balance runs.",
+    "P3a: Final: Ruling: dice/intent/panel trackers start fresh on a mid-fight resume \u2014 a reasonable player expects at most a re-settle of the dice view, not lost state; the spec covers only impact sounds \u2014 cost if wrong: one visible dice re-tween on Continue.",
+    "P3a: Final: Ruling: an action whose save had not been written when the game crashed is lost \u2014 the atomic write keeps the previous save whole \u2014 cost if wrong: one action lost.",
+    "P3a: Final: Ruling: a failed DeleteSave after a win leaves the mid-boss save Continue offers \u2014 this predates the branch, and the notice reports it \u2014 cost if wrong: the player could replay the last fight.",
+    "P3a: parked \u2014 EncodeSave serializes the zeroed Content and Settings \u2014 Ruling: omitting them needs json:\"-\" on Model fields, which would change every other JSON use of the Model (the sim's checks, json.Marshal(model)); the cost is a few hundred bytes of zero values."
+  ],
+  "unfinished": []
+}
