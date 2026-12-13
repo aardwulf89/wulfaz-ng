@@ -133,6 +133,46 @@ func TestResolve_Golden(t *testing.T) {
 		}
 	})
 
+	t.Run("E11", func(t *testing.T) {
+		c := queued([]entity.Unit{unitWith("p1", 4, 5, 0)}, []entity.Unit{unitWith("e1", 5, 5, 0)},
+			map[string]entity.RolledDie{
+				"p1": kwFace(entity.DieHeal, 1, entity.KeywordRescue),
+				"e1": kwFace(entity.DieDamage, 4),
+			},
+			map[string]string{"e1": "p1"})
+		evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"})
+		if countKind(evs, model.EventDieReadied) != 1 {
+			t.Fatalf("first use events = %+v, want a DieReadied", evs)
+		}
+		c = resolve.Apply(c, evs)
+		if resolve.Project(c).Doomed("p1") {
+			t.Error("hero still doomed after the rescue")
+		}
+		if evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"}); countKind(evs, model.EventDieReadied) != 0 {
+			t.Errorf("second use events = %+v, want no DieReadied", evs)
+		}
+	})
+
+	t.Run("E12", func(t *testing.T) {
+		c := queued([]entity.Unit{unitWith("p1", 1, 1, 0)}, []entity.Unit{unitWith("e1", 5, 5, 0)},
+			map[string]entity.RolledDie{
+				"p1": kwFace(entity.DieShield, 1, entity.KeywordRepel),
+				"e1": kwFace(entity.DieDamage, 3),
+			},
+			map[string]string{"e1": "p1"})
+		evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "p1"})
+		want := []model.Event{
+			{Kind: model.EventShielded, TargetUnitID: "p1", Value: 1},
+			{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 1},
+		}
+		if !slices.Equal(evs, want) {
+			t.Errorf("events = %+v, want %+v", evs, want)
+		}
+		if got := hp(resolve.Apply(c, evs), "p1"); got != 1 {
+			t.Errorf("hero hp = %d, want 1", got)
+		}
+	})
+
 	t.Run("E14", func(t *testing.T) {
 		c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)},
 			[]entity.Unit{unitWith("A", 5, 5, 0), unitWith("B", 5, 5, 0), unitWith("C", 5, 5, 0)},

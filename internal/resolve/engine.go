@@ -68,7 +68,7 @@ func newActionRun(combat model.CombatModel, action model.Action, depth int) (*ac
 		if !aliveIn(combat, r.source) {
 			return nil, false // inert (Ref §20)
 		}
-		r.face, r.pips = CurrentPips(combat, r.source)
+		r.face, r.pips = currentPips(combat, r.source, depth)
 		rd := combat.RolledDice[r.source]
 		if rd.FaceIndex >= 0 && rd.FaceIndex < len(rd.Faces) {
 			r.stasis = rd.Faces[rd.FaceIndex].Has(entity.KeywordStasis)
@@ -176,7 +176,7 @@ func (r *actionRun) hitAll() {
 			case entity.KeywordHeal:
 				r.effect(entity.DieHeal, id, value)
 			case entity.KeywordRepel:
-				// Q2.5: damage every enemy whose action reaches this ally.
+				r.repel(id, value)
 			case entity.KeywordInvalid, entity.KeywordCleave, entity.KeywordDescend, entity.KeywordHeavy,
 				entity.KeywordEliminate, entity.KeywordEngage, entity.KeywordCruel, entity.KeywordPristine,
 				entity.KeywordDeathwish, entity.KeywordSteel, entity.KeywordBloodlust, entity.KeywordDefy,
@@ -186,6 +186,23 @@ func (r *actionRun) hitAll() {
 				entity.KeywordRescue, entity.KeywordGuilt, entity.KeywordSticky, entity.KeywordStasis,
 				entity.KeywordMandatory:
 			}
+		}
+	}
+}
+
+// repel deals value to every living enemy whose queued action's hit list
+// includes ally id, in line order; their shields absorb it (oracle item 6).
+// Only a hero's side repels: heroes queue no actions to repel.
+func (r *actionRun) repel(id string, value int) {
+	if !r.start.IsPlayerUnit(r.source) {
+		return
+	}
+	for _, e := range r.work.EnemyUnits {
+		if !e.IsAlive() || r.work.RolledDice[e.ID].Fired {
+			continue
+		}
+		if slices.Contains(hitTargets(r.work, EnemyAction(r.work, e.ID)), id) {
+			r.damage(e.ID, value)
 		}
 	}
 }
@@ -292,14 +309,31 @@ func (r *actionRun) deathLoop() {
 }
 
 // ready emits one DieReadied for a living source whose rampage killed
-// something (or, from Q2.5, whose rescue saved a hero).
+// something, or whose rescue saved a hero (ruling: both give one).
 func (r *actionRun) ready() {
 	if r.source == "" || r.died[r.source] || !aliveIn(r.work, r.source) {
 		return
 	}
-	if r.face.Has(entity.KeywordRampage) && len(r.died) > 0 {
+	rampage := r.face.Has(entity.KeywordRampage) && len(r.died) > 0
+	if rampage || r.rescued() {
 		r.emit(model.Event{Kind: model.EventDieReadied, TargetUnitID: r.source})
 	}
+}
+
+// rescued reports whether a rescue side saved a hero: one projected dead
+// before the action is alive and no longer projected dead after it (oracle
+// item 9). Heroes only, and never inside a projection.
+func (r *actionRun) rescued() bool {
+	if !r.face.Has(entity.KeywordRescue) || r.depth > 0 || !r.start.IsPlayerUnit(r.source) {
+		return false
+	}
+	before, after := Project(r.start), Project(r.work)
+	for _, h := range r.start.PlayerUnits {
+		if r.aliveAtStart[h.ID] && before.Doomed(h.ID) && aliveIn(r.work, h.ID) && !after.Doomed(h.ID) {
+			return true
+		}
+	}
+	return false
 }
 
 // shieldsOf is unit id's shields, 0 when it or the attribute is missing.

@@ -26,8 +26,13 @@ func FacePips(combat model.CombatModel, unitID string, face int) int {
 // CurrentPips returns unitID's current effective face and its computed pips.
 // A unit with no rolled die shows a blank face of 0 pips.
 func CurrentPips(combat model.CombatModel, unitID string) (entity.DieFace, int) {
+	return currentPips(combat, unitID, 0)
+}
+
+// currentPips is CurrentPips at a projection depth.
+func currentPips(combat model.CombatModel, unitID string, depth int) (entity.DieFace, int) {
 	f := currentFace(combat, unitID)
-	return f, userPips(combat, unitID, f, 0)
+	return f, userPips(combat, unitID, f, depth)
 }
 
 // currentFace is unitID's current effective face, blank when it has none.
@@ -41,11 +46,21 @@ func currentFace(combat model.CombatModel, unitID string) entity.DieFace {
 }
 
 // userPips is f's value with its ClassUser keywords applied in order on the
-// running total. A multiplier xK adds value × (K-1). depth > 0 means the
-// pips are read inside a projection, where deathwish and defy don't nest.
+// running total. A multiplier xK adds value × (K-1). Deathwish and defy read
+// the projection for a hero at depth 0 only: an enemy's reads x1 and +0
+// (oracle item 11), and inside a projection they don't nest.
 func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth int) int {
 	v := clampPips(f.Value)
 	u, _ := findUnit(combat, unitID)
+	projects := depth == 0 && combat.IsPlayerUnit(unitID)
+	var proj *Projection
+	projection := func() Projection {
+		if proj == nil {
+			p := Project(combat)
+			proj = &p
+		}
+		return *proj
+	}
 	for _, k := range f.Keywords {
 		switch k {
 		case entity.KeywordPristine:
@@ -53,13 +68,17 @@ func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth i
 				v *= 2
 			}
 		case entity.KeywordDeathwish:
-			// Q2.5: x2 when the projection has the user dead.
+			if projects && projection().Doomed(unitID) {
+				v *= 2
+			}
 		case entity.KeywordSteel:
 			v += u.Attributes["shields"].Base
 		case entity.KeywordBloodlust:
 			v += damagedOpponents(combat, unitID)
 		case entity.KeywordDefy:
-			// Q2.5: + the user's projected hp loss.
+			if projects {
+				v += projection().Loss[unitID]
+			}
 		case entity.KeywordCharged:
 			if combat.IsPlayerUnit(unitID) {
 				v += combat.Mana
@@ -77,7 +96,6 @@ func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth i
 		}
 		v = clampPips(v)
 	}
-	_ = depth
 	return v
 }
 

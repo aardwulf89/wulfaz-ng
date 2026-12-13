@@ -127,13 +127,3 @@ func ResolveAction(combat model.CombatModel, action model.Action, timestamp int6
 		}
 	}
 }
-
-// enemyAction is enemy unitID's action this round: a damage face hits its
-// EnemyTargets entry, any other face goes to its EnemyDefenseTargets entry.
-func enemyAction(combat model.CombatModel, unitID string) model.Action {
-	target := combat.EnemyDefenseTargets[unitID]
-	if combat.RolledDice[unitID].Type() == entity.DieDamage {
-		target = combat.EnemyTargets[unitID]
-	}
-	return model.Action{SourceUnitID: unitID, TargetUnitID: target}
-}

@@ -385,7 +385,7 @@ func TestResolveAction_EnemyDamageWithShieldAbsorption(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{},
 	}
 
-	result := ResolveAction(combat, enemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
+	result := ResolveAction(combat, resolve.EnemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
 	if result.SourceUnitID != "enemy1" {
@@ -427,7 +427,7 @@ func TestResolveAction_EnemyHealCappedAtMaxHealth(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{"enemy1": "enemy1"},
 	}
 
-	result := ResolveAction(combat, enemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
+	result := ResolveAction(combat, resolve.EnemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
 	if len(result.Events) != 1 {
@@ -463,7 +463,7 @@ func TestResolveAction_EnemyOnlyDamageDice(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{},
 	}
 
-	result := ResolveAction(combat, enemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
+	result := ResolveAction(combat, resolve.EnemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
 	if len(result.Events) != 1 {
@@ -493,7 +493,7 @@ func TestResolveAction_EnemyOnlyHealDice(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{"e0": "e0"},
 	}
 
-	result := ResolveAction(combat, enemyAction(combat, "e0"), 1000)().(model.ActionResolved)
+	result := ResolveAction(combat, resolve.EnemyAction(combat, "e0"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
 	if len(result.Events) != 1 {

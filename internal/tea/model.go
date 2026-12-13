@@ -1250,7 +1250,7 @@ func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model
 		_, hasDmg := combat.EnemyTargets[unit.ID]
 		_, hasDef := combat.EnemyDefenseTargets[unit.ID]
 		if hasDmg || hasDef {
-			return m, ResolveAction(m.Combat, enemyAction(m.Combat, unit.ID), timestamp)
+			return m, ResolveAction(m.Combat, resolve.EnemyAction(m.Combat, unit.ID), timestamp)
 		}
 	}
 	// All enemy units processed
