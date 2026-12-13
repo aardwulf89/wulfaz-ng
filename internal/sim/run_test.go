@@ -32,13 +32,13 @@ func labels(log RunLog) []string {
 func TestRun_Terminates(t *testing.T) {
 	cfg := Config{Seed: 1}
 	log := Run(repoContent(t), cfg, NewGreedy(0.1))
-	if log.Final.Phase != model.PhaseCampaignWon {
-		t.Fatalf("final phase %d, want PhaseCampaignWon; violations %+v", log.Final.Phase, log.Violations)
+	if log.Final.Phase != model.PhaseCampaignWon && !log.Stalled {
+		t.Fatalf("final phase %d, want a won or stalled campaign; violations %+v", log.Final.Phase, log.Violations)
 	}
 	if len(log.Fights) < 1 {
 		t.Error("no fights recorded")
 	}
-	if len(log.Steps) >= defaultStepCap {
+	if len(log.Steps) >= defaultStepsPerExpedition*defaultMaxExpeditions {
 		t.Errorf("%d steps, hit the cap", len(log.Steps))
 	}
 }
@@ -61,7 +61,8 @@ func TestRun_NoMetaWithoutChaos(t *testing.T) {
 	}
 }
 
-// combatAt starts a run on c and plays to fight 1's player command phase.
+// combatAt starts a campaign on c, picks the first zone and plays to fight
+// 1's player command phase.
 func combatAt(t *testing.T, c template.Content) *tea.Runtime {
 	t.Helper()
 	roster, err := tea.StartingRoster(c)
@@ -73,6 +74,7 @@ func combatAt(t *testing.T, c template.Content) *tea.Runtime {
 		t.Fatal(err)
 	}
 	for _, k := range []tea.ActionKey{
+		tea.KeyFor[model.ZoneSelected](tea.ActionKey{Zone: c.Route.HubOrder()[0].ID}),
 		tea.KeyFor[model.ChoiceSelected](tea.ActionKey{}),
 		tea.KeyFor[model.PreviewDone](tea.ActionKey{}),
 	} {
@@ -105,46 +107,69 @@ func (abandoner) Choose(_ tea.Model, acts []tea.Action, _ *rand.Rand) int {
 	return 0
 }
 
-// An abandoned run is over (J1.10 smoke finding): the driver stops in the
-// menu, the content check does not misread the menu's empty Content as a
-// mutation, and the menu equals a fresh one (leak).
-func TestRun_AbandonEndsTheRun(t *testing.T) {
-	log := Run(repoContent(t), Config{Seed: 1, Chaos: true}, abandoner{})
+// Abandoning an expedition (chaos) goes to the results screen and back to
+// the hub; the run goes on until the expedition cap (J1.10 smoke finding,
+// spec N).
+func TestRun_AbandonReturnsToHub(t *testing.T) {
+	log := Run(repoContent(t), Config{Seed: 1, Chaos: true, MaxExpeditions: 2}, abandoner{})
 	if len(log.Violations) != 0 {
 		t.Fatalf("violations: %+v", log.Violations)
 	}
-	if log.Final.Phase != model.PhaseMenu || !log.Abandoned {
-		t.Errorf("final phase %d abandoned %v, want PhaseMenu and abandoned", log.Final.Phase, log.Abandoned)
+	if !log.Stalled || log.Final.Phase != model.PhaseHub || log.MsgCounts["ExpeditionAbandoned"] != 2 {
+		t.Errorf("stalled %v phase %d abandons %d, want stalled in the hub after 2 abandons",
+			log.Stalled, log.Final.Phase, log.MsgCounts["ExpeditionAbandoned"])
 	}
 }
 
-// -fight N (J1.11): the driver wins fights before N by cheat, the bot picks
-// their rewards as usual, and fight N is the first one played.
-func TestRun_JumpTo(t *testing.T) {
-	log := Run(repoContent(t), Config{Seed: 1, RandomRate: 0.1, JumpTo: 5}, NewGreedy(0.1))
+func TestRun_StallsAtCap(t *testing.T) {
+	log := Run(repoContent(t), Config{Seed: 1, MaxExpeditions: 1}, NewGreedy(0.1))
 	if len(log.Violations) != 0 {
 		t.Fatalf("violations: %+v", log.Violations[0])
 	}
-	first := 0
+	if !log.Stalled || log.Final.Phase != model.PhaseHub || log.Final.Campaign.Expeditions != 1 {
+		t.Errorf("stalled %v phase %d expeditions %d, want stalled in the hub after 1",
+			log.Stalled, log.Final.Phase, log.Final.Campaign.Expeditions)
+	}
+}
+
+func TestRun_Campaign(t *testing.T) {
+	log := Run(repoContent(t), Config{Seed: 1}, NewGreedy(0.1))
+	if len(log.Violations) != 0 {
+		t.Fatalf("violations: %+v", log.Violations[0])
+	}
+	if log.Final.Phase != model.PhaseCampaignWon && !log.Stalled {
+		t.Errorf("final phase %d, not stalled: want a won or stalled campaign", log.Final.Phase)
+	}
+	if len(log.Fights) == 0 {
+		t.Fatal("no fights recorded")
+	}
 	for _, f := range log.Fights {
-		if f.Fight < 5 && !f.Cheated {
-			t.Errorf("fight %d played, want it won by cheat", f.Fight)
-		}
-		if !f.Cheated && first == 0 {
-			first = f.Fight
+		if f.Zone == "" || f.Expedition < 1 {
+			t.Errorf("fight %+v lacks its zone or expedition", f)
 		}
 	}
-	if first != 5 {
-		t.Errorf("first played fight %d, want 5", first)
+}
+
+// -fight N (J1.11, spec N): the driver wins every fight of the first N
+// expeditions by cheat, the bot picks their rewards as usual, and the
+// first fight of expedition N+1 is the first one played.
+func TestRun_JumpTo(t *testing.T) {
+	log := Run(repoContent(t), Config{Seed: 1, RandomRate: 0.1, JumpTo: 2}, NewGreedy(0.1))
+	if len(log.Violations) != 0 {
+		t.Fatalf("violations: %+v", log.Violations[0])
 	}
-	rewarded := map[int]bool{}
-	for _, r := range log.Rewards {
-		rewarded[r.Fight] = true
-	}
-	for n := 1; n <= 4; n++ {
-		if !rewarded[n] {
-			t.Errorf("no reward recorded after cheated fight %d", n)
+	played := false
+	for _, f := range log.Fights {
+		if (f.Expedition <= 2) != f.Cheated {
+			t.Errorf("fight %d of expedition %d cheated %v, want cheated exactly through expedition 2", f.Fight, f.Expedition, f.Cheated)
 		}
+		played = played || !f.Cheated
+	}
+	if !played {
+		t.Error("no fight played after the cheated expeditions")
+	}
+	if len(log.Rewards) == 0 {
+		t.Error("no rewards recorded: the bot must still pick the cheated fights' rewards")
 	}
 }
 
@@ -197,8 +222,9 @@ func TestRun_HealthCheatLandsInFight(t *testing.T) {
 	}
 	cfg.Until = at
 	m := Run(c, cfg, NewGreedy(0.1)).Final
-	if m.Phase != model.PhaseCombat || m.FightNumber != 2 {
-		t.Fatalf("cheat applied in phase %d fight %d, want fight 2 (the first played)", m.Phase, m.FightNumber)
+	if m.Phase != model.PhaseCombat || m.Campaign.Expeditions != 3 || m.FightNumber != 1 {
+		t.Fatalf("cheat applied in phase %d expedition %d fight %d, want expedition 3's fight 1 (the first played)",
+			m.Phase, m.Campaign.Expeditions, m.FightNumber)
 	}
 	for _, u := range m.Combat.PlayerUnits {
 		if u.ID == "player_1" && u.Attributes["health"].Base != 1 {

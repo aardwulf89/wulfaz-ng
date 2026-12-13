@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	defaultStepCap   = 20000
-	defaultCheckEach = 3
+	defaultStepsPerExpedition = 5000
+	defaultMaxExpeditions     = 30
+	defaultCheckEach          = 3
 )
 
 // Config is one simulated run.
@@ -22,11 +23,14 @@ type Config struct {
 	Seed       int64
 	RandomRate float64 // the bot's random-action rate; CLI default 0.1
 	Chaos      bool    // also take meta actions (pause, abandon, settings)
-	StepCap    int     // 0 = 20000
+	StepCap    int     // 0 = 5000 per expedition of MaxExpeditions
 	Until      int     // stop after this step (replay); 0 = run to the end
-	JumpTo     int     // J1.11; 0 = off
-	CheckEach  int     // determinism and mutation checks per (Msg type, phase) per run; 0 = 3
-	Cheats     []model.Msg
+	JumpTo     int     // -fight N: win every fight of the first N expeditions by cheat; 0 = off
+	// MaxExpeditions stalls the campaign in the hub once this many
+	// expeditions have run (spec N); 0 = 30.
+	MaxExpeditions int
+	CheckEach      int // determinism and mutation checks per (Msg type, phase) per run; 0 = 3
+	Cheats         []model.Msg
 }
 
 // Step is one action the driver took.
@@ -38,14 +42,20 @@ type Step struct {
 	Now   int64
 }
 
-// FightRecord is one fight the run entered.
+// FightRecord is one fight the run entered: its expedition (1-based), its
+// zone and its number in the expedition, and how it ended. A fight neither
+// won, lost nor abandoned was still going when the run stopped.
 type FightRecord struct {
-	Fight     int
-	Encounter string
-	Won       bool
-	Items     []string // item IDs held (bag and slots) when the fight started
-	Roster    []string // roster template IDs when the fight started
-	Cheated   bool     // won by the FightWon cheat (-fight); left out of win rates
+	Expedition int
+	Zone       string
+	Fight      int
+	Encounter  string
+	Won        bool
+	Lost       bool     // the party fell: the expedition ended in defeat
+	Abandoned  bool     // the expedition was abandoned mid-fight (chaos)
+	Items      []string // item IDs held (bag and slots) when the fight started
+	Roster     []string // roster template IDs when the fight started
+	Cheated    bool     // won by the FightWon cheat (-fight); left out of win rates
 }
 
 // RewardRecord is one reward screen and the pick.
@@ -65,17 +75,22 @@ type RunLog struct {
 	MsgCounts  map[string]int
 	Violations []Violation
 	Changed    map[string]bool // Model leaf paths any step changed
-	Abandoned  bool            // the run ended by ExpeditionAbandoned, back in the menu
+	Stalled    bool            // the campaign reached the hub at Config.MaxExpeditions unwon
 	Checked    map[string]int  // "Type@phase.dice" → determinism and mutation checks run
 	Final      tea.Model
 }
 
-// Run plays one seeded run headless to its end (spec J): the runtime on a
-// fake clock, the policy choosing among the listed actions.
+// Run plays one seeded campaign headless to its end (specs J, N): the
+// runtime on a fake clock, the policy choosing among the listed actions. It
+// ends when the campaign is won, or stalls in the hub at the expedition cap.
 func Run(c template.Content, cfg Config, p Policy) RunLog {
+	maxExp := cfg.MaxExpeditions
+	if maxExp <= 0 {
+		maxExp = defaultMaxExpeditions
+	}
 	stepCap := cfg.StepCap
 	if stepCap <= 0 {
-		stepCap = defaultStepCap
+		stepCap = defaultStepsPerExpedition * maxExp
 	}
 	log := RunLog{Seed: cfg.Seed, MsgCounts: map[string]int{}, Changed: map[string]bool{}, Checked: map[string]int{}}
 	checkEach := cfg.CheckEach
@@ -112,10 +127,10 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 	if err != nil {
 		log.violate(0, "CampaignStarted", "serialize", "content: "+err.Error())
 	}
-	// Cheats apply in order, each at the first state that accepts it, from
-	// the first fight card on, skipping fights -fight wins by cheat: items
-	// land before fight 1, HP once a played fight is live. One never
-	// accepted is a violation (J1.11, J1 final review).
+	// Cheats apply in order, each at the first state that accepts it, once
+	// the expeditions -fight wins by cheat are over: items land in the hub,
+	// HP once a played fight is live. One never accepted is a violation
+	// (J1.11, J1 final review).
 	pending := cfg.Cheats
 	var now int64
 	for step = 1; !over(r.Model().Phase) && (cfg.Until == 0 || step <= cfg.Until); step++ {
@@ -124,7 +139,11 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			break
 		}
 		m := r.Model()
-		if len(pending) > 0 && (m.Phase != model.PhaseCombat || m.FightNumber >= cfg.JumpTo) && r.Cheat(pending[0]) == nil {
+		if m.Phase == model.PhaseHub && m.Campaign.Expeditions >= maxExp {
+			log.Stalled = true
+			break
+		}
+		if len(pending) > 0 && m.Campaign.Expeditions > cfg.JumpTo && r.Cheat(pending[0]) == nil {
 			typ := strings.TrimPrefix(fmt.Sprintf("%T", pending[0]), "model.")
 			action = "cheat " + typ
 			pending = pending[1:]
@@ -137,7 +156,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			log.recordFight(m, post)
 			continue
 		}
-		if cfg.JumpTo > 0 && m.Phase == model.PhaseCombat && m.Combat.Phase == model.CombatActive && m.FightNumber < cfg.JumpTo {
+		if cfg.JumpTo > 0 && m.Phase == model.PhaseCombat && m.Combat.Phase == model.CombatActive && m.Campaign.Expeditions <= cfg.JumpTo {
 			// -fight N: win the way there; the bot still picks the rewards.
 			action = "cheat FightWon"
 			if err := r.Cheat(model.FightWon{}); err != nil {
@@ -182,12 +201,9 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 	}
 	log.add(step, "", checkSerialize(log.Final))
 	if log.Final.Phase == model.PhaseMenu {
-		// Abandoned: the menu drops the run's content by design, so the
-		// content check has nothing to read; the menu must be a fresh one.
-		log.Abandoned = true
-		if diff := leaked(log.Final, fresh); len(diff) > 0 {
-			log.violate(step, action, "leak", fmt.Sprintf("the menu after abandoning differs from a fresh one in %v", diff))
-		}
+		// The sim never takes CampaignLeft (spec N): the menu has dropped the
+		// content by design, so there is nothing more to check.
+		log.violate(step, action, "left-campaign", "the run left the campaign for the title")
 		return log
 	}
 	log.add(step, "", checkContent(contentBytes, log.Final.Content))
@@ -204,8 +220,8 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 	return log
 }
 
-// over: the run has ended (won or lost) or was abandoned to the menu. The
-// loop starts after CampaignStarted, so the menu only comes back by abandoning.
+// over: the campaign is won, or it left for the menu. The loop starts after
+// CampaignStarted, so the menu only comes back by CampaignLeft.
 func over(p model.GamePhase) bool {
 	return p == model.PhaseCampaignWon || p == model.PhaseMenu
 }
@@ -236,20 +252,27 @@ func (l *RunLog) violate(step int, action, rule, detail string) {
 }
 
 // recordFight notes a fight starting (entering combat) and how it ended
-// (leaving combat: a won fight leaves for the next choice or a won run).
+// (leaving combat): won into the next choice, a cleared zone or a won
+// campaign; lost or abandoned into the results screen.
 func (l *RunLog) recordFight(before, after tea.Model) {
 	in, was := after.Phase == model.PhaseCombat, before.Phase == model.PhaseCombat
 	switch {
 	case in && (!was || after.FightNumber != before.FightNumber):
 		l.Fights = append(l.Fights, FightRecord{
-			Fight:     after.FightNumber,
-			Encounter: after.CurrentEncounterID,
-			Items:     heldItems(after),
-			Roster:    rosterIDs(after),
+			Expedition: after.Campaign.Expeditions,
+			Zone:       after.Campaign.ZoneID,
+			Fight:      after.FightNumber,
+			Encounter:  after.CurrentEncounterID,
+			Items:      heldItems(after),
+			Roster:     rosterIDs(after),
 		})
 	case was && !in && len(l.Fights) > 0:
-		l.Fights[len(l.Fights)-1].Won = after.Phase == model.PhaseInterCombat ||
-			after.Phase == model.PhaseCampaignWon
+		f := &l.Fights[len(l.Fights)-1]
+		ended := after.Phase == model.PhaseExpeditionEnded
+		f.Won = after.Phase == model.PhaseInterCombat || after.Phase == model.PhaseCampaignWon ||
+			ended && after.Expedition.Outcome == model.OutcomeCleared
+		f.Lost = ended && after.Expedition.Outcome == model.OutcomeDefeated
+		f.Abandoned = ended && after.Expedition.Outcome == model.OutcomeAbandoned
 	}
 }
 

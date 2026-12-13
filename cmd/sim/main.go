@@ -1,12 +1,13 @@
-// Command sim plays seeded Wulfaz runs headless with a simple bot, checks
-// invariants (data rules every step, code rules per Msg type), and prints a
-// balance report (spec J). Run it from the repo root:
+// Command sim plays seeded Wulfaz campaigns headless with a simple bot and
+// a fixed hub policy, checks invariants (data rules every step, code rules
+// per Msg type), and prints a balance report (specs J, N). Run it from the
+// repo root:
 //
 //	go run ./cmd/sim -runs 200
 //	go run ./cmd/sim -save-baseline /tmp/base.json   # before a change
 //	go run ./cmd/sim -baseline /tmp/base.json        # after: deltas ▲/▼
 //	go run ./cmd/sim -replay 42 -until 17 -dump      # one run, model at a step
-//	go run ./cmd/sim -fight 9 -cheat item=<id>       # start play at fight 9
+//	go run ./cmd/sim -fight 2 -cheat item=<id>       # start play at expedition 3
 package main
 
 import (
@@ -39,10 +40,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 	workers := fs.Int("workers", runtime.NumCPU(), "parallel runs")
 	random := fs.Float64("random", 0.1, "bot: chance of a random action")
 	chaos := fs.Bool("chaos", false, "bot: also take meta actions (pause, settings, abandon) and tour action types")
-	fight := fs.Int("fight", 0, "win fights before this one by cheat; the bot picks their rewards")
+	fight := fs.Int("fight", 0, "win every fight of the first N expeditions by cheat; the bot picks their rewards")
+	maxExpeditions := fs.Int("max-expeditions", 30, "expeditions before a campaign counts as stalled")
 	var cheatArgs cheatList
 	fs.Var(&cheatArgs, "cheat", "apply in order, each at the first state that takes it (repeatable): "+cheatUsages())
-	stepCap := fs.Int("stepcap", 20000, "steps per run before a step-cap violation")
+	stepCap := fs.Int("stepcap", 0, "steps per run before a step-cap violation (0 = 5000 per expedition)")
 	trace := fs.Bool("trace", false, "print each step as: seed step label")
 	replay := fs.Int64("replay", 0, "play this one seed (with -until, -dump, -trace)")
 	until := fs.Int("until", 0, "stop the run after this step")
@@ -82,7 +84,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		cheats = append(cheats, msg)
 	}
-	cfg := sim.Config{Seed: *seed, RandomRate: *random, Chaos: *chaos, StepCap: *stepCap, Until: *until, JumpTo: *fight, Cheats: cheats}
+	cfg := sim.Config{Seed: *seed, RandomRate: *random, Chaos: *chaos, StepCap: *stepCap, Until: *until, JumpTo: *fight, MaxExpeditions: *maxExpeditions, Cheats: cheats}
 	newPolicy := func() sim.Policy { return sim.NewGreedy(*random) }
 	if *chaos {
 		newPolicy = func() sim.Policy { return sim.NewExplorer(*random, sim.NewGreedy(*random)) }
@@ -198,7 +200,7 @@ func shapingFlags(fs *flag.FlagSet, cheats cheatList) string {
 	var b strings.Builder
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "random", "stepcap", "fight", "data":
+		case "random", "stepcap", "fight", "max-expeditions", "data":
 			fmt.Fprintf(&b, " -%s %s", f.Name, f.Value)
 		case "chaos":
 			b.WriteString(" -chaos")

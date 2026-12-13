@@ -68,37 +68,46 @@ func TestAggregate_NeverSeen(t *testing.T) {
 }
 
 func TestReportText_Delta(t *testing.T) {
-	base := Report{Runs: 20, RunWins: 6}
-	cur := Report{Runs: 20, RunWins: 7}
+	base := Report{Runs: 20, CampaignWins: 6}
+	cur := Report{Runs: 20, CampaignWins: 7}
 	var line string
 	for l := range strings.SplitSeq(cur.Text(&base, 2), "\n") {
-		if strings.HasPrefix(l, "run win rate") {
+		if strings.HasPrefix(l, "campaign win rate") {
 			line = l
 		}
 	}
 	if !strings.Contains(line, "+5.0▲") {
-		t.Errorf("run win rate line %q, want +5.0▲", line)
+		t.Errorf("campaign win rate line %q, want +5.0▲", line)
 	}
 	if strings.Contains(cur.Text(&base, 6), "▲") {
 		t.Error("a 5-point delta under threshold 6 is marked")
 	}
 }
 
-// Fights won by cheat are left out of win rates (J1.11).
+// Fights won by cheat are left out of win rates (J1.11): the rows count
+// exactly the played fights that were won or lost.
 func TestAggregate_SkipsCheatedFights(t *testing.T) {
 	c := repoContent(t)
-	r := Aggregate([]RunLog{Run(c, Config{Seed: 1, RandomRate: 0.1, JumpTo: 3}, NewGreedy(0.1))}, c)
-	for _, f := range r.Fights {
-		if f.Fight < 3 && f.Entered != 0 {
-			t.Errorf("cheated fight %d counted: entered %d", f.Fight, f.Entered)
+	l := Run(c, Config{Seed: 1, RandomRate: 0.1, JumpTo: 2}, NewGreedy(0.1))
+	want := 0
+	for _, f := range l.Fights {
+		if !f.Cheated && (f.Won || f.Lost) {
+			want++
 		}
+	}
+	got := 0
+	for _, f := range Aggregate([]RunLog{l}, c).Fights {
+		got += f.Entered
+	}
+	if got != want {
+		t.Errorf("rows entered %d, want the %d played fights", got, want)
 	}
 }
 
-// The fight a run was abandoned in was neither won nor lost: chaos reports
-// left it in as entered-not-won (J1 final review).
+// The fight an expedition was abandoned in was neither won nor lost: chaos
+// reports left it in as entered-not-won (J1 final review).
 func TestAggregate_SkipsAbandonedFight(t *testing.T) {
-	logs := []RunLog{{Seed: 1, Abandoned: true, Fights: []FightRecord{{Fight: 1, Won: true}, {Fight: 2}}}}
+	logs := []RunLog{{Seed: 1, Fights: []FightRecord{{Fight: 1, Zone: "z", Won: true}, {Fight: 2, Zone: "z", Abandoned: true}}}}
 	r := Aggregate(logs, smallContent())
 	for _, f := range r.Fights {
 		if f.Fight == 2 && f.Entered != 0 {
@@ -110,15 +119,50 @@ func TestAggregate_SkipsAbandonedFight(t *testing.T) {
 	}
 }
 
-// -fight past the route wins the run by cheat: not a run win (J1 final review).
+// -fight past the route wins the campaign by cheat: not a campaign win (J1
+// final review, spec N).
 func TestAggregate_CheatedRunWinNotCounted(t *testing.T) {
 	c := repoContent(t)
 	l := Run(c, Config{Seed: 1, RandomRate: 0.1, JumpTo: 999}, NewGreedy(0.1))
-	if !l.Final.Result.Victory {
-		t.Fatal("setup: -fight 999 should cheat to a run win")
+	if l.Final.Phase != model.PhaseCampaignWon {
+		t.Fatalf("setup: -fight 999 should cheat to a campaign win; phase %d, violations %+v", l.Final.Phase, l.Violations)
 	}
-	if r := Aggregate([]RunLog{l}, c); r.RunWins != 0 {
-		t.Errorf("run wins %d, want 0: every fight was won by cheat", r.RunWins)
+	if r := Aggregate([]RunLog{l}, c); r.CampaignWins != 0 {
+		t.Errorf("campaign wins %d, want 0: every fight was won by cheat", r.CampaignWins)
+	}
+}
+
+func TestAggregate_FightRowsByZone(t *testing.T) {
+	c := smallContent()
+	c.Route = template.Route{Zones: []template.Zone{{ID: "marches", Fights: 4}, {ID: "barrows", Fights: 4}}}
+	logs := []RunLog{{Seed: 1, Fights: []FightRecord{
+		{Expedition: 2, Zone: "barrows", Fight: 1, Won: true},
+		{Expedition: 1, Zone: "marches", Fight: 1, Won: true},
+		{Expedition: 1, Zone: "marches", Fight: 2, Lost: true},
+	}}}
+	want := []FightRow{
+		{Zone: "marches", Fight: 1, Entered: 1, Won: 1},
+		{Zone: "marches", Fight: 2, Entered: 1, DiedAt: 1},
+		{Zone: "barrows", Fight: 1, Entered: 1, Won: 1},
+	}
+	if got := Aggregate(logs, c).Fights; !slices.Equal(got, want) {
+		t.Errorf("fight rows %+v\nwant %+v", got, want)
+	}
+}
+
+func TestAggregate_CampaignWinsAndStalled(t *testing.T) {
+	won := tea.Model{Phase: model.PhaseCampaignWon}
+	logs := []RunLog{
+		{Seed: 1, Final: won, Fights: []FightRecord{{Zone: "z", Fight: 1, Won: true}}},
+		{Seed: 2, Stalled: true, Final: tea.Model{Phase: model.PhaseHub}},
+		{Seed: 3, Final: won, Fights: []FightRecord{{Zone: "z", Fight: 1, Won: true, Cheated: true}}},
+	}
+	r := Aggregate(logs, smallContent())
+	if r.CampaignWins != 1 || r.Stalled != 1 {
+		t.Errorf("campaign wins %d stalled %d, want 1 and 1", r.CampaignWins, r.Stalled)
+	}
+	if txt := r.Text(nil, 2); !strings.Contains(txt, "stalled 1") || !strings.Contains(txt, "zone  fight  entered  win%  died") {
+		t.Errorf("text misses the stalled count or the fight header:\n%s", txt)
 	}
 }
 

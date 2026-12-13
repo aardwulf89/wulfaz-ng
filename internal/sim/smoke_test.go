@@ -53,8 +53,8 @@ func chaosRuns(c template.Content) []RunLog {
 	return RunMany(c, Config{Seed: 1 + smokeNormal, RandomRate: 0.3, Chaos: true}, smokeChaos, runtime.NumCPU(), func() Policy { return NewExplorer(0.3, NewGreedy(0.1)) })
 }
 
-// scenarioRuns use the cheats (J1.11): a jump to fight 3, three items in
-// the bag before it and a hurt unit once it is live, so the bag holds more
+// scenarioRuns use the cheats (J1.11): a jump past 3 expeditions, three
+// items in the bag after it and a hurt unit once a fight is live, so the bag holds more
 // than one item and every cheat Msg is exercised.
 func scenarioRuns(c template.Content) []RunLog {
 	var ids []string
@@ -72,8 +72,8 @@ func scenarioRuns(c template.Content) []RunLog {
 }
 
 // lossRuns lose on purpose (K1): the cheats drop every starting hero to 0 HP
-// in the first fight, so a lost run (Result.LostTo) is covered however
-// balance moves. Before this the smoke relied on a normal seed losing.
+// in the first fight, so a lost expedition (Expedition.LostTo) is covered
+// however balance moves. Before this the smoke relied on a normal seed losing.
 func lossRuns(c template.Content) []RunLog {
 	var cheats []model.Msg
 	for i := range 5 {

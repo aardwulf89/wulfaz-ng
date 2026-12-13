@@ -19,6 +19,7 @@ func TestBackstop_MsgCoverage(t *testing.T) {
 		"TriggersCollected": "unreachable: only EffectsResolved's follow-up produces it",
 		"EffectsResolved":   "unreachable: only TriggersCollected's resolution produces it",
 		"DicePhaseAdvanced": "unreachable: AdvanceDicePhase has no caller",
+		"CampaignLeft":      "the sim never leaves the campaign (spec N: a run that does is a violation); tea and app tests cover it",
 	}
 	kinds, err := MsgKinds(ModelDir)
 	if err != nil {
@@ -57,6 +58,17 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"UndoBase.UsableDiceRemaining":   "set only while the end-turn prompt is open, which no snapshot sees (the prompt is modal)",
 		"UndoBase.Victor":                "no snapshot is taken after the fight ends",
 		"UndoBase.SelectedSpell":         "snapshots come at PreviewDone and rerolls; a reroll needs an unlocked die, and unlocking clears the spell (K1.3)",
+		// Set once by CampaignStarted, before the first step, and reset only
+		// by TitleReturned after the run (checked by the leak check) or by
+		// CampaignLeft, which the sim never takes (spec N).
+		"Seed":                "set once per campaign by CampaignStarted, before the first step",
+		"Content.Encounters":  "set once per campaign by CampaignStarted, before the first step",
+		"Content.Items":       "set once per campaign by CampaignStarted, before the first step",
+		"Content.Lines":       "set once per campaign by CampaignStarted, before the first step",
+		"Content.Route.ID":    "set once per campaign by CampaignStarted, before the first step",
+		"Content.Route.Zones": "set once per campaign by CampaignStarted, before the first step",
+		"Content.Units":       "set once per campaign by CampaignStarted, before the first step",
+		"Campaign.Replay":     "the fixed hub policy never replays a cleared zone (spec N); tea tests cover replays",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {

@@ -62,7 +62,7 @@ func TestChangedFields(t *testing.T) {
 	for _, p := range paths {
 		has[p] = true
 	}
-	if !has["Combat.RolledDice"] || has["Combat"] || !has["Result.Victory"] {
+	if !has["Combat.RolledDice"] || has["Combat"] || !has["Expedition.Outcome"] {
 		t.Errorf("FieldPaths wrong leaves: %v", paths)
 	}
 }

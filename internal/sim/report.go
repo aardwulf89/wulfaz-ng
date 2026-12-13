@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -13,16 +14,18 @@ import (
 // Msg names (set by the CLI and tests, relative to their working directory).
 var ModelDir = "internal/model"
 
-// Report is many runs aggregated, every row keyed by a Content ID. "Win
-// rate" is per fight unless it says run; "held" means at fight start.
+// Report is many campaigns aggregated, every row keyed by a Content ID.
+// "Win rate" is per fight unless it says campaign; "held" means at fight
+// start.
 type Report struct {
 	Runs            int            `json:"runs"`
 	FirstSeed       int64          `json:"first_seed"`
 	LastSeed        int64          `json:"last_seed"`
 	Violations      int            `json:"violations"`
 	FirstViolations []Violation    `json:"first_violations,omitempty"`
-	RunWins         int            `json:"run_wins"`
-	MeanFurthest    float64        `json:"mean_furthest_fight"`
+	CampaignWins    int            `json:"campaign_wins"`
+	Stalled         int            `json:"stalled"` // campaigns stopped at the expedition cap
+	MeanCleared     float64        `json:"mean_zones_cleared"`
 	ManaDiceUsed    int            `json:"mana_dice_used"` // ManaDieUsed steps over all runs (spec K)
 	BurstCasts      int            `json:"burst_casts"`    // SpellCast steps over all runs
 	Fights          []FightRow     `json:"fights"`
@@ -36,12 +39,20 @@ type Report struct {
 	Errors          []string       `json:"errors,omitempty"`
 }
 
-// FightRow is one fight number: runs that entered it, won it, died at it.
+// FightRow is one fight of a zone's expeditions: played fights there that
+// were won or lost, the wins, and the defeats.
 type FightRow struct {
-	Fight   int `json:"fight"`
-	Entered int `json:"entered"`
-	Won     int `json:"won"`
-	DiedAt  int `json:"died_at"`
+	Zone    string `json:"zone"`
+	Fight   int    `json:"fight"`
+	Entered int    `json:"entered"`
+	Won     int    `json:"won"`
+	DiedAt  int    `json:"died_at"`
+}
+
+// fightKey keys a FightRow.
+type fightKey struct {
+	zone  string
+	fight int
 }
 
 // EncRow is one encounter: fights against it and fights won.
@@ -82,7 +93,7 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 	if len(logs) > 0 {
 		r.FirstSeed, r.LastSeed = logs[0].Seed, logs[len(logs)-1].Seed
 	}
-	fights := map[int]*FightRow{}
+	fights := map[fightKey]*FightRow{}
 	encs := map[string]*EncRow{}
 	for _, e := range c.Encounters {
 		encs[e.ID] = &EncRow{ID: e.ID}
@@ -98,7 +109,7 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 	taken := map[string]bool{}
 	r.Checks = map[string]int{}
 	changed := map[string]bool{}
-	furthest := 0
+	cleared := 0
 	for _, l := range logs {
 		r.Violations += len(l.Violations)
 		r.ManaDiceUsed += l.MsgCounts["ManaDieUsed"]
@@ -110,7 +121,15 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 		}
 		cheatedEnd := len(l.Fights) > 0 && l.Fights[len(l.Fights)-1].Cheated
 		if l.Final.Phase == model.PhaseCampaignWon && !cheatedEnd { // -fight past the route: not a win
-			r.RunWins++
+			r.CampaignWins++
+		}
+		if l.Stalled {
+			r.Stalled++
+		}
+		for _, ok := range l.Final.Campaign.Cleared {
+			if ok {
+				cleared++
+			}
 		}
 		for _, s := range l.Steps {
 			taken[s.Type] = true
@@ -121,22 +140,20 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 		for f := range l.Changed {
 			changed[f] = true
 		}
-		for i, f := range l.Fights {
-			if f.Cheated {
-				continue // won by -fight: not a played fight
+		for _, f := range l.Fights {
+			if f.Cheated || !f.Won && !f.Lost {
+				continue // won by -fight, abandoned, or cut off: not a played fight
 			}
-			if l.Abandoned && i == len(l.Fights)-1 && !f.Won {
-				continue // abandoned mid-fight: neither won nor lost
-			}
-			row := fights[f.Fight]
+			k := fightKey{f.Zone, f.Fight}
+			row := fights[k]
 			if row == nil {
-				row = &FightRow{Fight: f.Fight}
-				fights[f.Fight] = row
+				row = &FightRow{Zone: f.Zone, Fight: f.Fight}
+				fights[k] = row
 			}
 			row.Entered++
 			if f.Won {
 				row.Won++
-			} else if i == len(l.Fights)-1 && l.Final.Phase == model.PhaseCampaignWon {
+			} else {
 				row.DiedAt++
 			}
 			if e := encs[f.Encounter]; e != nil {
@@ -162,9 +179,6 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 				}
 			}
 		}
-		if len(l.Fights) > 0 {
-			furthest += l.Fights[len(l.Fights)-1].Fight
-		}
 		for _, rw := range l.Rewards {
 			for _, id := range rw.Options {
 				if it := items[id]; it != nil {
@@ -179,11 +193,9 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 		}
 	}
 	if len(logs) > 0 {
-		r.MeanFurthest = float64(furthest) / float64(len(logs))
+		r.MeanCleared = float64(cleared) / float64(len(logs))
 	}
-	for _, k := range sortedKeys(fights) {
-		r.Fights = append(r.Fights, *fights[k])
-	}
+	r.Fights = fightRows(fights, c.Route)
 	for _, k := range sortedKeys(encs) {
 		r.Encounters = append(r.Encounters, *encs[k])
 		if encs[k].Seen == 0 {
@@ -217,6 +229,33 @@ func Aggregate(logs []RunLog, c template.Content) Report {
 		}
 	}
 	return r
+}
+
+// fightRows orders the rows by the zone's place in the route (zones not in
+// it last, by ID), then by fight.
+func fightRows(rows map[fightKey]*FightRow, route template.Route) []FightRow {
+	pos := map[string]int{}
+	for i, z := range route.Zones {
+		pos[z.ID] = i
+	}
+	place := func(zone string) int {
+		if p, ok := pos[zone]; ok {
+			return p
+		}
+		return len(route.Zones)
+	}
+	out := make([]FightRow, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, *row)
+	}
+	slices.SortFunc(out, func(a, b FightRow) int {
+		return cmp.Or(
+			cmp.Compare(place(a.Zone), place(b.Zone)),
+			cmp.Compare(a.Zone, b.Zone),
+			cmp.Compare(a.Fight, b.Fight),
+		)
+	})
+	return out
 }
 
 // scoreReads reports whether Score reads the leaf path f, or leaves it out
@@ -290,21 +329,21 @@ func (r Report) Text(base *Report, threshold float64) string {
 		base = &Report{}
 	}
 	p("runs %d  seeds %d..%d  violations %d\n", r.Runs, r.FirstSeed, r.LastSeed, r.Violations)
-	runRate := pct(r.RunWins, r.Runs)
-	p("run win rate %.1f%%%s (%d/%d)  mean furthest fight %.2f\n", runRate, delta(runRate, pct(base.RunWins, base.Runs), hb, threshold), r.RunWins, r.Runs, r.MeanFurthest)
+	winRate := pct(r.CampaignWins, r.Runs)
+	p("campaign win rate %.1f%%%s (%d/%d)  stalled %d  mean zones cleared %.2f\n", winRate, delta(winRate, pct(base.CampaignWins, base.Runs), hb, threshold), r.CampaignWins, r.Runs, r.Stalled, r.MeanCleared)
 	mana, baseMana := perRun(r.ManaDiceUsed, r.Runs), perRun(base.ManaDiceUsed, base.Runs)
 	burst, baseBurst := perRun(r.BurstCasts, r.Runs), perRun(base.BurstCasts, base.Runs)
 	p("mana dice used / run %.2f%s  burst casts / run %.2f%s\n", mana, delta(mana, baseMana, hb, threshold), burst, delta(burst, baseBurst, hb, threshold))
 
-	p("\nfight  entered  win%%  died\n")
-	bf := map[int]FightRow{}
+	p("\nzone  fight  entered  win%%  died\n")
+	bf := map[fightKey]FightRow{}
 	for _, f := range base.Fights {
-		bf[f.Fight] = f
+		bf[fightKey{f.Zone, f.Fight}] = f
 	}
 	for _, f := range r.Fights {
 		w := pct(f.Won, f.Entered)
-		o, ok := bf[f.Fight]
-		p("%5d  %7d  %5.1f%s  %4d\n", f.Fight, f.Entered, w, delta(w, pct(o.Won, o.Entered), hb && ok, threshold), f.DiedAt)
+		o, ok := bf[fightKey{f.Zone, f.Fight}]
+		p("%-10s %5d  %7d  %5.1f%s  %4d\n", f.Zone, f.Fight, f.Entered, w, delta(w, pct(o.Won, o.Entered), hb && ok, threshold), f.DiedAt)
 	}
 
 	p("\nencounter  seen  win%%\n")
@@ -378,7 +417,7 @@ var ContentSections = map[string]string{
 	"Items":      "items",
 	"Encounters": "encounters",
 	"Lines":      "roles",
-	"Route":      "fights", // the route is the run's fight sequence
+	"Route":      "fights", // the route's zones key the fight rows
 }
 
 // SectionSeen reports whether section has a row the runs observed.

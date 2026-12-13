@@ -9,6 +9,7 @@ import (
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
+	"wulfaz/internal/template"
 )
 
 func withEnemyHealth(m tea.Model, hp int) tea.Model {
@@ -166,5 +167,90 @@ func TestGreedy_CastsBurstWhenAffordable(t *testing.T) {
 	b := choose(a.Next())
 	if k := b.Key(); k.Type != "SpellCast" || !a.Next().Combat.IsEnemyUnit(k.Target) {
 		t.Errorf("bot took %s on %q, want SpellCast on an enemy", k.Type, k.Target)
+	}
+}
+
+// hubOf is the hub of c with route a; b, c need a; d needs b or c, with
+// cleared marked cleared and zone as the last expedition's zone.
+func hubOf(t *testing.T, cleared map[string]bool, zone string) tea.Model {
+	t.Helper()
+	c := repoContent(t)
+	c.Route = template.Route{ID: "t", Zones: []template.Zone{
+		{ID: "a", Name: "A", Fights: 1},
+		{ID: "b", Name: "B", Fights: 1, Requires: []string{"a"}},
+		{ID: "c", Name: "C", Fights: 1, Requires: []string{"a"}},
+		{ID: "d", Name: "D", Fights: 1, Requires: []string{"b", "c"}, AnyOf: true},
+	}}
+	roster, err := tea.StartingRoster(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ := tea.Model{Version: 1, Phase: model.PhaseMenu}.Update(model.CampaignStarted{Seed: 1, Content: c, Roster: roster})
+	m.Campaign.Cleared = cleared
+	m.Campaign.ZoneID = zone
+	return m
+}
+
+func pickedZone(t *testing.T, m tea.Model, seed int64) string {
+	t.Helper()
+	acts := tea.Actions(m, 0)
+	i := pickZone(m, acts, rand.New(rand.NewSource(seed)))
+	if i < 0 {
+		return ""
+	}
+	if acts[i].Key().Type != "ZoneSelected" {
+		t.Fatalf("pickZone chose %s, want a ZoneSelected", acts[i].Label())
+	}
+	return acts[i].Key().Zone
+}
+
+func TestPickZone(t *testing.T) {
+	if got := pickedZone(t, hubOf(t, map[string]bool{}, ""), 1); got != "a" {
+		t.Errorf("nothing cleared: %q, want a", got)
+	}
+	seen := map[string]bool{}
+	for seed := range int64(50) {
+		got := pickedZone(t, hubOf(t, map[string]bool{"a": true}, "a"), seed)
+		if got != "b" && got != "c" {
+			t.Fatalf("a cleared, seed %d: %q, want b or c", seed, got)
+		}
+		seen[got] = true
+	}
+	if !seen["b"] || !seen["c"] {
+		t.Errorf("a cleared: picked %v over 50 seeds, want both tier-1 zones", seen)
+	}
+	if got := pickedZone(t, hubOf(t, map[string]bool{"a": true}, "c"), 1); got != "c" {
+		t.Errorf("after a defeat in c: %q, want c again", got)
+	}
+	if got := pickedZone(t, hubOf(t, map[string]bool{"a": true, "b": true, "c": true}, "c"), 1); got != "d" {
+		t.Errorf("a b c cleared: %q, want d", got)
+	}
+}
+
+// The hub is a fixed policy: greedy's random rate does not reach it.
+func TestGreedy_HubIgnoresRandom(t *testing.T) {
+	m := hubOf(t, map[string]bool{"a": true}, "a")
+	acts := tea.Actions(m, 0)
+	g := NewGreedy(1.0)
+	for seed := range int64(20) {
+		k := acts[g.Choose(m, acts, rand.New(rand.NewSource(seed)))].Key()
+		if k.Type != "ZoneSelected" || (k.Zone != "b" && k.Zone != "c") {
+			t.Fatalf("seed %d: greedy(1.0) took %+v in the hub, want ZoneSelected b or c", seed, k)
+		}
+	}
+}
+
+func TestExplorer_NeverTakesCampaignLeft(t *testing.T) {
+	m := hubOf(t, map[string]bool{}, "")
+	acts := tea.Actions(m, 0)
+	if _, ok := find(acts, "CampaignLeft"); !ok {
+		t.Fatal("fixture: CampaignLeft not listed in the hub")
+	}
+	e := NewExplorer(1.0, NewGreedy(0))
+	rng := rand.New(rand.NewSource(1))
+	for range 50 {
+		if k := acts[e.Choose(m, acts, rng)].Key(); k.Type == "CampaignLeft" {
+			t.Fatal("explorer took CampaignLeft")
+		}
 	}
 }
