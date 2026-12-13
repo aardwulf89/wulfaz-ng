@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"fmt"
 	"math/rand"
 	"reflect"
 	"slices"
@@ -231,4 +232,28 @@ func TestRun_HealthCheatLandsInFight(t *testing.T) {
 			t.Errorf("player_1 at %d HP in the fight, want 1", u.Attributes["health"].Base)
 		}
 	}
+}
+
+// Final review Important 2: a granted item survives a lost expedition: the
+// cheat lands in the hub, before the snapshot the defeat restores.
+func TestRun_ItemCheatSurvivesDefeat(t *testing.T) {
+	c := repoContent(t)
+	item := firstItem(c)
+	cheats := []model.Msg{model.ItemGranted{ItemID: item}}
+	for i := range 5 {
+		cheats = append(cheats, model.HealthSet{UnitID: fmt.Sprintf("player_%d", i+1), HP: 0})
+	}
+	log := Run(c, Config{Seed: 1, MaxExpeditions: 2, Cheats: cheats}, NewGreedy(0))
+	if len(log.Violations) != 0 {
+		t.Fatalf("violations: %+v", log.Violations[0])
+	}
+	for _, f := range log.Fights {
+		if f.Expedition == 2 {
+			if !slices.Contains(f.Items, item) {
+				t.Errorf("expedition 2 fight %d holds %v, want %s kept after the defeat", f.Fight, f.Items, item)
+			}
+			return
+		}
+	}
+	t.Fatal("no fight in expedition 2")
 }

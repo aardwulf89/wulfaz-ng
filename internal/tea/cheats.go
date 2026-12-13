@@ -105,7 +105,7 @@ func unitHealth(units []entity.Unit, id string) (hp, top int, ok bool) {
 }
 
 func (m Model) handleItemGranted(msg model.ItemGranted) (Model, model.Cmd) {
-	if m.Phase != model.PhaseInterCombat && m.Phase != model.PhaseCombat {
+	if m.Phase != model.PhaseInterCombat && m.Phase != model.PhaseCombat && m.Phase != model.PhaseHub {
 		return m, nil
 	}
 	if _, ok := m.Content.Items[msg.ItemID]; !ok {

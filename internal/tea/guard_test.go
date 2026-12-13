@@ -313,6 +313,8 @@ var guardCases = []guardCase{
 	{"HealthSet/dead unit", acHealthSet, func(m *Model) { m.Combat.PlayerUnits = withHealth(m.Combat.PlayerUnits, "A", 0) }, nil},
 	{"ItemGranted/unknown item", acItemGranted, noChange, model.ItemGranted{ItemID: "nope"}},
 	{"ItemGranted/on title", acItemGranted, onTitle, nil},
+	{"ItemGranted/hub unknown item", accepted{hubModel, model.ItemGranted{ItemID: "a_item"}}, noChange, model.ItemGranted{ItemID: "nope"}},
+	{"ItemGranted/results screen", accepted{hubModel, model.ItemGranted{ItemID: "a_item"}}, func(m *Model) { m.Phase = model.PhaseExpeditionEnded }, nil},
 	{"ItemGranted/campaign won", acItemGranted, campaignWon, nil},
 	{"ItemGranted/combat unknown item", acItemInCombat, noChange, model.ItemGranted{ItemID: "nope"}},
 

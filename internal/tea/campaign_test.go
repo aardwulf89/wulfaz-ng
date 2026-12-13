@@ -447,3 +447,12 @@ func TestKeyOf_ZoneSelected(t *testing.T) {
 		t.Errorf("label = %q, want %q", got, "ZoneSelected z1")
 	}
 }
+
+// Final review Important 2: an item cheat lands in the hub, before the
+// expedition's snapshot, so a defeat does not strip it.
+func TestItemGranted_InHub(t *testing.T) {
+	m, _ := hubModel().Update(model.ItemGranted{ItemID: "a_item"})
+	if m.Phase != model.PhaseHub || !slices.Contains(m.Bag, "a_item") {
+		t.Errorf("phase %d bag %v, want a_item in the hub bag", m.Phase, m.Bag)
+	}
+}

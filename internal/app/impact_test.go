@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"wulfaz/internal/model"
+	"wulfaz/internal/tea"
 )
 
 func twoEntries() []model.ScheduledAction {
@@ -52,5 +53,19 @@ func TestImpactTracker_ResetsOnNewFight(t *testing.T) {
 	s2 := []model.ScheduledAction{{Seq: 1, PlayAt: 1}}
 	if n := tr.Due(2, s2, 1<<60); n != 1 {
 		t.Fatalf("fight 2: got %d", n)
+	}
+}
+
+// Final review Important 1: fight 1 retried in a new expedition is a new
+// fight; its impacts play again.
+func TestImpactTracker_FightRetriedInNewExpedition(t *testing.T) {
+	var tr impactTracker
+	s := twoEntries()
+	end := s[1].Impact() + 1
+	first := tea.Model{FightNumber: 1, Campaign: model.Campaign{Expeditions: 1}}
+	retry := tea.Model{FightNumber: 1, Campaign: model.Campaign{Expeditions: 2}}
+	tr.Due(fightID(first), s, end)
+	if n := tr.Due(fightID(retry), s, end); n != 2 {
+		t.Errorf("retried fight 1: %d impacts, want 2", n)
 	}
 }

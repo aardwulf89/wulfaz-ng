@@ -128,8 +128,9 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		log.violate(0, "CampaignStarted", "serialize", "content: "+err.Error())
 	}
 	// Cheats apply in order, each at the first state that accepts it, once
-	// the expeditions -fight wins by cheat are over: items land in the hub,
-	// HP once a played fight is live. One never accepted is a violation
+	// the expeditions -fight wins by cheat are over: items land in the hub
+	// before the next expedition's snapshot (so a defeat keeps them), HP
+	// once a played fight is live. One never accepted is a violation
 	// (J1.11, J1 final review).
 	pending := cfg.Cheats
 	var now int64
@@ -143,7 +144,8 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			log.Stalled = true
 			break
 		}
-		if len(pending) > 0 && m.Campaign.Expeditions > cfg.JumpTo && r.Cheat(pending[0]) == nil {
+		cheatable := m.Campaign.Expeditions > cfg.JumpTo || m.Phase == model.PhaseHub && m.Campaign.Expeditions >= cfg.JumpTo
+		if len(pending) > 0 && cheatable && r.Cheat(pending[0]) == nil {
 			typ := strings.TrimPrefix(fmt.Sprintf("%T", pending[0]), "model.")
 			action = "cheat " + typ
 			pending = pending[1:]

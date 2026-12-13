@@ -137,7 +137,7 @@ func (a *App) Update() error {
 	now := time.Now().UnixNano()
 	a.syncIntent(now)
 	if a.shown().Phase == model.PhaseCombat {
-		for range a.impacts.Due(a.shown().FightNumber, a.shown().Combat.Schedule, now) {
+		for range a.impacts.Due(fightID(a.shown()), a.shown().Combat.Schedule, now) {
 			a.impact.Play()
 		}
 	}
@@ -157,7 +157,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 
 	// Then render game content in center area
 	now := time.Now().UnixNano()
-	diceOut := a.diceTween.Frame(a.shown().FightNumber, a.shown().Combat, now)
+	diceOut := a.diceTween.Frame(fightID(a.shown()), a.shown().Combat, now)
 	m := a.shown()
 	m.Combat = renderer.PresentedCombat(a.shown().Combat, now)
 	bump := renderer.BumpOffsets(a.shown().Combat.Schedule, now)
@@ -975,8 +975,8 @@ func (a *App) syncIntent(now int64) {
 		return
 	}
 	combat := a.shown().Combat
-	a.panels.prune(a.shown().FightNumber, combat, a.intent, now)
-	a.intent.observe(a.shown().FightNumber, combat, now)
+	a.panels.prune(fightID(a.shown()), combat, a.intent, now)
+	a.intent.observe(fightID(a.shown()), combat, now)
 	a.intent.setHold(holdActive(combat, a.in().IsKeyPressed(ebiten.KeyTab), a.targetButtonHeld()), combat)
 }
 
@@ -1011,4 +1011,11 @@ func screenSidebar(m tea.Model) sidebarText {
 	case model.PhaseMenu, model.PhaseCombat, model.PhaseInterCombat:
 	}
 	return sidebarText{Round: "WULFAZ", Keys: "SPACE=Start  ESC=Quit"}
+}
+
+// fightID tells fights apart for the view's per-fight trackers (impacts,
+// dice tween, panels, intent): FightNumber restarts every expedition, so a
+// retried fight 1 needs the expedition too (spec N).
+func fightID(m tea.Model) int {
+	return m.Campaign.Expeditions<<16 | m.FightNumber
 }
