@@ -5,7 +5,7 @@
     "Slice & Dice reference answers for this effort (desktop default, 3.3.14) came from oracle conversation 6c8379d5-71a1-43e4-a488-c525f9911d52; ask the snd-oracle agent to continue it for any further reference question.",
     "Light panels are app view state only: lightPanels in internal/app/panels.go (stack, apply, open, closeAll, closeTop, prune, clear); unitClick/panelClick decide whether a click is consumed; no Msg or Update is involved.",
     "Combat input order per frame: App.Update -> pollInput (Escape, then pollCombatInput) -> syncIntent (panels.prune, intent.observe, intent.setHold); hit regions come from the previous Draw (a.hitRegions), first match wins in renderer order (ui/renderer/ebiten.go:239-243).",
-    "Lock-phase click path: handleLeftClick -> lockToggleTarget (internal/app/app.go:724) -> DieLockToggled; dice-use path: activationClick; right-click: rightClickAction (app.go:740); empty board: emptySpaceClick (app.go:873); slot keys: slotAction (internal/app/keys.go:53).",
+    "Lock-phase click path: handleLeftClick -> lockToggleTarget (internal/app/app.go:792) -> DieLockToggled; dice-use path: activationClick; right-click: rightClickAction (app.go:808); empty board: emptySpaceClick (app.go:941); slot keys: slotKeyPressed then slotAction (internal/app/keys.go:33, :63).",
     "App tests drive input through fakeInput (internal/app/input_test.go:17); panel routing tables live in internal/app/panels_test.go (TestPanelClick, TestLightPanels_Apply); key tests in internal/app/keys_test.go.",
     "Ruled out: Ebitenui buttons for board regions (the board is not drawn with Ebitenui); per-call-site release checks (the same-target rule would be duplicated); a new Msg for preview lock (two synchronous a.do calls already sequence it).",
     "Reference facts not to re-litigate: the reference has no click-to-continue preview (its enemy-rolling phase auto-advances ~0.5 s after monster dice land, and a hero tap there opens info); popups close only on inputs (undo, confirm, cancel, end turn, background tap, Escape, die use, victory), never on phase changes; number keys act as a tap on that hero."
@@ -28,11 +28,22 @@
           "P1 Plan: Backspace and Z are one check (Backspace || Z), so both in one frame act once.",
           "P1 Plan: the new lightPanels field is round int; inputApp sets it from the fixture's combat.Round.",
           "P1 Plan: right-click with a selection opens the unit's die panel only if a.do accepted the deselect, and only for a living unit.",
-          "P1 Plan: hint wording: preview 'LClick hero or 1-5 to lock\\nClick to continue...', keys text 'ESC=Close/Pause  TAB=Targeting', BKSP lines become 'BKSP/Z - ...'."
+          "P1 Plan: hint wording: preview 'LClick hero or 1-5 to lock\\nClick to continue...', keys text 'ESC=Close/Pause  TAB=Targeting', BKSP lines become 'BKSP/Z - ...'.",
+          "P1: Ruling: P1.5 and P1.6 consume P1.4's closePanels helper, a hard dependency the plan did not mark; native tasks P1.5 and P1.6 were blocked by P1.4 — cost if wrong: none, plan order already ran P1.4 first.",
+          "Task P1.2: Ruling: panelCombat gains PlayerTargets: map[string]string{} — tea.Actions dry-runs DiceActivated on a model with a selection and panics on a nil PlayerTargets map; real combat models always carry the map — cost if wrong: none for behaviour, the fixture is test-only.",
+          "Task P1.4: Ruling: TestPollCombatInput_ConsumedClickKeepsKeys \"panel click\" now expects no open panel — spec P decides N closes every panel on its press, so the panel the same frame's click opened closes too; the test still proves N is not dropped after a consumed click — cost if wrong: a same-frame click-then-N leaves no panel, reachable only with a deliberate two-input frame.",
+          "Task P1.7: Ruling: TestPollCombatInput_RightClickWithSelection first primed prune with one syncIntent before the click (inputApp did not prime prune, so the first prune counted A's activation as new); superseded in the deferred round, where inputApp now primes selUnit/selSpell/activated — cost if wrong: none for behaviour.",
+          "P1: Final: Ruling: the reviewer's declined-to-judge lines stand — number keys in execution and round end do nothing; a slot key with no hero ends preview without locking; Escape during the end-turn confirm pauses; Escape plus a click in one frame drops the click (pre-existing); roll-animation/stun locks and click-on-release are out of scope (P2) — cost if wrong: a later spec revisits number keys outside preview, lock and dice use.",
+          "P1: Final: the reviewer's Minor 1 was mis-described (click then key 2 in preview does not unlock H; the key selects H after the click locked it); fixed as one action per frame, the slot key preempting the click as in player command — cost if wrong: a click and key pressed together now act as the key only."
         ],
         "unfinished": [],
-        "learned": null,
-        "replan": null
+        "learned": [
+          "For P2: every combat input acts on press today; pollCombatInput (internal/app/app.go) takes, in order, the preview branch (a slot key from slotKeyPressed in internal/app/keys.go preempts the click; else a left click sends PreviewDone then DieLockToggled for lockToggleTarget), then the lock/dice-use paths; in player command a slot key also preempts a click in the same frame. Moving clicks to release must keep that one-action-per-frame rule.",
+          "For P2: acting inputs close light panels on press through App.closePanels (internal/app/app.go), called before a.do; Escape in active combat goes through App.escapeCombat (closes panels, else SpellDeselected/DieDeselected, else PlayerPaused). P2's release clicks should not change these key paths.",
+          "For P2: a right-click whose action is DieDeselected or SpellDeselected and that a.do accepts also opens the die panel of the living unit under the pointer (switch on k.Type after rightClickAction); an accepted DieUnlocked closes panels.",
+          "Test fixtures: inputApp (internal/app/input_test.go) now primes lightPanels as a running game's prune would (fight, round, selUnit, selSpell, activated), so the first syncIntent after an input sees only that input's change. panelCombat must carry a non-nil PlayerTargets map: tea.Actions dry-runs DiceActivated on a model with a selection and panics on a nil map."
+        ],
+        "replan": []
       }
     },
     {
