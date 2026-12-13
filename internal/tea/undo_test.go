@@ -197,3 +197,56 @@ func TestUndo_ReplaysActionResolvedEvents(t *testing.T) {
 		t.Errorf("logged events = %+v, want %+v", got.UndoLog[i].Events, hit)
 	}
 }
+
+// A rampage kill readies A's die; undo replays the logged ActionResolved,
+// DieReadied included, so each undo steps back exactly one use.
+func TestUndo_RestoresReadiedDie(t *testing.T) {
+	m := rampageModel().startUndo() // the base holds the rampage fixture
+	m = settle(m, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
+	m, _ = m.Update(model.DieSelected{UnitID: "A"})
+	m = settle(m, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e2", Timestamp: 2})
+	if !m.Combat.ActivatedDice["A"] {
+		t.Fatal("A's die is not spent after the second use")
+	}
+
+	got, _ := m.Update(model.UndoRequested{})
+	if got.Combat.RolledDice["A"].Fired || got.Combat.ActivatedDice["A"] {
+		t.Error("first undo: A's die is used, want it readied by the replayed rampage")
+	}
+	if e1 := findUnitByID(got.Combat, "e1"); e1 == nil || e1.IsAlive() {
+		t.Error("first undo: e1 is alive, want the first use kept")
+	}
+	if e2 := findUnitByID(got.Combat, "e2"); e2 == nil || e2.Attributes["health"].Base != 10 {
+		t.Error("first undo: e2 is hurt, want the second use undone")
+	}
+
+	got, _ = got.Update(model.UndoRequested{})
+	if got.Combat.RolledDice["A"].Fired || got.Combat.ActivatedDice["A"] {
+		t.Error("second undo: A's die is used")
+	}
+	if e1 := findUnitByID(got.Combat, "e1"); e1 == nil || e1.Attributes["health"].Base != 3 {
+		t.Error("second undo: e1 is not back at 3 hp")
+	}
+	if UndoDepth(got) != 0 {
+		t.Errorf("UndoDepth = %d, want 0", UndoDepth(got))
+	}
+}
+
+// An action scheduled after an earlier undo keeps its Seq when a later undo
+// replays it: Seqs already presented are never handed out again.
+func TestUndo_ReplayKeepsScheduleSeq(t *testing.T) {
+	m := selectedModel("A")
+	m.Combat.Mana = model.BurstCost // the turn stays open once both dice are used
+	m = m.startUndo()
+	m = settle(m, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1}) // Seq 1
+	m, _ = m.Update(model.UndoRequested{})
+	m, _ = m.Update(model.DieSelected{UnitID: "A"})
+	m = settle(m, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 2}) // Seq 2
+	want := m.Combat.Schedule
+	m, _ = m.Update(model.DieSelected{UnitID: "H"})
+	m = settle(m, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "A", Timestamp: 3}) // Seq 3
+	m, _ = m.Update(model.UndoRequested{})
+	if !reflect.DeepEqual(m.Combat.Schedule, want) {
+		t.Errorf("schedule after undo = %+v, want %+v", m.Combat.Schedule, want)
+	}
+}

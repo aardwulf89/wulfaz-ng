@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"wulfaz/internal/core"
+	"wulfaz/internal/entity"
 
 	"github.com/sblinch/kdl-go"
 )
@@ -66,120 +66,6 @@ func TestParseAttributes(t *testing.T) {
 	}
 }
 
-func TestParseCondition(t *testing.T) {
-	kdlStr := `condition type="attr_gte" attribute="ammo" value=1`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
-	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
-	}
-
-	cond, err := parseCondition(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseCondition: %v", err)
-	}
-
-	if cond.Type != core.ConditionAttrGTE {
-		t.Errorf("expected attr_gte, got %v", cond.Type)
-	}
-	if cond.Params["attribute"] != "ammo" {
-		t.Errorf("expected attribute=ammo, got %v", cond.Params["attribute"])
-	}
-	if cond.Params["value"] != 1 {
-		t.Errorf("expected value=1, got %v", cond.Params["value"])
-	}
-}
-
-func TestParseTrigger(t *testing.T) {
-	kdlStr := `trigger event="on_activate" effect_name="deal_damage" priority=5 {
-		params damage=10 target="enemy"
-	}`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
-	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
-	}
-
-	trigger, err := parseTrigger(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseTrigger: %v", err)
-	}
-
-	if trigger.Event != core.EventOnActivate {
-		t.Errorf("expected on_activate, got %v", trigger.Event)
-	}
-	if trigger.EffectName != "deal_damage" {
-		t.Errorf("expected deal_damage, got %v", trigger.EffectName)
-	}
-	if trigger.Priority != 5 {
-		t.Errorf("expected priority 5, got %d", trigger.Priority)
-	}
-	if trigger.Params["damage"] != 10 {
-		t.Errorf("expected damage=10, got %v", trigger.Params["damage"])
-	}
-	if trigger.Params["target"] != "enemy" {
-		t.Errorf("expected target=enemy, got %v", trigger.Params["target"])
-	}
-}
-
-func TestParseTrigger_WithTargetConditions(t *testing.T) {
-	kdlStr := `trigger event="on_activate" effect_name="deal_damage" {
-		params damage=5 target="enemy"
-		target_conditions {
-			condition type="attr_gte" attribute="health" value=1
-		}
-	}`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
-	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
-	}
-
-	trigger, err := parseTrigger(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseTrigger: %v", err)
-	}
-
-	if len(trigger.TargetConditions) != 1 {
-		t.Fatalf("expected 1 target condition, got %d", len(trigger.TargetConditions))
-	}
-	if trigger.TargetConditions[0].Type != core.ConditionAttrGTE {
-		t.Errorf("expected attr_gte, got %v", trigger.TargetConditions[0].Type)
-	}
-	if trigger.TargetConditions[0].Params["attribute"] != "health" {
-		t.Errorf("expected attribute=health, got %v", trigger.TargetConditions[0].Params["attribute"])
-	}
-	if trigger.TargetConditions[0].Params["value"] != 1 {
-		t.Errorf("expected value=1, got %v", trigger.TargetConditions[0].Params["value"])
-	}
-}
-
-func TestParseTrigger_BothConditionTypes(t *testing.T) {
-	kdlStr := `trigger event="on_activate" effect_name="deal_damage" {
-		params damage=5 target="enemy"
-		conditions {
-			condition type="attr_gte" attribute="health" value=1
-		}
-		target_conditions {
-			condition type="attr_gte" attribute="health" value=1
-			condition type="has_tag" tag="mech"
-		}
-	}`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
-	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
-	}
-
-	trigger, err := parseTrigger(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseTrigger: %v", err)
-	}
-
-	if len(trigger.Conditions) != 1 {
-		t.Errorf("expected 1 source condition, got %d", len(trigger.Conditions))
-	}
-	if len(trigger.TargetConditions) != 2 {
-		t.Errorf("expected 2 target conditions, got %d", len(trigger.TargetConditions))
-	}
-}
-
 func TestParseUnit(t *testing.T) {
 	kdlStr := `unit id="test_mech" {
 		tags "mech" "medium"
@@ -231,144 +117,6 @@ func TestParseUnit(t *testing.T) {
 }
 
 // Enum validation tests
-
-func TestParseEventType_Valid(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected core.EventType
-	}{
-		{"on_damaged", core.EventOnDamaged},
-		{"on_destroyed", core.EventOnDestroyed},
-		{"on_turn_start", core.EventOnTurnStart},
-		{"on_turn_end", core.EventOnTurnEnd},
-		{"on_activate", core.EventOnActivate},
-	}
-
-	for _, tt := range tests {
-		result, err := parseEventType(tt.input)
-		if err != nil {
-			t.Errorf("parseEventType(%q): unexpected error: %v", tt.input, err)
-			continue
-		}
-		if result != tt.expected {
-			t.Errorf("parseEventType(%q): got %v, want %v", tt.input, result, tt.expected)
-		}
-	}
-}
-
-func TestParseEventType_Invalid(t *testing.T) {
-	_, err := parseEventType("invalid_event")
-	if err == nil {
-		t.Error("expected error for invalid event type")
-	}
-}
-
-func TestParseOnUnmet_Valid(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected core.OnUnmet
-	}{
-		{"disabled", core.OnUnmetDisabled},
-		{"cannot_mount", core.OnUnmetCannotMount},
-		{"warning", core.OnUnmetWarning},
-	}
-
-	for _, tt := range tests {
-		result, err := parseOnUnmet(tt.input)
-		if err != nil {
-			t.Errorf("parseOnUnmet(%q): unexpected error: %v", tt.input, err)
-			continue
-		}
-		if result != tt.expected {
-			t.Errorf("parseOnUnmet(%q): got %v, want %v", tt.input, result, tt.expected)
-		}
-	}
-}
-
-func TestParseModifierOp_Valid(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected core.ModifierOp
-	}{
-		{"add", core.ModifierOpAdd},
-		{"mult", core.ModifierOpMult},
-		{"set", core.ModifierOpSet},
-		{"min", core.ModifierOpMin},
-		{"max", core.ModifierOpMax},
-	}
-
-	for _, tt := range tests {
-		result, err := parseModifierOp(tt.input)
-		if err != nil {
-			t.Errorf("parseModifierOp(%q): unexpected error: %v", tt.input, err)
-			continue
-		}
-		if result != tt.expected {
-			t.Errorf("parseModifierOp(%q): got %v, want %v", tt.input, result, tt.expected)
-		}
-	}
-}
-
-func TestParseScope_Valid(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected core.Scope
-	}{
-		{"self", core.ScopeSelf},
-		{"unit", core.ScopeUnit},
-		{"part", core.ScopePart},
-		{"adjacent", core.ScopeAdjacent},
-		{"mount", core.ScopeMount},
-	}
-
-	for _, tt := range tests {
-		result, err := parseScope(tt.input)
-		if err != nil {
-			t.Errorf("parseScope(%q): unexpected error: %v", tt.input, err)
-			continue
-		}
-		if result != tt.expected {
-			t.Errorf("parseScope(%q): got %v, want %v", tt.input, result, tt.expected)
-		}
-	}
-}
-
-func TestParseScope_Invalid(t *testing.T) {
-	_, err := parseScope("invalid_scope")
-	if err == nil {
-		t.Error("expected error for invalid scope")
-	}
-}
-
-func TestParseConditionType_Valid(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected core.ConditionType
-	}{
-		{"has_tag", core.ConditionHasTag},
-		{"attr_gte", core.ConditionAttrGTE},
-		{"attr_lte", core.ConditionAttrLTE},
-		{"attr_eq", core.ConditionAttrEQ},
-	}
-
-	for _, tt := range tests {
-		result, err := parseConditionType(tt.input)
-		if err != nil {
-			t.Errorf("parseConditionType(%q): unexpected error: %v", tt.input, err)
-			continue
-		}
-		if result != tt.expected {
-			t.Errorf("parseConditionType(%q): got %v, want %v", tt.input, result, tt.expected)
-		}
-	}
-}
-
-func TestParseConditionType_Invalid(t *testing.T) {
-	_, err := parseConditionType("invalid_condition")
-	if err == nil {
-		t.Error("expected error for invalid condition type")
-	}
-}
 
 func TestParseMount(t *testing.T) {
 	kdlStr := `mount id="weapon_slot" capacity=4 max_items=2 locked=false {
@@ -636,5 +384,39 @@ func TestLoadContentDir_Repo(t *testing.T) {
 	c := reg.Snapshot()
 	if len(c.Route.Zones) != 5 || len(c.Encounters) == 0 {
 		t.Errorf("route zones=%d encounters=%d, want 5 and >0", len(c.Route.Zones), len(c.Encounters))
+	}
+}
+
+func TestLoadKeywordsFile(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+		want string
+	}{
+		{"ok", `keyword "cleave" name="Cleave" text="Also hits the neighbors."`, ""},
+		{"unknown id", `keyword "ranged" name="Ranged" text="x"`, `unknown keyword "ranged"`},
+		{"duplicate id", "keyword \"cleave\" name=\"A\" text=\"a\"\nkeyword \"cleave\" name=\"B\" text=\"b\"", `duplicate keyword "cleave"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "keywords.kdl")
+			if err := os.WriteFile(path, []byte(tt.src), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			reg := NewRegistry()
+			err := LoadKeywordsFile(path, reg)
+			if tt.want == "" {
+				if err != nil {
+					t.Fatalf("LoadKeywordsFile: %v", err)
+				}
+				if got := reg.Snapshot().Keywords[entity.KeywordCleave]; got != (KeywordText{Name: "Cleave", Text: "Also hits the neighbors."}) {
+					t.Errorf("cleave text = %+v", got)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v, want %q", err, tt.want)
+			}
+		})
 	}
 }

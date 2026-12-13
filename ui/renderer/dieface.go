@@ -17,18 +17,25 @@ var (
 	colorDieMana      = color.RGBA{176, 112, 255, 255} // #B070FF violet
 )
 
-// DieFaceLabel returns the display label for a die face:
-// "D3" (damage), "H2" (heal), "S1" (shield), "M2" (mana), "x" (blank), "?" (unknown).
+// DieFaceLabel is the face's label at its own value (see PipsLabel).
 func DieFaceLabel(face entity.DieFace) string {
+	return PipsLabel(face, face.Value)
+}
+
+// PipsLabel is the display label for a face showing pips: its type letter
+// and the pips, "D3" (damage), "H2" (heal), "S1" (shield), "M2" (mana); "x"
+// for blank and "?" for an unknown type. In a fight pips is the computed
+// value (resolve.FacePips), so keywords like steel show in the label.
+func PipsLabel(face entity.DieFace, pips int) string {
 	switch face.Type {
 	case entity.DieDamage:
-		return fmt.Sprintf("D%d", face.Value)
+		return fmt.Sprintf("D%d", pips)
 	case entity.DieHeal:
-		return fmt.Sprintf("H%d", face.Value)
+		return fmt.Sprintf("H%d", pips)
 	case entity.DieShield:
-		return fmt.Sprintf("S%d", face.Value)
+		return fmt.Sprintf("S%d", pips)
 	case entity.DieMana:
-		return fmt.Sprintf("M%d", face.Value)
+		return fmt.Sprintf("M%d", pips)
 	case entity.DieBlank:
 		return "x"
 	default:

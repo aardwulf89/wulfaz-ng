@@ -13,11 +13,7 @@ func TestBackstop_MsgCoverage(t *testing.T) {
 	_, logs := smokeLogs(t)
 	allow := map[string]string{
 		"BatchedMsgs": "a container the runtime unpacks; the observer sees its Msgs",
-		// Unreachable (J1.10 finding, deferred to the user): the trigger
-		// cascade is a closed loop no input or result enters, and no content
-		// declares triggers; AdvanceDicePhase has no caller.
-		"TriggersCollected":    "unreachable: only EffectsResolved's follow-up produces it",
-		"EffectsResolved":      "unreachable: only TriggersCollected's resolution produces it",
+		// Unreachable (J1.10 finding): AdvanceDicePhase has no caller.
 		"DicePhaseAdvanced":    "unreachable: AdvanceDicePhase has no caller",
 		"CampaignLeft":         "the sim never leaves the campaign (spec N: a run that does is a violation); tea and app tests cover it",
 		"NewCampaignRequested": "the sim starts campaigns by setup on the title; tea and app tests cover it",
@@ -74,9 +70,14 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"Content.Route.ID":      "set once per campaign by CampaignStarted, before the first step",
 		"Content.Route.Zones":   "set once per campaign by CampaignStarted, before the first step",
 		"Content.Units":         "set once per campaign by CampaignStarted, before the first step",
+		"Content.Keywords":      "set once per campaign by CampaignStarted, before the first step",
 		"Settings.TargetButton": "its row is the fourth: three MenuNavigated in one menu visit, which neither the bot (it closes the menu) nor the explorer (one tour step at a time) strings together; tea tests cycle every settings row",
 		"SavePath":              "the sim never saves (spec N: SavePath is empty)",
-		"SaveNotice":            "the sim never saves (spec N: SavePath is empty)",
+		// No shipped side carries growth, decay, groooooowth or single use
+		// (Q2 content pass); resolve's TestEffectiveFaces and TestApply cover them.
+		"Combat.SideLayers":   "no shipped side changes its die (Q2 content pass)",
+		"UndoBase.SideLayers": "no shipped side changes its die (Q2 content pass)",
+		"SaveNotice":          "the sim never saves (spec N: SavePath is empty)",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {

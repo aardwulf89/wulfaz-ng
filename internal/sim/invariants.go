@@ -26,15 +26,16 @@ func (v Violation) Replay() string {
 	return fmt.Sprintf("go run ./cmd/sim -replay %d -until %d -dump", v.Seed, v.Step)
 }
 
-// checkModel checks the data rule every step: every unit's HP is within
-// [0, max] (hp-bounds).
+// checkModel checks the data rule every step: no unit's HP is above its max
+// (hp-bounds). HP below 0 is a dead unit's (spec Q: hp has no floor), and a
+// living unit has HP above 0 by definition.
 func checkModel(m tea.Model) []Violation {
 	var vs []Violation
 	for _, group := range [][]entity.Unit{m.PlayerRoster, m.Combat.PlayerUnits, m.Combat.EnemyUnits} {
 		for _, u := range group {
 			hp, okH := u.Attributes["health"]
 			top, okM := u.Attributes["max_health"]
-			if okH && okM && (hp.Base < 0 || hp.Base > top.Base) {
+			if okH && okM && hp.Base > top.Base {
 				vs = append(vs, Violation{Rule: "hp-bounds", Detail: fmt.Sprintf("%s health %d of max %d", u.ID, hp.Base, top.Base)})
 			}
 		}

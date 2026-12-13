@@ -9,6 +9,4 @@ type Part struct {
 	Attributes  map[string]core.Attribute
 	Mounts      []Mount // VALUE type
 	Connections map[string][]string
-	Triggers    []core.Trigger
-	Abilities   []core.Ability
 }

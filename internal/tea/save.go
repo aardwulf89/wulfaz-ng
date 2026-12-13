@@ -27,7 +27,8 @@ import (
 // Model no longer has.
 //
 // 2: Q1, one die per unit.
-const SaveVersion = 2
+// 3: Q2, face keywords, side layers and new event kinds.
+const SaveVersion = 3
 
 // saveFile is the save file: the Model with the format it is written in.
 type saveFile struct {

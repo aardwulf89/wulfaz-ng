@@ -8,6 +8,7 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 	"wulfaz/internal/tea"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -87,7 +88,8 @@ func getDieState(unitID string, rolled entity.RolledDie, combat model.CombatMode
 }
 
 // drawDieBox draws a single die box and returns its hit region rectangle.
-func drawDieBox(screen *ebiten.Image, x, y float32, face entity.DieFace, state int) image.Rectangle {
+// pips is the value the label shows: the computed pips in a fight.
+func drawDieBox(screen *ebiten.Image, x, y float32, face entity.DieFace, pips, state int) image.Rectangle {
 	// Background
 	vector.FillRect(screen, x, y, DieBoxSize, DieBoxSize, colorDieBox, false)
 
@@ -107,18 +109,26 @@ func drawDieBox(screen *ebiten.Image, x, y float32, face entity.DieFace, state i
 	if face.Type == entity.DieBlank {
 		drawRedX(screen, x, y)
 	} else {
-		drawDieLabel(screen, x, y, face)
+		drawDieLabel(screen, x, y, face, pips)
 	}
 
 	return image.Rect(int(x), int(y), int(x)+DieBoxSize, int(y)+DieBoxSize)
 }
 
-// drawDieLabel draws the die's type label (e.g. "D3") centered in the box,
+// drawDieLabel draws the die's label (e.g. "D3") centered in the box,
 // colored by type to match the right panel.
-func drawDieLabel(screen *ebiten.Image, x, y float32, face entity.DieFace) {
+func drawDieLabel(screen *ebiten.Image, x, y float32, face entity.DieFace, pips int) {
 	cx := int(x) + DieBoxSize/2
 	cy := int(y) + DieBoxSize/2 - FontSize/2
-	DrawTextCenteredColor(screen, DieFaceLabel(face), cx, cy, DieTypeColor(face.Type))
+	DrawTextCenteredColor(screen, PipsLabel(face, pips), cx, cy, DieTypeColor(face.Type))
+}
+
+// drawIncomingBadge draws "-n", the hp the queued enemy actions will take
+// from a hero, in red at the top right of its panel.
+func drawIncomingBadge(screen *ebiten.Image, panel image.Rectangle, n int) {
+	label := fmt.Sprintf("-%d", n)
+	cx := panel.Max.X - MeasureTextWidth(label)/2 - 2
+	DrawTextCenteredColor(screen, label, cx, panel.Min.Y+2, colorDieDamage)
 }
 
 // drawRedX draws an X for blank (0) die faces.
@@ -210,16 +220,21 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 	l := CombatLayout(center, combat.PlayerUnits, combat.EnemyUnits, deathOrder(combat.Schedule)...)
 	ps := placeCombat(l, combat, diceOut, bump)
 
+	incoming := IncomingBadges(combat)
 	for _, p := range ps {
 		c := colorEnemy
 		if p.Player {
 			c = colorPlayer
 		}
 		drawPanel(screen, p.Unit, c, p.Panel, panelTextInset(p.Unit, p.Player))
+		if n := incoming[p.Unit.ID]; n > 0 {
+			drawIncomingBadge(screen, p.Panel, n)
+		}
 		rolled := combat.RolledDice[p.Unit.ID]
+		face, pips := resolve.CurrentPips(combat, p.Unit.ID)
 		for _, d := range p.Dice {
 			state := getDieState(p.Unit.ID, rolled, combat, p.Player)
-			drawDieBox(screen, float32(d.Min.X), float32(d.Min.Y), rolled.CurrentFace(), state)
+			drawDieBox(screen, float32(d.Min.X), float32(d.Min.Y), face, pips, state)
 		}
 	}
 

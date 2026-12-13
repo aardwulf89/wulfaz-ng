@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"wulfaz/internal/core"
+
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 )
@@ -68,9 +70,9 @@ func TestIntentLines_NoLine(t *testing.T) {
 		strength map[string]float32
 	}{
 		{
-			name:     "dead target",
-			setup:    func(c *model.CombatModel) { c.PlayerUnits[0] = unit("A", 1, 1, false) },
-			strength: map[string]float32{"e1": 1, "e2": 1},
+			name:     "dead source",
+			setup:    func(c *model.CombatModel) { c.EnemyUnits[0] = unit("e1", 1, 1, false) },
+			strength: map[string]float32{"e1": 1},
 		},
 		{
 			name:     "no damage die",
@@ -102,11 +104,24 @@ func TestIntentTicks(t *testing.T) {
 	}
 }
 
-func TestIntentTicks_DeadTargetHidden(t *testing.T) {
+func TestIntentTicks_DeadSourceHidden(t *testing.T) {
+	c := intentCombat()
+	c.EnemyUnits[0] = unit("e1", 1, 1, false)
+	if got, want := IntentTicks(c), []string{"e2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("IntentTicks = %v, want %v (e1 is dead)", got, want)
+	}
+}
+
+// A committed target that died keeps its line: the attack still lands on
+// its slot's neighbors (Ref §20).
+func TestIntent_DeadTargetKept(t *testing.T) {
 	c := intentCombat()
 	c.PlayerUnits[0] = unit("A", 1, 1, false)
-	if got := IntentTicks(c); got != nil {
-		t.Errorf("IntentTicks = %v, want none (hero A is dead)", got)
+	if got, want := IntentTicks(c), []string{"e1", "e2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("IntentTicks = %v, want %v", got, want)
+	}
+	if got := IntentLines(c, map[string]float32{"e1": 1}); len(got) != 1 || got[0].TargetUnitID != "A" {
+		t.Errorf("IntentLines = %+v, want e1's line to A", got)
 	}
 }
 
@@ -164,5 +179,37 @@ func TestIntentLineEnds(t *testing.T) {
 	x0, y0, x1, y1, ok := intentLineEnds(l, IntentLine{SourceUnitID: "e1", TargetUnitID: "A"})
 	if !ok || x0 != 600 || y0 != 120 || x1 != 150 || y1 != 120 {
 		t.Errorf("ends = (%v,%v)-(%v,%v) ok=%v, want (600,120)-(150,120) ok", x0, y0, x1, y1, ok)
+	}
+}
+
+func TestIncomingBadges(t *testing.T) {
+	c := intentCombat()
+	got := IncomingBadges(c)
+	if want := map[string]int{"A": 48}; !reflect.DeepEqual(got, want) {
+		t.Errorf("IncomingBadges = %v, want %v", got, want)
+	}
+	c.EnemyTargets = map[string]string{}
+	if got := IncomingBadges(c); len(got) != 0 {
+		t.Errorf("IncomingBadges with nothing queued = %v, want none", got)
+	}
+}
+
+// The line width follows the computed pips: steel adds e1's 2 shields.
+func TestIntentLines_ComputedPips(t *testing.T) {
+	c := intentCombat()
+	c.EnemyUnits[0].Attributes["shields"] = core.Attribute{Name: "shields", Base: 2}
+	c.RolledDice["e1"] = entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3, Keywords: []entity.Keyword{entity.KeywordSteel}}}}
+	got := IntentLines(c, map[string]float32{"e1": 1})
+	if len(got) != 1 || got[0].Width != 6 {
+		t.Errorf("IntentLines = %+v, want one line of width 6", got)
+	}
+}
+
+// A damage face whose computed pips are 0 or less draws no intent line.
+func TestIntentLines_NoLineAtZeroPips(t *testing.T) {
+	c := intentCombat()
+	c.RolledDice["e1"] = entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 0}}}
+	if got := IntentLines(c, map[string]float32{"e1": 1}); len(got) != 0 {
+		t.Errorf("IntentLines = %+v, want none for a 0-pip attack", got)
 	}
 }

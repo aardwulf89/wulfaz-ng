@@ -144,3 +144,34 @@ func TestPresentedCombat_DoesNotMutateInput(t *testing.T) {
 		t.Fatalf("input mutated: HP = %d, want 7", got)
 	}
 }
+
+// A cleave lands on each target at its own staggered event time, so a later
+// target keeps its before-values (and stays alive) until its hit lands.
+func TestPresentedCombat_StaggeredTargets(t *testing.T) {
+	unit := func(id string, hp int) entity.Unit {
+		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: hp}}}
+	}
+	a := model.ScheduledAction{
+		Seq: 1, SourceUnitID: "p1", PlayAt: 1000,
+		Targets: []model.ActionTarget{{UnitID: "e1", HealthBefore: 5}, {UnitID: "e2", HealthBefore: 3}},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 3},
+			{Kind: model.EventDamaged, TargetUnitID: "e2", Value: 3},
+			{Kind: model.EventDied, TargetUnitID: "e2"},
+		},
+	}
+	c := model.CombatModel{EnemyUnits: []entity.Unit{unit("e1", 2), unit("e2", 0)}, Schedule: []model.ScheduledAction{a}}
+	hp := func(c model.CombatModel, i int) int { return c.EnemyUnits[i].Attributes["health"].Base }
+
+	got := PresentedCombat(c, a.Impact())
+	if hp(got, 0) != 2 || hp(got, 1) != 3 {
+		t.Errorf("at impact: e1 %d, e2 %d; want 2 (hit) and 3 (not yet hit)", hp(got, 0), hp(got, 1))
+	}
+	if !got.EnemyUnits[1].IsAlive() {
+		t.Error("at impact: e2 is dead before its hit lands")
+	}
+	got = PresentedCombat(c, a.EventAt(1))
+	if hp(got, 1) != 0 || got.EnemyUnits[1].IsAlive() {
+		t.Errorf("at e2's hit: e2 hp %d alive %v; want 0, dead", hp(got, 1), got.EnemyUnits[1].IsAlive())
+	}
+}

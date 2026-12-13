@@ -104,7 +104,7 @@ func presentUnits(units []entity.Unit, schedule []model.ScheduledAction, now int
 
 func firstPendingTarget(unitID string, schedule []model.ScheduledAction, now int64) (model.ActionTarget, bool) {
 	for _, a := range schedule {
-		if a.Impact() <= now {
+		if a.LandsAt(unitID) <= now {
 			continue
 		}
 		for _, t := range a.Targets {

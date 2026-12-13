@@ -7,6 +7,7 @@ const (
 	BumpOutDuration  int64   = 90_000_000  // nanoseconds from PlayAt to impact
 	BumpBackDuration int64   = 120_000_000 // nanoseconds from impact back to rest
 	ActionGap        int64   = 150_000_000 // nanoseconds between one action's End and the next PlayAt
+	EventStagger     int64   = 80_000_000  // nanoseconds between one action's events: event i lands at Impact()+i*EventStagger
 )
 
 // ActionTarget records a target's state before the action was applied, so the
@@ -31,9 +32,26 @@ func (a ScheduledAction) Impact() int64 {
 	return a.PlayAt + BumpOutDuration
 }
 
-// End is when the source unit is back at rest.
+// EventAt is when event i of the action lands: its events play one after
+// another from the impact (D17).
+func (a ScheduledAction) EventAt(i int) int64 {
+	return a.Impact() + int64(i)*EventStagger
+}
+
+// LandsAt is when the action first reaches unitID: the time of its first
+// event on that unit, or Impact() if it has none.
+func (a ScheduledAction) LandsAt(unitID string) int64 {
+	for i, ev := range a.Events {
+		if ev.TargetUnitID == unitID {
+			return a.EventAt(i)
+		}
+	}
+	return a.Impact()
+}
+
+// End is when the source unit is back at rest, after its last event.
 func (a ScheduledAction) End() int64 {
-	return a.PlayAt + BumpOutDuration + BumpBackDuration
+	return a.EventAt(max(len(a.Events)-1, 0)) + BumpBackDuration
 }
 
 // NextPlayAt slots an action arriving at ts behind the schedule tail.

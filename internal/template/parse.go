@@ -2,6 +2,8 @@ package template
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
@@ -134,111 +136,7 @@ func getStringArgs(node *document.Node) []string {
 	return result
 }
 
-// getPropsAsMap returns all properties as a map[string]any.
-func getPropsAsMap(node *document.Node) map[string]any {
-	result := make(map[string]any)
-	for name, val := range node.Properties {
-		switch v := val.Value.(type) {
-		case string:
-			result[name] = v
-		case int64:
-			result[name] = int(v)
-		case int:
-			result[name] = v
-		case float64:
-			result[name] = v
-		case bool:
-			result[name] = v
-		}
-	}
-	return result
-}
-
 // Enum converters
-
-// parseEventType validates and converts a string to EventType.
-func parseEventType(s string) (core.EventType, error) {
-	switch s {
-	case "on_damaged":
-		return core.EventOnDamaged, nil
-	case "on_destroyed":
-		return core.EventOnDestroyed, nil
-	case "on_turn_start":
-		return core.EventOnTurnStart, nil
-	case "on_turn_end":
-		return core.EventOnTurnEnd, nil
-	case "on_activate":
-		return core.EventOnActivate, nil
-	default:
-		return "", fmt.Errorf("unknown event type: %q", s)
-	}
-}
-
-// parseOnUnmet validates and converts a string to OnUnmet.
-func parseOnUnmet(s string) (core.OnUnmet, error) {
-	switch s {
-	case "disabled":
-		return core.OnUnmetDisabled, nil
-	case "cannot_mount":
-		return core.OnUnmetCannotMount, nil
-	case "warning":
-		return core.OnUnmetWarning, nil
-	default:
-		return 0, fmt.Errorf("unknown on_unmet value: %q", s)
-	}
-}
-
-// parseModifierOp validates and converts a string to ModifierOp.
-func parseModifierOp(s string) (core.ModifierOp, error) {
-	switch s {
-	case "add":
-		return core.ModifierOpAdd, nil
-	case "mult":
-		return core.ModifierOpMult, nil
-	case "set":
-		return core.ModifierOpSet, nil
-	case "min":
-		return core.ModifierOpMin, nil
-	case "max":
-		return core.ModifierOpMax, nil
-	default:
-		return 0, fmt.Errorf("unknown modifier operation: %q", s)
-	}
-}
-
-// parseScope validates and converts a string to Scope.
-func parseScope(s string) (core.Scope, error) {
-	switch s {
-	case "self":
-		return core.ScopeSelf, nil
-	case "unit":
-		return core.ScopeUnit, nil
-	case "part":
-		return core.ScopePart, nil
-	case "adjacent":
-		return core.ScopeAdjacent, nil
-	case "mount":
-		return core.ScopeMount, nil
-	default:
-		return "", fmt.Errorf("unknown scope: %q", s)
-	}
-}
-
-// parseConditionType validates and converts a string to ConditionType.
-func parseConditionType(s string) (core.ConditionType, error) {
-	switch s {
-	case "has_tag":
-		return core.ConditionHasTag, nil
-	case "attr_gte":
-		return core.ConditionAttrGTE, nil
-	case "attr_lte":
-		return core.ConditionAttrLTE, nil
-	case "attr_eq":
-		return core.ConditionAttrEQ, nil
-	default:
-		return "", fmt.Errorf("unknown condition type: %q", s)
-	}
-}
 
 // parseDieType validates and converts a string to DieType.
 func parseDieType(s string) (entity.DieType, error) {
@@ -286,9 +184,14 @@ func parseDieFace(node *document.Node, filename string) (entity.DieFace, error) 
 		return entity.DieFace{}, &ParseError{File: filename, Node: "face", Field: "type", Message: err.Error()}
 	}
 
+	keywords, err := parseFaceKeywords(node, filename)
+	if err != nil {
+		return entity.DieFace{}, err
+	}
+
 	// Blank faces have no value
 	if dieType == entity.DieBlank {
-		return entity.DieFace{Type: entity.DieBlank, Value: 0}, nil
+		return entity.DieFace{Type: entity.DieBlank, Value: 0, Keywords: keywords}, nil
 	}
 
 	// Non-blank faces require a value
@@ -299,7 +202,25 @@ func parseDieFace(node *document.Node, filename string) (entity.DieFace, error) 
 	if err != nil {
 		return entity.DieFace{}, &ParseError{File: filename, Node: "face", Field: "value", Message: "must be integer"}
 	}
-	return entity.DieFace{Type: dieType, Value: value}, nil
+	return entity.DieFace{Type: dieType, Value: value, Keywords: keywords}, nil
+}
+
+// parseFaceKeywords reads a face's space-separated keywords="…" property, in
+// authored order. Unknown and repeated ids are errors (D8, Ref §15). Fit is
+// checked in ValidateContent.
+func parseFaceKeywords(node *document.Node, filename string) ([]entity.Keyword, error) {
+	var out []entity.Keyword
+	for id := range strings.FieldsSeq(getOptStringProp(node, "keywords", "")) {
+		k, ok := entity.ParseKeyword(id)
+		if !ok {
+			return nil, &ParseError{File: filename, Node: "face", Field: "keywords", Message: fmt.Sprintf("unknown keyword %q", id)}
+		}
+		if slices.Contains(out, k) {
+			return nil, &ParseError{File: filename, Node: "face", Field: "keywords", Message: fmt.Sprintf("duplicate keyword %q", id)}
+		}
+		out = append(out, k)
+	}
+	return out, nil
 }
 
 // parseDie parses a single "die" node with child "face" nodes.
@@ -351,114 +272,6 @@ func parseAttributes(node *document.Node, filename string) (map[string]core.Attr
 		result[name] = attr
 	}
 	return result, nil
-}
-
-// parseCondition parses a "condition" node.
-func parseCondition(node *document.Node, filename string) (core.Condition, error) {
-	typeStr, err := getStringProp(node, "type")
-	if err != nil {
-		return core.Condition{}, &ParseError{File: filename, Node: "condition", Field: "type", Message: err.Error()}
-	}
-	condType, err := parseConditionType(typeStr)
-	if err != nil {
-		return core.Condition{}, &ParseError{File: filename, Node: "condition", Field: "type", Message: err.Error()}
-	}
-
-	// Get all other properties as params (exclude "type")
-	params := make(map[string]any)
-	for name, val := range node.Properties {
-		if name == "type" {
-			continue
-		}
-		switch v := val.Value.(type) {
-		case string:
-			params[name] = v
-		case int64:
-			params[name] = int(v)
-		case int:
-			params[name] = v
-		case float64:
-			params[name] = v
-		case bool:
-			params[name] = v
-		}
-	}
-
-	return core.Condition{
-		Type:   condType,
-		Params: params,
-	}, nil
-}
-
-// parseTrigger parses a "trigger" node.
-func parseTrigger(node *document.Node, filename string) (core.Trigger, error) {
-	eventStr, err := getStringProp(node, "event")
-	if err != nil {
-		return core.Trigger{}, &ParseError{File: filename, Node: "trigger", Field: "event", Message: err.Error()}
-	}
-	event, err := parseEventType(eventStr)
-	if err != nil {
-		return core.Trigger{}, &ParseError{File: filename, Node: "trigger", Field: "event", Message: err.Error()}
-	}
-
-	effectName, err := getStringProp(node, "effect_name")
-	if err != nil {
-		return core.Trigger{}, &ParseError{File: filename, Node: "trigger", Field: "effect_name", Message: err.Error()}
-	}
-
-	priority := getOptIntProp(node, "priority", 0)
-
-	// Parse params from child node
-	var params map[string]any
-	if paramsNode := findChild(node, "params"); paramsNode != nil {
-		params = getPropsAsMap(paramsNode)
-	}
-
-	// Parse conditions from child nodes
-	var conditions []core.Condition
-	if conditionsNode := findChild(node, "conditions"); conditionsNode != nil {
-		for _, condNode := range findChildren(conditionsNode, "condition") {
-			cond, err := parseCondition(condNode, filename)
-			if err != nil {
-				return core.Trigger{}, err
-			}
-			conditions = append(conditions, cond)
-		}
-	}
-
-	// Parse target_conditions (same pattern as conditions)
-	var targetConditions []core.Condition
-	if targetCondNode := findChild(node, "target_conditions"); targetCondNode != nil {
-		for _, condNode := range findChildren(targetCondNode, "condition") {
-			cond, err := parseCondition(condNode, filename)
-			if err != nil {
-				return core.Trigger{}, err
-			}
-			targetConditions = append(targetConditions, cond)
-		}
-	}
-
-	return core.Trigger{
-		Event:            event,
-		EffectName:       effectName,
-		Params:           params,
-		Priority:         priority,
-		Conditions:       conditions,
-		TargetConditions: targetConditions,
-	}, nil
-}
-
-// parseTriggers parses a "triggers" node.
-func parseTriggers(node *document.Node, filename string) ([]core.Trigger, error) {
-	var triggers []core.Trigger
-	for _, triggerNode := range findChildren(node, "trigger") {
-		trigger, err := parseTrigger(triggerNode, filename)
-		if err != nil {
-			return nil, err
-		}
-		triggers = append(triggers, trigger)
-	}
-	return triggers, nil
 }
 
 // parseMountCriteria parses an "accepts" node into MountCriteria.
@@ -564,15 +377,6 @@ func parsePart(node *document.Node, filename string) (entity.Part, error) {
 		}
 	}
 
-	// Parse triggers
-	if triggersNode := findChild(node, "triggers"); triggersNode != nil {
-		triggers, err := parseTriggers(triggersNode, filename)
-		if err != nil {
-			return entity.Part{}, err
-		}
-		part.Triggers = triggers
-	}
-
 	return part, nil
 }
 
@@ -612,15 +416,6 @@ func parseUnit(node *document.Node, filename string) (entity.Unit, error) {
 			}
 			unit.Parts[part.ID] = part
 		}
-	}
-
-	// Parse triggers
-	if triggersNode := findChild(node, "triggers"); triggersNode != nil {
-		triggers, err := parseTriggers(triggersNode, filename)
-		if err != nil {
-			return entity.Unit{}, err
-		}
-		unit.Triggers = triggers
 	}
 
 	// Parse the unit's one die (spec Q, D6). The old "dice" wrapper is an

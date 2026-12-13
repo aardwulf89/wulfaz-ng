@@ -2,6 +2,8 @@
 
 Spec Q ports the Slice & Dice keywords that appear on base hero and monster die sides (see [Q-reference.md](Q-reference.md) §3). This file lists every keyword Q does *not* ship, and the Wulfaz system that has to exist before it can. A keyword ships only at full parity, never as a no-op (Q, decision D15). When a host system lands, its keywords move into a spec and come off this list.
 
+Q2 shipped the 32 keywords on base die sides that need no missing host system: damage, shield, heal, cleave, descend, heavy, eliminate, engage, cruel, pristine, deathwish, steel, bloodlust, defy, charged, era, pain, self heal, self shield, mana gain, death, growth, decay, groooooowth, single use, rampage, rescue, guilt, repel, sticky, stasis and mandatory. None of them is deferred. Where a section below names one, only the system that grants it to dice waits.
+
 ## On base die sides, deferred
 
 | Keyword | Missing host system |

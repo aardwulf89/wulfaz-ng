@@ -9,7 +9,7 @@ unit id="rogue" role="rogue" level=1 {
     die {
         face "damage" 2
         face "damage" 2
-        face "damage" 3
+        face "damage" 3 keywords="cruel"
         face "shield" 2
         face "shield" 2
         face "blank"
@@ -27,7 +27,7 @@ unit id="rogue_2" role="rogue" level=2 {
     die {
         face "damage" 3
         face "damage" 3
-        face "damage" 4
+        face "damage" 4 keywords="cruel"
         face "shield" 3
         face "shield" 3
         face "damage" 1
@@ -45,7 +45,7 @@ unit id="rogue_3" role="rogue" level=3 {
     die {
         face "damage" 4
         face "damage" 4
-        face "damage" 5
+        face "damage" 5 keywords="cruel"
         face "shield" 4
         face "shield" 4
         face "damage" 2

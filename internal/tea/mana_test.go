@@ -5,6 +5,7 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 )
 
 // manaModel is lockedModel at dice use with H's die showing mana 3.
@@ -40,8 +41,15 @@ func isCommandDone(cmd model.Cmd) bool {
 	return ok
 }
 
+// settle runs msg through Update and the whole Cmd chain that follows.
+func settle(m Model, msg model.Msg) Model {
+	r := NewRuntime(m)
+	r.dispatch(msg)
+	return r.Model()
+}
+
 func TestManaDieUsed_AddsValueAndActivates(t *testing.T) {
-	got, cmd := manaModel().Update(model.ManaDieUsed{UnitID: "H"})
+	got := settle(manaModel(), model.ManaDieUsed{UnitID: "H", Timestamp: 1})
 	if got.Combat.Mana != 3 {
 		t.Errorf("Mana = %d, want 3", got.Combat.Mana)
 	}
@@ -54,8 +62,27 @@ func TestManaDieUsed_AddsValueAndActivates(t *testing.T) {
 	if last := got.Combat.Log[len(got.Combat.Log)-1].Text; last != "H +3 mana" {
 		t.Errorf("last log = %q, want %q", last, "H +3 mana")
 	}
-	if cmd != nil {
+	if got.Combat.DicePhase != model.DicePhasePlayerCommand {
 		t.Error("A's die is unused: the turn must not end")
+	}
+}
+
+func TestManaDieUsed_ResolvesThroughEngine(t *testing.T) {
+	m := manaModel()
+	setFaceKeywords(&m, "H", entity.KeywordGrowth)
+	got := settle(m, model.ManaDieUsed{UnitID: "H", Timestamp: 1})
+	if got.Combat.Mana != 3 {
+		t.Errorf("Mana = %d, want 3", got.Combat.Mana)
+	}
+	var logged bool
+	for _, e := range got.Combat.Log {
+		logged = logged || e.Text == "H +3 mana"
+	}
+	if !logged {
+		t.Errorf("log %+v has no %q", got.Combat.Log, "H +3 mana")
+	}
+	if _, pips := resolve.CurrentPips(got.Combat, "H"); pips != 4 {
+		t.Errorf("next use pips = %d, want 4", pips)
 	}
 }
 
@@ -70,10 +97,7 @@ func TestManaDieUsed_DoesNotAliasFixture(t *testing.T) {
 func TestManaDieUsed_LastDieHoldsTurnWhenAffordable(t *testing.T) {
 	m := manaModel()
 	spendA(&m)
-	got, cmd := m.Update(model.ManaDieUsed{UnitID: "H"})
-	if cmd != nil {
-		t.Error("Mana 3 affords Burst: the turn must stay open")
-	}
+	got := settle(m, model.ManaDieUsed{UnitID: "H", Timestamp: 1})
 	if got.Combat.DicePhase != model.DicePhasePlayerCommand {
 		t.Errorf("DicePhase = %v, want PlayerCommand", got.Combat.DicePhase)
 	}
@@ -83,8 +107,8 @@ func TestManaDieUsed_LastDieEndsTurnWhenUnaffordable(t *testing.T) {
 	m := manaModel()
 	spendA(&m)
 	setFaceValue(&m, "H", 1)
-	if _, cmd := m.Update(model.ManaDieUsed{UnitID: "H"}); !isCommandDone(cmd) {
-		t.Error("Mana 1 can't afford Burst: want PlayerCommandDone")
+	if got := settle(m, model.ManaDieUsed{UnitID: "H", Timestamp: 1}); got.Combat.DicePhase == model.DicePhasePlayerCommand {
+		t.Error("Mana 1 can't afford Burst: want the turn to end")
 	}
 }
 
@@ -185,7 +209,7 @@ func TestCombatStart_ManaZero(t *testing.T) {
 }
 
 func TestUndo_RestoresManaDie(t *testing.T) {
-	m, _ := manaModel().Update(model.ManaDieUsed{UnitID: "H"})
+	m := settle(manaModel(), model.ManaDieUsed{UnitID: "H", Timestamp: 1})
 	got, _ := m.Update(model.UndoRequested{})
 	if got.Combat.Mana != 0 {
 		t.Errorf("Mana = %d after undo, want 0", got.Combat.Mana)
@@ -223,9 +247,15 @@ func TestManaReady(t *testing.T) {
 		{"mana fired", die(entity.DieMana, true), false},
 		{"blank", die(entity.DieBlank, false), false},
 		{"none", entity.RolledDie{}, false},
+		{"mana of 0 pips", entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieMana}}}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := ManaReady(tc.rd); got != tc.want {
+			c := commandModel().Combat
+			c.RolledDice = map[string]entity.RolledDie{"H": tc.rd}
+			if tc.name == "none" {
+				c.RolledDice = nil
+			}
+			if got := ManaReady(c, "H"); got != tc.want {
 				t.Errorf("ManaReady = %v, want %v", got, tc.want)
 			}
 		})

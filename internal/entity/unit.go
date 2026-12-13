@@ -10,9 +10,7 @@ type Unit struct {
 	Tags       []core.Tag
 	Attributes map[string]core.Attribute
 	Parts      map[string]Part // VALUE type
-	Triggers   []core.Trigger
-	Abilities  []core.Ability
-	Die        Die // the unit's one die; no faces means no die
+	Die        Die             // the unit's one die; no faces means no die
 	Pilot      Pilot
 	HasPilot   bool
 	Position   int // Board position (0-9)

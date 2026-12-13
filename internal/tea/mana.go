@@ -1,33 +1,38 @@
 package tea
 
 import (
-	"fmt"
 	"maps"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 )
 
 // Mana and Burst (spec K): the party pools mana from mana faces and spends
 // it on Burst during dice use.
 
 // turnSpent reports whether the player's turn has nothing left to do, so it
-// ends on its own: every die is used and the pool can't pay for Burst.
+// ends on its own: no hero die is usable and the pool can't pay for Burst.
 func turnSpent(c model.CombatModel) bool {
-	return allPlayerDiceActivated(c) && c.Mana < model.BurstCost
+	return CountUsablePlayerDice(c) == 0 && c.Mana < model.BurstCost
 }
 
-// ManaReady reports whether rd shows an unused mana face: using it is a
-// ManaDieUsed, not a selection (spec K).
-func ManaReady(rd entity.RolledDie) bool {
-	return !rd.Fired && rd.Type() == entity.DieMana
+// ManaReady reports whether unitID's die shows an unfired mana face of more
+// than 0 pips: using it is a ManaDieUsed, not a selection (spec K).
+func ManaReady(combat model.CombatModel, unitID string) bool {
+	rd, ok := combat.RolledDice[unitID]
+	if !ok || rd.Fired {
+		return false
+	}
+	f, pips := resolve.CurrentPips(combat, unitID)
+	return f.Type == entity.DieMana && pips > 0
 }
 
 func (m Model) handleManaDieUsed(msg model.ManaDieUsed) (Model, model.Cmd) {
 	if !m.isValidDiceInteraction(msg.UnitID, model.DicePhasePlayerCommand) || !AllPlayerDiceLocked(m.Combat) {
 		return m, nil
 	}
-	if m.Combat.ActivatedDice[msg.UnitID] || !ManaReady(m.Combat.RolledDice[msg.UnitID]) {
+	if m.Combat.ActivatedDice[msg.UnitID] || !ManaReady(m.Combat, msg.UnitID) {
 		return m, nil
 	}
 	if u := findUnitByID(m.Combat, msg.UnitID); u == nil || !u.IsAlive() {
@@ -43,20 +48,15 @@ func (m Model) handleManaDieUsed(msg model.ManaDieUsed) (Model, model.Cmd) {
 	rd := combat.RolledDice[msg.UnitID]
 	rd.Fired = true
 	combat.RolledDice[msg.UnitID] = rd
-	gained := rd.Value()
-	combat.Mana += gained
 	combat.ActivatedDice[msg.UnitID] = true
 	if combat.SelectedUnitID == msg.UnitID {
 		combat.SelectedUnitID = ""
 	}
-	combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("%s +%d mana", msg.UnitID, gained), logShowAt(combat))
 	m.Combat = combat
-	m = m.logUndo(msg)
 
-	if turnSpent(m.Combat) {
-		return m, func() model.Msg { return model.PlayerCommandDone{} }
-	}
-	return m, nil
+	// The face resolves through the engine, so its keywords apply (D7).
+	action := model.Action{SourceUnitID: msg.UnitID, TargetUnitID: msg.UnitID}
+	return m.logUndo(msg), ResolveAction(m.Combat, action, msg.Timestamp)
 }
 
 // BurstShown reports whether Burst is on offer: the pool holds mana, or a

@@ -150,12 +150,6 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		// Trigger first round (Wave 3)
 		return m, StartNextRound(m.FightSeed(), 1, getAllUnits(m.Combat))
 
-	case model.TriggersCollected:
-		return m.handleTriggersCollected(msg)
-
-	case model.EffectsResolved:
-		return m.handleEffectsResolved(msg)
-
 	case model.RoundStarted:
 		return m.handleRoundStarted(msg)
 	case model.PreviewDone:
@@ -246,67 +240,6 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 	panic(fmt.Sprintf("tea.Update: unhandled Msg type %T", msg))
 }
 
-// handleTriggersCollected delegates effect execution to resolve package
-func (m Model) handleTriggersCollected(msg model.TriggersCollected) (Model, model.Cmd) {
-	if msg.Depth >= core.MaxCascadeDepth {
-		combat := m.Combat
-		combat.Log = appendLogEntry(combat.Log, "cascade depth limit reached")
-		m.Combat = combat
-		return m.applyCombatEnd()
-	}
-
-	if len(msg.Triggers) == 0 {
-		return m.applyCombatEnd()
-	}
-
-	unitMap := buildUnitMap(m.Combat)
-	playerIDs := buildPlayerUnitIDs(m.Combat)
-
-	return m, resolve.ResolveEffects(msg.Triggers, unitMap, playerIDs, msg.Rolls, msg.Depth)
-}
-
-// handleEffectsResolved applies modifications and dispatches follow-up events
-func (m Model) handleEffectsResolved(msg model.EffectsResolved) (Model, model.Cmd) {
-	combat := m.Combat
-
-	// Add log entries (bounded for safety)
-	combat.Log = appendLogEntries(combat.Log, msg.LogEntries)
-
-	// Copy unit slices before modification (TEA immutability)
-	if len(msg.ModifiedUnits) > 0 {
-		combat.PlayerUnits = slices.Clone(combat.PlayerUnits)
-		combat.EnemyUnits = slices.Clone(combat.EnemyUnits)
-
-		// Apply modified units to combat model
-		for unitID, mods := range msg.ModifiedUnits {
-			// Check player units
-			for i, unit := range combat.PlayerUnits {
-				if unit.ID == unitID {
-					combat.PlayerUnits[i] = applyModifications(unit, mods)
-					break
-				}
-			}
-			// Check enemy units
-			for i, unit := range combat.EnemyUnits {
-				if unit.ID == unitID {
-					combat.EnemyUnits[i] = applyModifications(unit, mods)
-					break
-				}
-			}
-		}
-	}
-
-	m.Combat = combat
-
-	// Check for follow-up events
-	if len(msg.FollowUpEvents) == 0 {
-		return m.applyCombatEnd()
-	}
-
-	allUnits := getAllUnits(m.Combat)
-	return m, resolve.CollectFollowUpTriggers(msg.FollowUpEvents, allUnits, msg.Depth)
-}
-
 // checkCombatEnd returns the victor if combat has ended, or VictorNone if ongoing.
 // A fight ends when one side has no living unit; the player wins a mutual
 // wipe (spec L).
@@ -346,25 +279,6 @@ func getAllUnits(combat model.CombatModel) []entity.Unit {
 	all = append(all, combat.PlayerUnits...)
 	all = append(all, combat.EnemyUnits...)
 	return all
-}
-
-func buildUnitMap(combat model.CombatModel) map[string]entity.Unit {
-	m := make(map[string]entity.Unit)
-	for _, u := range combat.PlayerUnits {
-		m[u.ID] = u
-	}
-	for _, u := range combat.EnemyUnits {
-		m[u.ID] = u
-	}
-	return m
-}
-
-func buildPlayerUnitIDs(combat model.CombatModel) map[string]bool {
-	ids := make(map[string]bool)
-	for _, u := range combat.PlayerUnits {
-		ids[u.ID] = true
-	}
-	return ids
 }
 
 // appendLogEntry adds an entry shown immediately, pruning oldest if over
@@ -439,62 +353,6 @@ func removeDeadUnits(units []entity.Unit) []entity.Unit {
 	return alive
 }
 
-// pruneDeadTargets removes entries from a target map where the source or destination unit is dead.
-func pruneDeadTargets(targets map[string]string, sources, dests []entity.Unit) map[string]string {
-	if len(targets) == 0 {
-		return targets
-	}
-	alive := make(map[string]bool, len(sources)+len(dests))
-	for _, u := range sources {
-		if u.IsAlive() {
-			alive[u.ID] = true
-		}
-	}
-	for _, u := range dests {
-		if u.IsAlive() {
-			alive[u.ID] = true
-		}
-	}
-	pruned := make(map[string]string, len(targets))
-	for src, dst := range targets {
-		if alive[src] && alive[dst] {
-			pruned[src] = dst
-		}
-	}
-	return pruned
-}
-
-// applyModifications applies serialized modifications to a unit
-func applyModifications(unit entity.Unit, mods model.ModifiedUnit) entity.Unit {
-	// Copy attributes map
-	newAttrs := maps.Clone(unit.Attributes)
-
-	// Apply attribute modifications
-	for name, attrVal := range mods.Attributes {
-		newAttrs[name] = core.Attribute{
-			Name: name,
-			Base: attrVal.Base,
-			Min:  attrVal.Min,
-			Max:  attrVal.Max,
-		}
-	}
-
-	// Return new unit with updated attributes
-	return entity.Unit{
-		ID:         unit.ID,
-		TemplateID: unit.TemplateID,
-		Tags:       unit.Tags,
-		Attributes: newAttrs,
-		Parts:      unit.Parts,
-		Triggers:   unit.Triggers,
-		Abilities:  unit.Abilities,
-		Die:        unit.Die,
-		Pilot:      unit.Pilot,
-		HasPilot:   unit.HasPilot,
-		Position:   unit.Position,
-	}
-}
-
 // ===== Dice Phase Helpers (Wave 2) =====
 
 // isValidDiceInteraction validates dice interaction prerequisites.
@@ -531,25 +389,6 @@ func findUnitByID(combat model.CombatModel, unitID string) *entity.Unit {
 	return nil
 }
 
-// allPlayerDiceActivated checks if all player unit dice are activated.
-// Blank faces are skipped - they don't need activation.
-func allPlayerDiceActivated(combat model.CombatModel) bool {
-	for _, u := range combat.PlayerUnits {
-		if !u.IsAlive() || !u.HasDie() {
-			continue
-		}
-		rd, exists := combat.RolledDice[u.ID]
-		// A blank face needs no activation
-		if !exists || rd.Type() == entity.DieBlank {
-			continue
-		}
-		if !combat.ActivatedDice[u.ID] {
-			return false
-		}
-	}
-	return true
-}
-
 // AllPlayerDiceLocked checks if all player unit dice are locked.
 // Exported for use by renderer and app packages.
 func AllPlayerDiceLocked(combat model.CombatModel) bool {
@@ -564,21 +403,53 @@ func AllPlayerDiceLocked(combat model.CombatModel) bool {
 	return true
 }
 
-// CountUsablePlayerDice returns the count of unactivated non-blank dice.
-// Exported for use by app package when dispatching EndTurnRequested.
+// CountUsablePlayerDice counts the hero dice still usable this turn
+// (resolve.Usable). The app sends it with EndTurnRequested.
 func CountUsablePlayerDice(combat model.CombatModel) int {
 	count := 0
 	for _, u := range combat.PlayerUnits {
-		if !u.IsAlive() || !u.HasDie() {
-			continue
+		if resolve.Usable(combat, u.ID) {
+			count++
 		}
-		rd, exists := combat.RolledDice[u.ID]
-		if !exists || rd.Type() == entity.DieBlank || combat.ActivatedDice[u.ID] {
-			continue
-		}
-		count++
 	}
 	return count
+}
+
+// MandatoryUnused counts the living heroes whose current face carries
+// mandatory and whose die is still usable: the turn can't end while any
+// remain (oracle 12).
+func MandatoryUnused(combat model.CombatModel) int {
+	count := 0
+	for _, u := range combat.PlayerUnits {
+		if f, _ := resolve.CurrentPips(combat, u.ID); f.Has(entity.KeywordMandatory) && resolve.Usable(combat, u.ID) {
+			count++
+		}
+	}
+	return count
+}
+
+// stickyLocked reports whether hero unitID's current face carries sticky:
+// its die locks when rolled and can't be unlocked (oracle 13).
+func stickyLocked(combat model.CombatModel, unitID string) bool {
+	if !combat.IsPlayerUnit(unitID) {
+		return false
+	}
+	if _, ok := combat.RolledDice[unitID]; !ok {
+		return false
+	}
+	f, _ := resolve.CurrentPips(combat, unitID)
+	return f.Has(entity.KeywordSticky)
+}
+
+// lockSticky locks every hero die whose current face is sticky. The caller
+// owns combat.RolledDice.
+func lockSticky(combat model.CombatModel) {
+	for _, u := range combat.PlayerUnits {
+		if rd, ok := combat.RolledDice[u.ID]; ok && stickyLocked(combat, u.ID) {
+			rd.Locked = true
+			combat.RolledDice[u.ID] = rd
+		}
+	}
 }
 
 // ===== Dice Phase Handlers (Wave 2) =====
@@ -610,13 +481,14 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 			continue
 		}
 		combat.RolledDice[unit.ID] = entity.RolledDie{
-			Faces:     unit.Die.Faces,
+			Faces:     entity.CopyFaces(unit.Die.Faces),
 			FaceIndex: faceIdx,
 			Locked:    false,
 			Fired:     false,
 		}
 		combat.ActivatedDice[unit.ID] = false
 	}
+	lockSticky(combat)
 
 	m.Combat = combat
 
@@ -660,6 +532,9 @@ func (m Model) handleDieLockToggled(msg model.DieLockToggled) (Model, model.Cmd)
 	combat := m.Combat
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
 
+	if rd, ok := combat.RolledDice[msg.UnitID]; ok && rd.Locked && stickyLocked(combat, msg.UnitID) {
+		return m, nil // a sticky die stays locked
+	}
 	if rd, ok := combat.RolledDice[msg.UnitID]; ok {
 		rd.Locked = !rd.Locked
 		combat.RolledDice[msg.UnitID] = rd
@@ -722,6 +597,8 @@ func (m Model) handleRerollRequested(msg model.RerollRequested) (Model, model.Cm
 		}
 	}
 
+	lockSticky(combat)
+
 	// Auto-lock all player dice if no rerolls remaining
 	if combat.RerollsRemaining == 0 {
 		for _, u := range combat.PlayerUnits {
@@ -756,7 +633,7 @@ func (m Model) handleDieSelected(msg model.DieSelected) (Model, model.Cmd) {
 		return m, nil
 	}
 	// A mana face has no target: it is used by ManaDieUsed (spec K)
-	if ManaReady(m.Combat.RolledDice[msg.UnitID]) {
+	if ManaReady(m.Combat, msg.UnitID) {
 		return m, nil
 	}
 
@@ -796,21 +673,9 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 		return m, nil
 	}
 
-	// Determine target type (an unknown target is rejected below with the
-	// dead/command check: findUnitByID finds nothing)
-	targetIsEnemy := m.Combat.IsEnemyUnit(msg.TargetUnitID)
-	targetIsPlayer := m.Combat.IsPlayerUnit(msg.TargetUnitID)
-
-	// The face must suit the target: damage hits an enemy, shield or heal
-	// an ally
-	if targetIsEnemy && rd.Type() != entity.DieDamage {
-		return m, nil
-	}
-	if targetIsPlayer && rd.Type() != entity.DieShield && rd.Type() != entity.DieHeal {
-		return m, nil
-	}
-	// Unknown and dead units (either side) are never targets.
-	if targetUnit := findUnitByID(m.Combat, msg.TargetUnitID); targetUnit == nil || !CanTargetUnit(*targetUnit) {
+	// The engine says what the face may target: the alive source, its face
+	// type, eliminate and heavy, and the pips (resolve.LegalTargets).
+	if !slices.Contains(resolve.LegalTargets(m.Combat, msg.SourceUnitID), msg.TargetUnitID) {
 		return m, nil
 	}
 
@@ -865,13 +730,8 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 		source = "Burst"
 	}
 	for _, ev := range msg.Events {
-		combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("%s -> %s: %s %d",
-			source, ev.TargetUnitID, ev.Kind, ev.Value), textStartedAt)
+		combat.Log = appendLogEntryAt(combat.Log, eventLogLine(source, ev), textStartedAt)
 	}
-
-	// Prune target entries for dead units so subsequent execution steps skip them.
-	combat.EnemyTargets = pruneDeadTargets(combat.EnemyTargets, combat.EnemyUnits, combat.PlayerUnits)
-	combat.EnemyDefenseTargets = pruneDeadTargets(combat.EnemyDefenseTargets, combat.EnemyUnits, combat.EnemyUnits)
 
 	m.Combat = combat
 	m = m.logUndo(msg)
@@ -894,6 +754,27 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 	}
 
 	return m, nil
+}
+
+// eventLogLine is ev's line in the combat log. Faces show 1-based.
+func eventLogLine(source string, ev model.Event) string {
+	switch ev.Kind {
+	case model.EventManaGained:
+		return fmt.Sprintf("%s +%d mana", ev.TargetUnitID, ev.Value)
+	case model.EventPipsChanged:
+		if ev.Face == model.AllFaces {
+			return fmt.Sprintf("%s all sides %+d", ev.TargetUnitID, ev.Value)
+		}
+		return fmt.Sprintf("%s side %d %+d", ev.TargetUnitID, ev.Face+1, ev.Value)
+	case model.EventSideBlanked:
+		return fmt.Sprintf("%s side %d blanked", ev.TargetUnitID, ev.Face+1)
+	case model.EventDied:
+		return ev.TargetUnitID + " dies"
+	case model.EventDieReadied:
+		return ev.TargetUnitID + "'s die is ready again"
+	case model.EventDamaged, model.EventShielded, model.EventHealed, model.EventInvalid:
+	}
+	return fmt.Sprintf("%s -> %s: %s %d", source, ev.TargetUnitID, ev.Kind, ev.Value)
 }
 
 // actionTargetsBefore returns each distinct event target's health and shields
@@ -1025,6 +906,9 @@ func (m Model) handleEndTurnRequested(msg model.EndTurnRequested) (Model, model.
 	if !AllPlayerDiceLocked(m.Combat) {
 		return m, nil // Must lock all dice first
 	}
+	if MandatoryUnused(m.Combat) > 0 {
+		return m, nil // mandatory dice must be used (oracle 12)
+	}
 
 	// Edge case: 0 usable dice - skip confirmation, unless mana above the
 	// max would be lost (spec K: "You can only keep 3 max mana")
@@ -1044,7 +928,7 @@ func (m Model) handleEndTurnRequested(msg model.EndTurnRequested) (Model, model.
 }
 
 func (m Model) handleEndTurnConfirmed(_ model.EndTurnConfirmed) (Model, model.Cmd) {
-	if !m.Combat.EndTurnConfirmPending {
+	if !m.Combat.EndTurnConfirmPending || MandatoryUnused(m.Combat) > 0 {
 		return m, nil
 	}
 
@@ -1159,7 +1043,7 @@ func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
 
 	combat := m.Combat
 	rd, exists := combat.RolledDice[msg.UnitID]
-	if !exists || !rd.Locked || combat.ActivatedDice[msg.UnitID] {
+	if !exists || !rd.Locked || combat.ActivatedDice[msg.UnitID] || stickyLocked(combat, msg.UnitID) {
 		return m, nil
 	}
 
@@ -1193,7 +1077,7 @@ func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (M
 		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
-		if rd, ok := combat.RolledDice[u.ID]; ok && !combat.ActivatedDice[u.ID] {
+		if rd, ok := combat.RolledDice[u.ID]; ok && !combat.ActivatedDice[u.ID] && !stickyLocked(combat, u.ID) {
 			rd.Locked = false
 			combat.RolledDice[u.ID] = rd
 		}
@@ -1215,8 +1099,11 @@ func (m Model) handleExecutionAdvanceClicked(msg model.ExecutionAdvanceClicked) 
 	return m.advanceEnemyExecution("", msg.Timestamp)
 }
 
-// advanceEnemyExecution finds the next enemy unit after afterUnitID with targets and fires its Cmd.
-// When all units are processed, transitions to DicePhaseRoundEnd.
+// advanceEnemyExecution fires the action of the next enemy after afterUnitID
+// that is alive and has a committed target, marking its die fired. A dead
+// enemy is inert; a committed target that has died still takes the action,
+// which reaches its slot's neighbors (Ref §20). Commitments are never
+// pruned. When every enemy is done, the phase moves to DicePhaseRoundEnd.
 func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model, model.Cmd) {
 	combat := m.Combat
 	found := afterUnitID == ""
@@ -1229,9 +1116,15 @@ func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model
 		}
 		_, hasDmg := combat.EnemyTargets[unit.ID]
 		_, hasDef := combat.EnemyDefenseTargets[unit.ID]
-		if hasDmg || hasDef {
-			return m, ResolveAction(m.Combat, enemyAction(m.Combat, unit.ID), timestamp)
+		if !unit.IsAlive() || (!hasDmg && !hasDef) {
+			continue
 		}
+		combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
+		rd := combat.RolledDice[unit.ID]
+		rd.Fired = true // it has acted: projections no longer count it
+		combat.RolledDice[unit.ID] = rd
+		m.Combat = combat
+		return m, ResolveAction(m.Combat, resolve.EnemyAction(m.Combat, unit.ID), timestamp)
 	}
 	// All enemy units processed
 	combat.DicePhase = model.DicePhaseRoundEnd

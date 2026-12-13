@@ -131,9 +131,10 @@ func TestResolve(t *testing.T) {
 			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
 		},
 		{
-			name:   "mana face",
+			name:   "mana face gains mana through the engine",
 			combat: combatWith(heroes(), foes(0), die("p1", entity.DieMana, 2)),
-			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "p1"},
+			want:   []model.Event{{Kind: model.EventManaGained, TargetUnitID: "p1", Value: 2}},
 		},
 		{
 			name:   "burst on enemy",
@@ -185,10 +186,31 @@ func TestApply(t *testing.T) {
 			want:   []want{{"health", 8, true}, {"shields", 0, true}},
 		},
 		{
-			name:   "overkill stops at 0",
+			name:   "overkill goes negative",
 			target: unitWith("p1", 2, 10, 0),
 			events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 9}},
-			want:   []want{{"health", 0, true}, {"shields", 0, true}},
+			want:   []want{{"health", -7, true}, {"shields", 0, true}},
+		},
+		{
+			name:   "heal adds up from negative hp",
+			target: unitWith("p1", 5, 5, 0),
+			events: []model.Event{
+				{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 30},
+				{Kind: model.EventHealed, TargetUnitID: "p1", Value: 2},
+			},
+			want: []want{{"health", -23, true}},
+		},
+		{
+			name:   "died sets hp to 0 when above",
+			target: unitWith("p1", 4, 10, 0),
+			events: []model.Event{{Kind: model.EventDied, TargetUnitID: "p1"}},
+			want:   []want{{"health", 0, true}},
+		},
+		{
+			name:   "died keeps negative hp",
+			target: unitWith("p1", 2, 10, 0),
+			events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 5}, {Kind: model.EventDied, TargetUnitID: "p1"}},
+			want:   []want{{"health", -3, true}},
 		},
 		{
 			name:   "heal capped at max",
@@ -265,6 +287,59 @@ func TestApply(t *testing.T) {
 	})
 }
 
+func TestApply_CombatKinds(t *testing.T) {
+	base := func() model.CombatModel {
+		c := combatWith(
+			[]entity.Unit{unitWith("p1", 5, 10, 0)},
+			[]entity.Unit{unitWith("e1", 10, 10, 0)},
+			map[string]entity.RolledDie{"p1": {Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 2}}, Fired: true}},
+		)
+		c.ActivatedDice = map[string]bool{"p1": true}
+		c.Mana = 1
+		return c
+	}
+	t.Run("mana gained adds with no floor", func(t *testing.T) {
+		got := resolve.Apply(base(), []model.Event{
+			{Kind: model.EventManaGained, TargetUnitID: "p1", Value: 3},
+			{Kind: model.EventManaGained, TargetUnitID: "p1", Value: -6},
+		})
+		if got.Mana != -2 {
+			t.Errorf("Mana = %d, want -2", got.Mana)
+		}
+	})
+	t.Run("layers append in order", func(t *testing.T) {
+		got := resolve.Apply(base(), []model.Event{
+			{Kind: model.EventPipsChanged, TargetUnitID: "p1", Face: 0, Value: 1},
+			{Kind: model.EventSideBlanked, TargetUnitID: "p1", Face: 2},
+			{Kind: model.EventPipsChanged, TargetUnitID: "p1", Face: model.AllFaces, Value: -1},
+		})
+		want := []model.SideLayer{{Face: 0, Delta: 1}, {Face: 2, Blank: true}, {Face: model.AllFaces, Delta: -1}}
+		if !reflect.DeepEqual(got.SideLayers["p1"], want) {
+			t.Errorf("SideLayers = %+v, want %+v", got.SideLayers["p1"], want)
+		}
+	})
+	t.Run("die readied clears fired and activated", func(t *testing.T) {
+		got := resolve.Apply(base(), []model.Event{{Kind: model.EventDieReadied, TargetUnitID: "p1"}})
+		if got.RolledDice["p1"].Fired || got.ActivatedDice["p1"] {
+			t.Errorf("after DieReadied: fired %v activated %v", got.RolledDice["p1"].Fired, got.ActivatedDice["p1"])
+		}
+	})
+	t.Run("input untouched", func(t *testing.T) {
+		c := base()
+		c.SideLayers = map[string][]model.SideLayer{"p1": {{Face: 0, Delta: 1}}}
+		before, _ := json.Marshal(c)
+		resolve.Apply(c, []model.Event{
+			{Kind: model.EventPipsChanged, TargetUnitID: "p1", Face: 0, Value: 1},
+			{Kind: model.EventDieReadied, TargetUnitID: "p1"},
+			{Kind: model.EventManaGained, TargetUnitID: "p1", Value: 2},
+		})
+		after, _ := json.Marshal(c)
+		if string(before) != string(after) {
+			t.Errorf("Apply wrote through:\nbefore %s\nafter  %s", before, after)
+		}
+	})
+}
+
 func TestApply_LeavesInputUnchanged(t *testing.T) {
 	c := combatWith(
 		[]entity.Unit{unitWith("p1", 10, 10, 1), unitWith("p2", 4, 10, -1)},
@@ -287,5 +362,64 @@ func TestApply_LeavesInputUnchanged(t *testing.T) {
 	}
 	if string(after) != string(snapshot) {
 		t.Errorf("Apply wrote through to its input:\nbefore %s\nafter  %s", snapshot, after)
+	}
+}
+
+// sideEvents is the PipsChanged and SideBlanked events in evs, in order.
+func sideEvents(evs []model.Event) []model.Event {
+	var out []model.Event
+	for _, ev := range evs {
+		if ev.Kind == model.EventPipsChanged || ev.Kind == model.EventSideBlanked {
+			out = append(out, ev)
+		}
+	}
+	return out
+}
+
+// TestResolve_SideChanges pins the after-use side keywords (Ref §8.1 step 11)
+// and that a stasis side emits none of them.
+func TestResolve_SideChanges(t *testing.T) {
+	pips := func(face, v int) model.Event {
+		return model.Event{Kind: model.EventPipsChanged, TargetUnitID: "p1", Face: face, Value: v}
+	}
+	blank := model.Event{Kind: model.EventSideBlanked, TargetUnitID: "p1", Face: 0}
+	for _, tc := range []struct {
+		name string
+		kws  []entity.Keyword
+		want []model.Event
+	}{
+		{"growth", []entity.Keyword{entity.KeywordGrowth}, []model.Event{pips(0, 1)}},
+		{"decay", []entity.Keyword{entity.KeywordDecay}, []model.Event{pips(0, -1)}},
+		{"groooooowth", []entity.Keyword{entity.KeywordGroooooowth}, []model.Event{pips(model.AllFaces, 1)}},
+		{"single use", []entity.Keyword{entity.KeywordSingleUse}, []model.Event{blank}},
+		{"in keyword order", []entity.Keyword{entity.KeywordDecay, entity.KeywordSingleUse}, []model.Event{pips(0, -1), blank}},
+		{"stasis stops growth", []entity.Keyword{entity.KeywordStasis, entity.KeywordGrowth}, nil},
+		{"stasis stops decay", []entity.Keyword{entity.KeywordDecay, entity.KeywordStasis}, nil},
+		{"stasis stops groooooowth", []entity.Keyword{entity.KeywordStasis, entity.KeywordGroooooowth}, nil},
+		{"stasis stops single use", []entity.Keyword{entity.KeywordStasis, entity.KeywordSingleUse}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 5, 5, 0)},
+				map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 2, tc.kws...)})
+			got := sideEvents(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "e1"}))
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("side events = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}
+
+// A monster's die never acts twice in a round, so its rampage readies
+// nothing: a DieReadied would un-fire it and Project would count its attack
+// again for the rest of the round.
+func TestResolve_EnemyRampageReadiesNothing(t *testing.T) {
+	c := combatWith([]entity.Unit{unitWith("p1", 2, 10, 0), unitWith("p2", 10, 10, 0)}, []entity.Unit{unitWith("e1", 5, 5, 0)},
+		map[string]entity.RolledDie{"e1": kwFace(entity.DieDamage, 3, entity.KeywordRampage)})
+	evs := resolve.Resolve(c, model.Action{SourceUnitID: "e1", TargetUnitID: "p1"})
+	if countKind(evs, model.EventDied) != 1 {
+		t.Fatalf("events = %+v, want p1 to die", evs)
+	}
+	if n := countKind(evs, model.EventDieReadied); n != 0 {
+		t.Errorf("%d DieReadied for a monster's rampage, want 0", n)
 	}
 }

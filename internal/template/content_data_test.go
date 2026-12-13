@@ -26,6 +26,9 @@ func loadRealContent(t *testing.T) *Registry {
 	if err := LoadRoutesFromDir("../../data/templates/routes", reg); err != nil {
 		t.Fatalf("routes: %v", err)
 	}
+	if err := LoadKeywordsFile("../../data/templates/keywords.kdl", reg); err != nil {
+		t.Fatalf("keywords: %v", err)
+	}
 	return reg
 }
 
@@ -111,6 +114,45 @@ func TestRealContent(t *testing.T) {
 		}
 	}
 
+	// Q2's content pass: one keyword side per unit, at every level.
+	for _, kc := range []struct {
+		id    string
+		index int
+		kw    entity.Keyword
+	}{
+		{"warrior", 3, entity.KeywordCleave},
+		{"warrior_2", 3, entity.KeywordCleave},
+		{"warrior_3", 3, entity.KeywordCleave},
+		{"knight", 2, entity.KeywordSteel},
+		{"knight_2", 2, entity.KeywordSteel},
+		{"knight_3", 2, entity.KeywordSteel},
+		{"rogue", 2, entity.KeywordCruel},
+		{"rogue_2", 2, entity.KeywordCruel},
+		{"rogue_3", 2, entity.KeywordCruel},
+		{"cleric", 2, entity.KeywordRescue},
+		{"cleric_2", 2, entity.KeywordRescue},
+		{"cleric_3", 2, entity.KeywordRescue},
+		{"goblin_king", 2, entity.KeywordBloodlust},
+		{"ogre", 2, entity.KeywordHeavy},
+		{"warg", 4, entity.KeywordEliminate},
+		{"wight", 1, entity.KeywordCleave},
+	} {
+		u, found := reg.GetUnit(kc.id)
+		if !found || !u.HasDie() {
+			t.Errorf("%s: missing or has no die", kc.id)
+			continue
+		}
+		for i, f := range u.Die.Faces {
+			want := []entity.Keyword(nil)
+			if i == kc.index {
+				want = []entity.Keyword{kc.kw}
+			}
+			if !slices.Equal(f.Keywords, want) {
+				t.Errorf("%s face %d keywords = %v, want %v", kc.id, i, f.Keywords, want)
+			}
+		}
+	}
+
 	// orc: one die, a brute with a shield face (spec H, H1.6).
 	mm, ok := reg.GetUnit("orc")
 	if !ok {
@@ -191,7 +233,7 @@ func checkFaces(t *testing.T, id string, d entity.Die, want []entity.DieFace) {
 
 // nextLevel3 adds 1 to every non-blank face (spec E Proposed, level 3).
 func nextLevel3(d entity.Die) entity.Die {
-	faces := slices.Clone(d.Faces)
+	faces := entity.CopyFaces(d.Faces) // keywords carry to the next level
 	for i := range faces {
 		if faces[i].Type != entity.DieBlank {
 			faces[i].Value++

@@ -2,6 +2,7 @@ package tea
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -600,8 +601,8 @@ func TestUndo_RevivedEnemyKeepsTargets(t *testing.T) {
 	m.Combat.EnemyUnits[0].Attributes["health"] = core.Attribute{Name: "health", Base: 3}
 	m = m.startUndo()
 	m = undoActivate(t, m, "A", "e1")
-	if _, ok := m.Combat.EnemyTargets["e1"]; ok {
-		t.Fatal("expected dead e1 target to be pruned")
+	if got := m.Combat.EnemyTargets["e1"]; got != "A" {
+		t.Fatalf("EnemyTargets[e1] = %q after e1 died, want A kept (commitments are never pruned)", got)
 	}
 	m, _ = m.Update(model.UndoRequested{})
 	if got := undoEnemyHP(m, "e1"); got != 3 {
@@ -668,5 +669,59 @@ func TestRerollClicked_SuccessiveRerollsDiffer(t *testing.T) {
 	_, second := reroll(m)
 	if reflect.DeepEqual(first.Results, second.Results) {
 		t.Errorf("second reroll repeated the first: %v", first.Results)
+	}
+}
+
+func TestRoundStarted_StickyLocks(t *testing.T) {
+	m := commandModel()
+	m.Combat.PlayerUnits = slices.Clone(m.Combat.PlayerUnits)
+	m.Combat.PlayerUnits[0].Die = entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3, Keywords: []entity.Keyword{entity.KeywordSticky}}}}
+	got, _ := m.Update(model.RoundStarted{Round: 2, UnitRolls: map[string]int{"A": 0, "H": 0}})
+	if !got.Combat.RolledDice["A"].Locked {
+		t.Error("A rolled a sticky face: want it locked")
+	}
+	if got.Combat.RolledDice["H"].Locked {
+		t.Error("H rolled a plain face: want it unlocked")
+	}
+}
+
+func TestReroll_StickyLocks(t *testing.T) {
+	m := commandModel()
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	a := m.Combat.RolledDice["A"]
+	a.Faces = []entity.DieFace{{Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 2, Keywords: []entity.Keyword{entity.KeywordSticky}}}
+	m.Combat.RolledDice["A"] = a
+	got, _ := m.Update(model.RerollRequested{Results: map[string]int{"A": 1, "H": 0}})
+	if !got.Combat.RolledDice["A"].Locked {
+		t.Error("A rerolled to a sticky face: want it locked")
+	}
+	if got.Combat.RolledDice["H"].Locked {
+		t.Error("H rerolled to a plain face: want it unlocked")
+	}
+}
+
+// rampageModel is selectedModel("A") with a 3-pip rampage side and a second
+// enemy, so killing e1 doesn't end the fight.
+func rampageModel() Model {
+	m := selectedModel("A")
+	m.Combat.EnemyUnits = append(slices.Clone(m.Combat.EnemyUnits), m.Combat.EnemyUnits[0])
+	m.Combat.EnemyUnits[0] = setHealth(m.Combat.EnemyUnits[0], 3)
+	m.Combat.EnemyUnits[1].ID = "e2"
+	setFaceKeywords(&m, "A", entity.KeywordRampage)
+	return m
+}
+
+func TestRampage_ReadiesDie(t *testing.T) {
+	got := settle(rampageModel(), model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
+	if got.Combat.RolledDice["A"].Fired || got.Combat.ActivatedDice["A"] {
+		t.Fatalf("A's die fired %v, activated %v: want it ready again", got.Combat.RolledDice["A"].Fired, got.Combat.ActivatedDice["A"])
+	}
+	got, _ = got.Update(model.DieSelected{UnitID: "A"})
+	if got.Combat.SelectedUnitID != "A" {
+		t.Fatal("A's readied die is not selectable")
+	}
+	got = settle(got, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e2", Timestamp: 2})
+	if e2 := findUnitByID(got.Combat, "e2"); e2.Attributes["health"].Base != 7 {
+		t.Errorf("e2 hp = %d, want 7 after the second use", e2.Attributes["health"].Base)
 	}
 }

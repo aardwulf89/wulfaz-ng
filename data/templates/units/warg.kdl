@@ -12,7 +12,7 @@ unit id="warg" {
         face "damage" 2
         face "damage" 2
         face "damage" 3
-        face "damage" 3
+        face "damage" 3 keywords="eliminate"
         face "blank"
     }
 }

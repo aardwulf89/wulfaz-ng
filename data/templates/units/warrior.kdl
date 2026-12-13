@@ -10,7 +10,7 @@ unit id="warrior" role="warrior" level=1 {
         face "damage" 1
         face "damage" 2
         face "damage" 2
-        face "damage" 3
+        face "damage" 3 keywords="cleave"
         face "blank"
         face "blank"
     }
@@ -28,7 +28,7 @@ unit id="warrior_2" role="warrior" level=2 {
         face "damage" 2
         face "damage" 3
         face "damage" 3
-        face "damage" 4
+        face "damage" 4 keywords="cleave"
         face "damage" 1
         face "blank"
     }
@@ -46,7 +46,7 @@ unit id="warrior_3" role="warrior" level=3 {
         face "damage" 3
         face "damage" 4
         face "damage" 4
-        face "damage" 5
+        face "damage" 5 keywords="cleave"
         face "damage" 2
         face "blank"
     }

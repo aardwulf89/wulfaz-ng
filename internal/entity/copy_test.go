@@ -60,12 +60,6 @@ func TestCopyPart_RoundTrip(t *testing.T) {
 			"torso": {"center_torso"},
 			"other": {"shoulder"},
 		},
-		Triggers: []core.Trigger{
-			{Event: core.EventOnDamaged, EffectName: "spark_effect", Priority: 2},
-		},
-		Abilities: []core.Ability{
-			{ID: "punch", Tags: []core.Tag{"melee"}, Cooldown: 1},
-		},
 	}
 	copied := CopyPart(orig)
 
@@ -145,12 +139,6 @@ func TestCopyUnit_RoundTrip(t *testing.T) {
 		Parts: map[string]Part{
 			"torso": {ID: "center_torso", Tags: []core.Tag{"torso", "center"}},
 			"arm":   {ID: "left_arm", Tags: []core.Tag{"arm", "left"}},
-		},
-		Triggers: []core.Trigger{
-			{Event: core.EventOnTurnStart, EffectName: "cooldown_vent", Priority: 0},
-		},
-		Abilities: []core.Ability{
-			{ID: "jump_jets", Tags: []core.Tag{"movement"}, Charges: 2},
 		},
 		Die: Die{Faces: []DieFace{
 			{Type: DieDamage, Value: 2},
@@ -257,9 +245,6 @@ func TestCopyPart_AllFields(t *testing.T) {
 		Connections: map[string][]string{
 			"torso": {"center"},
 		},
-		Triggers: []core.Trigger{
-			{Event: core.EventOnDamaged, EffectName: "spark"},
-		},
 	}
 	copied := CopyPart(orig)
 
@@ -300,9 +285,6 @@ func TestCopyUnit_Independence(t *testing.T) {
 		},
 		Parts: map[string]Part{
 			"torso": {ID: "torso", Tags: []core.Tag{"center"}},
-		},
-		Triggers: []core.Trigger{
-			{Event: core.EventOnTurnStart, EffectName: "regen"},
 		},
 		Die: Die{Faces: []DieFace{
 			{Type: DieDamage, Value: 1},
@@ -348,7 +330,6 @@ func TestCopyUnit_NilSlices(t *testing.T) {
 		Tags:       nil,
 		Attributes: nil,
 		Parts:      nil,
-		Triggers:   nil,
 	}
 	copied := CopyUnit(orig, "new_id")
 
@@ -360,9 +341,6 @@ func TestCopyUnit_NilSlices(t *testing.T) {
 	}
 	if copied.Parts != nil {
 		t.Error("expected nil Parts")
-	}
-	if copied.Triggers != nil {
-		t.Error("expected nil Triggers")
 	}
 	if copied.Die.Faces != nil {
 		t.Error("expected nil Die.Faces")
@@ -409,5 +387,21 @@ func TestCopyRolledDiceMap_Independence(t *testing.T) {
 	}
 	if CopyRolledDiceMap(nil) != nil {
 		t.Error("nil map copied to non-nil")
+	}
+}
+
+func TestCopyDie_DeepCopiesKeywords(t *testing.T) {
+	orig := Die{Faces: []DieFace{{Type: DieDamage, Value: 2, Keywords: []Keyword{KeywordCleave}}}}
+	copied := CopyDie(orig)
+	copied.Faces[0].Keywords[0] = KeywordPain
+	if orig.Faces[0].Keywords[0] != KeywordCleave {
+		t.Errorf("CopyDie shares keywords: orig now %v", orig.Faces[0].Keywords)
+	}
+
+	rd := RolledDie{Faces: []DieFace{{Type: DieShield, Value: 1, Keywords: []Keyword{KeywordSteel}}}}
+	rc := CopyRolledDie(rd)
+	rc.Faces[0].Keywords[0] = KeywordPain
+	if rd.Faces[0].Keywords[0] != KeywordSteel {
+		t.Errorf("CopyRolledDie shares keywords: orig now %v", rd.Faces[0].Keywords)
 	}
 }

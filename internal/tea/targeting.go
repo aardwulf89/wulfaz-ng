@@ -1,11 +1,9 @@
 package tea
 
 import (
-	"math/rand"
 	"slices"
 
 	"wulfaz/internal/entity"
-	"wulfaz/internal/model"
 )
 
 // BoardSpaces is the number of positions on the combat board.
@@ -15,14 +13,6 @@ const BoardSpaces = 10
 func getHP(u entity.Unit) int {
 	if h, ok := u.Attributes["health"]; ok {
 		return h.Base
-	}
-	return 0
-}
-
-// getShields returns unit's current shields.
-func getShields(u entity.Unit) int {
-	if s, ok := u.Attributes["shields"]; ok {
-		return s.Base
 	}
 	return 0
 }
@@ -53,35 +43,9 @@ func targetable(units []entity.Unit) []entity.Unit {
 	return valid
 }
 
-// GetValidEnemyTargets returns the living units of the opposing side.
-func GetValidEnemyTargets(enemies []entity.Unit) []entity.Unit { return targetable(enemies) }
-
 // GetValidAlliedTargets returns the living units of the own side
 // (for shield/heal targeting).
 func GetValidAlliedTargets(allies []entity.Unit) []entity.Unit { return targetable(allies) }
-
-// FilterDoomedTargets removes targets that will die from incoming damage.
-// Returns remaining targets, or all targets if all would be doomed.
-func FilterDoomedTargets(enemies []entity.Unit, incoming map[string]int, combat model.CombatModel) []entity.Unit {
-	var remaining []entity.Unit
-
-	for _, e := range enemies {
-		incomingDmg := incoming[e.ID]
-		hp := getHP(e)
-		shields := getShields(e)
-		effective := hp + shields
-
-		if incomingDmg < effective {
-			remaining = append(remaining, e)
-		}
-	}
-
-	// If all would be doomed, return original list
-	if len(remaining) == 0 {
-		return enemies
-	}
-	return remaining
-}
 
 // SelectLowestHP returns the unit ID with lowest HP from candidates.
 // Ties: first in slice order.
@@ -96,12 +60,4 @@ func SelectLowestHP(units []entity.Unit) string {
 	})
 
 	return units[0].ID
-}
-
-// SelectRandomTarget returns a random unit ID from candidates.
-func SelectRandomTarget(units []entity.Unit, rng *rand.Rand) string {
-	if len(units) == 0 {
-		return ""
-	}
-	return units[rng.Intn(len(units))].ID
 }

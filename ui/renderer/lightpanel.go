@@ -9,6 +9,7 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -47,19 +48,19 @@ type LightPanel struct {
 	OpenedAt, ClosingAt int64
 }
 
-// FaceText describes a die face in words. target names the unit it is
-// aimed at, or is empty.
-func FaceText(face entity.DieFace, target string) string {
+// FaceText describes a die face showing pips in words. target names the
+// unit it is aimed at, or is empty.
+func FaceText(face entity.DieFace, pips int, target string) string {
 	var s string
 	switch face.Type {
 	case entity.DieDamage:
-		s = fmt.Sprintf("Deal %d damage", face.Value)
+		s = fmt.Sprintf("Deal %d damage", pips)
 	case entity.DieShield:
-		s = fmt.Sprintf("Shield %d", face.Value)
+		s = fmt.Sprintf("Shield %d", pips)
 	case entity.DieHeal:
-		s = fmt.Sprintf("Heal %d", face.Value)
+		s = fmt.Sprintf("Heal %d", pips)
 	case entity.DieMana:
-		return fmt.Sprintf("Add %d mana", face.Value)
+		return fmt.Sprintf("Add %d mana", pips)
 	case entity.DieBlank:
 		return "Blank"
 	default:
@@ -85,13 +86,22 @@ func findUnit(combat model.CombatModel, id string) (entity.Unit, bool) {
 // unitFaces returns the faces of a unit's die: the rolled die if it has
 // one, else its template die.
 func unitFaces(combat model.CombatModel, u entity.Unit) []entity.DieFace {
-	if rolled, ok := combat.RolledDice[u.ID]; ok {
-		return rolled.Faces
+	if _, ok := combat.RolledDice[u.ID]; ok {
+		return resolve.EffectiveFaces(combat, u.ID)
 	}
 	if u.HasDie() {
 		return u.Die.Faces
 	}
 	return nil
+}
+
+// facePips is the pips face i of u shows: computed in a fight, its base
+// value otherwise.
+func facePips(combat model.CombatModel, u entity.Unit, faces []entity.DieFace, i int) int {
+	if _, ok := combat.RolledDice[u.ID]; ok {
+		return resolve.FacePips(combat, u.ID, i)
+	}
+	return faces[i].Value
 }
 
 // currentFaceIndex is the unit's rolled face index, or -1 without a roll.
@@ -103,15 +113,15 @@ func currentFaceIndex(combat model.CombatModel, id string) int {
 }
 
 // panelFace resolves faceIndex (-1 for the current face) to a face.
-func panelFace(combat model.CombatModel, u entity.Unit, faceIndex int) entity.DieFace {
+func panelFace(combat model.CombatModel, u entity.Unit, faceIndex int) (entity.DieFace, int) {
 	if faceIndex < 0 {
 		faceIndex = currentFaceIndex(combat, u.ID)
 	}
 	faces := unitFaces(combat, u)
 	if faceIndex < 0 || faceIndex >= len(faces) {
-		return entity.DieFace{Type: entity.DieBlank}
+		return entity.DieFace{Type: entity.DieBlank}, 0
 	}
-	return faces[faceIndex]
+	return faces[faceIndex], facePips(combat, u, faces, faceIndex)
 }
 
 // panelTarget names the unit an enemy's current face is aimed at: from
@@ -127,7 +137,8 @@ func panelTarget(combat model.CombatModel, unitID string, faceIndex int) string 
 		return ""
 	}
 	var targetID string
-	switch panelFace(combat, u, cur).Type {
+	face, _ := panelFace(combat, u, cur)
+	switch face.Type {
 	case entity.DieDamage:
 		targetID = combat.EnemyTargets[unitID]
 	case entity.DieShield, entity.DieHeal:
@@ -342,9 +353,9 @@ func drawExplanation(
 	s int,
 ) {
 	drawPanelBox(screen, r, unitColor(combat, u.ID))
-	face := panelFace(combat, u, p.FaceIndex)
+	face, pips := panelFace(combat, u, p.FaceIndex)
 	dieX := r.Min.X + (r.Dx()-DieBoxSize)/2
-	drawDieBox(screen, float32(dieX), float32(r.Min.Y+s), face, 0)
+	drawDieBox(screen, float32(dieX), float32(r.Min.Y+s), face, pips, 0)
 	y := r.Min.Y + 2*s + DieBoxSize
 	for _, line := range explanationLines(combat, p, r.Dx(), s) {
 		DrawTextCentered(screen, line, (r.Min.X+r.Max.X)/2, y)
@@ -359,7 +370,8 @@ func explanationLines(combat model.CombatModel, p LightPanel, w, s int) []string
 	if !ok {
 		return nil
 	}
-	desc := FaceText(panelFace(combat, u, p.FaceIndex), panelTarget(combat, u.ID, p.FaceIndex))
+	face, pips := panelFace(combat, u, p.FaceIndex)
+	desc := FaceText(face, pips, panelTarget(combat, u.ID, p.FaceIndex))
 	return wrapText(desc, w-2*s, MeasureTextWidth)
 }
 
@@ -380,7 +392,7 @@ func drawDiePanel(
 	}
 	cx := (r.Min.X + r.Max.X) / 2
 	DrawTextCentered(clip, DisplayName(u.TemplateID), cx, r.Min.Y+s)
-	hp := fmt.Sprintf("HP %d/%d", getAttr(u, "health"), getAttr(u, "max_health"))
+	hp := fmt.Sprintf("HP %d/%d", max(getAttr(u, "health"), 0), getAttr(u, "max_health"))
 	if sh := getAttr(u, "shields"); sh > 0 {
 		hp += fmt.Sprintf("  ⛨ %d", sh)
 	}
@@ -400,6 +412,6 @@ func drawDiePanel(
 		case faces[i].Type == entity.DieBlank:
 			state = 4
 		}
-		drawDieBox(clip, float32(fr.Min.X), float32(fr.Min.Y), faces[i], state)
+		drawDieBox(clip, float32(fr.Min.X), float32(fr.Min.Y), faces[i], facePips(combat, u, faces, i), state)
 	}
 }

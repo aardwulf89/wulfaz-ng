@@ -13,6 +13,14 @@ type Registry struct {
 	encounters map[string]EncounterTemplate
 	lines      map[string]UnitLine
 	routes     map[string]Route
+	keywords   map[entity.Keyword]KeywordText
+}
+
+// KeywordText is a keyword's player-facing name and one-sentence description,
+// from keywords.kdl.
+type KeywordText struct {
+	Name string
+	Text string
 }
 
 func NewRegistry() *Registry {
@@ -22,6 +30,7 @@ func NewRegistry() *Registry {
 		encounters: make(map[string]EncounterTemplate),
 		lines:      make(map[string]UnitLine),
 		routes:     make(map[string]Route),
+		keywords:   make(map[entity.Keyword]KeywordText),
 	}
 }
 
@@ -62,6 +71,11 @@ func (r *Registry) GetEncounter(id string) (EncounterTemplate, bool) {
 	return e, ok
 }
 
+// RegisterKeyword records a keyword's player text, replacing any earlier one.
+func (r *Registry) RegisterKeyword(k entity.Keyword, text KeywordText) {
+	r.keywords[k] = text
+}
+
 // RegisterRoute records a route template (spec H), replacing one with the same ID.
 func (r *Registry) RegisterRoute(rt Route) {
 	r.routes[rt.ID] = rt
@@ -76,6 +90,7 @@ func (r *Registry) Snapshot() Content {
 		Encounters: sortedValues(r.encounters),
 		Lines:      maps.Clone(r.lines),
 		Route:      r.route(),
+		Keywords:   maps.Clone(r.keywords),
 	}
 }
 

@@ -30,7 +30,7 @@ func TestFaceText(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := FaceText(tt.face, tt.target); got != tt.want {
+			if got := FaceText(tt.face, tt.face.Value, tt.target); got != tt.want {
 				t.Errorf("FaceText = %q, want %q", got, tt.want)
 			}
 		})

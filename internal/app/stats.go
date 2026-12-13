@@ -7,7 +7,9 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 	"wulfaz/internal/tea"
+	"wulfaz/internal/template"
 	"wulfaz/ui/renderer"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -117,11 +119,47 @@ func (a *App) syncStatsDisplay(now int64) {
 		a.clearStats()
 		return
 	}
+	m := a.shown()
+	inFight := m.Phase == model.PhaseCombat
+	faces := shownDiceFaces(m.Combat, inFight, *unit)
 	a.gameUI.SetNameText(renderer.DisplayName(unit.TemplateID))
 	a.gameUI.SetHPText(formatHPBar(*unit))
 	a.gameUI.SetShieldText(formatShields(*unit))
-	a.gameUI.SetDescText("")
-	a.gameUI.SetDiceFaces(getDiceFaces(*unit))
+	a.gameUI.SetDescText(keywordLines(faces, m.Content.Keywords))
+	a.gameUI.SetDiceFaces(getDiceFaces(faces))
+}
+
+// shownDiceFaces is unit's faces as the sidebar shows them: in a fight with
+// a rolled die, the effective faces at their computed pips
+// (resolve.FacePips); otherwise the die's own faces at base values.
+func shownDiceFaces(combat model.CombatModel, inFight bool, unit entity.Unit) []entity.DieFace {
+	if _, rolled := combat.RolledDice[unit.ID]; !inFight || !rolled {
+		return unit.Die.Faces
+	}
+	faces := resolve.EffectiveFaces(combat, unit.ID)
+	for i := range faces {
+		faces[i].Value = resolve.FacePips(combat, unit.ID, i)
+	}
+	return faces
+}
+
+// keywordLines describes faces' keywords, one line per face that has any:
+// "Face 2: Cleave — <text>; Engage — <text>". Faces count from 1. It is
+// empty when no face has a keyword.
+func keywordLines(faces []entity.DieFace, texts map[entity.Keyword]template.KeywordText) string {
+	var lines []string
+	for i, f := range faces {
+		if len(f.Keywords) == 0 {
+			continue
+		}
+		parts := make([]string, 0, len(f.Keywords))
+		for _, k := range f.Keywords {
+			kt := texts[k]
+			parts = append(parts, kt.Name+" — "+kt.Text)
+		}
+		lines = append(lines, fmt.Sprintf("Face %d: %s", i+1, strings.Join(parts, "; ")))
+	}
+	return strings.Join(lines, "\n")
 }
 
 // findUnit locates a unit by ID in the current phase's data. In combat it
@@ -172,7 +210,7 @@ func formatHPBar(unit entity.Unit) string {
 	return fmt.Sprintf("%s%s %d/%d",
 		strings.Repeat("■", filled),
 		strings.Repeat("□", empty),
-		hp, maxHP)
+		max(hp, 0), maxHP) // hp can go below 0 on death; it shows as 0
 }
 
 // formatShields returns shield display string.
@@ -188,11 +226,11 @@ func formatShields(unit entity.Unit) string {
 	return fmt.Sprintf("⛨ %d", shields)
 }
 
-// getDiceFaces returns the unit's die faces for display.
-// Returns nil if the die has fewer than 6 faces.
-func getDiceFaces(unit entity.Unit) []entity.DieFace {
-	if len(unit.Die.Faces) < 6 {
+// getDiceFaces returns faces for the dice net, or nil when there are fewer
+// than 6.
+func getDiceFaces(faces []entity.DieFace) []entity.DieFace {
+	if len(faces) < 6 {
 		return nil
 	}
-	return unit.Die.Faces
+	return faces
 }

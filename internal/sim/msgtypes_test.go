@@ -8,7 +8,7 @@ import (
 
 // msgTypeCount is the number of Msg types in internal/model. Update it when
 // adding a Msg.
-const msgTypeCount = 59 // P3b final review: + QuitUnsavedRequested, ExitUnsavedRequested; P3b: - PlayerPaused, PlayerResumed, PauseMenuNavigated; + MenuOpened, MenuClosed, MenuNavigated, AbandonRequested, ConfirmCanceled, NewCampaignRequested; J1.11: + HealthSet, ItemGranted; K1: + ManaDieUsed, SpellSelected, SpellDeselected, SpellCast; N1: + ZoneSelected, ResultsClosed, CampaignLeft; N2: + CampaignResumed, CampaignSaved, SaveDeleted
+const msgTypeCount = 57 // Q2.11 (D18): - the two trigger-cascade Msgs; P3b final review: + QuitUnsavedRequested, ExitUnsavedRequested; P3b: - PlayerPaused, PlayerResumed, PauseMenuNavigated; + MenuOpened, MenuClosed, MenuNavigated, AbandonRequested, ConfirmCanceled, NewCampaignRequested; J1.11: + HealthSet, ItemGranted; K1: + ManaDieUsed, SpellSelected, SpellDeselected, SpellCast; N1: + ZoneSelected, ResultsClosed, CampaignLeft; N2: + CampaignResumed, CampaignSaved, SaveDeleted
 
 func TestMsgKinds_Repo(t *testing.T) {
 	kinds, err := MsgKinds("../model")

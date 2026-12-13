@@ -44,6 +44,9 @@ func applyItemEffect(out entity.Unit, e ItemEffect) entity.Unit {
 	}
 	faces := out.Die.Faces
 	for _, i := range selectFaces(faces, e) {
+		if faces[i].Has(entity.KeywordStasis) {
+			continue // D21: items never change a stasis side
+		}
 		switch e.Kind {
 		case ItemSetSide:
 			faces[i] = entity.DieFace{Type: entity.DieType(e.Type), Value: e.Value}

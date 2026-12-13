@@ -385,7 +385,7 @@ func TestResolveAction_EnemyDamageWithShieldAbsorption(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{},
 	}
 
-	result := ResolveAction(combat, enemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
+	result := ResolveAction(combat, resolve.EnemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
 	if result.SourceUnitID != "enemy1" {
@@ -427,7 +427,7 @@ func TestResolveAction_EnemyHealCappedAtMaxHealth(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{"enemy1": "enemy1"},
 	}
 
-	result := ResolveAction(combat, enemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
+	result := ResolveAction(combat, resolve.EnemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
 	if len(result.Events) != 1 {
@@ -463,7 +463,7 @@ func TestResolveAction_EnemyOnlyDamageDice(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{},
 	}
 
-	result := ResolveAction(combat, enemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
+	result := ResolveAction(combat, resolve.EnemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
 	if len(result.Events) != 1 {
@@ -493,7 +493,7 @@ func TestResolveAction_EnemyOnlyHealDice(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{"e0": "e0"},
 	}
 
-	result := ResolveAction(combat, enemyAction(combat, "e0"), 1000)().(model.ActionResolved)
+	result := ResolveAction(combat, resolve.EnemyAction(combat, "e0"), 1000)().(model.ActionResolved)
 	after := resolve.Apply(combat, result.Events)
 
 	if len(result.Events) != 1 {
@@ -509,252 +509,89 @@ func TestResolveAction_EnemyOnlyHealDice(t *testing.T) {
 
 // ===== Dead Unit Target Pruning Tests =====
 
-func TestPruneDeadTargets(t *testing.T) {
-	alive := func(id string) entity.Unit {
-		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{"health": {Base: 10}}}
+// execModel is commandModel in the enemy phase with heroes A, H, Z (10 hp)
+// and enemies e1, e2 (10 hp), each with a 3-pip damage side. targets commits
+// the enemies' attacks.
+func execModel(targets map[string]string) Model {
+	m := commandModel()
+	m.Combat.DicePhase = model.DicePhaseExecution
+	z := setHealth(m.Combat.PlayerUnits[1], 10)
+	z.ID = "Z"
+	m.Combat.PlayerUnits = append(slices.Clone(m.Combat.PlayerUnits), z)
+	e2 := setHealth(m.Combat.EnemyUnits[0], 10)
+	e2.ID = "e2"
+	m.Combat.EnemyUnits = append(slices.Clone(m.Combat.EnemyUnits), e2)
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	for _, id := range []string{"e1", "e2"} {
+		m.Combat.RolledDice[id] = entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, Locked: true}
 	}
-	dead := func(id string) entity.Unit {
-		return entity.Unit{ID: id, Attributes: map[string]core.Attribute{"health": {Base: 0}}}
-	}
+	m.Combat.EnemyTargets = targets
+	return m
+}
 
-	tests := []struct {
-		name    string
-		targets map[string]string
-		sources []entity.Unit
-		dests   []entity.Unit
-		want    map[string]string
-	}{
-		{
-			name:    "empty map unchanged",
-			targets: map[string]string{},
-			sources: []entity.Unit{alive("s1")},
-			dests:   []entity.Unit{alive("d1")},
-			want:    map[string]string{},
-		},
-		{
-			name:    "all alive unchanged",
-			targets: map[string]string{"s1": "d1", "s2": "d2"},
-			sources: []entity.Unit{alive("s1"), alive("s2")},
-			dests:   []entity.Unit{alive("d1"), alive("d2")},
-			want:    map[string]string{"s1": "d1", "s2": "d2"},
-		},
-		{
-			name:    "dead source removed",
-			targets: map[string]string{"alive1": "dest1", "dead1": "dest2"},
-			sources: []entity.Unit{alive("alive1"), dead("dead1")},
-			dests:   []entity.Unit{alive("dest1"), alive("dest2")},
-			want:    map[string]string{"alive1": "dest1"},
-		},
-		{
-			name:    "dead dest removed",
-			targets: map[string]string{"src1": "alive1", "src2": "dead1"},
-			sources: []entity.Unit{alive("src1"), alive("src2")},
-			dests:   []entity.Unit{alive("alive1"), dead("dead1")},
-			want:    map[string]string{"src1": "alive1"},
-		},
-		{
-			name:    "both dead clears all",
-			targets: map[string]string{"dead1": "dead2"},
-			sources: []entity.Unit{dead("dead1")},
-			dests:   []entity.Unit{dead("dead2")},
-			want:    map[string]string{},
-		},
+// runExecution plays the enemy phase from its first click and returns the
+// end Model and every ActionResolved it produced.
+func runExecution(m Model) (Model, []model.ActionResolved) {
+	r := NewRuntime(m)
+	var got []model.ActionResolved
+	r.SetObserver(func(msg model.Msg) {
+		if ar, ok := msg.(model.ActionResolved); ok {
+			got = append(got, ar)
+		}
+	})
+	r.dispatch(model.ExecutionAdvanceClicked{Timestamp: 1})
+	return r.Model(), got
+}
+
+func TestEnemyExecution_E21(t *testing.T) {
+	m := execModel(map[string]string{"e1": "A", "e2": "H"})
+	m.Combat.EnemyUnits[0] = setHealth(m.Combat.EnemyUnits[0], 0) // the heroes killed e1
+	m.Combat.PlayerUnits[1] = withAttribute(m.Combat.PlayerUnits[1], "shields", core.Attribute{Name: "shields", Base: 3})
+	got, acts := runExecution(m)
+	if len(acts) != 1 || acts[0].SourceUnitID != "e2" {
+		t.Fatalf("actions = %+v, want one from e2", acts)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := pruneDeadTargets(tt.targets, tt.sources, tt.dests)
-			if len(got) != len(tt.want) {
-				t.Fatalf("len = %d, want %d; got %v", len(got), len(tt.want), got)
-			}
-			for k, v := range tt.want {
-				if got[k] != v {
-					t.Errorf("got[%q] = %q, want %q", k, got[k], v)
-				}
-			}
-		})
+	if ev := acts[0].Events; len(ev) != 1 || ev[0].TargetUnitID != "H" || ev[0].ShieldAbsorbed != 3 {
+		t.Errorf("e2's events = %+v, want 3 on H, all absorbed", ev)
+	}
+	if hp := findUnitByID(got.Combat, "H").Attributes["health"].Base; hp != 10 {
+		t.Errorf("H hp = %d, want 10", hp)
+	}
+	if len(got.Combat.EnemyTargets) != 2 {
+		t.Errorf("EnemyTargets = %v, want both entries kept", got.Combat.EnemyTargets)
+	}
+	if !got.Combat.RolledDice["e2"].Fired {
+		t.Error("e2 acted: want its die fired")
 	}
 }
 
-func TestEnemyExecution_SkipsDeadSource(t *testing.T) {
-	// Bug 1: Dead enemy (killed during player command) should not execute.
-	// enemy1 is dead (HP=0) but has a target entry. After processing any
-	// ActionResolved, pruning should remove enemy1's entry so
-	// advanceEnemyExecution skips it.
-	m := Model{
-		Version: 1,
-		Combat: model.CombatModel{
-			Phase:     model.CombatActive,
-			DicePhase: model.DicePhaseExecution,
-			EnemyTargets: map[string]string{
-				"enemy1": "player1", // enemy1 is dead, should be pruned
-				"enemy2": "player1", // enemy2 is alive, should execute
-			},
-			EnemyDefenseTargets: map[string]string{},
-			PlayerUnits: []entity.Unit{
-				{
-					ID:       "player1",
-					Position: 0,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 50},
-					},
-				},
-			},
-			EnemyUnits: []entity.Unit{
-				{
-					ID:       "enemy1",
-					Position: 0,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 0}, // Dead!
-					},
-				},
-				{
-					ID:       "enemy2",
-					Position: 1,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 30},
-					},
-				},
-			},
-		},
+func TestEnemyExecution_DeadTargetSlot(t *testing.T) {
+	m := execModel(map[string]string{"e1": "H", "e2": "H"})
+	m.Combat.RolledDice["e1"] = entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 20}}, Locked: true}
+	m.Combat.RolledDice["e2"] = entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 2, Keywords: []entity.Keyword{entity.KeywordCleave}}}, Locked: true}
+	got, acts := runExecution(m)
+	if len(acts) != 2 {
+		t.Fatalf("actions = %+v, want two", acts)
 	}
-
-	// Simulate enemy2 executing (which triggers pruning). enemy2 deals 5 damage to player1.
-	msg := model.ActionResolved{
-		SourceUnitID: "enemy2",
-		Events: []model.Event{
-			{Kind: model.EventDamaged, TargetUnitID: "player1", Value: 5},
-		},
-		Timestamp: 1000,
+	for _, ev := range acts[1].Events {
+		if ev.TargetUnitID == "H" {
+			t.Errorf("e2 hit dead H: %+v", ev)
+		}
 	}
-
-	newM, _ := m.Update(msg)
-
-	// enemy1's target entry should have been pruned (dead source).
-	// enemy2→player1 survives (both alive).
-	if _, ok := newM.Combat.EnemyTargets["enemy1"]; ok {
-		t.Error("dead enemy1 should be pruned from EnemyTargets")
-	}
-	if len(newM.Combat.EnemyTargets) != 1 {
-		t.Errorf("EnemyTargets len = %d, want 1", len(newM.Combat.EnemyTargets))
+	for id, want := range map[string]int{"A": 8, "Z": 8} {
+		if hp := findUnitByID(got.Combat, id).Attributes["health"].Base; hp != want {
+			t.Errorf("%s hp = %d, want %d", id, hp, want)
+		}
 	}
 }
 
-func TestEnemyExecution_SkipsDeadTarget_ChainKill(t *testing.T) {
-	// Bug 2: enemy1 kills player1, then enemy2 should not target the dead player1.
-	// After enemy1's results are applied, pruning removes enemy2→player1 entry.
-	m := Model{
-		Version: 1,
-		Combat: model.CombatModel{
-			Phase:     model.CombatActive,
-			DicePhase: model.DicePhaseExecution,
-			EnemyTargets: map[string]string{
-				"enemy1": "player1", // enemy1 just killed player1
-				"enemy2": "player1", // enemy2 also targets player1 — should be pruned
-			},
-			EnemyDefenseTargets: map[string]string{},
-			PlayerUnits: []entity.Unit{
-				{
-					ID:       "player1",
-					Position: 0,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 10}, // Will die from enemy1's attack
-					},
-				},
-				{ID: "player2", Position: 2, Attributes: map[string]core.Attribute{"health": {Base: 50}}}, // survivor keeps the fight going
-			},
-			EnemyUnits: []entity.Unit{
-				{
-					ID:       "enemy1",
-					Position: 0,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 40},
-					},
-				},
-				{
-					ID:       "enemy2",
-					Position: 1,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 30},
-					},
-				},
-			},
-		},
-	}
-
-	// enemy1's effects kill player1 (HP 10 → 0)
-	msg := model.ActionResolved{
-		SourceUnitID: "enemy1",
-		Events: []model.Event{
-			{Kind: model.EventDamaged, TargetUnitID: "player1", Value: 10},
-		},
-		Timestamp: 1000,
-	}
-
-	newM, cmd := m.Update(msg)
-
-	// Both entries pruned: enemy1→player1 (dead dest) and enemy2→player1 (dead dest).
-	if len(newM.Combat.EnemyTargets) != 0 {
-		t.Errorf("EnemyTargets len = %d, want 0; got %v", len(newM.Combat.EnemyTargets), newM.Combat.EnemyTargets)
-	}
-
-	// With no targets left, execution should transition to DicePhaseRoundEnd.
-	if cmd != nil {
-		t.Errorf("expected nil cmd (all remaining targets pruned), got non-nil")
-	}
-	if newM.Combat.DicePhase != model.DicePhaseRoundEnd {
-		t.Errorf("DicePhase = %v, want DicePhaseRoundEnd", newM.Combat.DicePhase)
-	}
-}
-
-func TestEnemyExecution_SkipsDeadDefenseTarget(t *testing.T) {
-	// Bug 2 (defense variant): enemy2 has heal targeting dead enemy1.
-	// Pruning should remove the entry.
-	m := Model{
-		Version: 1,
-		Combat: model.CombatModel{
-			Phase:               model.CombatActive,
-			DicePhase:           model.DicePhaseExecution,
-			EnemyTargets:        map[string]string{},
-			EnemyDefenseTargets: map[string]string{"enemy2": "enemy1"},
-			PlayerUnits: []entity.Unit{
-				{
-					ID:       "player1",
-					Position: 0,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 100},
-					},
-				},
-			},
-			EnemyUnits: []entity.Unit{
-				{
-					ID:       "enemy2",
-					Position: 1,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 100},
-					},
-				},
-				{
-					ID:       "enemy1",
-					Position: 0,
-					Attributes: map[string]core.Attribute{
-						"health": {Base: 0}, // Dead!
-					},
-				},
-			},
-		},
-	}
-
-	// Process a no-op ActionResolved to trigger pruning
-	msg := model.ActionResolved{
-		SourceUnitID: "enemy2",
-		Events:       nil,
-		Timestamp:    1000,
-	}
-
-	newM, _ := m.Update(msg)
-
-	if len(newM.Combat.EnemyDefenseTargets) != 0 {
-		t.Errorf("EnemyDefenseTargets len = %d, want 0; got %v",
-			len(newM.Combat.EnemyDefenseTargets), newM.Combat.EnemyDefenseTargets)
+func TestEnemyExecution_DeadSourceInert(t *testing.T) {
+	m := execModel(map[string]string{"e1": "A", "e2": "A"})
+	m.Combat.EnemyUnits[0] = setHealth(m.Combat.EnemyUnits[0], 0)
+	_, acts := runExecution(m)
+	for _, ar := range acts {
+		if ar.SourceUnitID == "e1" {
+			t.Errorf("dead e1 produced %+v", ar)
+		}
 	}
 }

@@ -1,5 +1,7 @@
 package entity
 
+import "slices"
+
 // DieType represents the type of effect a die produces.
 type DieType string
 
@@ -13,8 +15,30 @@ const (
 
 // DieFace represents a single face on a die.
 type DieFace struct {
-	Type  DieType
-	Value int
+	Type     DieType
+	Value    int
+	Keywords []Keyword // in authored order; nil when none
+}
+
+// Has reports whether f carries keyword k.
+func (f DieFace) Has(k Keyword) bool { return slices.Contains(f.Keywords, k) }
+
+// Equal reports whether f and g have the same type, value and keywords in the
+// same order. Nil and empty keyword lists are equal.
+func (f DieFace) Equal(g DieFace) bool {
+	return f.Type == g.Type && f.Value == g.Value && slices.Equal(f.Keywords, g.Keywords)
+}
+
+// CopyFaces returns a deep copy of faces. Nil stays nil.
+func CopyFaces(faces []DieFace) []DieFace {
+	if faces == nil {
+		return nil
+	}
+	out := make([]DieFace, len(faces))
+	for i, f := range faces {
+		out[i] = DieFace{Type: f.Type, Value: f.Value, Keywords: slices.Clone(f.Keywords)}
+	}
+	return out
 }
 
 // Die represents a die template with multiple faces.

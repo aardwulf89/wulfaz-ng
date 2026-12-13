@@ -122,6 +122,9 @@ func validContent() *Registry {
 	reg.RegisterEncounter(EncounterTemplate{ID: "med", Name: "Med", Zone: "z", Units: []string{"small_mech"}})
 	reg.RegisterEncounter(EncounterTemplate{ID: "hard", Name: "Hard", Zone: "z", Boss: true, Units: []string{"large_mech"}})
 	reg.RegisterItem(ItemTemplate{ID: "ok_item", Name: "Ok", Effects: []ItemEffect{{Kind: ItemMaxHP, Amount: 1}}})
+	for _, k := range entity.AllKeywords() {
+		reg.RegisterKeyword(k, KeywordText{Name: k.ID(), Text: "Text."})
+	}
 	return reg
 }
 
@@ -263,4 +266,63 @@ func TestValidateContent_RoleLines(t *testing.T) {
 			t.Errorf("%s: err = %v, want it to contain %q", name, err, c.want)
 		}
 	}
+}
+
+func TestValidateContent_Keywords(t *testing.T) {
+	kw := func(ks ...entity.Keyword) []entity.Keyword { return ks }
+	tests := []struct {
+		name string
+		edit func(*Registry)
+		want string // "" means valid
+	}{
+		{
+			name: "repel on a damage face",
+			edit: func(r *Registry) {
+				setFace0(r, entity.DieFace{Type: entity.DieDamage, Value: 1, Keywords: kw(entity.KeywordRepel)})
+			},
+			want: `unit template "small_mech": face 1: keyword "repel" does not fit a damage face`,
+		},
+		{
+			name: "cleave then descend",
+			edit: func(r *Registry) {
+				setFace0(r, entity.DieFace{Type: entity.DieDamage, Value: 1, Keywords: kw(entity.KeywordCleave, entity.KeywordDescend)})
+			},
+			want: `unit template "small_mech": face 1: descend cannot be added to a side with cleave`,
+		},
+		{
+			name: "descend then cleave",
+			edit: func(r *Registry) {
+				setFace0(r, entity.DieFace{Type: entity.DieDamage, Value: 1, Keywords: kw(entity.KeywordDescend, entity.KeywordCleave)})
+			},
+		},
+		{
+			name: "missing text",
+			edit: func(r *Registry) { delete(r.keywords, entity.KeywordCleave) },
+			want: `keyword "cleave": no text`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := validContent()
+			tt.edit(reg)
+			err := ValidateContent(reg)
+			if tt.want == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v, want it to contain %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// setFace0 replaces face 0 of the small_mech template.
+func setFace0(r *Registry, f entity.DieFace) {
+	u, _ := r.GetUnit("small_mech")
+	u.Die = entity.CopyDie(u.Die)
+	u.Die.Faces[0] = f
+	r.RegisterUnit("small_mech", u)
 }

@@ -9,6 +9,7 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
@@ -45,15 +46,16 @@ type IntentView struct {
 
 // IntentLines derives the lines to draw. Per enemy in ID order, one line if
 // its own panel has strength, then one if its target's panel has. Only a
-// planned damage attack on a living hero draws.
+// living enemy's planned damage attack on a hero draws; a hero who died
+// keeps the line, since the attack still lands on its slot (Ref §20).
 func IntentLines(combat model.CombatModel, strength map[string]float32) []IntentLine {
 	var lines []IntentLine
 	for _, e := range slices.Sorted(maps.Keys(combat.EnemyTargets)) {
 		t := combat.EnemyTargets[e]
-		if !unitAlive(combat.PlayerUnits, t) {
+		if !unitAlive(combat.EnemyUnits, e) || !combat.IsPlayerUnit(t) {
 			continue
 		}
-		value, ok := damageValue(combat.RolledDice, e)
+		value, ok := damageValue(combat, e)
 		if !ok {
 			continue
 		}
@@ -68,12 +70,12 @@ func IntentLines(combat model.CombatModel, strength map[string]float32) []Intent
 	return lines
 }
 
-// IntentTicks lists the enemies that plan to hit a hero, sorted by ID,
-// whatever their strength.
+// IntentTicks lists the living enemies that plan to hit a hero, sorted by
+// ID, whatever their strength.
 func IntentTicks(combat model.CombatModel) []string {
 	var ticks []string
 	for _, e := range slices.Sorted(maps.Keys(combat.EnemyTargets)) {
-		if unitAlive(combat.PlayerUnits, combat.EnemyTargets[e]) {
+		if unitAlive(combat.EnemyUnits, e) && combat.IsPlayerUnit(combat.EnemyTargets[e]) {
 			ticks = append(ticks, e)
 		}
 	}
@@ -85,15 +87,33 @@ func VirtualScale(w, h int) int {
 	return max(1, min(max(w, h)/290, min(w, h)/155))
 }
 
-func damageValue(rolled map[string]entity.RolledDie, id string) (int, bool) {
-	if f := rolled[id].CurrentFace(); f.Type == entity.DieDamage {
-		return f.Value, true
+// damageValue is enemy id's computed damage pips, if its face deals damage
+// and has pips above 0.
+func damageValue(combat model.CombatModel, id string) (int, bool) {
+	if _, ok := combat.RolledDice[id]; !ok {
+		return 0, false
+	}
+	if f, pips := resolve.CurrentPips(combat, id); f.Type == entity.DieDamage && pips > 0 {
+		return pips, true
 	}
 	return 0, false
 }
 
-// unitAlive reports whether id is one of units and alive: with
-// PlayerUnits it also says id is a hero.
+// IncomingBadges maps each living hero the queued enemy actions will hurt
+// to the hp they take after shields, overkill included (resolve.Project).
+// The board recomputes it every frame, so it follows every action.
+func IncomingBadges(combat model.CombatModel) map[string]int {
+	loss := resolve.Project(combat).Loss
+	out := map[string]int{}
+	for _, u := range combat.PlayerUnits {
+		if n := loss[u.ID]; n > 0 && u.IsAlive() {
+			out[u.ID] = n
+		}
+	}
+	return out
+}
+
+// unitAlive reports whether id is one of units and alive.
 func unitAlive(units []entity.Unit, id string) bool {
 	for _, u := range units {
 		if u.ID == id {
