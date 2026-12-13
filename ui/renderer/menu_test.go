@@ -97,11 +97,19 @@ func TestMenuLines(t *testing.T) {
 }
 
 // The rows can shrink under the cursor (Review Focus 2): no row is marked.
+// Final review minor 4: a cursor past the rows (they shrank under it) marks
+// the row it wraps to, the row Left/Right and Enter act on.
 func TestMenuLines_CursorPastRows(t *testing.T) {
-	for _, l := range menuLines(menuModel(model.PhaseHub, model.Menu{Open: true, Cursor: 9})) {
+	m := menuModel(model.PhaseHub, model.Menu{Open: true, Cursor: 9})
+	want := "> " + menuRowLabel(m, tea.MenuRows(m)[9%len(tea.MenuRows(m))])
+	var marked []string
+	for _, l := range menuLines(m) {
 		if strings.HasPrefix(l.Text, "> ") {
-			t.Errorf("line %q marked with the cursor past the rows", l.Text)
+			marked = append(marked, l.Text)
 		}
+	}
+	if len(marked) != 1 || !strings.HasPrefix(marked[0], want) {
+		t.Errorf("marked %q, want only %q", marked, want)
 	}
 }
 

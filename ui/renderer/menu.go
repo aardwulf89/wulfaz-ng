@@ -69,11 +69,12 @@ func menuLines(m tea.Model) []overlayLine {
 	}
 
 	rows := tea.MenuRows(m)
+	cursor := tea.MenuCursor(m)
 	lines := []overlayLine{{Text: "=== MENU ===", Y: 0}}
 	rowY := 30
 	for i, row := range rows {
 		prefix := "  "
-		if i == m.Menu.Cursor {
+		if i == cursor {
 			prefix = "> "
 		}
 		text := prefix + menuRowLabel(m, row)

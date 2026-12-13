@@ -42,6 +42,7 @@ type App struct {
 	exit            bool                  // the menu's exit row: Update ends the game
 	confirmAt       int64                 // when the app first saw the confirm up (unix ns), for confirmGuard
 	seenConfirm     model.MenuConfirm     // the confirm syncConfirm last saw
+	quietUntil      int64                 // screen input waits until then (unix ns) after the menu leaves a screen
 	debug           debugState            // WULFAZ_DEBUG=1 cheat keys and overlay (J1.12)
 	intent          *intentState          // Per-unit arrow strength (spec M: view state, not Model)
 	panels          lightPanels           // Open explanation and die panels (spec M G5: view state, not Model)
@@ -411,7 +412,16 @@ func (a *App) pollInput(now int64) {
 		return
 	}
 	if menuUp(a.shown()) {
+		before := a.shown().Phase
 		a.pollMenuInput(now)
+		if a.shown().Phase != before {
+			// A double-click on the menu's exit must not land its second
+			// click on the next screen (final review minor 5).
+			a.quietUntil = now + confirmGuard
+		}
+		return
+	}
+	if now < a.quietUntil {
 		return
 	}
 

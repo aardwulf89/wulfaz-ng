@@ -17,6 +17,10 @@ import (
 // Between fights an item (slot, bag, card, or the one being dragged) wins
 // over its tile (spec G3).
 func (a *App) updateHoveredUnit() {
+	if menuUp(a.shown()) { // nothing under the overlay is hovered (final review minor 6)
+		a.hoveredUnitID, a.hoveredItemID = "", ""
+		return
+	}
 	mx, my := ebiten.CursorPosition()
 	pt := image.Point{mx, my}
 	if a.shown().Phase == model.PhaseInterCombat || a.shown().Phase == model.PhaseHub {

@@ -25,10 +25,16 @@ func MenuRows(m Model) []model.MenuRow {
 	return append(rows, model.MenuRowExit)
 }
 
-// menuRow is the row under the cursor, the cursor wrapped into the rows.
+// MenuCursor is the index of the row under the menu's cursor: the cursor
+// wrapped into MenuRows, should the rows have shrunk under it. The overlay
+// marks it and every input acts on it.
+func MenuCursor(m Model) int {
+	return wrap(m.Menu.Cursor, len(MenuRows(m)))
+}
+
+// menuRow is the row under the cursor (MenuCursor).
 func (m Model) menuRow() model.MenuRow {
-	rows := MenuRows(m)
-	return rows[wrap(m.Menu.Cursor, len(rows))]
+	return MenuRows(m)[MenuCursor(m)]
 }
 
 // wrap is i mod n, in [0, n).

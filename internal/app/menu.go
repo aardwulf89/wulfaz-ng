@@ -117,14 +117,10 @@ func (a *App) pollMenuInput(now int64) {
 	}
 }
 
-// menuRow is the row under the menu's cursor, or MenuRowUnknown.
+// menuRow is the row under the menu's cursor (tea.MenuCursor).
 func (a *App) menuRow() model.MenuRow {
 	m := a.shown()
-	rows := tea.MenuRows(m)
-	if c := m.Menu.Cursor; c >= 0 && c < len(rows) {
-		return rows[c]
-	}
-	return model.MenuRowUnknown
+	return tea.MenuRows(m)[tea.MenuCursor(m)]
 }
 
 // clickMenuRow moves the cursor to row i, one listed step at a time, then

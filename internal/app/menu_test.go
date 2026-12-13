@@ -416,3 +416,57 @@ func TestMenuClick_StaleRowIndex(t *testing.T) {
 		t.Errorf("menu %+v phase %d, want nothing done", m.Menu, m.Phase)
 	}
 }
+
+// Final review minor 4: Enter acts on the row a cursor past the rows wraps
+// to, the row the overlay marks.
+func TestMenu_EnterWrapsCursorPastRows(t *testing.T) {
+	_, hub := hubFixture()
+	hub.Menu = model.Menu{Open: true, Cursor: 10} // 6 rows: wraps to 4, Save and quit to title
+	a, in := screenApp(hub)
+	press(a, in, ebiten.KeyEnter, t0)
+	if a.rt.Model().Phase != model.PhaseMenu {
+		t.Errorf("phase %d, want the title", a.rt.Model().Phase)
+	}
+}
+
+// Final review minor 5: a double-click on a menu exit does not land its
+// second click on the next screen's card.
+func TestMenu_LeavingQuietsTheNextScreen(t *testing.T) {
+	a, in := abandonableCombat()
+	press(a, in, ebiten.KeyEscape, ms(0))
+	for i := range 5 {
+		press(a, in, ebiten.KeyDown, ms(1+i))
+	}
+	press(a, in, ebiten.KeyEnter, ms(10))
+	press(a, in, ebiten.KeyY, ms(500))
+	if a.rt.Model().Phase != model.PhaseExpeditionEnded {
+		t.Fatalf("phase %d, want the results", a.rt.Model().Phase)
+	}
+	a.hitRegions = titleCards[:1]
+	in.frame()
+	clickAt(a, in, ebiten.MouseButtonLeft, image.Pt(50, 50))
+	a.pollInput(ms(600))
+	if a.rt.Model().Phase != model.PhaseExpeditionEnded {
+		t.Fatalf("phase %d: a click 100 ms after Yes closed the results", a.rt.Model().Phase)
+	}
+	in.frame()
+	clickAt(a, in, ebiten.MouseButtonLeft, image.Pt(50, 50))
+	a.pollInput(ms(1000))
+	if a.rt.Model().Phase != model.PhaseHub {
+		t.Errorf("phase %d: a deliberate click did not close the results", a.rt.Model().Phase)
+	}
+}
+
+// Final review minor 6: no unit is hovered under the menu.
+func TestHover_NotUnderMenu(t *testing.T) {
+	a, _ := inputApp(panelCombat())
+	a.updateHoveredUnit() // the cursor at (0, 0) is over hero A
+	if a.hoveredUnitID != "A" {
+		t.Fatalf("fixture: hovered %q, want A", a.hoveredUnitID)
+	}
+	a.do(tea.KeyFor[model.MenuOpened](tea.ActionKey{}))
+	a.updateHoveredUnit()
+	if a.hoveredUnitID != "" {
+		t.Errorf("hovered %q under the menu, want none", a.hoveredUnitID)
+	}
+}
