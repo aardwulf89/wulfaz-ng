@@ -37,12 +37,17 @@ type saveFile struct {
 var runningFields = map[string]bool{"Content": true, "Settings": true, "SavePath": true, "SaveNotice": true}
 
 // SaveShape identifies the saved Model's type: the first 16 hex digits of
-// the sha256 of its shape. A build that changes the saved type refuses an
-// older save with no version to bump.
+// the sha256 of its shape and of the saved enums' values. A build that
+// changes either refuses an older save with no version to bump.
 func SaveShape() string { return saveShape() }
 
 var saveShape = sync.OnceValue(func() string {
-	t := reflect.TypeFor[Model]()
+	return saveShapeOf(reflect.TypeFor[Model](), saveEnums())
+})
+
+// saveShapeOf hashes struct type t's saved fields (all but runningFields)
+// with the enum table enums.
+func saveShapeOf(t reflect.Type, enums string) string {
 	var b strings.Builder
 	for f := range t.Fields() {
 		if runningFields[f.Name] {
@@ -50,9 +55,47 @@ var saveShape = sync.OnceValue(func() string {
 		}
 		fmt.Fprintf(&b, "%s %s;", f.Name, shapeOf(f.Type))
 	}
+	b.WriteString(enums)
 	sum := sha256.Sum256([]byte(b.String()))
 	return hex.EncodeToString(sum[:])[:16]
-})
+}
+
+// saveEnums is the name=value table of the iota enums the save holds as
+// numbers. The reflected type cannot see a constant added or reordered, so
+// this table carries them into the shape. A new enum in the Model belongs
+// here.
+func saveEnums() string {
+	var b strings.Builder
+	add := func(name string, v int) { fmt.Fprintf(&b, "%s=%d;", name, v) }
+	add("PhaseMenu", int(model.PhaseMenu))
+	add("PhaseCombat", int(model.PhaseCombat))
+	add("PhaseInterCombat", int(model.PhaseInterCombat))
+	add("PhaseCampaignWon", int(model.PhaseCampaignWon))
+	add("PhaseHub", int(model.PhaseHub))
+	add("PhaseExpeditionEnded", int(model.PhaseExpeditionEnded))
+	add("CombatSetup", int(model.CombatSetup))
+	add("CombatActive", int(model.CombatActive))
+	add("CombatPaused", int(model.CombatPaused))
+	add("CombatResolved", int(model.CombatResolved))
+	add("DicePhaseNone", int(model.DicePhaseNone))
+	add("DicePhasePreview", int(model.DicePhasePreview))
+	add("DicePhasePlayerCommand", int(model.DicePhasePlayerCommand))
+	add("DicePhaseExecution", int(model.DicePhaseExecution))
+	add("DicePhaseRoundEnd", int(model.DicePhaseRoundEnd))
+	add("OutcomeUnknown", int(model.OutcomeUnknown))
+	add("OutcomeCleared", int(model.OutcomeCleared))
+	add("OutcomeDefeated", int(model.OutcomeDefeated))
+	add("OutcomeAbandoned", int(model.OutcomeAbandoned))
+	add("ChoiceReward", int(model.ChoiceReward))
+	add("ChoiceFight", int(model.ChoiceFight))
+	add("PauseRowResolution", model.PauseRowResolution)
+	add("PauseRowFullscreen", model.PauseRowFullscreen)
+	add("PauseRowVSync", model.PauseRowVSync)
+	add("PauseRowTargetButton", model.PauseRowTargetButton)
+	add("PauseRowQuit", model.PauseRowQuit)
+	add("PauseMenuItemCount", model.PauseMenuItemCount)
+	return b.String()
+}
 
 // shapeOf is a deterministic text of t: its kind and name, and for a
 // struct its fields in order, for a map its key and element, for a slice
@@ -110,18 +153,26 @@ func (m Model) EncodeSave() ([]byte, error) {
 // corrupt JSON, a save of another shape, and a save that names an id c does
 // not have. Its error is one line, for the title screen's notice.
 func DecodeSave(data []byte, c template.Content) (Model, error) {
-	var f saveFile
+	// The shape is read first: another build's Model may not decode at all.
+	var f struct {
+		Shape string          `json:"shape"`
+		Model json.RawMessage `json:"model"`
+	}
 	if err := json.Unmarshal(data, &f); err != nil {
 		return Model{}, fmt.Errorf("corrupt save: %w", err)
 	}
 	if f.Shape != SaveShape() {
 		return Model{}, errors.New("save from another build")
 	}
-	if err := checkRefs(f.Model, c); err != nil {
+	var m Model
+	if err := json.Unmarshal(f.Model, &m); err != nil {
+		return Model{}, fmt.Errorf("corrupt save: %w", err)
+	}
+	if err := checkRefs(m, c); err != nil {
 		return Model{}, err
 	}
-	f.Model.Content = c
-	return f.Model, nil
+	m.Content = c
+	return m, nil
 }
 
 // checkRefs reports the first id of m that later code looks up in c and c

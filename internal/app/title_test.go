@@ -84,7 +84,7 @@ func TestLoadTitle(t *testing.T) {
 	for name, data := range map[string]string{
 		"another build": `{"shape": "0000000000000000", "model": {}}`,
 		"corrupt":       "{",
-		"wrong types":   `{"model": 3}`,
+		"wrong types":   `{"shape": "` + tea.SaveShape() + `", "model": 3}`,
 	} {
 		if err := os.WriteFile(a.savePath, []byte(data), 0o600); err != nil {
 			t.Fatal(err)

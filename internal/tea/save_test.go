@@ -102,6 +102,7 @@ func TestDecodeSave(t *testing.T) {
 		{name: "empty file", data: []byte{}, wantErr: "corrupt"},
 		{name: "truncated", data: valid[:len(valid)/2], wantErr: "corrupt"},
 		{name: "another build", data: otherBuild, wantErr: "another build"},
+		{name: "another build, a field's type changed", data: []byte(`{"shape":"0123456789abcdef","model":{"Seed":"x"}}`), wantErr: "another build"},
 		{name: "unknown zone", data: enc(func(m *Model) { m.Campaign.Cleared = map[string]bool{"zz": true} }), wantErr: `unknown zone "zz"`},
 		{name: "unknown template", data: enc(func(m *Model) { m.PlayerRoster[1].TemplateID = "dragon" }), wantErr: `unknown unit template "dragon"`},
 		{name: "unknown enemy template", data: enc(func(m *Model) { m.Combat.EnemyUnits[0].TemplateID = "dragon" }), wantErr: `unknown unit template "dragon"`},
@@ -148,6 +149,14 @@ func TestSaveShape(t *testing.T) {
 	}
 	if first == shapeOf(reflect.TypeFor[b]()) {
 		t.Error("shapeOf misses a changed field type")
+	}
+	if saveShapeOf(reflect.TypeFor[a](), "PhaseCombat=1") == saveShapeOf(reflect.TypeFor[a](), "PhaseCombat=2") {
+		t.Error("the shape misses a changed enum value")
+	}
+	for _, want := range []string{"PhaseCombat=1", "CombatPaused=2", "DicePhasePlayerCommand=2", "OutcomeCleared=1", "ChoiceFight=1", "PauseRowQuit=4"} {
+		if !strings.Contains(saveEnums(), want) {
+			t.Errorf("saveEnums() lacks %s", want)
+		}
 	}
 	if len(SaveShape()) != 16 {
 		t.Errorf("SaveShape %q, want 16 hex digits", SaveShape())
@@ -546,7 +555,7 @@ func TestWin_DeletesSaveThroughDo(t *testing.T) {
 
 func TestSaveErrorReason(t *testing.T) {
 	_, jsonErr := DecodeSave([]byte("{"), testContent())
-	_, typeErr := DecodeSave([]byte(`{"model": 3}`), testContent())
+	_, typeErr := DecodeSave([]byte(`{"shape":"`+SaveShape()+`","model": 3}`), testContent())
 	for _, tc := range []struct {
 		name string
 		err  error
