@@ -405,7 +405,7 @@ confirm stay as they are.
   info, number keys respect panels, and Z undoes.
 - **Limits:** Clicks still act on press (P2). No change to the end-turn
   confirm's blocking, spec F's empty-board rule, or spec M's D4 to D6.
-- **Decided:** everything under Decided above except Click on release. End round: item 6 (clicks act on press) Drop: delivered by P2 (commits 02037c5..0d3b913, merged 7ee3f56). Item 7 (tasks-file status churn) Drop: dropped at the end round on request. Item 2 (Escape during the end-turn confirm pauses) → Escape cancels the confirm. Phase P3, with Escape in the hub leaving the campaign (one pause menu for Escape everywhere).
+- **Decided:** everything under Decided above except Click on release. End round: item 6 (clicks act on press) Drop: delivered by P2 (commits 02037c5..0d3b913, merged 7ee3f56). Item 7 (tasks-file status churn) Drop: dropped at the end round on request. Item 2 (Escape during the end-turn confirm pauses) → Escape cancels the confirm. Phase P3, with Escape in the hub leaving the campaign (one pause menu for Escape everywhere). End round 2: number keys 1-5 stay inert in execution and round end (Record); a number key for an empty slot keeps ending preview, like a click on empty board (Record); Escape and a click in the same frame keep dropping the click, Escape first (Record); locking during the roll animation and the stunned and auto-locked refusals stay unchanged, outside spec P (Record).
 - **Proposed:** everything under Proposed above except The click
   tracker.
 - **Depends on:** none
@@ -506,6 +506,9 @@ abandons the expedition).
   - In the menu, Enter activates the action rows; Left/Right cycle only
     the settings rows. Rows and the confirm's Y/N are clickable on
     release, through P2's click tracker.
+  - End round 2: an on-screen notice when saving is off (no config
+    directory) is not built: Drop, on request. Saving off stays
+    reported in the log only.
 - **Proposed:** a phase-independent menu state on the Model (open,
   cursor, a pending confirm) in place of `Combat.PauseMenuCursor`; combat
   pause becomes the menu open in combat. Rows: the settings rows; Quit to
