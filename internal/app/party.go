@@ -12,10 +12,10 @@ import (
 // Party view input (spec G Q9, Q12-Q14): pure functions from pointer state
 // and hit regions to Msgs. The App only polls Ebitengine and dispatches.
 
-// pressAction returns the action a left press at pt takes between fights:
+// pickupAction returns the action a left press at pt takes between fights:
 // an item under the pointer is picked up (the caller then moves the ghost
-// to pt); else a card is chosen. Nothing during a drag.
-func pressAction(regions []renderer.HitRegion, pt image.Point, m tea.Model) (tea.ActionKey, bool) {
+// to pt). The drag stays on the press (spec P). Nothing during a drag.
+func pickupAction(regions []renderer.HitRegion, pt image.Point, m tea.Model) (tea.ActionKey, bool) {
 	if m.ItemDrag.Active {
 		return tea.ActionKey{}, false
 	}
@@ -27,6 +27,16 @@ func pressAction(regions []renderer.HitRegion, pt image.Point, m tea.Model) (tea
 			return tea.ActionKey{}, false
 		}
 		return tea.KeyFor[model.ItemDragStarted](tea.ActionKey{Loc: r.Loc}), true
+	}
+	return tea.ActionKey{}, false
+}
+
+// cardAction returns the action a left click at pt takes between fights: the
+// card under the pointer is chosen. Cards choose on the click, which acts on
+// release (spec P). Nothing during a drag.
+func cardAction(regions []renderer.HitRegion, pt image.Point, m tea.Model) (tea.ActionKey, bool) {
+	if m.ItemDrag.Active {
+		return tea.ActionKey{}, false
 	}
 	for _, r := range regions {
 		if r.Type == "card" && pt.In(r.Rect) {

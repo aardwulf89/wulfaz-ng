@@ -3,12 +3,16 @@ package app
 import (
 	"image"
 	"math"
+	"reflect"
 	"testing"
 
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 	"wulfaz/internal/template"
+	"wulfaz/ui/layout"
 	"wulfaz/ui/renderer"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 func slotAt(id string, s int) model.ItemLoc {
@@ -36,28 +40,28 @@ func partyFixture() ([]renderer.HitRegion, tea.Model) {
 	return regions, m
 }
 
-func TestPressAction(t *testing.T) {
+func TestPickupAction(t *testing.T) {
 	regions, m := partyFixture()
 	for _, tc := range []struct {
 		name string
 		pt   image.Point
 		want model.Msg // nil: no action
 	}{
-		{"card", image.Pt(50, 40), model.ChoiceSelected{Index: 0}},
+		{"card", image.Pt(50, 40), nil}, // cards choose on the click (cardAction)
 		{"filled slot", image.Pt(20, 120), model.ItemDragStarted{From: slotAt("p1", 0)}},
 		{"empty slot", image.Pt(20, 180), nil},
 		{"filled bag cell", image.Pt(30, 230), model.ItemDragStarted{From: bagCell(0)}},
 		{"empty bag cell", image.Pt(100, 230), nil},
 		{"tile body", image.Pt(70, 150), nil},
 	} {
-		got, ok := pressAction(regions, tc.pt, m)
+		got, ok := pickupAction(regions, tc.pt, m)
 		if ok != (tc.want != nil) || (ok && got != tea.KeyOf(tc.want)) {
-			t.Errorf("%s: pressAction = %#v,%v, want %#v", tc.name, got, ok, tc.want)
+			t.Errorf("%s: pickupAction = %#v,%v, want %#v", tc.name, got, ok, tc.want)
 		}
 	}
 	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
-	if got, ok := pressAction(regions, image.Pt(50, 40), m); ok {
-		t.Errorf("drag active: pressAction = %#v, want none", got)
+	if got, ok := pickupAction(regions, image.Pt(30, 230), m); ok {
+		t.Errorf("drag active: pickupAction = %#v, want none", got)
 	}
 }
 
@@ -163,9 +167,83 @@ func TestChoiceKey(t *testing.T) {
 	}
 }
 
-func TestPressAction_HubCard(t *testing.T) {
+func TestCardAction(t *testing.T) {
+	regions, m := partyFixture()
+	if k, ok := cardAction(regions, image.Pt(50, 40), m); !ok || k != tea.KeyOf(model.ChoiceSelected{Index: 0}) {
+		t.Errorf("card 0 = %#v, %v; want ChoiceSelected 0", k, ok)
+	}
+	if k, ok := cardAction(regions, image.Pt(30, 230), m); ok {
+		t.Errorf("bag cell = %#v, want none", k)
+	}
+	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
+	if k, ok := cardAction(regions, image.Pt(50, 40), m); ok {
+		t.Errorf("drag active: cardAction = %#v, want none", k)
+	}
+}
+
+func TestCardAction_HubCard(t *testing.T) {
 	regions, m := hubFixture()
-	if k, ok := pressAction(regions, image.Pt(50, 40), m); !ok || k != tea.KeyOf(model.ZoneSelected{ZoneID: "z1"}) {
-		t.Errorf("hub card press = %#v, %v; want ZoneSelected z1", k, ok)
+	if k, ok := cardAction(regions, image.Pt(50, 40), m); !ok || k != tea.KeyOf(model.ZoneSelected{ZoneID: "z1"}) {
+		t.Errorf("hub card = %#v, %v; want ZoneSelected z1", k, ok)
+	}
+}
+
+// partyApp is an App on m with regions as last frame's, every point in the
+// game area, input scripted and every dispatched Msg recorded in msgs.
+func partyApp(regions []renderer.HitRegion, m tea.Model) (*App, *fakeInput, *[]model.Msg) {
+	in := newFakeInput()
+	m.Version = 1
+	a := &App{
+		rt:         tea.NewRuntime(m),
+		gameUI:     &layout.GameUI{CenterRect: image.Rect(0, 0, 1000, 1000)},
+		hitRegions: regions,
+		input:      in,
+	}
+	var msgs []model.Msg
+	a.rt.SetObserver(func(msg model.Msg) { msgs = append(msgs, msg) })
+	return a, in, &msgs
+}
+
+// A zone card chooses on release over it, not on the press (spec P, Click on
+// release).
+func TestPollPartyInput_CardOnRelease(t *testing.T) {
+	regions, m := hubFixture()
+	a, in, msgs := partyApp(regions, m)
+	in.press(ebiten.MouseButtonLeft, image.Pt(50, 40))
+	a.trackClicks()
+	a.pollPartyInput()
+	if len(*msgs) != 0 {
+		t.Fatalf("press alone sent %v, want nothing", *msgs)
+	}
+	in.frame()
+	in.release(ebiten.MouseButtonLeft)
+	a.trackClicks()
+	a.pollPartyInput()
+	if want := []model.Msg{model.ZoneSelected{ZoneID: "z1"}}; !reflect.DeepEqual(*msgs, want) {
+		t.Errorf("msgs = %#v, want %#v", *msgs, want)
+	}
+}
+
+// Review Focus 4: an item picked up and released over a card drops; the card
+// is not chosen (the item drag keeps press and release, spec P).
+func TestPollPartyInput_DragOverCardDropsOnly(t *testing.T) {
+	regions, m := hubFixture()
+	a, in, msgs := partyApp(regions, m)
+	in.press(ebiten.MouseButtonLeft, image.Pt(30, 230)) // the filled bag cell
+	a.trackClicks()
+	a.pollPartyInput()
+	in.frame()
+	in.cursor = image.Pt(50, 40) // card 0
+	in.release(ebiten.MouseButtonLeft)
+	a.trackClicks()
+	a.pollPartyInput()
+	if len(*msgs) != 2 {
+		t.Fatalf("msgs = %#v, want ItemDragStarted then ItemDropped", *msgs)
+	}
+	if _, ok := (*msgs)[0].(model.ItemDragStarted); !ok {
+		t.Errorf("first msg = %#v, want ItemDragStarted", (*msgs)[0])
+	}
+	if _, ok := (*msgs)[1].(model.ItemDropped); !ok {
+		t.Errorf("second msg = %#v, want ItemDropped", (*msgs)[1])
 	}
 }

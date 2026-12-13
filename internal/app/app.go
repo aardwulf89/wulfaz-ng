@@ -463,20 +463,20 @@ func (a *App) escapeCombat() {
 // screenCardTriggered reports SPACE, Enter, or a click on the end screen's
 // one card.
 func (a *App) screenCardTriggered() bool {
-	if inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+	if in := a.in(); in.IsKeyJustPressed(ebiten.KeySpace) || in.IsKeyJustPressed(ebiten.KeyEnter) {
 		return true
 	}
 	_, ok := a.clickedCard()
 	return ok
 }
 
-// clickedCard reports the index of the screen card the left button was just
-// pressed on.
+// clickedCard reports the index of the screen card the left button clicked
+// this frame (on release, spec P).
 func (a *App) clickedCard() (int, bool) {
-	if !inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
+	pt, ok := a.clicks.clicked(ebiten.MouseButtonLeft)
+	if !ok {
 		return 0, false
 	}
-	pt := image.Pt(ebiten.CursorPosition())
 	for _, r := range a.hitRegions {
 		if r.Type == "card" && pt.In(r.Rect) {
 			return r.Index, true
@@ -490,14 +490,15 @@ func (a *App) clickedCard() (int, bool) {
 // is New Campaign; card 0 is Continue, card 1 New Campaign.
 func (a *App) pollTitleInput() {
 	now := time.Now().UnixNano()
+	in := a.in()
 	switch {
-	case inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter):
+	case in.IsKeyJustPressed(ebiten.KeySpace) || in.IsKeyJustPressed(ebiten.KeyEnter):
 		if a.title.canContinue && !a.title.confirm {
 			a.chooseTitle(titleContinue, now)
 		} else {
 			a.chooseTitle(titleNew, now)
 		}
-	case inpututil.IsKeyJustPressed(ebiten.KeyN):
+	case in.IsKeyJustPressed(ebiten.KeyN):
 		a.chooseTitle(titleNew, now)
 	default:
 		if i, ok := a.clickedCard(); ok {
@@ -553,11 +554,19 @@ func (a *App) pollPartyInput() {
 	if a.shots != nil {
 		return // the dev screenshot sequence drives the drag; the real mouse would drop it
 	}
-	mx, my := ebiten.CursorPosition()
+	in := a.in()
+	mx, my := in.CursorPosition()
 	pt := image.Pt(mx, my)
-	pressed := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
-	if inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && a.gameUI.IsMouseInGameArea(mx, my) {
-		if k, ok := pressAction(a.hitRegions, pt, a.shown()); ok {
+	pressed := in.IsMouseButtonPressed(ebiten.MouseButtonLeft)
+	// An item is picked up on the press; a card chooses on the click, which
+	// acts on release over the same card (spec P).
+	if in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) && a.gameUI.IsMouseInGameArea(mx, my) {
+		if k, ok := pickupAction(a.hitRegions, pt, a.shown()); ok {
+			a.do(k)
+		}
+	}
+	if cpt, ok := a.clicks.clicked(ebiten.MouseButtonLeft); ok && a.gameUI.IsMouseInGameArea(cpt.X, cpt.Y) {
+		if k, ok := cardAction(a.hitRegions, cpt, a.shown()); ok {
 			a.do(k)
 		}
 	}

@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"image"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,6 +13,10 @@ import (
 
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
+	"wulfaz/ui/layout"
+	"wulfaz/ui/renderer"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // clock is the tests' time: each tick is a second after the last, past the
@@ -219,5 +224,56 @@ func TestChooseTitle_DoublePressKeepsSave(t *testing.T) {
 	a.chooseTitle(titleNew, t0+int64(time.Second))
 	if a.rt.Model().Phase != model.PhaseHub {
 		t.Errorf("a deliberate second press: phase %d, want the hub", a.rt.Model().Phase)
+	}
+}
+
+// titleCards are the title's Continue (0) and New Campaign (1) cards.
+var titleCards = []renderer.HitRegion{
+	{Rect: image.Rect(0, 0, 100, 100), Type: "card", Index: 0, DieIndex: -1},
+	{Rect: image.Rect(200, 0, 300, 100), Type: "card", Index: 1, DieIndex: -1},
+}
+
+// A title card chooses on release over it, not on the press (spec P, Click
+// on release).
+func TestPollTitleInput_CardOnRelease(t *testing.T) {
+	a := titleApp(t)
+	in := newFakeInput()
+	a.input, a.gameUI, a.hitRegions = in, &layout.GameUI{CenterRect: image.Rect(0, 0, 1000, 1000)}, titleCards
+	in.press(ebiten.MouseButtonLeft, image.Pt(250, 50))
+	a.trackClicks()
+	a.pollTitleInput()
+	if a.rt.Model().Phase != model.PhaseMenu {
+		t.Fatalf("phase %d after a press alone, want the title", a.rt.Model().Phase)
+	}
+	in.frame()
+	in.release(ebiten.MouseButtonLeft)
+	a.trackClicks()
+	a.pollTitleInput()
+	if a.rt.Model().Phase == model.PhaseMenu {
+		t.Error("still on the title after a click on New Campaign")
+	}
+}
+
+// The results card closes the results on release, not on the press.
+func TestPollInput_ResultsCardOnRelease(t *testing.T) {
+	in := newFakeInput()
+	a := &App{
+		rt:         tea.NewRuntime(tea.Model{Version: 1, Phase: model.PhaseExpeditionEnded}),
+		gameUI:     &layout.GameUI{CenterRect: image.Rect(0, 0, 1000, 1000)},
+		hitRegions: titleCards[:1],
+		input:      in,
+	}
+	in.press(ebiten.MouseButtonLeft, image.Pt(50, 50))
+	a.trackClicks()
+	a.pollInput()
+	if a.rt.Model().Phase != model.PhaseExpeditionEnded {
+		t.Fatalf("phase %d after a press alone, want the results", a.rt.Model().Phase)
+	}
+	in.frame()
+	in.release(ebiten.MouseButtonLeft)
+	a.trackClicks()
+	a.pollInput()
+	if a.rt.Model().Phase != model.PhaseHub {
+		t.Errorf("phase %d after a click, want the hub", a.rt.Model().Phase)
 	}
 }
