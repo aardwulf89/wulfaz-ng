@@ -522,7 +522,11 @@ func Apply(combat model.CombatModel, events []model.Event) model.CombatModel {
 				combat.Statuses = model.CopyStatuses(combat.Statuses)
 				ownStatuses = true
 			}
-			combat.Statuses[ev.TargetUnitID] = applyStatus(combat.Statuses[ev.TargetUnitID], ev)
+			if st := applyStatus(combat.Statuses[ev.TargetUnitID], ev); st.IsZero() {
+				delete(combat.Statuses, ev.TargetUnitID)
+			} else {
+				combat.Statuses[ev.TargetUnitID] = st
+			}
 		case model.EventManaGained:
 			combat.Mana += ev.Value
 		case model.EventPipsChanged, model.EventSideBlanked:

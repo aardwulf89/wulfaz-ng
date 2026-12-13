@@ -753,6 +753,10 @@ func TestApply_UpkeepTicked(t *testing.T) {
 	if want := (model.UnitStatus{Poison: 2}); !reflect.DeepEqual(got.Statuses["h1"], want) {
 		t.Errorf("after two ticks %+v, want %+v", got.Statuses["h1"], want)
 	}
+	got = resolve.Apply(statusCombat(model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusBoost, Value: 1}}}), []model.Event{tick})
+	if _, ok := got.Statuses["h1"]; ok {
+		t.Errorf("a unit left with no status keeps an entry: %+v", got.Statuses)
+	}
 }
 
 func TestApply_MaxHealthGained(t *testing.T) {

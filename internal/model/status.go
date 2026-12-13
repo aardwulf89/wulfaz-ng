@@ -102,6 +102,12 @@ func (s UnitStatus) Has(k StatusKind) bool {
 	return slices.ContainsFunc(s.Timed, func(t TimedStatus) bool { return t.Kind == k })
 }
 
+// IsZero reports whether s holds no status at all.
+func (s UnitStatus) IsZero() bool {
+	return s.Poison == 0 && s.Regen == 0 && s.PermaBoost == 0 && len(s.Petrified) == 0 && len(s.Timed) == 0 &&
+		s.Cleanse == CleanseBudget{}
+}
+
 // Clone returns a copy of s that shares no backing array with it.
 func (s UnitStatus) Clone() UnitStatus {
 	s.Petrified = slices.Clone(s.Petrified)

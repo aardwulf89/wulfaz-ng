@@ -107,10 +107,11 @@ func TestChooseEnemyTarget_Golden(t *testing.T) {
 	t.Run("E20", func(t *testing.T) {
 		el := []entity.Keyword{entity.KeywordEliminate}
 		c := targetingCombat(map[string]int{"H1": 5, "H2": 4, "H3": 5}, order,
-			[]monster{{"P", 2, nil}, {"M", 1, el}}, map[string]string{"P": "H1"})
+			[]monster{{"M", 1, el}}, nil)
 		c.PlayerUnits[2] = unitWith("H3", 6, 6, 0)
+		c.Statuses = map[string]model.UnitStatus{"H1": {Poison: 2}, "H2": {Regen: 3}}
 		if got := resolve.ChooseEnemyTarget(c, "M", 0); got != "H1" {
-			t.Errorf("eliminate picked %s, want H1 (projected 3)", got)
+			t.Errorf("eliminate picked %s, want H1 (projected 3 after poison; H2 4, regen excluded)", got)
 		}
 
 		c = targetingCombat(map[string]int{"H1": 5, "H2": 4, "H3": 5}, order,

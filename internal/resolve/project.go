@@ -23,7 +23,10 @@ func (p Projection) Doomed(id string) bool {
 // order, each on the state the previous one left. An enemy that is dead at
 // its turn, or whose die has already fired, is skipped. Actions resolve at
 // depth 1, so deathwish, defy and rescue inside them don't project again
-// (ruling: projection depth). Net poison is 0 until Q4.
+// (ruling: projection depth). Then each living unit's HP loses its net
+// upkeep poison, read after the queued actions so poison they place counts
+// (oracle 2026-12-13, item 17). Loss stays action damage only: defy and the
+// incoming badge leave poison out.
 func Project(combat model.CombatModel) Projection {
 	work := combat
 	loss := map[string]int{}
@@ -43,6 +46,9 @@ func Project(combat model.CombatModel) Projection {
 	for _, u := range slices.Concat(work.PlayerUnits, work.EnemyUnits) {
 		if h, ok := u.Attributes["health"]; ok {
 			hp[u.ID] = h.Base
+			if h.Base > 0 {
+				hp[u.ID] -= netPoisonLoss(work, u)
+			}
 		}
 	}
 	return Projection{HP: hp, Loss: loss}

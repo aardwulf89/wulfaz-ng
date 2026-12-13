@@ -135,3 +135,29 @@ func TestProject_FledSkipped(t *testing.T) {
 		t.Errorf("loss after the flee = %d, want 0", p.Loss["h1"])
 	}
 }
+
+func TestProject_Poison(t *testing.T) {
+	c := combatWith([]entity.Unit{unitWith("h1", 5, 5, 0), unitWith("h2", 4, 5, 0), unitWith("h3", 5, 5, 0)},
+		[]entity.Unit{unitWith("e1", 9, 9, 0)},
+		map[string]entity.RolledDie{"e1": kwFace(entity.DieDamage, 1, entity.KeywordPoison)})
+	c.EnemyTargets = map[string]string{"e1": "h3"}
+	c.Statuses = map[string]model.UnitStatus{"h1": {Poison: 2}, "h2": {Regen: 3}}
+	p := resolve.Project(c)
+	for id, want := range map[string]int{"h1": 3, "h2": 4, "h3": 3} {
+		if p.HP[id] != want {
+			t.Errorf("HP[%s] = %d, want %d", id, p.HP[id], want)
+		}
+	}
+	if p.Loss["h1"] != 0 || p.Loss["h3"] != 1 {
+		t.Errorf("Loss = %v, want h1 0 (poison excluded), h3 1", p.Loss)
+	}
+}
+
+func TestFacePips_DeathwishOnPoison(t *testing.T) {
+	c := combatWith([]entity.Unit{unitWith("h1", 2, 5, 0)}, []entity.Unit{unitWith("e1", 9, 9, 0)},
+		map[string]entity.RolledDie{"h1": kwFace(entity.DieDamage, 2, entity.KeywordDeathwish)})
+	c.Statuses = map[string]model.UnitStatus{"h1": {Poison: 2}}
+	if got := resolve.FacePips(c, "h1", 0); got != 4 {
+		t.Errorf("deathwish pips = %d, want 4 (doomed by upkeep poison)", got)
+	}
+}
