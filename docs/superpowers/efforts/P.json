@@ -1,0 +1,39 @@
+{
+  "umbrella": "docs/superpowers/specs/P.md",
+  "base": "main",
+  "learned": [
+    "Slice & Dice reference answers for this effort (desktop default, 3.3.14) came from oracle conversation 6c8379d5-71a1-43e4-a488-c525f9911d52; ask the snd-oracle agent to continue it for any further reference question.",
+    "Light panels are app view state only: lightPanels in internal/app/panels.go (stack, apply, open, closeAll, closeTop, prune, clear); unitClick/panelClick decide whether a click is consumed; no Msg or Update is involved.",
+    "Combat input order per frame: App.Update -> pollInput (Escape, then pollCombatInput) -> syncIntent (panels.prune, intent.observe, intent.setHold); hit regions come from the previous Draw (a.hitRegions), first match wins in renderer order (ui/renderer/ebiten.go:239-243).",
+    "Lock-phase click path: handleLeftClick -> lockToggleTarget (internal/app/app.go:724) -> DieLockToggled; dice-use path: activationClick; right-click: rightClickAction (app.go:740); empty board: emptySpaceClick (app.go:873); slot keys: slotAction (internal/app/keys.go:53).",
+    "App tests drive input through fakeInput (internal/app/input_test.go:17); panel routing tables live in internal/app/panels_test.go (TestPanelClick, TestLightPanels_Apply); key tests in internal/app/keys_test.go.",
+    "Ruled out: Ebitenui buttons for board regions (the board is not drawn with Ebitenui); per-call-site release checks (the same-target rule would be duplicated); a new Msg for preview lock (two synchronous a.do calls already sequence it).",
+    "Reference facts not to re-litigate: the reference has no click-to-continue preview (its enemy-rolling phase auto-advances ~0.5 s after monster dice land, and a hero tap there opens info); popups close only on inputs (undo, confirm, cancel, end turn, background tap, Escape, die use, victory), never on phase changes; number keys act as a tap on that hero."
+  ],
+  "phases": [
+    {
+      "id": "P1",
+      "title": "Lock fix and panel lifecycle",
+      "status": "known",
+      "depends_on": [],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/P.md",
+      "plan": null,
+      "closing": null
+    },
+    {
+      "id": "P2",
+      "title": "Click on release",
+      "status": "known",
+      "depends_on": [
+        "P1"
+      ],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/P.md",
+      "plan": null,
+      "closing": null
+    }
+  ]
+}
