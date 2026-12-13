@@ -88,8 +88,8 @@ func unitFaces(combat model.CombatModel, u entity.Unit) []entity.DieFace {
 	if rolled := combat.RolledDice[u.ID]; len(rolled) > 0 {
 		return rolled[0].Faces
 	}
-	if len(u.Dice) > 0 {
-		return u.Dice[0].Faces
+	if u.HasDie() {
+		return u.Die.Faces
 	}
 	return nil
 }

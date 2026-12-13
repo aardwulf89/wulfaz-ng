@@ -36,7 +36,7 @@ func commandModel() Model {
 				"health":     {Name: "health", Base: hp, Min: 0},
 				"max_health": {Name: "max_health", Base: hp},
 			},
-			Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}}},
+			Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}},
 		}
 	}
 	m := Model{

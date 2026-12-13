@@ -116,10 +116,10 @@ func TestRealContent(t *testing.T) {
 	if !ok {
 		t.Fatal("orc missing")
 	}
-	if len(mm.Dice) != 1 {
-		t.Errorf("orc: %d dice, want 1", len(mm.Dice))
+	if !mm.HasDie() {
+		t.Error("orc: 0 dice, want 1")
 	} else {
-		checkFaces(t, "orc", mm.Dice[0],
+		checkFaces(t, "orc", mm.Die,
 			[]entity.DieFace{face("D", 2), face("D", 2), face("D", 3), face("S", 2), face("-", 0), face("-", 0)})
 	}
 }
@@ -167,11 +167,11 @@ func TestRealContent_RoleTemplates(t *testing.T) {
 				t.Errorf("%s: %s = %+v, want %d", id, attr, a, v)
 			}
 		}
-		if len(u.Dice) != 1 {
-			t.Errorf("%s: %d dice, want 1", id, len(u.Dice))
+		if !u.HasDie() {
+			t.Errorf("%s: 0 dice, want 1", id)
 			continue
 		}
-		checkFaces(t, id, u.Dice[0], faces)
+		checkFaces(t, id, u.Die, faces)
 	}
 }
 
@@ -250,17 +250,15 @@ func TestRealContent_RoleLines(t *testing.T) {
 				t.Errorf("%s: tags = %v, want %v", u.ID, u.Tags, l1.Tags)
 			}
 		}
-		if len(l2.Dice) != len(l1.Dice) || len(l3.Dice) != len(l1.Dice) {
-			t.Errorf("%s: dice counts %d/%d/%d, want equal", role, len(l1.Dice), len(l2.Dice), len(l3.Dice))
+		if l2.HasDie() != l1.HasDie() || l3.HasDie() != l1.HasDie() {
+			t.Errorf("%s: has die %t/%t/%t, want equal", role, l1.HasDie(), l2.HasDie(), l3.HasDie())
 			continue
 		}
-		for i := range l1.Dice {
-			if want := nextLevel2(l1.Dice[i]); !reflect.DeepEqual(l2.Dice[i], want) {
-				t.Errorf("%s die %d = %+v, want %+v", l2.ID, i, l2.Dice[i], want)
-			}
-			if want := nextLevel3(l2.Dice[i]); !reflect.DeepEqual(l3.Dice[i], want) {
-				t.Errorf("%s die %d = %+v, want %+v", l3.ID, i, l3.Dice[i], want)
-			}
+		if want := nextLevel2(l1.Die); !reflect.DeepEqual(l2.Die, want) {
+			t.Errorf("%s die = %+v, want %+v", l2.ID, l2.Die, want)
+		}
+		if want := nextLevel3(l2.Die); !reflect.DeepEqual(l3.Die, want) {
+			t.Errorf("%s die = %+v, want %+v", l3.ID, l3.Die, want)
 		}
 	}
 }
@@ -275,11 +273,9 @@ func encounterThreat(t *testing.T, reg *Registry, e EncounterTemplate) (hp int, 
 			t.Fatalf("encounter %s: unknown unit %s", e.ID, tid)
 		}
 		hp += u.Attributes["max_health"].Base
-		for _, d := range u.Dice {
-			for _, f := range d.Faces {
-				if f.Type == entity.DieDamage {
-					ed += float64(f.Value) / 6
-				}
+		for _, f := range u.Die.Faces {
+			if f.Type == entity.DieDamage {
+				ed += float64(f.Value) / 6
 			}
 		}
 	}

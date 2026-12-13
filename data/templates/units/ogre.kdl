@@ -7,14 +7,12 @@ unit id="ogre" {
         attribute name="max_health" base=14
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 4
-            face "damage" 5
-            face "damage" 6
-            face "blank"
-            face "blank"
-            face "blank"
-        }
+    die {
+        face "damage" 4
+        face "damage" 5
+        face "damage" 6
+        face "blank"
+        face "blank"
+        face "blank"
     }
 }

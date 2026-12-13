@@ -6,15 +6,13 @@ unit id="rogue" role="rogue" level=1 {
         attribute name="max_health" base=8
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 2
-            face "damage" 2
-            face "damage" 3
-            face "shield" 2
-            face "shield" 2
-            face "blank"
-        }
+    die {
+        face "damage" 2
+        face "damage" 2
+        face "damage" 3
+        face "shield" 2
+        face "shield" 2
+        face "blank"
     }
 }
 
@@ -26,15 +24,13 @@ unit id="rogue_2" role="rogue" level=2 {
         attribute name="max_health" base=10
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 3
-            face "damage" 3
-            face "damage" 4
-            face "shield" 3
-            face "shield" 3
-            face "damage" 1
-        }
+    die {
+        face "damage" 3
+        face "damage" 3
+        face "damage" 4
+        face "shield" 3
+        face "shield" 3
+        face "damage" 1
     }
 }
 
@@ -46,14 +42,12 @@ unit id="rogue_3" role="rogue" level=3 {
         attribute name="max_health" base=12
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 4
-            face "damage" 4
-            face "damage" 5
-            face "shield" 4
-            face "shield" 4
-            face "damage" 2
-        }
+    die {
+        face "damage" 4
+        face "damage" 4
+        face "damage" 5
+        face "shield" 4
+        face "shield" 4
+        face "damage" 2
     }
 }

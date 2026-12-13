@@ -61,7 +61,7 @@ func widthUnit(id string, width int) entity.Unit {
 		"combat_width": {Name: "combat_width", Base: width},
 		"health":       {Name: "health", Base: 4},
 		"max_health":   {Name: "max_health", Base: 4},
-	}, Dice: []entity.Die{testDie(6)}}
+	}, Die: testDie(6)}
 }
 
 // testDie returns a fresh die of n faces: damage 1, then blanks past face 4.
@@ -79,10 +79,10 @@ func testDie(n int) entity.Die {
 // TestValidateContent_OneDie: every unit template, referenced or not,
 // has exactly one die of exactly 6 faces (spec G, G1).
 func TestValidateContent_OneDie(t *testing.T) {
-	set := func(id string, dice ...entity.Die) func(*Registry) {
+	set := func(id string, die entity.Die) func(*Registry) {
 		return func(r *Registry) {
 			u := widthUnit(id, 1)
-			u.Dice = dice
+			u.Die = die
 			r.RegisterUnit(id, u)
 		}
 	}
@@ -90,8 +90,7 @@ func TestValidateContent_OneDie(t *testing.T) {
 		breakIt func(*Registry)
 		want    string
 	}{
-		"no dice":     {set("x"), `unit template "x": 0 dice, want 1`},
-		"two dice":    {set("x", testDie(6), testDie(6)), `unit template "x": 2 dice, want 1`},
+		"no dice":     {set("x", entity.Die{}), `unit template "x": 0 dice, want 1`},
 		"five faces":  {set("x", testDie(5)), `unit template "x": die has 5 faces, want 6`},
 		"seven faces": {set("x", testDie(7)), `unit template "x": die has 7 faces, want 6`},
 	}

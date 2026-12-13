@@ -112,8 +112,8 @@ func (c columns) place(l Layout, units []entity.Unit, player bool, rank map[stri
 
 	maps.Copy(l.Panels, c.pack(living, player))
 	for _, u := range living {
-		if a, ok := c.anchor(l.Panels[u.ID], len(u.Dice), player); ok {
-			l.Dice[u.ID] = a
+		if u.HasDie() {
+			l.Dice[u.ID] = c.anchor(l.Panels[u.ID], player)
 		}
 	}
 
@@ -152,17 +152,14 @@ func (c columns) pack(units []entity.Unit, player bool) map[string]image.Rectang
 }
 
 // anchor returns the dice anchor for n dice on panel r.
-func (c columns) anchor(r image.Rectangle, n int, player bool) (DiceAnchor, bool) {
-	if n == 0 {
-		return DiceAnchor{}, false
-	}
-	span := n*DieBoxSize + (n-1)*DieGap
+func (c columns) anchor(r image.Rectangle, player bool) DiceAnchor {
+	span := DieBoxSize
 	if !player {
 		// A strip on the panel's left edge, facing the player.
 		p := image.Pt(r.Min.X+DieGap, r.Min.Y+(r.Dy()-span)/2)
-		return DiceAnchor{In: p, Out: p, Step: image.Pt(0, DieBoxSize+DieGap)}, true
+		return DiceAnchor{In: p, Out: p, Step: image.Pt(0, DieBoxSize+DieGap)}
 	}
 	in := image.Pt(r.Min.X+(r.Dx()-span)/2, r.Min.Y+(r.Dy()-DieBoxSize)/2)
 	out := image.Pt(c.diceX+(diceColumnWidth-span)/2, in.Y)
-	return DiceAnchor{In: in, Out: out, Step: image.Pt(DieBoxSize+DieGap, 0)}, true
+	return DiceAnchor{In: in, Out: out, Step: image.Pt(DieBoxSize+DieGap, 0)}
 }

@@ -25,7 +25,9 @@ import (
 // meaning changed. A new field needs no bump when its zero value is right
 // for an older save: the save decodes it as zero, and drops fields the
 // Model no longer has.
-const SaveVersion = 1
+//
+// 2: Q1, one die per unit.
+const SaveVersion = 2
 
 // saveFile is the save file: the Model with the format it is written in.
 type saveFile struct {

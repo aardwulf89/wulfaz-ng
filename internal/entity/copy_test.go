@@ -152,14 +152,14 @@ func TestCopyUnit_RoundTrip(t *testing.T) {
 		Abilities: []core.Ability{
 			{ID: "jump_jets", Tags: []core.Tag{"movement"}, Charges: 2},
 		},
-		Dice: []Die{{Faces: []DieFace{
+		Die: Die{Faces: []DieFace{
 			{Type: DieDamage, Value: 2},
 			{Type: DieDamage, Value: 2},
 			{Type: DieDamage, Value: 3},
 			{Type: DieDamage, Value: 4},
 			{Type: DieBlank, Value: 0},
 			{Type: DieBlank, Value: 0},
-		}}},
+		}},
 		Pilot:    Pilot{ID: "pilot_001", Name: "Pilot Rex"},
 		HasPilot: true,
 	}
@@ -304,11 +304,11 @@ func TestCopyUnit_Independence(t *testing.T) {
 		Triggers: []core.Trigger{
 			{Event: core.EventOnTurnStart, EffectName: "regen"},
 		},
-		Dice: []Die{{Faces: []DieFace{
+		Die: Die{Faces: []DieFace{
 			{Type: DieDamage, Value: 1},
 			{Type: DieDamage, Value: 2},
 			{Type: DieDamage, Value: 3},
-		}}},
+		}},
 		Pilot:    Pilot{ID: "pilot1", Name: "Test Pilot"},
 		HasPilot: true,
 	}
@@ -325,7 +325,7 @@ func TestCopyUnit_Independence(t *testing.T) {
 	copiedPart := copied.Parts["torso"]
 	copiedPart.Tags[0] = "modified"
 	copied.Parts["torso"] = copiedPart
-	copied.Dice[0].Faces[0] = DieFace{Type: DieDamage, Value: 999}
+	copied.Die.Faces[0] = DieFace{Type: DieDamage, Value: 999}
 
 	if orig.Tags[0] != "mech" {
 		t.Error("original Tags was mutated")
@@ -336,8 +336,8 @@ func TestCopyUnit_Independence(t *testing.T) {
 	if orig.Parts["torso"].Tags[0] != "center" {
 		t.Error("original Parts was mutated")
 	}
-	if orig.Dice[0].Faces[0].Value != 1 {
-		t.Error("original Dice was mutated")
+	if orig.Die.Faces[0].Value != 1 {
+		t.Error("original Die was mutated")
 	}
 }
 
@@ -349,7 +349,6 @@ func TestCopyUnit_NilSlices(t *testing.T) {
 		Attributes: nil,
 		Parts:      nil,
 		Triggers:   nil,
-		Dice:       nil,
 	}
 	copied := CopyUnit(orig, "new_id")
 
@@ -365,8 +364,8 @@ func TestCopyUnit_NilSlices(t *testing.T) {
 	if copied.Triggers != nil {
 		t.Error("expected nil Triggers")
 	}
-	if copied.Dice != nil {
-		t.Error("expected nil Dice")
+	if copied.Die.Faces != nil {
+		t.Error("expected nil Die.Faces")
 	}
 }
 

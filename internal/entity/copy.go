@@ -127,18 +127,6 @@ func CopyRolledDiceSlice(dice []RolledDie) []RolledDie {
 	return result
 }
 
-// CopyDiceSlice copies a slice of Die.
-func CopyDiceSlice(dice []Die) []Die {
-	if dice == nil {
-		return nil
-	}
-	result := make([]Die, len(dice))
-	for i, d := range dice {
-		result[i] = CopyDie(d)
-	}
-	return result
-}
-
 // CopyRolledDiceMap copies a map of unit ID to rolled dice slice.
 func CopyRolledDiceMap(m map[string][]RolledDie) map[string][]RolledDie {
 	if m == nil {
@@ -162,7 +150,7 @@ func CopyUnit(u Unit, newID string) Unit {
 		Parts:      CopyParts(u.Parts),
 		Triggers:   core.CopyTriggers(u.Triggers),
 		Abilities:  core.CopyAbilities(u.Abilities),
-		Dice:       CopyDiceSlice(u.Dice),
+		Die:        CopyDie(u.Die),
 		Pilot:      CopyPilot(u.Pilot),
 		HasPilot:   u.HasPilot,
 		Position:   u.Position,

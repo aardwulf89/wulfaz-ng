@@ -355,7 +355,7 @@ func TestUndo_RestoresBurstCast(t *testing.T) {
 func TestBurstShown(t *testing.T) {
 	withManaFace := func(m *Model) {
 		m.Combat.PlayerUnits = DeepCopyUnits(m.Combat.PlayerUnits)
-		m.Combat.PlayerUnits[1].Dice = []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieMana, Value: 1}}}}
+		m.Combat.PlayerUnits[1].Die = entity.Die{Faces: []entity.DieFace{{Type: entity.DieMana, Value: 1}}}
 	}
 	for _, tc := range []struct {
 		name   string

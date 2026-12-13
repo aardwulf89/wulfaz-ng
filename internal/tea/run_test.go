@@ -27,13 +27,13 @@ func dmgDie(values ...int) entity.Die {
 	return d
 }
 
-func runUnit(id string, width, hp, maxHP int, dice ...entity.Die) entity.Unit {
+func runUnit(id string, width, hp, maxHP int, die entity.Die) entity.Unit {
 	u := entity.Unit{
 		ID: id, TemplateID: id,
 		Attributes: map[string]core.Attribute{
 			"combat_width": {Name: "combat_width", Base: width},
 		},
-		Dice: dice,
+		Die: die,
 	}
 	u.Attributes["health"] = core.Attribute{Name: "health", Base: hp, Min: 0}
 	u.Attributes["max_health"] = core.Attribute{Name: "max_health", Base: maxHP}
@@ -47,10 +47,10 @@ func testContent() template.Content {
 	return template.Content{
 		Units: map[string]entity.Unit{
 			"goblin": runUnit("goblin", 1, 4, 4, dmgDie(1, 2, 2, 3, 0, 0)),
-			"orc":    runUnit("orc", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
+			"orc":    runUnit("orc", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0)),
 			"ogre":   runUnit("ogre", 3, 12, 12, dmgDie(3, 4, 4, 5, 0, 0)),
 			// damagedRoster's templates, so a save of it decodes
-			"player_1": runUnit("player_1", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
+			"player_1": runUnit("player_1", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0)),
 			"player_2": runUnit("player_2", 1, 4, 4, dmgDie(1, 2, 2, 3, 0, 0)),
 		},
 		Route: template.Route{ID: "t", Zones: []template.Zone{
@@ -76,7 +76,7 @@ func testContent() template.Content {
 // damagedRoster: medium (damaged) + small. Width 3.
 func damagedRoster() []entity.Unit {
 	return []entity.Unit{
-		runUnit("player_1", 2, 6, 8, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
+		runUnit("player_1", 2, 6, 8, dmgDie(1, 2, 2, 3, 0, 0)),
 		runUnit("player_2", 1, 4, 4, dmgDie(1, 2, 2, 3, 0, 0)),
 	}
 }
@@ -386,15 +386,15 @@ func TestStartingRoster_NotLevelOne(t *testing.T) {
 // ===== Level-ups (spec E Q7) =====
 
 // lineContent is testContent plus role lines: alpha levels 1-3 (8/10/12 HP,
-// dice dmgDie(1,2,0) x2, +1 per level) and beta levels 1-2 (8/10 HP, dice
-// dmgDie(2,0) x2, +1 per level).
+// die dmgDie(1,2,0), +1 per level) and beta levels 1-2 (8/10 HP, die
+// dmgDie(2,0), +1 per level).
 func lineContent() template.Content {
 	c := testContent()
 	units := maps.Clone(c.Units)
 	c.Lines = map[string]template.UnitLine{}
 	add := func(id, role string, level int, faces ...int) {
 		d := dmgDie(faces...)
-		units[id] = runUnit(id, 2, 6+2*level, 6+2*level, d, dmgDie(faces...))
+		units[id] = runUnit(id, 2, 6+2*level, 6+2*level, d)
 		c.Lines[id] = template.UnitLine{Role: role, Level: level}
 	}
 	add("alpha", "alpha", 1, 1, 2, 0)
@@ -521,8 +521,8 @@ func TestApplyLevelUp_KeepsIdentity(t *testing.T) {
 	if health(u) != 10 || u.Attributes["max_health"].Base != 10 || u.Attributes["shields"].Base != 0 {
 		t.Errorf("HP %d/%d shields %d, want 10/10 and 0", health(u), u.Attributes["max_health"].Base, u.Attributes["shields"].Base)
 	}
-	if !reflect.DeepEqual(u.Dice, c.Units["alpha_2"].Dice) {
-		t.Errorf("dice = %+v, want alpha_2's", u.Dice)
+	if !reflect.DeepEqual(u.Die, c.Units["alpha_2"].Die) {
+		t.Errorf("die = %+v, want alpha_2's", u.Die)
 	}
 	if !reflect.DeepEqual(out[1], roster[1]) {
 		t.Error("other units changed")
@@ -549,7 +549,7 @@ func TestApplyRewardOption_LevelUpNoAliasing(t *testing.T) {
 	out, _ := applyRewardOption(roster, bag, nil, opt)
 	// The option stays in the previous Model's RewardOptions: the new unit must
 	// share neither its dice nor its attributes.
-	out[0].Dice[0].Faces[0].Value = 99
+	out[0].Die.Faces[0].Value = 99
 	out[0].Attributes["max_health"] = core.Attribute{Name: "max_health", Base: 99}
 	if !reflect.DeepEqual(roster, rosterBefore) || !reflect.DeepEqual(bag, []string{"a_item"}) {
 		t.Error("applyRewardOption modified its inputs")

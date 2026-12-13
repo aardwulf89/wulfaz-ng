@@ -11,7 +11,7 @@ import (
 )
 
 func intentUnit(id string) entity.Unit {
-	return entity.Unit{ID: id, Dice: []entity.Die{{}}}
+	return entity.Unit{ID: id, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieBlank}}}}
 }
 
 func intentCombat() model.CombatModel {

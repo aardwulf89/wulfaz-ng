@@ -155,7 +155,7 @@ func drawPanel(screen *ebiten.Image, unit entity.Unit, c color.RGBA, r image.Rec
 // panelTextInset is how far a panel's text moves right: past the dice strip
 // on enemy panels, none on player panels (their dice are centered or out).
 func panelTextInset(unit entity.Unit, player bool) int {
-	if player || len(unit.Dice) == 0 {
+	if player || !unit.HasDie() {
 		return 0
 	}
 	return DieGap + DieBoxSize

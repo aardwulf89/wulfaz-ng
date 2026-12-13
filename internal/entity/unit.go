@@ -12,10 +12,15 @@ type Unit struct {
 	Parts      map[string]Part // VALUE type
 	Triggers   []core.Trigger
 	Abilities  []core.Ability
-	Dice       []Die
+	Die        Die // the unit's one die; no faces means no die
 	Pilot      Pilot
 	HasPilot   bool
 	Position   int // Board position (0-9)
+}
+
+// HasDie reports whether the unit has a die: a die with at least one face.
+func (u Unit) HasDie() bool {
+	return len(u.Die.Faces) > 0
 }
 
 // IsAlive returns true if unit has health > 0, or has no health attribute.

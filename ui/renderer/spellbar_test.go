@@ -65,8 +65,8 @@ func TestSpellBarLayout_ClearOfBoard(t *testing.T) {
 				if u.ID != id {
 					continue
 				}
-				for i := range u.Dice {
-					board = append(board, dieRect(a.At(i, 0)), dieRect(a.At(i, 1)))
+				if u.HasDie() {
+					board = append(board, dieRect(a.At(0, 0)), dieRect(a.At(0, 1)))
 				}
 			}
 		}

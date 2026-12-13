@@ -244,10 +244,10 @@ func drawNet(screen *ebiten.Image, origin image.Point, cell int, faces []entity.
 }
 
 func firstDie(u entity.Unit) []entity.DieFace {
-	if len(u.Dice) == 0 {
+	if !u.HasDie() {
 		return nil
 	}
-	return u.Dice[0].Faces
+	return u.Die.Faces
 }
 
 func drawCards(screen *ebiten.Image, p Party, m tea.Model) {

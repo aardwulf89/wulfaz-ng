@@ -6,15 +6,13 @@ unit id="knight" role="knight" level=1 {
         attribute name="max_health" base=8
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "shield" 2
-            face "shield" 2
-            face "shield" 3
-            face "damage" 2
-            face "damage" 2
-            face "blank"
-        }
+    die {
+        face "shield" 2
+        face "shield" 2
+        face "shield" 3
+        face "damage" 2
+        face "damage" 2
+        face "blank"
     }
 }
 
@@ -26,15 +24,13 @@ unit id="knight_2" role="knight" level=2 {
         attribute name="max_health" base=10
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "shield" 3
-            face "shield" 3
-            face "shield" 4
-            face "damage" 3
-            face "damage" 3
-            face "shield" 1
-        }
+    die {
+        face "shield" 3
+        face "shield" 3
+        face "shield" 4
+        face "damage" 3
+        face "damage" 3
+        face "shield" 1
     }
 }
 
@@ -46,14 +42,12 @@ unit id="knight_3" role="knight" level=3 {
         attribute name="max_health" base=12
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "shield" 4
-            face "shield" 4
-            face "shield" 5
-            face "damage" 4
-            face "damage" 4
-            face "shield" 2
-        }
+    die {
+        face "shield" 4
+        face "shield" 4
+        face "shield" 5
+        face "damage" 4
+        face "damage" 4
+        face "shield" 2
     }
 }

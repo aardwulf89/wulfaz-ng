@@ -152,9 +152,9 @@ func ValidateContent(reg *Registry) error {
 	}
 	errs = append(errs, validateRoute(reg)...)
 	for _, u := range sortedValues(reg.units) {
-		if len(u.Dice) != 1 {
-			errs = append(errs, fmt.Sprintf("unit template %q: %d dice, want 1", u.ID, len(u.Dice)))
-		} else if n := len(u.Dice[0].Faces); n != 6 {
+		if !u.HasDie() {
+			errs = append(errs, fmt.Sprintf("unit template %q: 0 dice, want 1", u.ID))
+		} else if n := len(u.Die.Faces); n != 6 {
 			errs = append(errs, fmt.Sprintf("unit template %q: die has %d faces, want 6", u.ID, n))
 		}
 	}

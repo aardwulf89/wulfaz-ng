@@ -488,7 +488,7 @@ func applyModifications(unit entity.Unit, mods model.ModifiedUnit) entity.Unit {
 		Parts:      unit.Parts,
 		Triggers:   unit.Triggers,
 		Abilities:  unit.Abilities,
-		Dice:       unit.Dice,
+		Die:        unit.Die,
 		Pilot:      unit.Pilot,
 		HasPilot:   unit.HasPilot,
 		Position:   unit.Position,
@@ -557,7 +557,7 @@ func updateUnitHP(units []entity.Unit, unitID string, newHP, newShields int) {
 // Blank faces are skipped - they don't need activation.
 func allPlayerDiceActivated(combat model.CombatModel) bool {
 	for _, u := range combat.PlayerUnits {
-		if !u.IsAlive() || len(u.Dice) == 0 {
+		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
 		rolledDice, exists := combat.RolledDice[u.ID]
@@ -579,7 +579,7 @@ func allPlayerDiceActivated(combat model.CombatModel) bool {
 // Exported for use by renderer and app packages.
 func AllPlayerDiceLocked(combat model.CombatModel) bool {
 	for _, u := range combat.PlayerUnits {
-		if !u.IsAlive() || len(u.Dice) == 0 {
+		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
 		rolledDice, exists := combat.RolledDice[u.ID]
@@ -598,7 +598,7 @@ func AllPlayerDiceLocked(combat model.CombatModel) bool {
 func CountUsablePlayerDice(combat model.CombatModel) int {
 	count := 0
 	for _, u := range combat.PlayerUnits {
-		if !u.IsAlive() || len(u.Dice) == 0 {
+		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
 		rolledDice, exists := combat.RolledDice[u.ID]
@@ -641,23 +641,19 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 	allUnits := getAllUnits(combat)
 	for _, unit := range allUnits {
 		faceIndices, ok := msg.UnitRolls[unit.ID]
-		if !ok || len(unit.Dice) == 0 {
+		if !ok || !unit.HasDie() {
 			continue
 		}
-		rolledDice := make([]entity.RolledDie, len(unit.Dice))
-		for i, die := range unit.Dice {
-			faceIdx := 0
-			if i < len(faceIndices) {
-				faceIdx = faceIndices[i]
-			}
-			rolledDice[i] = entity.RolledDie{
-				Faces:     die.Faces,
-				FaceIndex: faceIdx,
-				Locked:    false,
-				Fired:     false,
-			}
+		faceIdx := 0
+		if len(faceIndices) > 0 {
+			faceIdx = faceIndices[0]
 		}
-		combat.RolledDice[unit.ID] = rolledDice
+		combat.RolledDice[unit.ID] = []entity.RolledDie{{
+			Faces:     unit.Die.Faces,
+			FaceIndex: faceIdx,
+			Locked:    false,
+			Fired:     false,
+		}}
 		combat.ActivatedDice[unit.ID] = false
 	}
 
@@ -1081,7 +1077,7 @@ func (m Model) handleAllDiceLocked(msg model.AllDiceLocked) (Model, model.Cmd) {
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
 
 	for _, u := range combat.PlayerUnits {
-		if !u.IsAlive() || len(u.Dice) == 0 {
+		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
 		if dice, ok := combat.RolledDice[u.ID]; ok {
@@ -1277,7 +1273,7 @@ func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (M
 
 	// Unlock all non-activated player dice
 	for _, u := range combat.PlayerUnits {
-		if !u.IsAlive() || len(u.Dice) == 0 {
+		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
 		if dice, ok := combat.RolledDice[u.ID]; ok && !combat.ActivatedDice[u.ID] {

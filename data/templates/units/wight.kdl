@@ -7,14 +7,12 @@ unit id="wight" {
         attribute name="max_health" base=8
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 2
-            face "damage" 3
-            face "damage" 3
-            face "heal" 2
-            face "heal" 2
-            face "blank"
-        }
+    die {
+        face "damage" 2
+        face "damage" 3
+        face "damage" 3
+        face "heal" 2
+        face "heal" 2
+        face "blank"
     }
 }

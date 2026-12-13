@@ -7,14 +7,12 @@ unit id="ice_slinger" {
         attribute name="max_health" base=4
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 3
-            face "damage" 4
-            face "damage" 5
-            face "blank"
-            face "blank"
-            face "blank"
-        }
+    die {
+        face "damage" 3
+        face "damage" 4
+        face "damage" 5
+        face "blank"
+        face "blank"
+        face "blank"
     }
 }

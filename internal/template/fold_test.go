@@ -32,7 +32,7 @@ func foldUnit() entity.Unit {
 			"health":     {Name: "health", Base: 5, Min: 0},
 			"max_health": {Name: "max_health", Base: 8},
 		},
-		Dice: []entity.Die{{Faces: faces("D1 D2 D2 D3 - -")}},
+		Die: entity.Die{Faces: faces("D1 D2 D2 D3 - -")},
 	}
 }
 
@@ -72,8 +72,8 @@ func TestEffectiveUnit(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := EffectiveUnit(foldUnit(), tc.slots, items)
-			if want := faces(tc.wantFaces); !reflect.DeepEqual(got.Dice[0].Faces, want) {
-				t.Errorf("faces = %v, want %v", got.Dice[0].Faces, want)
+			if want := faces(tc.wantFaces); !reflect.DeepEqual(got.Die.Faces, want) {
+				t.Errorf("faces = %v, want %v", got.Die.Faces, want)
 			}
 			if got.Attributes["max_health"].Base != tc.wantMax {
 				t.Errorf("max_health = %d, want %d", got.Attributes["max_health"].Base, tc.wantMax)
@@ -95,15 +95,15 @@ func TestEffectiveUnit_NoAliasing(t *testing.T) {
 	}
 	in := foldUnit()
 	got := EffectiveUnit(in, [2]string{"big_shield", "leather_vest"}, items)
-	if in.Dice[0].Faces[1] != (entity.DieFace{Type: entity.DieDamage, Value: 2}) {
-		t.Errorf("input face 1 = %v, want D2 (the fold wrote through)", in.Dice[0].Faces[1])
+	if in.Die.Faces[1] != (entity.DieFace{Type: entity.DieDamage, Value: 2}) {
+		t.Errorf("input face 1 = %v, want D2 (the fold wrote through)", in.Die.Faces[1])
 	}
 	if in.Attributes["max_health"].Base != 8 {
 		t.Errorf("input max_health = %d, want 8", in.Attributes["max_health"].Base)
 	}
-	got.Dice[0].Faces[0] = entity.DieFace{Type: entity.DieHeal, Value: 99}
+	got.Die.Faces[0] = entity.DieFace{Type: entity.DieHeal, Value: 99}
 	got.Attributes["max_health"] = core.Attribute{Name: "max_health", Base: 99}
-	if in.Dice[0].Faces[0].Value != 1 || in.Attributes["max_health"].Base != 8 {
+	if in.Die.Faces[0].Value != 1 || in.Attributes["max_health"].Base != 8 {
 		t.Error("the result shares dice or attributes with the input")
 	}
 }
@@ -121,9 +121,9 @@ func TestEffectiveUnit_NoDice(t *testing.T) {
 		"big_shield": item("big_shield", ItemEffect{Kind: ItemSetSide, Side: "left", Type: "shield", Value: 4}),
 	}
 	u := foldUnit()
-	u.Dice = nil
+	u.Die = entity.Die{}
 	got := EffectiveUnit(u, [2]string{"big_shield", ""}, items)
-	if len(got.Dice) != 0 {
-		t.Errorf("dice = %v, want none", got.Dice)
+	if got.HasDie() {
+		t.Errorf("die = %v, want none", got.Die)
 	}
 }

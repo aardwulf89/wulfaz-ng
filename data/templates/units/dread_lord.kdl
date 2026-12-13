@@ -7,14 +7,12 @@ unit id="dread_lord" {
         attribute name="max_health" base=40
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 4
-            face "damage" 5
-            face "damage" 6
-            face "damage" 6
-            face "shield" 4
-            face "blank"
-        }
+    die {
+        face "damage" 4
+        face "damage" 5
+        face "damage" 6
+        face "damage" 6
+        face "shield" 4
+        face "blank"
     }
 }

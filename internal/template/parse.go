@@ -318,23 +318,6 @@ func parseDie(node *document.Node, filename string) (entity.Die, error) {
 	return entity.Die{Faces: faces}, nil
 }
 
-// parseUnitDice parses a "dice" block containing one or more die nodes.
-func parseUnitDice(node *document.Node, filename string) ([]entity.Die, error) {
-	dieNodes := findChildren(node, "die")
-	if len(dieNodes) == 0 {
-		return nil, nil
-	}
-	dice := make([]entity.Die, 0, len(dieNodes))
-	for _, dn := range dieNodes {
-		die, err := parseDie(dn, filename)
-		if err != nil {
-			return nil, err
-		}
-		dice = append(dice, die)
-	}
-	return dice, nil
-}
-
 // Component parsers
 
 // parseTags extracts tags from a "tags" node's string arguments.
@@ -640,13 +623,21 @@ func parseUnit(node *document.Node, filename string) (entity.Unit, error) {
 		unit.Triggers = triggers
 	}
 
-	// Parse dice (one or more die per unit)
-	if diceNode := findChild(node, "dice"); diceNode != nil {
-		dice, err := parseUnitDice(diceNode, filename)
+	// Parse the unit's one die (spec Q, D6). The old "dice" wrapper is an
+	// error, so an old-form template never loads as a unit with no die.
+	if findChild(node, "dice") != nil {
+		return entity.Unit{}, &ParseError{File: filename, Node: "dice", Message: "dice block removed: write one die node directly under the unit"}
+	}
+	switch dieNodes := findChildren(node, "die"); len(dieNodes) {
+	case 0:
+	case 1:
+		die, err := parseDie(dieNodes[0], filename)
 		if err != nil {
 			return entity.Unit{}, err
 		}
-		unit.Dice = dice
+		unit.Die = die
+	default:
+		return entity.Unit{}, &ParseError{File: filename, Node: "die", Message: fmt.Sprintf("unit has %d die nodes, want 1", len(dieNodes))}
 	}
 
 	return unit, nil

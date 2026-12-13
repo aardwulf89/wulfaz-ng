@@ -7,7 +7,7 @@ import (
 )
 
 // EffectiveUnit returns u with its equipped items applied (spec G Q1, Q10):
-// slot 0's item effects in order, then slot 1's, on Dice[0] and max_health.
+// slot 0's item effects in order, then slot 1's, on the unit's die and max_health.
 // It is pure and returns a deep copy. An empty slot ("") or an unknown item
 // ID is skipped. Face
 // values are clamped at 0 after each effect, and max_health at 1; health is
@@ -39,10 +39,10 @@ func applyItemEffect(out entity.Unit, e ItemEffect) entity.Unit {
 		out.Attributes = attrs
 		return out
 	}
-	if len(out.Dice) == 0 {
+	if !out.HasDie() {
 		return out
 	}
-	faces := out.Dice[0].Faces
+	faces := out.Die.Faces
 	for _, i := range selectFaces(faces, e) {
 		switch e.Kind {
 		case ItemSetSide:

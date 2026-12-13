@@ -192,7 +192,7 @@ func copyUnit(u entity.Unit) entity.Unit {
 		Parts:      newParts,
 		Triggers:   newTriggers,
 		Abilities:  newAbilities,
-		Dice:       entity.CopyDiceSlice(u.Dice),
+		Die:        entity.CopyDie(u.Die),
 		Pilot:      u.Pilot,
 		HasPilot:   u.HasPilot,
 		Position:   u.Position,

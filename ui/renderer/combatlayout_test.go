@@ -14,21 +14,25 @@ var (
 	bigCenter = image.Rect(384, 32, 1536, 1048) // 1152×1016: 1920×1080 window
 )
 
-// unit builds a unit with the given combat_width and dice count.
+// unit builds a unit with the given combat_width. dice > 0 gives it its one
+// die (spec Q, D6); 0 gives it none.
 func unit(id string, width, dice int, alive bool) entity.Unit {
 	hp := 8
 	if !alive {
 		hp = 0
 	}
-	return entity.Unit{
+	u := entity.Unit{
 		ID: id,
 		Attributes: map[string]core.Attribute{
 			"combat_width": {Name: "combat_width", Base: width},
 			"health":       {Name: "health", Base: hp},
 			"max_health":   {Name: "max_health", Base: 8},
 		},
-		Dice: make([]entity.Die, dice),
 	}
+	if dice > 0 {
+		u.Die = entity.Die{Faces: []entity.DieFace{{Type: entity.DieBlank}}}
+	}
+	return u
 }
 
 func fivePlayers() []entity.Unit {
@@ -171,19 +175,17 @@ func TestCombatLayout_DiceAnchors(t *testing.T) {
 	if a.In.Y != a.Out.Y {
 		t.Errorf("p1 dice In.Y %d != Out.Y %d", a.In.Y, a.Out.Y)
 	}
-	for i := range 2 {
-		out := dieRect(a.At(i, 1))
-		if out.Min.X < p1.Max.X {
-			t.Errorf("p1 die %d out %v overlaps panel %v", i, out, p1)
+	out := dieRect(a.At(0, 1))
+	if out.Min.X < p1.Max.X {
+		t.Errorf("p1 die out %v overlaps panel %v", out, p1)
+	}
+	for _, id := range []string{"e1", "e2", "e3", "e4", "e5"} {
+		if out.Max.X > l.Panels[id].Min.X {
+			t.Errorf("p1 die out %v reaches enemy %s %v", out, id, l.Panels[id])
 		}
-		for _, id := range []string{"e1", "e2", "e3", "e4", "e5"} {
-			if out.Max.X > l.Panels[id].Min.X {
-				t.Errorf("p1 die %d out %v reaches enemy %s %v", i, out, id, l.Panels[id])
-			}
-		}
-		if in := dieRect(a.At(i, 0)); !in.In(p1) {
-			t.Errorf("p1 die %d in %v outside panel %v", i, in, p1)
-		}
+	}
+	if in := dieRect(a.At(0, 0)); !in.In(p1) {
+		t.Errorf("p1 die in %v outside panel %v", in, p1)
 	}
 
 	e1, e := l.Panels["e1"], l.Dice["e1"]
@@ -193,10 +195,8 @@ func TestCombatLayout_DiceAnchors(t *testing.T) {
 	if e.In.X != e1.Min.X+DieGap {
 		t.Errorf("enemy dice X %d, want panel left + DieGap %d", e.In.X, e1.Min.X+DieGap)
 	}
-	for i := range 3 {
-		if r := dieRect(e.At(i, 0)); !r.In(e1) {
-			t.Errorf("enemy die %d %v outside panel %v", i, r, e1)
-		}
+	if r := dieRect(e.At(0, 0)); !r.In(e1) {
+		t.Errorf("enemy die %v outside panel %v", r, e1)
 	}
 
 	if _, ok := l.Dice["p5"]; ok {
@@ -223,22 +223,14 @@ func TestCombatLayout_FitsWindows(t *testing.T) {
 		}
 		maxDieX := 0
 		for id, a := range l.Dice {
-			n := 3
-			for _, u := range append(players, fullEnemies()...) {
-				if u.ID == id {
-					n = len(u.Dice)
-				}
-			}
-			for i := range n {
-				for _, out := range []float32{0, 1} {
-					r := dieRect(a.At(i, out))
-					if !r.In(center) {
-						t.Errorf("%v: %s die %d (out %v) %v outside", center, id, i, out, r)
-					}
+			for _, out := range []float32{0, 1} {
+				r := dieRect(a.At(0, out))
+				if !r.In(center) {
+					t.Errorf("%v: %s die (out %v) %v outside", center, id, out, r)
 				}
 			}
 			if id[0] == 'p' {
-				maxDieX = max(maxDieX, dieRect(a.At(n-1, 1)).Max.X)
+				maxDieX = max(maxDieX, dieRect(a.At(0, 1)).Max.X)
 			}
 		}
 		for i := range all {

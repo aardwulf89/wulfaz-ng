@@ -16,14 +16,14 @@ func TestHandleRoundStarted(t *testing.T) {
 		Combat: model.CombatModel{
 			PlayerUnits: []entity.Unit{{
 				ID: "unit1",
-				Dice: []entity.Die{{Faces: []entity.DieFace{
+				Die: entity.Die{Faces: []entity.DieFace{
 					{Type: entity.DieDamage, Value: 2},
 					{Type: entity.DieDamage, Value: 2},
 					{Type: entity.DieDamage, Value: 3},
 					{Type: entity.DieDamage, Value: 4},
 					{Type: entity.DieBlank, Value: 0},
 					{Type: entity.DieBlank, Value: 0},
-				}}},
+				}},
 			}},
 		},
 	}
@@ -95,8 +95,8 @@ func TestHandleDiceEffectApplied_DamageWithShields(t *testing.T) {
 
 func TestHandleDieLockToggled(t *testing.T) {
 	unit := entity.Unit{
-		ID:   "p0",
-		Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
+		ID:  "p0",
+		Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}},
 	}
 
 	m := Model{
@@ -128,8 +128,8 @@ func TestHandleDieLockToggled(t *testing.T) {
 
 func TestHandleDieSelected(t *testing.T) {
 	unit := entity.Unit{
-		ID:   "p0",
-		Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
+		ID:  "p0",
+		Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}},
 	}
 
 	m := Model{
@@ -210,8 +210,8 @@ func TestUnlockAllDiceRequested_UnlocksAllDice(t *testing.T) {
 			DicePhase:        model.DicePhasePlayerCommand,
 			RerollsRemaining: 2,
 			PlayerUnits: []entity.Unit{
-				{ID: "p1", Position: 0, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
-				{ID: "p2", Position: 1, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
+				{ID: "p1", Position: 0, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
+				{ID: "p2", Position: 1, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
 			},
 			RolledDice: map[string][]entity.RolledDie{
 				"p1": {{Locked: true, Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}},
@@ -240,8 +240,8 @@ func TestUnlockAllDiceRequested_SkipsActivatedDice(t *testing.T) {
 			DicePhase:        model.DicePhasePlayerCommand,
 			RerollsRemaining: 2,
 			PlayerUnits: []entity.Unit{
-				{ID: "p1", Position: 0, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
-				{ID: "p2", Position: 1, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
+				{ID: "p1", Position: 0, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
+				{ID: "p2", Position: 1, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
 			},
 			RolledDice: map[string][]entity.RolledDie{
 				"p1": {{Locked: true, Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}},
@@ -303,7 +303,7 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 				{
 					ID:       "p0",
 					Position: 0,
-					Dice:     []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
+					Die:      entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}},
 					Attributes: map[string]core.Attribute{
 						"health": {Base: 100},
 					},
@@ -321,7 +321,7 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 				{
 					ID:       "e0",
 					Position: 0,
-					Dice:     []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}},
+					Die:      entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}},
 					Attributes: map[string]core.Attribute{
 						"health": {Base: 100},
 					},
@@ -353,7 +353,7 @@ func TestComputeAITargets_DamageAndDefenseTargets(t *testing.T) {
 	unit := func(id string, hp int) entity.Unit {
 		return entity.Unit{
 			ID:         id,
-			Dice:       []entity.Die{{}},
+			Die:        entity.Die{Faces: []entity.DieFace{{Type: entity.DieBlank}}},
 			Attributes: map[string]core.Attribute{"health": {Name: "health", Base: hp}},
 		}
 	}
@@ -438,8 +438,8 @@ func TestHandleDiceEffectApplied_KillsLastEnemy_EndsCombat(t *testing.T) {
 
 func TestHandlePreviewDone_AllBlankDice(t *testing.T) {
 	unit := entity.Unit{
-		ID:   "p0",
-		Dice: []entity.Die{{}},
+		ID:  "p0",
+		Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieBlank}}},
 	}
 	m := Model{
 		Version: 1,
@@ -471,8 +471,8 @@ func TestHandleRerollRequested_AllBlankAfterReroll(t *testing.T) {
 	// Die has only blank face, so reroll result is blank
 	blankFaces := []entity.DieFace{{Type: entity.DieBlank}}
 	unit := entity.Unit{
-		ID:   "p0",
-		Dice: []entity.Die{{}},
+		ID:  "p0",
+		Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieBlank}}},
 	}
 	m := Model{
 		Version: 1,
@@ -499,161 +499,6 @@ func TestHandleRerollRequested_AllBlankAfterReroll(t *testing.T) {
 	}
 }
 
-// ===== Split-Activation Tests =====
-
-func TestHandleDiceActivated_SplitActivation_DamageThenHeal(t *testing.T) {
-	// Mixed-dice unit: 1 damage + 1 shield. First click enemy fires damage, second click ally fires shield.
-	m := Model{
-		Version: 1,
-		Phase:   model.PhaseCombat,
-		Combat: model.CombatModel{
-			Phase:     model.CombatActive,
-			DicePhase: model.DicePhasePlayerCommand,
-			PlayerUnits: []entity.Unit{
-				{ID: "p1", Position: 0, Dice: []entity.Die{
-					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
-					{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 3}, {Type: entity.DieShield, Value: 2}, {Type: entity.DieShield, Value: 4}, {Type: entity.DieShield, Value: 3}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
-				}, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-			},
-			EnemyUnits: []entity.Unit{
-				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-			},
-			SelectedUnitID: "p1",
-			RolledDice: map[string][]entity.RolledDie{
-				"p1": {
-					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}, FaceIndex: 0, Locked: true, Fired: false},
-					{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 3}, {Type: entity.DieShield, Value: 2}, {Type: entity.DieShield, Value: 4}, {Type: entity.DieShield, Value: 3}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}, FaceIndex: 0, Locked: true, Fired: false},
-				},
-			},
-			ActivatedDice: map[string]bool{"p1": false},
-			PlayerTargets: map[string]string{},
-		},
-	}
-
-	// Click 1: target enemy -> damage die fires
-	msg1 := model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "enemy1", Timestamp: 1000}
-	m1, cmd1 := m.Update(msg1)
-
-	// Damage die should be fired, shield die should not
-	dice1 := m1.Combat.RolledDice["p1"]
-	if !dice1[0].Fired {
-		t.Error("damage die should be Fired after targeting enemy")
-	}
-	if dice1[1].Fired {
-		t.Error("shield die should NOT be Fired after targeting enemy")
-	}
-
-	// Should NOT be fully activated yet
-	if m1.Combat.ActivatedDice["p1"] {
-		t.Error("should not be fully activated after first click")
-	}
-
-	// Should have returned a Cmd (effect application)
-	if cmd1 == nil {
-		t.Fatal("expected effect cmd after first activation")
-	}
-
-	// Click 2: target ally -> shield die fires
-	msg2 := model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "p1", Timestamp: 2000}
-	m2, cmd2 := m1.Update(msg2)
-
-	dice2 := m2.Combat.RolledDice["p1"]
-	if !dice2[0].Fired {
-		t.Error("damage die should still be Fired")
-	}
-	if !dice2[1].Fired {
-		t.Error("shield die should be Fired after targeting ally")
-	}
-
-	// NOW should be fully activated
-	if !m2.Combat.ActivatedDice["p1"] {
-		t.Error("should be fully activated after second click")
-	}
-
-	if cmd2 == nil {
-		t.Fatal("expected effect cmd after second activation")
-	}
-}
-
-func TestHandleDiceActivated_SplitActivation_UnitStaysSelected(t *testing.T) {
-	// After first target click on mixed-dice unit, SelectedUnitID should persist.
-	m := Model{
-		Version: 1,
-		Phase:   model.PhaseCombat,
-		Combat: model.CombatModel{
-			Phase:     model.CombatActive,
-			DicePhase: model.DicePhasePlayerCommand,
-			PlayerUnits: []entity.Unit{
-				{ID: "p1", Position: 0, Dice: []entity.Die{
-					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
-					{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 3}, {Type: entity.DieShield, Value: 2}, {Type: entity.DieShield, Value: 4}, {Type: entity.DieShield, Value: 3}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
-				}, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-			},
-			EnemyUnits: []entity.Unit{
-				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-			},
-			SelectedUnitID: "p1",
-			RolledDice: map[string][]entity.RolledDie{
-				"p1": {
-					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}, FaceIndex: 0, Locked: true, Fired: false},
-					{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 3}, {Type: entity.DieShield, Value: 2}, {Type: entity.DieShield, Value: 4}, {Type: entity.DieShield, Value: 3}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}, FaceIndex: 0, Locked: true, Fired: false},
-				},
-			},
-			ActivatedDice: map[string]bool{"p1": false},
-			PlayerTargets: map[string]string{},
-		},
-	}
-
-	// Click enemy -> fires damage die only
-	m1, _ := m.Update(model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "enemy1", Timestamp: 1000})
-
-	if m1.Combat.SelectedUnitID != "p1" {
-		t.Errorf("SelectedUnitID = %q, want p1 (unit should stay selected for second target)", m1.Combat.SelectedUnitID)
-	}
-}
-
-func TestHandleDiceActivated_SplitActivation_FullyDoneAfterBothTargets(t *testing.T) {
-	// After both target clicks, ActivatedDice should be true and SelectedUnitID cleared.
-	m := Model{
-		Version: 1,
-		Phase:   model.PhaseCombat,
-		Combat: model.CombatModel{
-			Phase:     model.CombatActive,
-			DicePhase: model.DicePhasePlayerCommand,
-			PlayerUnits: []entity.Unit{
-				{ID: "p1", Position: 0, Dice: []entity.Die{
-					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
-					{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 3}, {Type: entity.DieShield, Value: 2}, {Type: entity.DieShield, Value: 4}, {Type: entity.DieShield, Value: 3}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}},
-				}, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-			},
-			EnemyUnits: []entity.Unit{
-				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-			},
-			SelectedUnitID: "p1",
-			RolledDice: map[string][]entity.RolledDie{
-				"p1": {
-					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}, FaceIndex: 0, Locked: true, Fired: false},
-					{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 3}, {Type: entity.DieShield, Value: 2}, {Type: entity.DieShield, Value: 4}, {Type: entity.DieShield, Value: 3}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}, FaceIndex: 0, Locked: true, Fired: false},
-				},
-			},
-			ActivatedDice: map[string]bool{"p1": false},
-			PlayerTargets: map[string]string{},
-		},
-	}
-
-	// Click 1: enemy
-	m1, _ := m.Update(model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "enemy1", Timestamp: 1000})
-	// Click 2: ally
-	m2, _ := m1.Update(model.DiceActivated{SourceUnitID: "p1", TargetUnitID: "p1", Timestamp: 2000})
-
-	if !m2.Combat.ActivatedDice["p1"] {
-		t.Error("ActivatedDice should be true after both targets clicked")
-	}
-	if m2.Combat.SelectedUnitID != "" {
-		t.Errorf("SelectedUnitID = %q, want empty after full activation", m2.Combat.SelectedUnitID)
-	}
-}
-
 func TestHandleDiceActivated_SingleType_CompletesInOneClick(t *testing.T) {
 	// Damage-only unit should fully activate after one enemy click.
 	m := Model{
@@ -663,7 +508,7 @@ func TestHandleDiceActivated_SingleType_CompletesInOneClick(t *testing.T) {
 			Phase:     model.CombatActive,
 			DicePhase: model.DicePhasePlayerCommand,
 			PlayerUnits: []entity.Unit{
-				{ID: "p0", Position: 0, Dice: []entity.Die{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
+				{ID: "p0", Position: 0, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}}, Attributes: map[string]core.Attribute{"health": {Base: 100}}},
 			},
 			EnemyUnits: []entity.Unit{
 				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}},

@@ -6,15 +6,13 @@ unit id="warrior" role="warrior" level=1 {
         attribute name="max_health" base=8
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 1
-            face "damage" 2
-            face "damage" 2
-            face "damage" 3
-            face "blank"
-            face "blank"
-        }
+    die {
+        face "damage" 1
+        face "damage" 2
+        face "damage" 2
+        face "damage" 3
+        face "blank"
+        face "blank"
     }
 }
 
@@ -26,15 +24,13 @@ unit id="warrior_2" role="warrior" level=2 {
         attribute name="max_health" base=10
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 2
-            face "damage" 3
-            face "damage" 3
-            face "damage" 4
-            face "damage" 1
-            face "blank"
-        }
+    die {
+        face "damage" 2
+        face "damage" 3
+        face "damage" 3
+        face "damage" 4
+        face "damage" 1
+        face "blank"
     }
 }
 
@@ -46,14 +42,12 @@ unit id="warrior_3" role="warrior" level=3 {
         attribute name="max_health" base=12
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 3
-            face "damage" 4
-            face "damage" 4
-            face "damage" 5
-            face "damage" 2
-            face "blank"
-        }
+    die {
+        face "damage" 3
+        face "damage" 4
+        face "damage" 4
+        face "damage" 5
+        face "damage" 2
+        face "blank"
     }
 }

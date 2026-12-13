@@ -33,10 +33,10 @@ func maxHealth(u entity.Unit) int { return u.Attributes["max_health"].Base }
 func TestNewCombat_FoldsEquippedItems(t *testing.T) {
 	roster := damagedRoster()
 	c := newCombat(roster, nil, map[string][2]string{"player_2": {"shield4", ""}}, equipItems(), nil)
-	if got := unitByID(c.PlayerUnits, "player_2").Dice[0].Faces[1]; got != (entity.DieFace{Type: entity.DieShield, Value: 4}) {
+	if got := unitByID(c.PlayerUnits, "player_2").Die.Faces[1]; got != (entity.DieFace{Type: entity.DieShield, Value: 4}) {
 		t.Errorf("combat face 1 = %v, want shield 4", got)
 	}
-	if got := unitByID(roster, "player_2").Dice[0].Faces[1]; got != (entity.DieFace{Type: entity.DieDamage, Value: 2}) {
+	if got := unitByID(roster, "player_2").Die.Faces[1]; got != (entity.DieFace{Type: entity.DieDamage, Value: 2}) {
 		t.Errorf("roster face 1 = %v, want damage 2", got)
 	}
 }
@@ -109,10 +109,10 @@ func TestLevelUp_KeepsEquippedItems(t *testing.T) {
 		t.Errorf("Equipped = %v, want player_1 kept", m.Equipped)
 	}
 	u := unitByID(started.Combat.PlayerUnits, "player_1")
-	want := entity.CopyDiceSlice(c.Units["alpha_2"].Dice)
-	want[0].Faces[1] = entity.DieFace{Type: entity.DieShield, Value: 4}
-	if u.TemplateID != "alpha_2" || !reflect.DeepEqual(u.Dice, want) {
-		t.Errorf("combat unit %s dice %+v, want alpha_2 with shield 4 on face 1: %+v", u.TemplateID, u.Dice, want)
+	want := entity.CopyDie(c.Units["alpha_2"].Die)
+	want.Faces[1] = entity.DieFace{Type: entity.DieShield, Value: 4}
+	if u.TemplateID != "alpha_2" || !reflect.DeepEqual(u.Die, want) {
+		t.Errorf("combat unit %s die %+v, want alpha_2 with shield 4 on face 1: %+v", u.TemplateID, u.Die, want)
 	}
 	// vest: the next fight's HP is the new effective max, alpha_2's 10 + 1.
 	if health(u) != 11 || maxHealth(u) != 11 {
@@ -132,8 +132,8 @@ func TestCombatEnded_RosterHoldsNoItemEffects(t *testing.T) {
 	m, _ = m.Update(started)
 	m, _ = m.Update(model.CombatEnded{Victor: model.VictorPlayer})
 	u := unitByID(m.PlayerRoster, "player_2")
-	if !reflect.DeepEqual(u.Dice, []entity.Die{dmgDie(1, 2, 2, 3, 0, 0)}) || maxHealth(u) != 4 {
-		t.Errorf("roster player_2 dice %+v max %d, want the template die and max 4", u.Dice, maxHealth(u))
+	if !reflect.DeepEqual(u.Die, dmgDie(1, 2, 2, 3, 0, 0)) || maxHealth(u) != 4 {
+		t.Errorf("roster player_2 die %+v max %d, want the template die and max 4", u.Die, maxHealth(u))
 	}
 }
 

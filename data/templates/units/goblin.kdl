@@ -7,14 +7,12 @@ unit id="goblin" {
         attribute name="max_health" base=4
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "damage" 1
-            face "damage" 1
-            face "damage" 2
-            face "damage" 2
-            face "blank"
-            face "blank"
-        }
+    die {
+        face "damage" 1
+        face "damage" 1
+        face "damage" 2
+        face "damage" 2
+        face "blank"
+        face "blank"
     }
 }

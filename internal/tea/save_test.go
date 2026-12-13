@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"testing"
 
+	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/template"
 )
@@ -34,13 +35,26 @@ func midFightModel(t *testing.T) Model {
 	do(KeyFor[model.ChoiceSelected](ActionKey{Index: 0}))
 	do(KeyFor[model.PreviewDone](ActionKey{}))
 	do(KeyFor[model.AllDiceLocked](ActionKey{}))
-	do(KeyFor[model.DieSelected](ActionKey{Unit: r.model.Combat.PlayerUnits[0].ID}))
+	do(KeyFor[model.DieSelected](ActionKey{Unit: firstActingPlayer(t, r.model.Combat)}))
 	m := r.model
 	if m.Phase != model.PhaseCombat || len(m.Combat.EnemyUnits) == 0 || !m.HasUndo || m.Combat.SelectedUnitID == "" {
 		t.Fatalf("fixture: phase %d enemies %d undo %v selected %q", m.Phase, len(m.Combat.EnemyUnits), m.HasUndo, m.Combat.SelectedUnitID)
 	}
 	m.SavePath, m.Settings, m.SaveNotice = "/x", vsync, "n"
 	return m
+}
+
+// firstActingPlayer returns the first player unit whose rolled die is not
+// blank, so a fixture that selects it has a die that can hit.
+func firstActingPlayer(t *testing.T, c model.CombatModel) string {
+	t.Helper()
+	for _, u := range c.PlayerUnits {
+		if entity.HasNonBlankDie(c.RolledDice[u.ID]) {
+			return u.ID
+		}
+	}
+	t.Fatal("fixture: every player die rolled blank")
+	return ""
 }
 
 func mustEncode(t *testing.T, m Model) []byte {
@@ -442,6 +456,11 @@ func attack(t *testing.T, m Model) Action {
 		if hit, ok := a.Msg().(model.DiceActivated); ok && enemy[hit.TargetUnitID] {
 			return 0
 		}
+		// A blank die selects but has nothing to hit: picking it again
+		// would loop, so it ranks last.
+		if sel, ok := a.Msg().(model.DieSelected); ok && !entity.HasNonBlankDie(m.Combat.RolledDice[sel.UnitID]) {
+			return 99
+		}
 		order := []ActionKey{
 			KeyFor[model.AllDiceLocked](ActionKey{}),
 			KeyFor[model.DieSelected](ActionKey{}),
@@ -580,6 +599,13 @@ func TestResume_MidFightPlaysOnLikeTheOriginal(t *testing.T) {
 
 func TestResume_UndoSurvives(t *testing.T) {
 	m := midFightModel(t)
+	// One die per unit (spec Q, D6): every player die shows damage, so the
+	// hit leaves a usable die and the turn, with its undo, goes on.
+	rolled := entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	for _, u := range m.Combat.PlayerUnits {
+		rolled[u.ID][0].FaceIndex = 0
+	}
+	m.Combat.RolledDice = rolled
 	m.SavePath = filepath.Join(t.TempDir(), "campaign.json")
 	before := m.Combat.ActivatedDice
 	r := NewRuntime(m)

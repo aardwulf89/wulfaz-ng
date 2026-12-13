@@ -85,11 +85,9 @@ func BurstShown(c model.CombatModel) bool {
 		if !u.IsAlive() {
 			continue
 		}
-		for _, d := range u.Dice {
-			for _, f := range d.Faces {
-				if f.Type == entity.DieMana {
-					return true
-				}
+		for _, f := range u.Die.Faces {
+			if f.Type == entity.DieMana {
+				return true
 			}
 		}
 	}

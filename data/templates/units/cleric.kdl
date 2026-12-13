@@ -6,15 +6,13 @@ unit id="cleric" role="cleric" level=1 {
         attribute name="max_health" base=8
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "heal" 2
-            face "heal" 2
-            face "heal" 3
-            face "damage" 2
-            face "damage" 2
-            face "mana" 1
-        }
+    die {
+        face "heal" 2
+        face "heal" 2
+        face "heal" 3
+        face "damage" 2
+        face "damage" 2
+        face "mana" 1
     }
 }
 
@@ -26,15 +24,13 @@ unit id="cleric_2" role="cleric" level=2 {
         attribute name="max_health" base=10
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "heal" 3
-            face "heal" 3
-            face "heal" 4
-            face "damage" 3
-            face "damage" 3
-            face "mana" 2
-        }
+    die {
+        face "heal" 3
+        face "heal" 3
+        face "heal" 4
+        face "damage" 3
+        face "damage" 3
+        face "mana" 2
     }
 }
 
@@ -46,14 +42,12 @@ unit id="cleric_3" role="cleric" level=3 {
         attribute name="max_health" base=12
         attribute name="shields" base=0 min=0
     }
-    dice {
-        die {
-            face "heal" 4
-            face "heal" 4
-            face "heal" 5
-            face "damage" 4
-            face "damage" 4
-            face "mana" 3
-        }
+    die {
+        face "heal" 4
+        face "heal" 4
+        face "heal" 5
+        face "damage" 4
+        face "damage" 4
+        face "mana" 3
     }
 }

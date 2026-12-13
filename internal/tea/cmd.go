@@ -15,17 +15,10 @@ func RollAllDice(seed int64, round int, allUnits []entity.Unit) model.Cmd {
 		rolls := make(map[string][]int)
 
 		for _, unit := range allUnits {
-			if len(unit.Dice) == 0 {
+			if !unit.HasDie() {
 				continue
 			}
-			unitRolls := make([]int, len(unit.Dice))
-			for i, die := range unit.Dice {
-				if len(die.Faces) == 0 {
-					continue
-				}
-				unitRolls[i] = rng.Intn(len(die.Faces))
-			}
-			rolls[unit.ID] = unitRolls
+			rolls[unit.ID] = []int{rng.Intn(len(unit.Die.Faces))}
 		}
 
 		return model.RoundStarted{Round: round, UnitRolls: rolls}
@@ -39,7 +32,7 @@ func RerollAllUnlockedDice(seed int64, combat model.CombatModel) model.Cmd {
 		results := make(map[string][]int)
 
 		for _, unit := range combat.PlayerUnits {
-			if len(unit.Dice) == 0 {
+			if !unit.HasDie() {
 				continue
 			}
 
@@ -194,7 +187,7 @@ func ComputeAITargets(combat model.CombatModel, seed int64) model.Cmd {
 		incoming := make(map[string]int)
 
 		for _, enemy := range combat.EnemyUnits {
-			if !enemy.IsAlive() || len(enemy.Dice) == 0 {
+			if !enemy.IsAlive() || !enemy.HasDie() {
 				continue
 			}
 

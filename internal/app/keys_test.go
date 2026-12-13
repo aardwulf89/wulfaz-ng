@@ -13,7 +13,9 @@ import (
 
 const testNow int64 = 42
 
-func alive(id string) entity.Unit { return entity.Unit{ID: id, Dice: []entity.Die{{}}} }
+func alive(id string) entity.Unit {
+	return entity.Unit{ID: id, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieBlank}}}}
+}
 
 func dead(id string) entity.Unit {
 	u := alive(id)

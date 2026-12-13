@@ -33,87 +33,73 @@ func TestParseDieType(t *testing.T) {
 	}
 }
 
-func TestParseUnitDice(t *testing.T) {
-	kdlStr := `unit {
+// parseUnitNode parses the first node of src with parseUnit.
+func parseUnitNode(t *testing.T, src, filename string) (entity.Unit, error) {
+	t.Helper()
+	doc, err := kdl.Parse(strings.NewReader(src))
+	if err != nil {
+		t.Fatalf("parse KDL: %v", err)
+	}
+	return parseUnit(doc.Nodes[0], filename)
+}
+
+func TestParseUnit_Die(t *testing.T) {
+	u, err := parseUnitNode(t, `unit id="x" {
         die {
             face "damage" 5
             face "damage" 8
             face "blank"
         }
-    }`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
+    }`, "test.kdl")
 	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
+		t.Fatalf("parseUnit: %v", err)
 	}
-
-	dice, err := parseUnitDice(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseUnitDice: %v", err)
+	if len(u.Die.Faces) != 3 {
+		t.Fatalf("expected 3 faces, got %d", len(u.Die.Faces))
 	}
-
-	if len(dice) != 1 {
-		t.Fatalf("expected 1 die, got %d", len(dice))
+	if u.Die.Faces[0].Type != entity.DieDamage || u.Die.Faces[0].Value != 5 {
+		t.Errorf("Die.Faces[0] = %+v, want damage/5", u.Die.Faces[0])
 	}
-	if len(dice[0].Faces) != 3 {
-		t.Fatalf("expected 3 faces, got %d", len(dice[0].Faces))
-	}
-	if dice[0].Faces[0].Type != entity.DieDamage || dice[0].Faces[0].Value != 5 {
-		t.Errorf("dice[0].Faces[0] = %+v, want damage/5", dice[0].Faces[0])
-	}
-	if dice[0].Faces[2].Type != entity.DieBlank {
-		t.Errorf("dice[0].Faces[2].Type = %v, want blank", dice[0].Faces[2].Type)
+	if u.Die.Faces[2].Type != entity.DieBlank {
+		t.Errorf("Die.Faces[2].Type = %v, want blank", u.Die.Faces[2].Type)
 	}
 }
 
-func TestParseUnitDice_NoDie(t *testing.T) {
-	kdlStr := `unit {
+func TestParseUnit_NoDie(t *testing.T) {
+	u, err := parseUnitNode(t, `unit id="x" {
         health 100
-    }`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
+    }`, "test.kdl")
 	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
+		t.Fatalf("parseUnit: %v", err)
 	}
-
-	dice, err := parseUnitDice(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseUnitDice: %v", err)
-	}
-
-	if dice != nil {
-		t.Error("expected nil dice for unit without die")
+	if u.HasDie() {
+		t.Errorf("expected no die for unit without die, got %+v", u.Die)
 	}
 }
 
-func TestParseUnitDice_MultipleDice(t *testing.T) {
-	kdlStr := `unit {
+func TestParseUnit_RejectsDiceBlock(t *testing.T) {
+	_, err := parseUnitNode(t, `unit id="x" {
+        dice {
+            die {
+                face "damage" 1
+            }
+        }
+    }`, "old.kdl")
+	if err == nil || !strings.Contains(err.Error(), "old.kdl") || !strings.Contains(err.Error(), "dice") {
+		t.Fatalf("err = %v, want a parse error naming old.kdl and dice", err)
+	}
+}
+
+func TestParseUnit_RejectsTwoDieNodes(t *testing.T) {
+	_, err := parseUnitNode(t, `unit id="x" {
         die {
             face "damage" 3
-            face "damage" 5
-            face "blank"
         }
         die {
             face "shield" 2
-            face "heal" 1
-            face "blank"
         }
-    }`
-	doc, err := kdl.Parse(strings.NewReader(kdlStr))
-	if err != nil {
-		t.Fatalf("parse KDL: %v", err)
-	}
-
-	dice, err := parseUnitDice(doc.Nodes[0], "test.kdl")
-	if err != nil {
-		t.Fatalf("parseUnitDice: %v", err)
-	}
-
-	if len(dice) != 2 {
-		t.Fatalf("expected 2 dice, got %d", len(dice))
-	}
-	if dice[0].Faces[0].Type != entity.DieDamage {
-		t.Errorf("dice[0].Faces[0].Type = %v, want damage", dice[0].Faces[0].Type)
-	}
-	if dice[1].Faces[0].Type != entity.DieShield {
-		t.Errorf("dice[1].Faces[0].Type = %v, want shield", dice[1].Faces[0].Type)
+    }`, "two.kdl")
+	if err == nil || !strings.Contains(err.Error(), "two.kdl") || !strings.Contains(err.Error(), "die") {
+		t.Fatalf("err = %v, want a parse error naming two.kdl and die", err)
 	}
 }
