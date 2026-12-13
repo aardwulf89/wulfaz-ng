@@ -2,10 +2,14 @@ package tea
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 
 	"wulfaz/internal/model"
@@ -425,5 +429,39 @@ func TestWin_DeletesSave(t *testing.T) {
 	}
 	if _, cmd := final().Update(model.CombatEnded{Victor: model.VictorPlayer}); cmd != nil {
 		t.Error("a win without a path returned a Cmd")
+	}
+}
+
+// Final review minor: notices stay short — the OS cause without paths, a
+// fixed phrase for undecodable JSON, validation messages as they are.
+func TestSaveErrorReason(t *testing.T) {
+	_, jsonErr := DecodeSave([]byte("{"), testContent())
+	_, typeErr := DecodeSave([]byte(`{"roster": "x"}`), testContent())
+	for _, tc := range []struct {
+		name string
+		err  error
+		want string
+	}{
+		{"path error", fmt.Errorf("creating temp save: %w", &fs.PathError{Op: "open", Path: "/a/very/long/path", Err: syscall.EACCES}), "permission denied"},
+		{"link error", fmt.Errorf("replacing save: %w", &os.LinkError{Op: "rename", Old: "/x/.tmp", New: "/x/campaign.json", Err: syscall.EISDIR}), "is a directory"},
+		{"syntax", jsonErr, "corrupt save"},
+		{"type", typeErr, "corrupt save"},
+		{"validation", errors.New(`unknown zone "z9"`), `unknown zone "z9"`},
+	} {
+		if got := SaveErrorReason(tc.err); got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestSaveCampaign_FailureMessageIsShort(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "campaign.json")
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := SaveCampaign(path, validSave())().(model.CampaignSaved)
+	if !ok || got.Code != 1 || strings.Contains(got.Message, dir) {
+		t.Errorf("got %+v, want Code 1 and a message without the path", got)
 	}
 }

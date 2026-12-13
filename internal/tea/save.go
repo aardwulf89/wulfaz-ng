@@ -89,7 +89,7 @@ func ValidateSave(s model.CampaignSave, c template.Content) error {
 func SaveCampaign(path string, s model.CampaignSave) model.Cmd {
 	return func() model.Msg {
 		if err := writeSave(path, s); err != nil {
-			return model.CampaignSaved{Code: 1, Message: err.Error()}
+			return model.CampaignSaved{Code: 1, Message: SaveErrorReason(err)}
 		}
 		return model.CampaignSaved{}
 	}
@@ -110,8 +110,9 @@ func writeSave(path string, s model.CampaignSave) error {
 	}
 	tmp := f.Name()
 	_, werr := f.Write(data)
+	serr := f.Sync() // the bytes reach the disk before the rename makes them the save
 	cerr := f.Close()
-	if err = errors.Join(werr, cerr); err != nil {
+	if err = errors.Join(werr, serr, cerr); err != nil {
 		_ = os.Remove(tmp)
 		return fmt.Errorf("writing temp save: %w", err)
 	}
@@ -122,12 +123,31 @@ func writeSave(path string, s model.CampaignSave) error {
 	return nil
 }
 
+// SaveErrorReason is err in a few words for a one-line notice: a file
+// error's cause without its paths, "corrupt save" for JSON that won't
+// decode, and any other error (a validation failure) as it is.
+func SaveErrorReason(err error) string {
+	var pathErr *fs.PathError
+	var linkErr *os.LinkError
+	var syntaxErr *json.SyntaxError
+	var typeErr *json.UnmarshalTypeError
+	switch {
+	case errors.As(err, &pathErr):
+		return pathErr.Err.Error()
+	case errors.As(err, &linkErr):
+		return linkErr.Err.Error()
+	case errors.As(err, &syntaxErr), errors.As(err, &typeErr):
+		return "corrupt save"
+	}
+	return err.Error()
+}
+
 // DeleteSave returns the Cmd that removes the save at path. A missing file
 // counts as deleted.
 func DeleteSave(path string) model.Cmd {
 	return func() model.Msg {
 		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return model.SaveDeleted{Code: 1, Message: err.Error()}
+			return model.SaveDeleted{Code: 1, Message: SaveErrorReason(err)}
 		}
 		return model.SaveDeleted{}
 	}

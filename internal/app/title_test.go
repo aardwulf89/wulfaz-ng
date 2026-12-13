@@ -79,13 +79,14 @@ func TestLoadTitle(t *testing.T) {
 	}
 	for name, data := range map[string]string{
 		"corrupt":      "{",
+		"wrong types":  `{"roster": "x"}`,
 		"other format": `{"format": 99}`,
 	} {
 		if err := os.WriteFile(a.savePath, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		got := loadTitle(a.savePath, c)
-		if !got.hasFile || got.canContinue || !strings.HasPrefix(got.notice, "Saved campaign can't be loaded: ") {
+		if !got.hasFile || got.canContinue || !strings.HasPrefix(got.notice, "Saved campaign can't be loaded: ") || strings.Contains(got.notice, "json") {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}

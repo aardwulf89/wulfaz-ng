@@ -62,7 +62,8 @@ func loadTitle(path string, c template.Content) titleState {
 			return titleState{save: s, canContinue: true, hasFile: true}
 		}
 	}
-	return titleState{hasFile: true, notice: "Saved campaign can't be loaded: " + err.Error()}
+	log.Printf("saved campaign %s can't be loaded: %v", path, err)
+	return titleState{hasFile: true, notice: "Saved campaign can't be loaded: " + tea.SaveErrorReason(err)}
 }
 
 // titleChoice is a title-screen input.
