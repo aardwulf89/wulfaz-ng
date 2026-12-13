@@ -12,19 +12,19 @@ import (
 // the phase since. Undo rebuilds the state before the last activation by
 // replaying the log up to it through Update, dropping the Cmds: the log keeps
 // each Cmd's Result Msg, so replay needs no Cmd. P4 lets UndoBase share
-// memory with Combat, and an entry its Msg's Results: nothing writes a
+// memory with Combat, and an entry its Msg's Events: nothing writes a
 // collection in place.
 
 // UndoEntry is one accepted command-phase Msg in a serializable form. Type
 // names the Msg; the other fields carry the data its type has.
 type UndoEntry struct {
 	Type         string
-	UnitID       string // the unit; DiceActivated and UnitDiceEffectsApplied: the source
+	UnitID       string // the unit; DiceActivated and ActionResolved: the source
 	TargetUnitID string
 	Count        int    // EndTurnRequested.UsableDiceCount
 	Spell        string // SpellSelected / SpellCast
 	Timestamp    int64
-	Results      []model.DiceEffectResult
+	Events       []model.Event
 }
 
 func undoEntryOf(msg model.Msg) UndoEntry {
@@ -43,8 +43,8 @@ func undoEntryOf(msg model.Msg) UndoEntry {
 		return UndoEntry{Type: "DieDeselected"}
 	case model.DiceActivated:
 		return UndoEntry{Type: "DiceActivated", UnitID: msg.SourceUnitID, TargetUnitID: msg.TargetUnitID, Timestamp: msg.Timestamp}
-	case model.UnitDiceEffectsApplied:
-		return UndoEntry{Type: "UnitDiceEffectsApplied", UnitID: msg.SourceUnitID, Timestamp: msg.Timestamp, Results: msg.Results}
+	case model.ActionResolved:
+		return UndoEntry{Type: "ActionResolved", UnitID: msg.SourceUnitID, Timestamp: msg.Timestamp, Events: msg.Events}
 	case model.EndTurnRequested:
 		return UndoEntry{Type: "EndTurnRequested", Count: msg.UsableDiceCount}
 	case model.EndTurnCanceled:
@@ -79,8 +79,8 @@ func (e UndoEntry) Msg() model.Msg {
 		return model.DieDeselected{}
 	case "DiceActivated":
 		return model.DiceActivated{SourceUnitID: e.UnitID, TargetUnitID: e.TargetUnitID, Timestamp: e.Timestamp}
-	case "UnitDiceEffectsApplied":
-		return model.UnitDiceEffectsApplied{SourceUnitID: e.UnitID, Timestamp: e.Timestamp, Results: e.Results}
+	case "ActionResolved":
+		return model.ActionResolved{SourceUnitID: e.UnitID, Timestamp: e.Timestamp, Events: e.Events}
 	case "EndTurnRequested":
 		return model.EndTurnRequested{UsableDiceCount: e.Count}
 	case "EndTurnCanceled":

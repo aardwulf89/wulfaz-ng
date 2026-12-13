@@ -186,8 +186,8 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleDieDeselected(msg)
 	case model.DiceActivated:
 		return m.handleDiceActivated(msg)
-	case model.UnitDiceEffectsApplied:
-		return m.handleUnitDiceEffectsApplied(msg)
+	case model.ActionResolved:
+		return m.handleActionResolved(msg)
 	case model.PlayerCommandDone:
 		return m.handlePlayerCommandDone(msg)
 	case model.DicePhaseAdvanced:
@@ -531,28 +531,6 @@ func findUnitByID(combat model.CombatModel, unitID string) *entity.Unit {
 	return nil
 }
 
-// updateUnitHP updates a unit's health/shields in a slice by ID.
-func updateUnitHP(units []entity.Unit, unitID string, newHP, newShields int) {
-	for i, u := range units {
-		if u.ID != unitID {
-			continue
-		}
-		attrs := core.CopyAttributes(u.Attributes)
-		if h, ok := attrs["health"]; ok {
-			h.Base = newHP
-			attrs["health"] = h
-		}
-		if s, ok := attrs["shields"]; ok {
-			s.Base = newShields
-			attrs["shields"] = s
-		} else if newShields > 0 {
-			attrs["shields"] = core.Attribute{Name: "shields", Base: newShields, Min: 0}
-		}
-		units[i].Attributes = attrs
-		break
-	}
-}
-
 // allPlayerDiceActivated checks if all player unit dice are activated.
 // Blank faces are skipped - they don't need activation.
 func allPlayerDiceActivated(combat model.CombatModel) bool {
@@ -851,25 +829,25 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 
 	m.Combat = combat
 
-	// Apply compatible dice effects
-	return m.logUndo(msg), ApplyCompatibleDiceEffects(msg.SourceUnitID, msg.TargetUnitID, []entity.RolledDie{rd}, targetIsEnemy, m.Combat, msg.Timestamp)
+	// Resolve reads the fired die's face from the combat.
+	action := model.Action{SourceUnitID: msg.SourceUnitID, TargetUnitID: msg.TargetUnitID}
+	return m.logUndo(msg), ResolveAction(m.Combat, action, msg.Timestamp)
 }
 
-func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (Model, model.Cmd) {
+// handleActionResolved folds an action's events into the combat: it
+// schedules the presentation, applies the events, logs them, prunes dead
+// targets, then ends the fight, chains the next enemy or ends the turn.
+func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd) {
 	combat := m.Combat
 
-	// Copy unit slices before modification
-	combat.PlayerUnits = slices.Clone(combat.PlayerUnits)
-	combat.EnemyUnits = slices.Clone(combat.EnemyUnits)
-
-	// Record the presented action on the schedule before applying results,
-	// so each target's before-values are captured.
+	// Record the presented action on the schedule before applying the
+	// events, so each target's before-values are captured.
 	var textStartedAt int64
 	if msg.Timestamp > 0 {
 		entry := model.ScheduledAction{
 			SourceUnitID: msg.SourceUnitID,
-			Targets:      actionTargetsBefore(combat, msg.Results),
-			Results:      msg.Results,
+			Targets:      actionTargetsBefore(combat, msg.Events),
+			Events:       msg.Events,
 		}
 		combat.NextActionSeq++
 		entry.Seq = combat.NextActionSeq
@@ -879,30 +857,16 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 		textStartedAt = entry.Impact()
 	}
 
-	// Apply each result
-	for _, result := range msg.Results {
-		// Update target's health/shields
-		switch result.Effect {
-		case entity.DieDamage:
-			updateUnitHP(combat.PlayerUnits, result.TargetUnitID, result.NewHealth, result.NewShields)
-			updateUnitHP(combat.EnemyUnits, result.TargetUnitID, result.NewHealth, result.NewShields)
-		case entity.DieShield:
-			updateUnitShields(combat.PlayerUnits, result.TargetUnitID, result.NewShields)
-			updateUnitShields(combat.EnemyUnits, result.TargetUnitID, result.NewShields)
-		case entity.DieHeal:
-			updateUnitHealth(combat.PlayerUnits, result.TargetUnitID, result.NewHealth)
-			updateUnitHealth(combat.EnemyUnits, result.TargetUnitID, result.NewHealth)
-		case entity.DieBlank, entity.DieMana:
-			// No effect: mana is pooled by ManaDieUsed, never a result
-		}
+	combat = resolve.Apply(combat, msg.Events)
 
-		// Log each result; a spell has no source unit (spec K: Burst)
-		source := msg.SourceUnitID
-		if source == "" {
-			source = "Burst"
-		}
+	// One log line per event; a spell has no source unit (spec K: Burst)
+	source := msg.SourceUnitID
+	if source == "" {
+		source = "Burst"
+	}
+	for _, ev := range msg.Events {
 		combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("%s -> %s: %s %d",
-			source, result.TargetUnitID, result.Effect, result.Value), textStartedAt)
+			source, ev.TargetUnitID, ev.Kind, ev.Value), textStartedAt)
 	}
 
 	// Prune target entries for dead units so subsequent execution steps skip them.
@@ -932,23 +896,23 @@ func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (M
 	return m, nil
 }
 
-// actionTargetsBefore returns each distinct result target's health and shields
+// actionTargetsBefore returns each distinct event target's health and shields
 // as they stand in combat, in first-seen order. Targets not in combat are
 // skipped: there is no unit to present, and 0 would be a made-up value.
-func actionTargetsBefore(combat model.CombatModel, results []model.DiceEffectResult) []model.ActionTarget {
+func actionTargetsBefore(combat model.CombatModel, events []model.Event) []model.ActionTarget {
 	var targets []model.ActionTarget
 	seen := make(map[string]bool)
-	for _, r := range results {
-		if seen[r.TargetUnitID] {
+	for _, ev := range events {
+		if seen[ev.TargetUnitID] {
 			continue
 		}
-		seen[r.TargetUnitID] = true
-		u := findUnitByID(combat, r.TargetUnitID)
+		seen[ev.TargetUnitID] = true
+		u := findUnitByID(combat, ev.TargetUnitID)
 		if u == nil {
 			continue
 		}
 		targets = append(targets, model.ActionTarget{
-			UnitID:        r.TargetUnitID,
+			UnitID:        ev.TargetUnitID,
 			HealthBefore:  u.Attributes["health"].Base,
 			ShieldsBefore: u.Attributes["shields"].Base,
 		})
@@ -1266,7 +1230,7 @@ func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model
 		_, hasDmg := combat.EnemyTargets[unit.ID]
 		_, hasDef := combat.EnemyDefenseTargets[unit.ID]
 		if hasDmg || hasDef {
-			return m, ApplyEnemyUnitEffects(unit.ID, m.Combat, timestamp)
+			return m, ResolveAction(m.Combat, enemyAction(m.Combat, unit.ID), timestamp)
 		}
 	}
 	// All enemy units processed

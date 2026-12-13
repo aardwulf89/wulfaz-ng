@@ -71,15 +71,11 @@ func TestHandleDiceEffectApplied_DamageWithShields(t *testing.T) {
 		},
 	}
 
-	msg := model.UnitDiceEffectsApplied{
+	msg := model.ActionResolved{
 		SourceUnitID: "p0",
-		Results: []model.DiceEffectResult{{
-			TargetUnitID: "enemy",
-			Effect:       entity.DieDamage,
-			Value:        12,
-			NewHealth:    46, // 12 damage - 8 shields = 4 to health, 50-4=46
-			NewShields:   0,
-		}},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "enemy", Value: 12, ShieldAbsorbed: 8}, // 8 on shields, 4 to health
+		},
 	}
 
 	newM, _ := m.Update(msg)
@@ -406,15 +402,11 @@ func TestHandleDiceEffectApplied_KillsLastEnemy_EndsCombat(t *testing.T) {
 	}
 
 	// Dice effect kills the last enemy (health -> 0); combat ends with no enemy turn.
-	msg := model.UnitDiceEffectsApplied{
+	msg := model.ActionResolved{
 		SourceUnitID: "p1",
-		Results: []model.DiceEffectResult{{
-			TargetUnitID: "enemy1",
-			Effect:       entity.DieDamage,
-			Value:        10,
-			NewHealth:    0,
-			NewShields:   0,
-		}},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "enemy1", Value: 10},
+		},
 	}
 
 	newM, cmd := m.Update(msg)
@@ -568,7 +560,7 @@ func undoTestModel() Model {
 	return m
 }
 
-// undoActivate drives a real DiceActivated -> Cmd -> UnitDiceEffectsApplied round trip.
+// undoActivate drives a real DiceActivated -> Cmd -> ActionResolved round trip.
 func undoActivate(t *testing.T, m Model, src, tgt string) Model {
 	t.Helper()
 	m, _ = m.Update(model.DieSelected{UnitID: src}) // through Update: undo replays the log

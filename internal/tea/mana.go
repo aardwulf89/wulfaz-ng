@@ -133,5 +133,6 @@ func (m Model) handleSpellCast(msg model.SpellCast) (Model, model.Cmd) {
 	combat.Mana -= model.BurstCost // the cost is paid first, then the effect
 	combat.SelectedSpell = ""
 	m.Combat = combat
-	return m.logUndo(msg), CastBurst(msg.TargetUnitID, combat.IsEnemyUnit(msg.TargetUnitID), combat, msg.Timestamp)
+	action := model.Action{TargetUnitID: msg.TargetUnitID, Spell: msg.Spell}
+	return m.logUndo(msg), ResolveAction(combat, action, msg.Timestamp)
 }

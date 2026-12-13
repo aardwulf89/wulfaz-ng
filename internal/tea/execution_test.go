@@ -1,11 +1,13 @@
 package tea
 
 import (
+	"slices"
 	"testing"
 
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 )
 
 // ===== Shield Expiration Tests =====
@@ -175,16 +177,10 @@ func TestEnemyExecution_AppliesDamage(t *testing.T) {
 		},
 	}
 
-	msg := model.UnitDiceEffectsApplied{
+	msg := model.ActionResolved{
 		SourceUnitID: "enemy1",
-		Results: []model.DiceEffectResult{
-			{
-				TargetUnitID: "player1",
-				Effect:       entity.DieDamage,
-				Value:        20,
-				NewHealth:    80,
-				NewShields:   0,
-			},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "player1", Value: 20},
 		},
 		Timestamp: 1000,
 	}
@@ -218,10 +214,10 @@ func TestEnemyExecution_VictoryCheck(t *testing.T) {
 		},
 	}
 
-	msg := model.UnitDiceEffectsApplied{
+	msg := model.ActionResolved{
 		SourceUnitID: "enemy1",
-		Results: []model.DiceEffectResult{
-			{TargetUnitID: "player1", Effect: entity.DieDamage, Value: 3, NewHealth: 0},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "player1", Value: 3},
 		},
 		Timestamp: 0, // unscheduled; presented kills are gated (see presentation_test.go)
 	}
@@ -287,7 +283,7 @@ func TestExecutionComplete_TransitionsToRoundEnd(t *testing.T) {
 // ===== Enemy Defense Results Tests =====
 
 func TestEnemyExecution_DefenseResults(t *testing.T) {
-	// Enemy shield/heal dice should apply to enemy allies via UnitDiceEffectsApplied.
+	// Enemy shield/heal dice should apply to enemy allies via ActionResolved.
 	m := Model{
 		Version: 1,
 		Combat: model.CombatModel{
@@ -309,7 +305,8 @@ func TestEnemyExecution_DefenseResults(t *testing.T) {
 					ID:       "enemy2",
 					Position: 1,
 					Attributes: map[string]core.Attribute{
-						"health": {Base: 80},
+						"health":     {Base: 80},
+						"max_health": {Base: 100},
 					},
 				},
 				{
@@ -324,23 +321,11 @@ func TestEnemyExecution_DefenseResults(t *testing.T) {
 		},
 	}
 
-	msg := model.UnitDiceEffectsApplied{
+	msg := model.ActionResolved{
 		SourceUnitID: "enemy2",
-		Results: []model.DiceEffectResult{
-			{
-				TargetUnitID: "enemy1",
-				Effect:       entity.DieShield,
-				Value:        5,
-				NewHealth:    40,
-				NewShields:   5,
-			},
-			{
-				TargetUnitID: "enemy2",
-				Effect:       entity.DieHeal,
-				Value:        10,
-				NewHealth:    90,
-				NewShields:   0,
-			},
+		Events: []model.Event{
+			{Kind: model.EventShielded, TargetUnitID: "enemy1", Value: 5},
+			{Kind: model.EventHealed, TargetUnitID: "enemy2", Value: 10},
 		},
 		Timestamp: 1000,
 	}
@@ -362,9 +347,19 @@ func TestEnemyExecution_DefenseResults(t *testing.T) {
 	}
 }
 
-// ===== ApplyEnemyUnitEffects Cmd Tests =====
+// ===== Enemy ResolveAction Tests =====
 
-func TestApplyEnemyUnitEffects_DamageWithShieldAbsorption(t *testing.T) {
+// attrBase is unit id's attribute name in c, 0 when either is missing.
+func attrBase(c model.CombatModel, id, name string) int {
+	for _, u := range slices.Concat(c.PlayerUnits, c.EnemyUnits) {
+		if u.ID == id {
+			return u.Attributes[name].Base
+		}
+	}
+	return 0
+}
+
+func TestResolveAction_EnemyDamageWithShieldAbsorption(t *testing.T) {
 	combat := model.CombatModel{
 		PlayerUnits: []entity.Unit{
 			{
@@ -390,31 +385,31 @@ func TestApplyEnemyUnitEffects_DamageWithShieldAbsorption(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{},
 	}
 
-	cmd := ApplyEnemyUnitEffects("enemy1", combat, 1000)
-	result := cmd().(model.UnitDiceEffectsApplied)
+	result := ResolveAction(combat, enemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
+	after := resolve.Apply(combat, result.Events)
 
 	if result.SourceUnitID != "enemy1" {
 		t.Errorf("SourceUnitID = %s, want enemy1", result.SourceUnitID)
 	}
-	if len(result.Results) != 1 {
-		t.Fatalf("len(Results) = %d, want 1", len(result.Results))
+	if len(result.Events) != 1 {
+		t.Fatalf("len(Events) = %d, want 1", len(result.Events))
 	}
-	r := result.Results[0]
+	r := result.Events[0]
 	if r.TargetUnitID != "player1" {
 		t.Errorf("TargetUnitID = %s, want player1", r.TargetUnitID)
 	}
 	if r.ShieldAbsorbed != 3 {
 		t.Errorf("ShieldAbsorbed = %d, want 3", r.ShieldAbsorbed)
 	}
-	if r.NewShields != 0 {
-		t.Errorf("NewShields = %d, want 0", r.NewShields)
+	if got := attrBase(after, "player1", "shields"); got != 0 {
+		t.Errorf("shields after = %d, want 0", got)
 	}
-	if r.NewHealth != 48 {
-		t.Errorf("NewHealth = %d, want 48", r.NewHealth)
+	if got := attrBase(after, "player1", "health"); got != 48 {
+		t.Errorf("health after = %d, want 48", got)
 	}
 }
 
-func TestApplyEnemyUnitEffects_HealCappedAtMaxHealth(t *testing.T) {
+func TestResolveAction_EnemyHealCappedAtMaxHealth(t *testing.T) {
 	combat := model.CombatModel{
 		EnemyUnits: []entity.Unit{
 			{
@@ -432,18 +427,18 @@ func TestApplyEnemyUnitEffects_HealCappedAtMaxHealth(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{"enemy1": "enemy1"},
 	}
 
-	cmd := ApplyEnemyUnitEffects("enemy1", combat, 1000)
-	result := cmd().(model.UnitDiceEffectsApplied)
+	result := ResolveAction(combat, enemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
+	after := resolve.Apply(combat, result.Events)
 
-	if len(result.Results) != 1 {
-		t.Fatalf("len(Results) = %d, want 1", len(result.Results))
+	if len(result.Events) != 1 {
+		t.Fatalf("len(Events) = %d, want 1", len(result.Events))
 	}
-	if result.Results[0].NewHealth != 50 {
-		t.Errorf("NewHealth = %d, want 50 (capped at max_health)", result.Results[0].NewHealth)
+	if got := attrBase(after, "enemy1", "health"); got != 50 {
+		t.Errorf("health after = %d, want 50 (capped at max_health)", got)
 	}
 }
 
-func TestApplyEnemyUnitEffects_OnlyDamageDice(t *testing.T) {
+func TestResolveAction_EnemyOnlyDamageDice(t *testing.T) {
 	combat := model.CombatModel{
 		PlayerUnits: []entity.Unit{
 			{
@@ -468,19 +463,19 @@ func TestApplyEnemyUnitEffects_OnlyDamageDice(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{},
 	}
 
-	cmd := ApplyEnemyUnitEffects("enemy1", combat, 1000)
-	result := cmd().(model.UnitDiceEffectsApplied)
+	result := ResolveAction(combat, enemyAction(combat, "enemy1"), 1000)().(model.ActionResolved)
+	after := resolve.Apply(combat, result.Events)
 
-	if len(result.Results) != 1 {
-		t.Fatalf("len(Results) = %d, want 1", len(result.Results))
+	if len(result.Events) != 1 {
+		t.Fatalf("len(Events) = %d, want 1", len(result.Events))
 	}
 	// The die: 3 dmg -> 97 HP
-	if result.Results[0].NewHealth != 97 {
-		t.Errorf("Results[0].NewHealth = %d, want 97", result.Results[0].NewHealth)
+	if got := attrBase(after, "player1", "health"); got != 97 {
+		t.Errorf("health after = %d, want 97", got)
 	}
 }
 
-func TestApplyEnemyUnitEffects_OnlyHealDice(t *testing.T) {
+func TestResolveAction_EnemyOnlyHealDice(t *testing.T) {
 	combat := model.CombatModel{
 		EnemyUnits: []entity.Unit{
 			{
@@ -498,17 +493,17 @@ func TestApplyEnemyUnitEffects_OnlyHealDice(t *testing.T) {
 		EnemyDefenseTargets: map[string]string{"e0": "e0"},
 	}
 
-	cmd := ApplyEnemyUnitEffects("e0", combat, 1000)
-	result := cmd().(model.UnitDiceEffectsApplied)
+	result := ResolveAction(combat, enemyAction(combat, "e0"), 1000)().(model.ActionResolved)
+	after := resolve.Apply(combat, result.Events)
 
-	if len(result.Results) != 1 {
-		t.Fatalf("len(Results) = %d, want 1", len(result.Results))
+	if len(result.Events) != 1 {
+		t.Fatalf("len(Events) = %d, want 1", len(result.Events))
 	}
-	if result.Results[0].Effect != entity.DieHeal {
-		t.Errorf("Effect = %v, want DieHeal", result.Results[0].Effect)
+	if result.Events[0].Kind != model.EventHealed {
+		t.Errorf("Kind = %v, want heal", result.Events[0].Kind)
 	}
-	if result.Results[0].NewHealth != 85 {
-		t.Errorf("NewHealth = %d, want 85", result.Results[0].NewHealth)
+	if got := attrBase(after, "e0", "health"); got != 85 {
+		t.Errorf("health after = %d, want 85", got)
 	}
 }
 
@@ -583,7 +578,7 @@ func TestPruneDeadTargets(t *testing.T) {
 func TestEnemyExecution_SkipsDeadSource(t *testing.T) {
 	// Bug 1: Dead enemy (killed during player command) should not execute.
 	// enemy1 is dead (HP=0) but has a target entry. After processing any
-	// UnitDiceEffectsApplied, pruning should remove enemy1's entry so
+	// ActionResolved, pruning should remove enemy1's entry so
 	// advanceEnemyExecution skips it.
 	m := Model{
 		Version: 1,
@@ -624,16 +619,10 @@ func TestEnemyExecution_SkipsDeadSource(t *testing.T) {
 	}
 
 	// Simulate enemy2 executing (which triggers pruning). enemy2 deals 5 damage to player1.
-	msg := model.UnitDiceEffectsApplied{
+	msg := model.ActionResolved{
 		SourceUnitID: "enemy2",
-		Results: []model.DiceEffectResult{
-			{
-				TargetUnitID: "player1",
-				Effect:       entity.DieDamage,
-				Value:        5,
-				NewHealth:    45,
-				NewShields:   0,
-			},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "player1", Value: 5},
 		},
 		Timestamp: 1000,
 	}
@@ -693,16 +682,10 @@ func TestEnemyExecution_SkipsDeadTarget_ChainKill(t *testing.T) {
 	}
 
 	// enemy1's effects kill player1 (HP 10 → 0)
-	msg := model.UnitDiceEffectsApplied{
+	msg := model.ActionResolved{
 		SourceUnitID: "enemy1",
-		Results: []model.DiceEffectResult{
-			{
-				TargetUnitID: "player1",
-				Effect:       entity.DieDamage,
-				Value:        10,
-				NewHealth:    0,
-				NewShields:   0,
-			},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "player1", Value: 10},
 		},
 		Timestamp: 1000,
 	}
@@ -761,10 +744,10 @@ func TestEnemyExecution_SkipsDeadDefenseTarget(t *testing.T) {
 		},
 	}
 
-	// Process a no-op UnitDiceEffectsApplied to trigger pruning
-	msg := model.UnitDiceEffectsApplied{
+	// Process a no-op ActionResolved to trigger pruning
+	msg := model.ActionResolved{
 		SourceUnitID: "enemy2",
-		Results:      nil,
+		Events:       nil,
 		Timestamp:    1000,
 	}
 

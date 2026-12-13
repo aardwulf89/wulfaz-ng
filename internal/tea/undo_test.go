@@ -1,10 +1,13 @@
 package tea
 
 import (
+	"encoding/json"
 	"math/rand"
 	"reflect"
+	"slices"
 	"testing"
 
+	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 )
 
@@ -89,7 +92,7 @@ func TestUndoEntry_RoundTrips(t *testing.T) {
 		model.DieSelected{},
 		model.DieDeselected{},
 		model.DiceActivated{},
-		model.UnitDiceEffectsApplied{},
+		model.ActionResolved{},
 		model.EndTurnRequested{},
 		model.EndTurnCanceled{},
 		model.ManaDieUsed{},
@@ -125,5 +128,72 @@ func fill(v reflect.Value) {
 		v.Set(s)
 	default:
 		panic("fill: unhandled kind " + v.Kind().String())
+	}
+}
+
+// TestUndo_ReplaysActionResolvedEvents undoes a Burst cast after a die
+// activation: the replay re-applies the activation's logged events, so the
+// units come back exactly as the activation left them.
+func TestUndo_ReplaysActionResolvedEvents(t *testing.T) {
+	m := commandModel()
+	m.Combat.Mana = model.BurstCost
+	// step feeds msg to Update and, when it returns a Cmd, feeds back the
+	// ActionResolved that Cmd produces.
+	step := func(m Model, msg model.Msg) (Model, []model.Event) {
+		t.Helper()
+		next, cmd := m.Update(msg)
+		if cmd == nil {
+			if reflect.DeepEqual(next, m) {
+				t.Fatalf("%T was ignored", msg)
+			}
+			return next, nil
+		}
+		res, ok := cmd().(model.ActionResolved)
+		if !ok {
+			t.Fatalf("%T: Cmd gave %T, want ActionResolved", msg, cmd())
+		}
+		next, _ = next.Update(res)
+		return next, res.Events
+	}
+
+	m, _ = step(m, model.AllDiceLocked{})
+	m, _ = step(m, model.DieSelected{UnitID: "A"})
+	m, hit := step(m, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
+	if h := m.Combat.EnemyUnits[0].Attributes["health"].Base; h != 7 {
+		t.Fatalf("e1 health after the hit = %d, want 7", h)
+	}
+	want := m
+	m, _ = step(m, model.SpellSelected{Spell: model.SpellBurst})
+	m, _ = step(m, model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "H", Timestamp: 2})
+	if s := m.Combat.PlayerUnits[1].Attributes["shields"].Base; s != model.BurstValue {
+		t.Fatalf("H shields after Burst = %d, want %d", s, model.BurstValue)
+	}
+
+	got, _ := m.Update(model.UndoRequested{})
+	for _, side := range []struct {
+		name      string
+		got, want []entity.Unit
+	}{
+		{"PlayerUnits", got.Combat.PlayerUnits, want.Combat.PlayerUnits},
+		{"EnemyUnits", got.Combat.EnemyUnits, want.Combat.EnemyUnits},
+	} {
+		g, err := json.Marshal(side.got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w, err := json.Marshal(side.want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(g) != string(w) {
+			t.Errorf("%s after undo:\n got %s\nwant %s", side.name, g, w)
+		}
+	}
+	i := slices.IndexFunc(got.UndoLog, func(e UndoEntry) bool { return e.Type == "ActionResolved" })
+	if i < 0 {
+		t.Fatalf("replayed UndoLog has no ActionResolved entry: %+v", got.UndoLog)
+	}
+	if !slices.Equal(got.UndoLog[i].Events, hit) {
+		t.Errorf("logged events = %+v, want %+v", got.UndoLog[i].Events, hit)
 	}
 }

@@ -3,7 +3,6 @@ package renderer
 import (
 	"fmt"
 
-	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 )
 
@@ -11,32 +10,32 @@ import (
 // from that (J1.13c). Floating texts come from the schedule, so the Model
 // never stores them.
 
-// FloatingTexts derives the combat texts: every result of every scheduled
+// FloatingTexts derives the combat texts: every event of every scheduled
 // action floats over its target from the action's impact. A text stacks
 // above the texts of its unit still on screen when it starts.
 func FloatingTexts(schedule []model.ScheduledAction) []model.FloatingText {
 	var texts []model.FloatingText
 	for _, e := range schedule {
 		at := e.Impact()
-		for _, r := range e.Results {
-			offset := textsShowing(texts, r.TargetUnitID, at)
+		for _, ev := range e.Events {
+			offset := textsShowing(texts, ev.TargetUnitID, at)
 			add := func(text string, color uint32) {
-				texts = append(texts, model.FloatingText{UnitID: r.TargetUnitID, Text: text, ColorRGBA: color, StartedAt: at, YOffset: offset})
+				texts = append(texts, model.FloatingText{UnitID: ev.TargetUnitID, Text: text, ColorRGBA: color, StartedAt: at, YOffset: offset})
 				offset = min(offset+1, model.MaxTextStack)
 			}
-			switch r.Effect {
-			case entity.DieDamage:
-				if r.ShieldAbsorbed > 0 {
-					add(fmt.Sprintf("-%d", r.ShieldAbsorbed), model.ColorTextShield)
+			switch ev.Kind {
+			case model.EventDamaged:
+				if ev.ShieldAbsorbed > 0 {
+					add(fmt.Sprintf("-%d", ev.ShieldAbsorbed), model.ColorTextShield)
 				}
-				if health := r.Value - r.ShieldAbsorbed; health > 0 {
+				if health := ev.Value - ev.ShieldAbsorbed; health > 0 {
 					add(fmt.Sprintf("-%d", health), model.ColorTextDamage)
 				}
-			case entity.DieHeal:
-				add(fmt.Sprintf("+%d", r.Value), model.ColorTextHeal)
-			case entity.DieShield:
-				add(fmt.Sprintf("+%d", r.Value), model.ColorTextShield)
-			case entity.DieBlank, entity.DieMana:
+			case model.EventHealed:
+				add(fmt.Sprintf("+%d", ev.Value), model.ColorTextHeal)
+			case model.EventShielded:
+				add(fmt.Sprintf("+%d", ev.Value), model.ColorTextShield)
+			case model.EventInvalid:
 			}
 		}
 	}

@@ -47,7 +47,7 @@ func TestRun_ChecksEachKindUpToCap(t *testing.T) {
 	for _, n := range log.MsgCounts {
 		msgs += n
 	}
-	if !hasPrefix(log.Checked, "DiceActivated@") || !hasPrefix(log.Checked, "UnitDiceEffectsApplied@") {
+	if !hasPrefix(log.Checked, "DiceActivated@") || !hasPrefix(log.Checked, "ActionResolved@") {
 		t.Errorf("Checked misses common Msgs: %v", log.Checked)
 	}
 	if total*4 > msgs {

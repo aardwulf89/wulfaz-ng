@@ -23,7 +23,7 @@ type ScheduledAction struct {
 	SourceUnitID string
 	PlayAt       int64 // Unix nanoseconds
 	Targets      []ActionTarget
-	Results      []DiceEffectResult // what the action did: the view derives its texts from them
+	Events       []Event // what the action did: the view derives its texts from them
 }
 
 // Impact is when the bump reaches its target.

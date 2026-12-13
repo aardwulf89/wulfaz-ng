@@ -46,7 +46,7 @@ func scheduleTestModel() Model {
 	return m
 }
 
-// scheduleActivate drives a real DiceActivated -> Cmd -> UnitDiceEffectsApplied round trip.
+// scheduleActivate drives a real DiceActivated -> Cmd -> ActionResolved round trip.
 func scheduleActivate(t *testing.T, m Model, src, tgt string, ts int64) Model {
 	t.Helper()
 	m.Combat.SelectedUnitID = src
@@ -58,17 +58,12 @@ func scheduleActivate(t *testing.T, m Model, src, tgt string, ts int64) Model {
 	return m
 }
 
-func scheduleDamageMsg(src, tgt string, ts int64) model.UnitDiceEffectsApplied {
-	return model.UnitDiceEffectsApplied{
+func scheduleDamageMsg(src, tgt string, ts int64) model.ActionResolved {
+	return model.ActionResolved{
 		SourceUnitID: src,
-		Results: []model.DiceEffectResult{{
-			TargetUnitID:   tgt,
-			Effect:         entity.DieDamage,
-			Value:          3,
-			ShieldAbsorbed: 2,
-			NewHealth:      9,
-			NewShields:     0,
-		}},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: tgt, Value: 3, ShieldAbsorbed: 2},
+		},
 		Timestamp: ts,
 	}
 }
@@ -110,15 +105,15 @@ func TestSchedule_IdleStart(t *testing.T) {
 	if m.Combat.ScheduleTail != e.End() {
 		t.Errorf("ScheduleTail = %d, want %d", m.Combat.ScheduleTail, e.End())
 	}
-	if !reflect.DeepEqual(e.Results, msg.Results) {
-		t.Errorf("Results = %+v, want the Msg's %+v (the view's texts and arrows come from them)", e.Results, msg.Results)
+	if !reflect.DeepEqual(e.Events, msg.Events) {
+		t.Errorf("Events = %+v, want the Msg's %+v (the view's texts and arrows come from them)", e.Events, msg.Events)
 	}
 }
 
 func TestSchedule_DistinctTargets(t *testing.T) {
 	m := scheduleTestModel()
 	msg := scheduleDamageMsg("A", "e1", 1e9)
-	msg.Results = append(msg.Results, msg.Results[0])
+	msg.Events = append(msg.Events, msg.Events[0])
 	m, _ = m.Update(msg)
 	if len(m.Combat.Schedule) != 1 {
 		t.Fatalf("len(Schedule) = %d, want 1", len(m.Combat.Schedule))
@@ -131,7 +126,7 @@ func TestSchedule_DistinctTargets(t *testing.T) {
 func TestSchedule_DistinctTargetsFirstSeenOrder(t *testing.T) {
 	m := scheduleTestModel()
 	msg := scheduleDamageMsg("A", "e2", 1e9)
-	msg.Results = append(msg.Results, scheduleDamageMsg("A", "e1", 1e9).Results[0], msg.Results[0])
+	msg.Events = append(msg.Events, scheduleDamageMsg("A", "e1", 1e9).Events[0], msg.Events[0])
 	m, _ = m.Update(msg)
 	want := []model.ActionTarget{
 		{UnitID: "e2", HealthBefore: 10, ShieldsBefore: 0},
@@ -145,7 +140,7 @@ func TestSchedule_DistinctTargetsFirstSeenOrder(t *testing.T) {
 func TestSchedule_MissingTargetSkipped(t *testing.T) {
 	m := scheduleTestModel()
 	msg := scheduleDamageMsg("A", "ghost", 1e9)
-	msg.Results = append(msg.Results, scheduleDamageMsg("A", "e1", 1e9).Results[0])
+	msg.Events = append(msg.Events, scheduleDamageMsg("A", "e1", 1e9).Events[0])
 	m, _ = m.Update(msg)
 	want := []model.ActionTarget{{UnitID: "e1", HealthBefore: 10, ShieldsBefore: 2}}
 	if got := m.Combat.Schedule[0].Targets; !reflect.DeepEqual(got, want) {
@@ -269,12 +264,12 @@ func TestSchedule_JSONMarshal(t *testing.T) {
 
 // killEnemiesMsg is a killing blow from A on both enemies (e1, e2),
 // which ends the fight.
-func killEnemiesMsg(ts int64) model.UnitDiceEffectsApplied {
-	return model.UnitDiceEffectsApplied{
+func killEnemiesMsg(ts int64) model.ActionResolved {
+	return model.ActionResolved{
 		SourceUnitID: "A",
-		Results: []model.DiceEffectResult{
-			{TargetUnitID: "e1", Effect: entity.DieDamage, Value: 12, ShieldAbsorbed: 2, NewHealth: 0},
-			{TargetUnitID: "e2", Effect: entity.DieDamage, Value: 10, NewHealth: 0},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 12, ShieldAbsorbed: 2},
+			{Kind: model.EventDamaged, TargetUnitID: "e2", Value: 10},
 		},
 		Timestamp: ts,
 	}
@@ -329,12 +324,12 @@ func TestCombatEnd_DuringExecutionEndsImmediately(t *testing.T) {
 	m := scheduleTestModel()
 	m.Combat.DicePhase = model.DicePhaseExecution
 	m, _ = m.Update(scheduleDamageMsg("e1", "A", 1e9))
-	m, cmd := m.Update(model.UnitDiceEffectsApplied{
+	m, cmd := m.Update(model.ActionResolved{
 		SourceUnitID: "e2",
-		Results: []model.DiceEffectResult{ // wipes every player unit (spec E)
-			{TargetUnitID: "A", Effect: entity.DieDamage, Value: 50, NewHealth: 0},
-			{TargetUnitID: "B", Effect: entity.DieDamage, Value: 50, NewHealth: 0},
-			{TargetUnitID: "C", Effect: entity.DieDamage, Value: 50, NewHealth: 0},
+		Events: []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "A", Value: 50},
+			{Kind: model.EventDamaged, TargetUnitID: "B", Value: 50},
+			{Kind: model.EventDamaged, TargetUnitID: "C", Value: 50},
 		},
 		Timestamp: 1e9,
 	})

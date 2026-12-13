@@ -2,7 +2,6 @@ package model
 
 import (
 	"wulfaz/internal/core"
-	"wulfaz/internal/entity"
 )
 
 type Cmd func() Msg
@@ -267,24 +266,15 @@ type DiceActivated struct {
 
 func (DiceActivated) msgKind() Kind { return KindInput }
 
-// DiceEffectResult records one die's effect resolution.
-type DiceEffectResult struct {
-	TargetUnitID   string
-	Effect         entity.DieType
-	Value          int
-	NewHealth      int
-	NewShields     int
-	ShieldAbsorbed int // How much damage was absorbed by shields
+// ActionResolved carries the events resolve.Resolve gave an action: a
+// player die, an enemy die or a spell. Update folds them in with resolve.Apply.
+type ActionResolved struct {
+	SourceUnitID string  // "" for a spell
+	Events       []Event // in order
+	Timestamp    int64   // Unix nanoseconds; 0: not presented (no schedule entry)
 }
 
-// UnitDiceEffectsApplied signals all compatible dice effects resolved for a unit activation.
-type UnitDiceEffectsApplied struct {
-	SourceUnitID string
-	Results      []DiceEffectResult
-	Timestamp    int64 // Unix nanoseconds for floating text
-}
-
-func (UnitDiceEffectsApplied) msgKind() Kind { return KindResult }
+func (ActionResolved) msgKind() Kind { return KindResult }
 
 // PlayerCommandDone signals player finished their command phase.
 type PlayerCommandDone struct{}
