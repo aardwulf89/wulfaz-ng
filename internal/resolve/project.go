@@ -3,7 +3,6 @@ package resolve
 import (
 	"slices"
 
-	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 )
 
@@ -49,12 +48,14 @@ func Project(combat model.CombatModel) Projection {
 	return Projection{HP: hp, Loss: loss}
 }
 
-// EnemyAction is enemy unitID's queued action this round: a damage face hits
-// its EnemyTargets entry; any other face goes to its EnemyDefenseTargets entry.
+// EnemyAction is enemy unitID's queued action this round, against the target
+// it committed to at the roll: its EnemyTargets entry (a damage face), else
+// its EnemyDefenseTargets entry. A side that changed since (weakened to 0,
+// petrified, exerted) keeps its commitment and resolves record-only.
 func EnemyAction(combat model.CombatModel, unitID string) model.Action {
-	target := combat.EnemyDefenseTargets[unitID]
-	if currentFace(combat, unitID).Type == entity.DieDamage {
-		target = combat.EnemyTargets[unitID]
+	target, ok := combat.EnemyTargets[unitID]
+	if !ok {
+		target = combat.EnemyDefenseTargets[unitID]
 	}
 	return model.Action{SourceUnitID: unitID, TargetUnitID: target}
 }

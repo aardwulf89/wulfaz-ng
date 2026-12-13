@@ -66,6 +66,49 @@ func TestResolve_Golden(t *testing.T) {
 		}
 	})
 
+	t.Run("E9", func(t *testing.T) {
+		for _, row := range []struct {
+			name           string
+			shieldsBefore2 int
+			want1, want2   int
+			hpAfter2       int
+			wantDeadAfter3 bool
+		}{
+			{"plain", 0, 2, 5, 3, true},
+			{"shield absorbs the second die", 3, 2, 3, 8, false},
+		} {
+			t.Run(row.name, func(t *testing.T) {
+				c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0), unitWith("p2", 5, 5, 0), unitWith("p3", 5, 5, 0)},
+					[]entity.Unit{unitWith("M", 10, 10, 0)},
+					map[string]entity.RolledDie{
+						"p1": kwFace(entity.DieDamage, 2, entity.KeywordVulnerable),
+						"p2": kwFace(entity.DieDamage, 3),
+						"p3": kwFace(entity.DieDamage, 2),
+					})
+				use := func(id string) []model.Event {
+					evs := resolve.Resolve(c, model.Action{SourceUnitID: id, TargetUnitID: "M"})
+					c = resolve.Apply(c, evs)
+					return evs
+				}
+				use("p1")
+				if hp(c, "M") != 8 || c.Statuses["M"].Total(model.StatusVulnerable) != 2 {
+					t.Fatalf("after die 1: hp %d vulnerable %d, want 8 and 2", hp(c, "M"), c.Statuses["M"].Total(model.StatusVulnerable))
+				}
+				if row.shieldsBefore2 > 0 {
+					c = resolve.Apply(c, []model.Event{{Kind: model.EventShielded, TargetUnitID: "M", Value: row.shieldsBefore2}})
+				}
+				use("p2")
+				if hp(c, "M") != row.hpAfter2 {
+					t.Fatalf("after die 2: hp %d, want %d", hp(c, "M"), row.hpAfter2)
+				}
+				evs := use("p3")
+				if got := countKind(evs, model.EventDied) == 1; got != row.wantDeadAfter3 {
+					t.Errorf("die 3 kills: %v, want %v (events %+v)", got, row.wantDeadAfter3, evs)
+				}
+			})
+		}
+	})
+
 	t.Run("E4", func(t *testing.T) {
 		c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 5, 5, 0)},
 			map[string]entity.RolledDie{"p1": kwFace(entity.DieShield, 1, entity.KeywordManaGain, entity.KeywordGrowth)})

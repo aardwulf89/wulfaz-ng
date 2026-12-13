@@ -33,6 +33,10 @@ func resolveAction(combat model.CombatModel, action model.Action, depth int) []m
 		return nil
 	}
 	r.recordUse()
+	if r.recordOnly {
+		return r.events
+	}
+	r.duplicate()
 	r.selfEffects()
 	r.hitAll()
 	r.selfCosts()
@@ -57,8 +61,11 @@ type actionRun struct {
 	aliveAtStart map[string]bool
 	died         map[string]bool
 	depth        int
-	history      []model.DieUse // the history as the action started
-	events       []model.Event
+	// recordOnly: a die whose side is blank or at 0 or fewer pips does
+	// nothing but enter the history (oracle 2026-12-13, item 8).
+	recordOnly bool
+	history    []model.DieUse // the history as the action started
+	events     []model.Event
 }
 
 // newActionRun freezes the action's face, pips, hits and self amount. It
@@ -85,7 +92,11 @@ func newActionRun(combat model.CombatModel, action model.Action, depth int) (*ac
 		return nil, false
 	}
 	if r.face.Type == entity.DieBlank || r.pips <= 0 {
-		return nil, false
+		if action.Spell != "" {
+			return nil, false
+		}
+		r.recordOnly = true
+		return r, true
 	}
 	if r.face.Type != entity.DieMana {
 		r.hits = hitTargets(combat, action)
@@ -149,11 +160,34 @@ func (r *actionRun) recordUse() {
 	})
 }
 
-// selfEffects is Ref §8.1 step 3: self shield and mana gain in keyword order,
-// then a mana face's own effect.
+// duplicate makes every living unit of the source's team, the source
+// included, copy the used side for a turn (Ref §9, oracle 13; Q4 ruling 3:
+// the copy is the effective face, copies included).
+func (r *actionRun) duplicate() {
+	if r.source == "" || !r.face.Has(entity.KeywordDuplicate) {
+		return
+	}
+	team := r.start.PlayerUnits
+	if r.start.IsEnemyUnit(r.source) {
+		team = r.start.EnemyUnits
+	}
+	for _, u := range team {
+		if !u.IsAlive() {
+			continue
+		}
+		f := r.face
+		f.Keywords = slices.Clone(f.Keywords)
+		r.emit(model.Event{Kind: model.EventStatusGained, TargetUnitID: u.ID, Status: model.StatusDuplicate, CopyFace: f})
+	}
+}
+
+// selfEffects is Ref §8.1 step 3: self cleanse, self shield and mana gain
+// in keyword order, then a mana face's own effect.
 func (r *actionRun) selfEffects() {
 	for _, k := range r.face.Keywords {
 		switch k {
+		case entity.KeywordSelfCleanse:
+			r.emit(model.Event{Kind: model.EventCleansed, TargetUnitID: r.source, Value: r.self})
 		case entity.KeywordSelfShield:
 			r.emit(model.Event{Kind: model.EventShielded, TargetUnitID: r.source, Value: r.self})
 		case entity.KeywordManaGain:
@@ -169,7 +203,7 @@ func (r *actionRun) selfEffects() {
 			entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
 			entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
 			entity.KeywordFierce,
-			entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
+			entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
 		}
 	}
 	if r.face.Type == entity.DieMana {
@@ -204,6 +238,14 @@ func (r *actionRun) hitAll() {
 				r.effect(entity.DieHeal, id, value)
 			case entity.KeywordRepel:
 				r.repel(id, value)
+			case entity.KeywordVitality:
+				r.emit(model.Event{Kind: model.EventMaxHealthGained, TargetUnitID: id, Value: value})
+			case entity.KeywordCleanse:
+				r.emit(model.Event{Kind: model.EventCleansed, TargetUnitID: id, Value: value})
+			case entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken,
+				entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify,
+				entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath:
+				r.placeStatus(k, id, value)
 			case entity.KeywordInvalid, entity.KeywordCleave, entity.KeywordDescend, entity.KeywordHeavy,
 				entity.KeywordEliminate, entity.KeywordEngage, entity.KeywordCruel, entity.KeywordPristine,
 				entity.KeywordDeathwish, entity.KeywordSteel, entity.KeywordBloodlust, entity.KeywordDefy,
@@ -215,13 +257,53 @@ func (r *actionRun) hitAll() {
 				entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
 				entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
 				entity.KeywordFierce,
-				entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
+				entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordPlague:
 			}
 		}
 		if r.face.Has(entity.KeywordFierce) {
 			r.fierce(id, value)
 		}
 	}
+}
+
+// statusOf maps a status keyword to the status it places.
+var statusOf = map[entity.Keyword]model.StatusKind{
+	entity.KeywordPoison:           model.StatusPoison,
+	entity.KeywordRegen:            model.StatusRegen,
+	entity.KeywordVulnerable:       model.StatusVulnerable,
+	entity.KeywordWeaken:           model.StatusWeaken,
+	entity.KeywordBoost:            model.StatusBoost,
+	entity.KeywordSmith:            model.StatusSmith,
+	entity.KeywordPermaBoost:       model.StatusPermaBoost,
+	entity.KeywordPetrify:          model.StatusPetrify,
+	entity.KeywordInflictPain:      model.StatusInflictPain,
+	entity.KeywordInflictExert:     model.StatusInflictExert,
+	entity.KeywordInflictSingleUse: model.StatusInflictSingleUse,
+	entity.KeywordInflictDeath:     model.StatusInflictDeath,
+}
+
+// placeStatus has keyword k place its status on id, worth value (oracle
+// 2026-12-13, items 2, 3, 6). A monster's die skips the first tick of a
+// timed debuff or buff it puts on a hero; vulnerable never skips (quirk Q3).
+// The inflicts carry no value.
+func (r *actionRun) placeStatus(k entity.Keyword, id string, value int) {
+	st := statusOf[k]
+	ev := model.Event{Kind: model.EventStatusGained, TargetUnitID: id, Status: st, Value: value}
+	switch st {
+	case model.StatusWeaken, model.StatusBoost, model.StatusSmith:
+		ev.SkipTick = r.monsterOnHero(id)
+	case model.StatusInflictPain, model.StatusInflictExert, model.StatusInflictSingleUse, model.StatusInflictDeath:
+		ev.SkipTick = r.monsterOnHero(id)
+		ev.Value = 0
+	case model.StatusInvalid, model.StatusPoison, model.StatusRegen, model.StatusVulnerable, model.StatusPermaBoost,
+		model.StatusPetrify, model.StatusExert, model.StatusDuplicate:
+	}
+	r.emit(ev)
+}
+
+// monsterOnHero reports whether this action is a monster's die on hero id.
+func (r *actionRun) monsterOnHero(id string) bool {
+	return r.start.IsEnemyUnit(r.source) && r.start.IsPlayerUnit(id)
 }
 
 // fierce makes unit id flee if it is still in the line and its live health
@@ -250,7 +332,7 @@ func (r *actionRun) repel(id string, value int) {
 			continue
 		}
 		if slices.Contains(hitTargets(r.work, EnemyAction(r.work, e.ID)), id) {
-			r.damage(e.ID, value)
+			r.damage(e.ID, value, true)
 		}
 	}
 }
@@ -259,7 +341,7 @@ func (r *actionRun) repel(id string, value int) {
 func (r *actionRun) effect(t entity.DieType, id string, value int) {
 	switch t {
 	case entity.DieDamage:
-		r.damage(id, value)
+		r.damage(id, value, true)
 	case entity.DieShield:
 		r.emit(model.Event{Kind: model.EventShielded, TargetUnitID: id, Value: value})
 	case entity.DieHeal:
@@ -268,10 +350,12 @@ func (r *actionRun) effect(t entity.DieType, id string, value int) {
 	}
 }
 
-// damage emits value damage on id through the damage order (Ref §12). Only
-// shield absorption is live in Q2; the other steps are reserved pass-throughs
-// for systems that don't exist yet (D15).
-func (r *actionRun) damage(id string, value int) {
+// damage emits value damage on id through the damage order (Ref §12).
+// Shields and vulnerable are live; the other steps are reserved
+// pass-throughs for systems that don't exist yet (D15). Vulnerable adds the
+// target's total to a hit that gets past its shields (oracle 9); pain passes
+// vulnerable false.
+func (r *actionRun) damage(id string, value int, vulnerable bool) {
 	// dodge: reserved (needs dodge traits).
 	// redirect: reserved (needs redirect traits).
 	// damage immunity: reserved (needs immunity traits).
@@ -280,7 +364,9 @@ func (r *actionRun) damage(id string, value int) {
 		absorbed = min(value, s)
 	}
 	// armour-style modifiers: reserved (needs armour traits).
-	// vulnerable: reserved (needs statuses, Q4).
+	if vulnerable && value > absorbed {
+		value += r.work.Statuses[id].Total(model.StatusVulnerable)
+	}
 	// death prevention: reserved (needs undying and similar traits).
 	r.emit(model.Event{Kind: model.EventDamaged, TargetUnitID: id, Value: value, ShieldAbsorbed: absorbed})
 }
@@ -288,7 +374,7 @@ func (r *actionRun) damage(id string, value int) {
 // selfCosts is Ref §8.1 steps 9 and 10: pain, then self heal.
 func (r *actionRun) selfCosts() {
 	if r.face.Has(entity.KeywordPain) {
-		r.damage(r.source, r.self)
+		r.damage(r.source, r.self, false)
 	}
 	if r.face.Has(entity.KeywordSelfHeal) {
 		r.emit(model.Event{Kind: model.EventHealed, TargetUnitID: r.source, Value: r.self})
@@ -328,6 +414,11 @@ func (r *actionRun) afterUse() {
 			entity.KeywordFierce,
 			entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
 		}
+	}
+	if r.face.Has(entity.KeywordExert) {
+		// A stasis side keeps its own faces, but the rest still blank
+		// (oracle 12); self-exert skips its first tick (Ref §20).
+		r.emit(model.Event{Kind: model.EventStatusGained, TargetUnitID: r.source, Status: model.StatusExert, SkipTick: true})
 	}
 	if r.face.Has(entity.KeywordDeath) {
 		r.emit(model.Event{Kind: model.EventDied, TargetUnitID: r.source})
