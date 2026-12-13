@@ -232,6 +232,10 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.cycleSetting(msg.Delta), nil
 	case model.AbandonRequested:
 		return m.handleAbandonRequested(), nil
+	case model.QuitUnsavedRequested:
+		return m.handleLeaveUnsaved(model.MenuRowQuitToTitle, model.ConfirmQuitUnsaved), nil
+	case model.ExitUnsavedRequested:
+		return m.handleLeaveUnsaved(model.MenuRowExit, model.ConfirmExitUnsaved), nil
 	case model.ConfirmCanceled:
 		return m.handleConfirmCanceled(), nil
 	case model.NewCampaignRequested:

@@ -48,7 +48,11 @@ func blockedByMenu(m Model, msg model.Msg) bool {
 		_, abandon := msg.(model.ExpeditionAbandoned)
 		_, cancel := msg.(model.ConfirmCanceled)
 		return !abandon && !cancel
-	case model.ConfirmNewCampaign:
+	case model.ConfirmQuitUnsaved:
+		_, leave := msg.(model.CampaignLeft)
+		_, cancel := msg.(model.ConfirmCanceled)
+		return !leave && !cancel
+	case model.ConfirmNewCampaign, model.ConfirmExitUnsaved:
 		_, cancel := msg.(model.ConfirmCanceled)
 		return !cancel
 	}
@@ -56,7 +60,8 @@ func blockedByMenu(m Model, msg model.Msg) bool {
 		return false
 	}
 	switch msg.(type) {
-	case model.MenuClosed, model.MenuNavigated, model.SettingValueCycled, model.CampaignLeft, model.AbandonRequested:
+	case model.MenuClosed, model.MenuNavigated, model.SettingValueCycled, model.CampaignLeft, model.AbandonRequested,
+		model.QuitUnsavedRequested, model.ExitUnsavedRequested:
 		return false
 	default: // every other Input Msg waits for the menu to close
 	}
@@ -78,12 +83,38 @@ func (m Model) handleMenuNavigated(msg model.MenuNavigated) Model {
 }
 
 // handleCampaignLeft is Save and quit to title: the file already holds the
-// state after the last action, and the title writes nothing (P3a).
+// state after the last action, and the title writes nothing (P3a). While
+// the save is not on file, it is Yes on the quit's confirm instead.
 func (m Model) handleCampaignLeft() Model {
-	if !m.menuOffers(model.MenuRowQuitToTitle) {
+	asked := m
+	asked.Menu.Confirm = model.ConfirmNone
+	confirmed := m.Menu.Confirm == model.ConfirmQuitUnsaved
+	if !asked.menuOffers(model.MenuRowQuitToTitle) || m.Unsaved() != confirmed {
 		return m
 	}
 	return m.fresh()
+}
+
+// Unsaved reports whether a campaign is in progress whose last write
+// failed, so its last state is not on file. Leaving or exiting then loses
+// progress, so the menu confirms first (final review Important 2). With no
+// SavePath (saving off, the sim, tests) nothing is ever saved, by design.
+func (m Model) Unsaved() bool {
+	switch m.Phase {
+	case model.PhaseHub, model.PhaseInterCombat, model.PhaseCombat, model.PhaseExpeditionEnded:
+		return m.SavePath != "" && m.SaveNotice != ""
+	case model.PhaseMenu, model.PhaseCampaignWon:
+	}
+	return false
+}
+
+// handleLeaveUnsaved opens the confirm c for the menu's row while the save
+// is not on file.
+func (m Model) handleLeaveUnsaved(row model.MenuRow, c model.MenuConfirm) Model {
+	if m.Unsaved() && m.menuOffers(row) {
+		m.Menu.Confirm = c
+	}
+	return m
 }
 
 func (m Model) handleAbandonRequested() Model {

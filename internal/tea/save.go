@@ -98,6 +98,8 @@ func saveEnums() string {
 	add("ConfirmNone", int(model.ConfirmNone))
 	add("ConfirmAbandon", int(model.ConfirmAbandon))
 	add("ConfirmNewCampaign", int(model.ConfirmNewCampaign))
+	add("ConfirmQuitUnsaved", int(model.ConfirmQuitUnsaved))
+	add("ConfirmExitUnsaved", int(model.ConfirmExitUnsaved))
 	return b.String()
 }
 
@@ -320,6 +322,8 @@ func (m Model) autosave() model.Cmd {
 // msg's content replaces the Model, which continues in its saved phase. The
 // running Version and Settings stay. Every menu action saves, so the menu is
 // set afresh: open on a fight (P3a), closed elsewhere, never in a confirm.
+// A fight's end-turn prompt is dropped: the menu can't open over it, and
+// under it the menu's Msgs would wait (final review Critical 1).
 func (m Model) resume(msg model.CampaignResumed) (Model, model.Cmd) {
 	if m.Phase != model.PhaseMenu {
 		return m, nil
@@ -331,5 +335,6 @@ func (m Model) resume(msg model.CampaignResumed) (Model, model.Cmd) {
 	saved.Version, saved.Settings = m.Version, m.Settings
 	saved.SavePath, saved.SaveNotice = msg.SavePath, ""
 	saved.Menu = model.Menu{Open: saved.Phase == model.PhaseCombat}
+	saved.Combat.EndTurnConfirmPending = false
 	return saved, nil
 }

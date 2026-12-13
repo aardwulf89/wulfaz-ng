@@ -204,6 +204,21 @@ func TestResume_MenuNormalised(t *testing.T) {
 	}
 }
 
+// Final review Critical 1: a fight saved with the end-turn prompt up comes
+// back under the menu without it, so the menu's Msgs act: the two guards
+// would otherwise refuse every input.
+func TestResume_EndTurnPromptCleared(t *testing.T) {
+	fight := midFightModel(t)
+	fight.Combat.EndTurnConfirmPending = true
+	m, _ := titleModel().Update(model.CampaignResumed{Data: mustEncode(t, fight), Content: testContent(), SavePath: "/p"})
+	if m.Combat.EndTurnConfirmPending || m.Menu != (model.Menu{Open: true}) {
+		t.Fatalf("prompt %v menu %+v, want the menu open and no prompt", m.Combat.EndTurnConfirmPending, m.Menu)
+	}
+	if !Accepts(m, model.MenuClosed{}) {
+		t.Error("MenuClosed refused after resume: the player is locked out")
+	}
+}
+
 func TestResume_RefusesBadDataAndOtherPhases(t *testing.T) {
 	data := mustEncode(t, hubModel())
 	if m, _ := titleModel().Update(model.CampaignResumed{Data: []byte("{"), Content: testContent()}); !reflect.DeepEqual(m, titleModel()) {

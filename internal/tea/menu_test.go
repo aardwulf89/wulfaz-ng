@@ -240,3 +240,44 @@ func TestActions_Menu(t *testing.T) {
 		t.Error("between fights lists ExpeditionAbandoned with no confirm")
 	}
 }
+
+// Final review Important 2: while the last save failed, Save and quit to
+// title confirms the loss first. With saving off (no SavePath) nothing is
+// on file by design, and it leaves at once.
+func TestCampaignLeft_UnsavedConfirms(t *testing.T) {
+	saved := hubModel()
+	saved.SavePath = "/p"
+	saved.Menu = model.Menu{Open: true}
+	failing := saved
+	failing.SaveNotice = "Could not save the campaign: disk full"
+	off := saved
+	off.SavePath = ""
+	for name, m := range map[string]Model{"saved": saved, "off": off} {
+		if !Accepts(m, model.CampaignLeft{}) || Accepts(m, model.QuitUnsavedRequested{}) || Accepts(m, model.ExitUnsavedRequested{}) {
+			t.Errorf("%s: want CampaignLeft at once and no unsaved confirm", name)
+		}
+	}
+	off.SaveNotice = failing.SaveNotice // a notice without a file: still nothing to lose
+	if !Accepts(off, model.CampaignLeft{}) {
+		t.Error("off with a notice: CampaignLeft refused")
+	}
+	{
+		m := failing
+		t.Run("failing", func(t *testing.T) {
+			if Accepts(m, model.CampaignLeft{}) {
+				t.Fatal("CampaignLeft taken without a confirm")
+			}
+			m, _ = m.Update(model.QuitUnsavedRequested{})
+			if m.Menu.Confirm != model.ConfirmQuitUnsaved {
+				t.Fatalf("Confirm = %v, want ConfirmQuitUnsaved", m.Menu.Confirm)
+			}
+			if m, _ = m.Update(model.CampaignLeft{}); m.Phase != model.PhaseMenu {
+				t.Errorf("phase %d after Yes, want the title", m.Phase)
+			}
+		})
+	}
+	m, _ := failing.Update(model.ExitUnsavedRequested{})
+	if m.Menu.Confirm != model.ConfirmExitUnsaved || Accepts(m, model.CampaignLeft{}) {
+		t.Errorf("exit confirm %v; CampaignLeft must wait", m.Menu.Confirm)
+	}
+}

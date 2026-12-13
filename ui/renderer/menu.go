@@ -61,6 +61,10 @@ func menuLines(m tea.Model) []overlayLine {
 		return confirmLines("Abandon the expedition?", "Its items, level-ups and progress are lost.")
 	case model.ConfirmNewCampaign:
 		return confirmLines("Start a new campaign?", "Your saved campaign is lost.")
+	case model.ConfirmQuitUnsaved:
+		return confirmLines("Quit to title without saving?", unsavedLoss)
+	case model.ConfirmExitUnsaved:
+		return confirmLines("Exit without saving?", unsavedLoss)
 	case model.ConfirmNone:
 	}
 
@@ -151,3 +155,7 @@ func boolLabel(b bool) string {
 	}
 	return "Off"
 }
+
+// unsavedLoss is the loss line of a quit or exit while the last save failed
+// (tea.Model.Unsaved).
+const unsavedLoss = "The last save failed: progress since the last good save is lost."

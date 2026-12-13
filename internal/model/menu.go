@@ -15,6 +15,8 @@ const (
 	ConfirmNone        MenuConfirm = iota
 	ConfirmAbandon                 // Abandon expedition, from the open menu
 	ConfirmNewCampaign             // New Campaign over a save file, on the title (menu closed)
+	ConfirmQuitUnsaved             // Save and quit to title while the save is not on file
+	ConfirmExitUnsaved             // Save and exit game while the save is not on file
 )
 
 // MenuRow is one row of the pause menu, top to bottom: the settings rows,
@@ -68,3 +70,15 @@ func (ConfirmCanceled) msgKind() Kind { return KindInput }
 type NewCampaignRequested struct{}
 
 func (NewCampaignRequested) msgKind() Kind { return KindInput }
+
+// QuitUnsavedRequested signals the player chose Save and quit to title while
+// the campaign's last state is not on file: its confirm opens.
+type QuitUnsavedRequested struct{}
+
+func (QuitUnsavedRequested) msgKind() Kind { return KindInput }
+
+// ExitUnsavedRequested signals the player chose Save and exit game while the
+// campaign's last state is not on file: its confirm opens.
+type ExitUnsavedRequested struct{}
+
+func (ExitUnsavedRequested) msgKind() Kind { return KindInput }

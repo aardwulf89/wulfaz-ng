@@ -376,3 +376,43 @@ func TestMenuKeysText(t *testing.T) {
 		}
 	}
 }
+
+// Final review Important 2: Save and exit game while the last save failed
+// confirms before the game exits.
+func TestMenu_ExitUnsavedConfirms(t *testing.T) {
+	_, hub := hubFixture()
+	hub.SavePath, hub.SaveNotice = "/p", "Could not save the campaign: disk full"
+	a, in := screenApp(hub)
+	press(a, in, ebiten.KeyEscape, ms(0))
+	press(a, in, ebiten.KeyUp, ms(10)) // wraps to the exit
+	press(a, in, ebiten.KeyEnter, ms(20))
+	if a.exit || a.rt.Model().Menu.Confirm != model.ConfirmExitUnsaved {
+		t.Fatalf("exit %v confirm %v, want the unsaved-exit confirm", a.exit, a.rt.Model().Menu.Confirm)
+	}
+	press(a, in, ebiten.KeyY, ms(520))
+	if !a.exit {
+		t.Error("Y on the unsaved-exit confirm did not exit")
+	}
+}
+
+// Final review minor 3: a click on a row index past the current rows (its
+// region drawn before the rows shrank) does nothing and returns.
+func TestMenuClick_StaleRowIndex(t *testing.T) {
+	_, hub := hubFixture()
+	hub.Menu = model.Menu{Open: true}
+	a, in, _ := partyApp(menuRegions(9), hub)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		clickAt(a, in, ebiten.MouseButtonLeft, rowPt(8))
+		a.pollInput(t0)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("a click on a stale row hangs")
+	}
+	if m := a.rt.Model(); m.Menu != (model.Menu{Open: true}) || m.Phase != model.PhaseHub {
+		t.Errorf("menu %+v phase %d, want nothing done", m.Menu, m.Phase)
+	}
+}

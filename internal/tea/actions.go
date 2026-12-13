@@ -213,6 +213,7 @@ func candidates(m Model, now int64) []candidate {
 	case m.Menu.Confirm != model.ConfirmNone:
 		meta(model.ConfirmCanceled{})
 		meta(model.ExpeditionAbandoned{})
+		meta(model.CampaignLeft{})
 		return out
 	case m.Menu.Open:
 		meta(model.MenuClosed{})
@@ -221,6 +222,8 @@ func candidates(m Model, now int64) []candidate {
 		meta(model.SettingValueCycled{Delta: -1})
 		meta(model.SettingValueCycled{Delta: 1})
 		meta(model.CampaignLeft{})
+		meta(model.QuitUnsavedRequested{})
+		meta(model.ExitUnsavedRequested{})
 		meta(model.AbandonRequested{})
 		return out
 	}

@@ -134,6 +134,9 @@ func (a *App) clickMenuRow(i int) {
 	if i < a.shown().Menu.Cursor {
 		step = -1
 	}
+	if i < 0 || i >= len(tea.MenuRows(a.shown())) {
+		return // a region drawn before the rows changed
+	}
 	for a.shown().Menu.Cursor != i {
 		if !a.do(tea.KeyFor[model.MenuNavigated](tea.ActionKey{Delta: step})) {
 			return
@@ -148,14 +151,24 @@ func (a *App) clickMenuRow(i int) {
 
 // activateMenuRow is Enter on row: Save and quit to title, Abandon
 // expedition (its confirm opens) or the exit. The game saves after every
-// action, so quitting and exiting write nothing more.
+// action, so quitting and exiting write nothing more; while the save is not
+// on file (tea.Model.Unsaved) they confirm the loss first.
 func (a *App) activateMenuRow(row model.MenuRow) {
+	unsaved := a.shown().Unsaved()
 	switch row {
 	case model.MenuRowQuitToTitle:
+		if unsaved {
+			a.do(tea.KeyFor[model.QuitUnsavedRequested](tea.ActionKey{}))
+			return
+		}
 		a.do(tea.KeyFor[model.CampaignLeft](tea.ActionKey{}))
 	case model.MenuRowAbandon:
 		a.do(tea.KeyFor[model.AbandonRequested](tea.ActionKey{}))
 	case model.MenuRowExit:
+		if unsaved {
+			a.do(tea.KeyFor[model.ExitUnsavedRequested](tea.ActionKey{}))
+			return
+		}
 		a.exit = true
 	case model.MenuRowUnknown, model.MenuRowResolution, model.MenuRowFullscreen, model.MenuRowVSync, model.MenuRowTargetButton:
 	}
@@ -172,6 +185,10 @@ func (a *App) confirmYes(now int64) {
 		a.do(tea.KeyFor[model.ExpeditionAbandoned](tea.ActionKey{}))
 	case model.ConfirmNewCampaign:
 		a.startCampaign()
+	case model.ConfirmQuitUnsaved:
+		a.do(tea.KeyFor[model.CampaignLeft](tea.ActionKey{}))
+	case model.ConfirmExitUnsaved:
+		a.exit = true
 	case model.ConfirmNone:
 	}
 }
