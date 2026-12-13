@@ -216,6 +216,23 @@ func (r *actionRun) hitAll() {
 				entity.KeywordFierce:
 			}
 		}
+		if r.face.Has(entity.KeywordFierce) {
+			r.fierce(id, value)
+		}
+	}
+}
+
+// fierce makes unit id flee if it is still in the line and its live health
+// is above 0 and at most value, its own hit value (oracle 19, 20). The check
+// reads health, not the damage dealt: shields don't save it. A unit at 0 or
+// less dies instead. A flee is not a kill (Ref §14).
+func (r *actionRun) fierce(id string, value int) {
+	u, ok := findUnit(r.work, id)
+	if !ok {
+		return
+	}
+	if hp := health(u); hp > 0 && hp <= value {
+		r.emit(model.Event{Kind: model.EventFled, TargetUnitID: id})
 	}
 }
 

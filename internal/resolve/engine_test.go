@@ -507,3 +507,72 @@ func effects(evs []model.Event) []model.Event {
 	}
 	return out
 }
+
+func TestResolve_Fierce(t *testing.T) {
+	fierce := func(v int, ks ...entity.Keyword) entity.RolledDie {
+		return kwFace(entity.DieDamage, v, append([]entity.Keyword{entity.KeywordFierce}, ks...)...)
+	}
+	fled := func(c model.CombatModel, id string) bool {
+		return slices.ContainsFunc(c.Fled, func(f model.FledUnit) bool { return f.Unit.ID == id })
+	}
+	run := func(die entity.RolledDie, target string, foes ...entity.Unit) ([]model.Event, model.CombatModel) {
+		c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)}, foes, map[string]entity.RolledDie{"p1": die})
+		evs := resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: target})
+		return evs, resolve.Apply(c, evs)
+	}
+	t.Run("flees", func(t *testing.T) {
+		evs, got := run(fierce(3), "e1", unitWith("e1", 4, 9, 0))
+		want := []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 3}, {Kind: model.EventFled, TargetUnitID: "e1"}}
+		if !reflect.DeepEqual(effects(evs), want) {
+			t.Errorf("events = %+v, want %+v", effects(evs), want)
+		}
+		if len(got.EnemyUnits) != 0 || !fled(got, "e1") {
+			t.Errorf("enemies %d fled %+v, want e1 gone and fled", len(got.EnemyUnits), got.Fled)
+		}
+	})
+	t.Run("lethal hit dies", func(t *testing.T) {
+		evs, _ := run(fierce(3), "e1", unitWith("e1", 2, 9, 0))
+		if countKind(evs, model.EventDied) != 1 || countKind(evs, model.EventFled) != 0 {
+			t.Errorf("events = %+v, want a death and no flee", evs)
+		}
+	})
+	t.Run("shielded hit still flees", func(t *testing.T) {
+		evs, _ := run(fierce(3), "e1", unitWith("e1", 2, 9, 3))
+		if countKind(evs, model.EventFled) != 1 {
+			t.Errorf("events = %+v, want a flee", evs)
+		}
+	})
+	t.Run("above N stays", func(t *testing.T) {
+		evs, _ := run(fierce(3), "e1", unitWith("e1", 10, 10, 0))
+		if countKind(evs, model.EventFled) != 0 {
+			t.Errorf("events = %+v, want no flee", evs)
+		}
+	})
+	t.Run("per target", func(t *testing.T) {
+		evs, got := run(fierce(2, entity.KeywordCleave), "T", unitWith("X", 5, 9, 0), unitWith("T", 2, 9, 0), unitWith("Y", 4, 9, 0))
+		if countKind(eventsOn(evs, "T"), model.EventDied) != 1 {
+			t.Errorf("T: %+v, want it dead", eventsOn(evs, "T"))
+		}
+		if fled(got, "X") || !fled(got, "Y") {
+			t.Errorf("fled %+v, want Y only", got.Fled)
+		}
+	})
+	t.Run("engage value", func(t *testing.T) {
+		evs, _ := run(fierce(2, entity.KeywordEngage), "e1", unitWith("e1", 6, 6, 0))
+		if countKind(evs, model.EventFled) != 1 {
+			t.Errorf("events = %+v, want a flee at N = 4", evs)
+		}
+	})
+	t.Run("not a kill: rampage", func(t *testing.T) {
+		evs, _ := run(fierce(3, entity.KeywordRampage), "e1", unitWith("e1", 4, 9, 0))
+		if countKind(evs, model.EventFled) != 1 || countKind(evs, model.EventDieReadied) != 0 {
+			t.Errorf("events = %+v, want a flee and no ready", evs)
+		}
+	})
+	t.Run("not a kill: guilt", func(t *testing.T) {
+		evs, _ := run(fierce(3, entity.KeywordGuilt), "e1", unitWith("e1", 4, 9, 0))
+		if countKind(evs, model.EventFled) != 1 || countKind(eventsOn(evs, "p1"), model.EventDied) != 0 {
+			t.Errorf("events = %+v, want a flee and the user alive", evs)
+		}
+	})
+}
