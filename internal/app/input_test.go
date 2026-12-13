@@ -15,15 +15,16 @@ import (
 // fakeInput is a scripted inputSource: set what is down and what went down
 // this frame, then call frame to start the next one.
 type fakeInput struct {
-	keys, keysJust       map[ebiten.Key]bool
-	buttons, buttonsJust map[ebiten.MouseButton]bool
-	cursor               image.Point
+	keys, keysJust                        map[ebiten.Key]bool
+	buttons, buttonsJust, buttonsReleased map[ebiten.MouseButton]bool
+	cursor                                image.Point
 }
 
 func newFakeInput() *fakeInput {
 	return &fakeInput{
 		keys: map[ebiten.Key]bool{}, keysJust: map[ebiten.Key]bool{},
 		buttons: map[ebiten.MouseButton]bool{}, buttonsJust: map[ebiten.MouseButton]bool{},
+		buttonsReleased: map[ebiten.MouseButton]bool{},
 	}
 }
 
@@ -33,9 +34,18 @@ func (f *fakeInput) IsMouseButtonPressed(b ebiten.MouseButton) bool     { return
 func (f *fakeInput) IsMouseButtonJustPressed(b ebiten.MouseButton) bool { return f.buttonsJust[b] }
 func (f *fakeInput) CursorPosition() (x, y int)                         { return f.cursor.X, f.cursor.Y }
 
+func (f *fakeInput) IsMouseButtonJustReleased(b ebiten.MouseButton) bool {
+	return f.buttonsReleased[b]
+}
+
 // press puts button b down at pt this frame.
 func (f *fakeInput) press(b ebiten.MouseButton, pt image.Point) {
 	f.buttons[b], f.buttonsJust[b], f.cursor = true, true, pt
+}
+
+// release lets button b go this frame.
+func (f *fakeInput) release(b ebiten.MouseButton) {
+	f.buttons[b], f.buttonsReleased[b] = false, true
 }
 
 // key puts k down this frame.
@@ -45,13 +55,18 @@ func (f *fakeInput) key(k ebiten.Key) { f.keys[k], f.keysJust[k] = true, true }
 func (f *fakeInput) frame() {
 	clear(f.keysJust)
 	clear(f.buttonsJust)
+	clear(f.buttonsReleased)
 }
 
 // releaseAll lets every key and button go.
 func (f *fakeInput) releaseAll() {
 	f.frame()
 	clear(f.keys)
-	clear(f.buttons)
+	for b, down := range f.buttons {
+		if down {
+			f.release(b)
+		}
+	}
 }
 
 // inputApp is an App in fight 1 over combat, with panelRegions' boxes as
@@ -75,6 +90,17 @@ func inputApp(combat model.CombatModel) (*App, *fakeInput) {
 		}
 	}
 	return a, in
+}
+
+// clickAt clicks button b at pt: a press frame, then a release frame, each
+// stepping the click tracker. The release frame stays current, so the test
+// can add keys before it runs the input it checks.
+func clickAt(a *App, in *fakeInput, b ebiten.MouseButton, pt image.Point) {
+	in.press(b, pt)
+	a.trackClicks()
+	in.frame()
+	in.release(b)
+	a.trackClicks()
 }
 
 var ptTarget = image.Pt(610, 10) // on panelRegions' target button

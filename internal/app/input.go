@@ -13,6 +13,7 @@ type inputSource interface {
 	IsKeyJustPressed(k ebiten.Key) bool
 	IsMouseButtonPressed(b ebiten.MouseButton) bool
 	IsMouseButtonJustPressed(b ebiten.MouseButton) bool
+	IsMouseButtonJustReleased(b ebiten.MouseButton) bool
 	CursorPosition() (x, y int)
 }
 
@@ -29,6 +30,10 @@ func (ebitenInput) IsMouseButtonPressed(b ebiten.MouseButton) bool {
 
 func (ebitenInput) IsMouseButtonJustPressed(b ebiten.MouseButton) bool {
 	return inpututil.IsMouseButtonJustPressed(b)
+}
+
+func (ebitenInput) IsMouseButtonJustReleased(b ebiten.MouseButton) bool {
+	return inpututil.IsMouseButtonJustReleased(b)
 }
 
 func (ebitenInput) CursorPosition() (x, y int) { return ebiten.CursorPosition() }

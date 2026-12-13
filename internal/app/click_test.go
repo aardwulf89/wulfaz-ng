@@ -8,6 +8,8 @@ import (
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/ui/renderer"
+
+	"github.com/hajimehoshi/ebiten/v2"
 )
 
 // Panel at y 100..212; an unlocked die sits outside it, a locked die at its
@@ -360,5 +362,107 @@ func TestCombatHint_Preview(t *testing.T) {
 	combat := model.CombatModel{Phase: model.CombatActive, DicePhase: model.DicePhasePreview}
 	if got, want := combatHint(combat, 0, 0), "LClick hero or 1-5 to lock\nClick to continue..."; got != want {
 		t.Errorf("hint = %q, want %q", got, want)
+	}
+}
+
+// A hero's die region and its unit region are one click target; other
+// units and empty board are not (spec P, The click tracker).
+func TestTargetAt(t *testing.T) {
+	die := image.Pt(20, 160)
+	regions := append([]renderer.HitRegion{
+		{Rect: image.Rect(10, 150, 30, 170), Type: "die", UnitID: "H", DieIndex: 0},
+	}, panelRegions(nil)...)
+	if got, want := targetAt(regions, die, true), targetAt(regions, ptH, true); got != want {
+		t.Errorf("die target = %+v, want H's unit target %+v", got, want)
+	}
+	if targetAt(regions, ptE1, true) == targetAt(regions, ptH, true) {
+		t.Error("e1 and H are the same target")
+	}
+	if got := targetAt(regions, ptEmpty, true); got != (clickTarget{inArea: true}) {
+		t.Errorf("empty board = %+v, want empty in area", got)
+	}
+}
+
+// A click fires on a release over the target the press was on (spec P, The
+// click tracker).
+func TestClickTracker(t *testing.T) {
+	sidebar := image.Pt(900, 900)
+	active := clickScope{Phase: model.PhaseCombat, Combat: model.CombatActive}
+	paused := clickScope{Phase: model.PhaseCombat, Combat: model.CombatPaused}
+	regions := append([]renderer.HitRegion{
+		{Rect: image.Rect(10, 150, 30, 170), Type: "die", UnitID: "H", DieIndex: 0},
+	}, panelRegions(nil)...)
+	area := image.Rect(0, 0, 500, 500) // sidebar is outside
+	tests := []struct {
+		name           string
+		button         ebiten.MouseButton
+		press, release image.Point
+		noPress        bool
+		sameFrame      bool
+		releaseScope   clickScope
+		want           bool
+	}{
+		{name: "same unit", press: ptH, release: ptH, want: true},
+		{name: "die then unit of the same hero", press: image.Pt(20, 160), release: ptH, want: true},
+		{name: "other unit", press: ptH, release: ptE1},
+		{name: "empty board", press: ptEmpty, release: image.Pt(160, 60), want: true},
+		{name: "empty to sidebar", press: ptEmpty, release: sidebar},
+		{name: "both outside", press: sidebar, release: sidebar},
+		{name: "press and release in one frame", press: ptH, release: ptH, sameFrame: true, want: true},
+		{name: "scope changes between press and release", press: ptH, release: ptH, releaseScope: paused},
+		{name: "right button", button: ebiten.MouseButtonRight, press: ptE1, release: ptE1, want: true},
+		{name: "release without press", release: ptH, noPress: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := newFakeInput()
+			inArea := func(x, y int) bool { return image.Pt(x, y).In(area) }
+			var c clickTracker
+			button := tt.button
+			if !tt.noPress {
+				in.press(button, tt.press)
+				if !tt.sameFrame {
+					c.update(in, regions, inArea, active)
+					in.frame()
+				}
+			}
+			in.cursor = tt.release
+			in.release(button)
+			scope := active
+			if tt.releaseScope != (clickScope{}) {
+				scope = tt.releaseScope
+			}
+			c.update(in, regions, inArea, scope)
+			pt, ok := c.clicked(button)
+			if ok != tt.want || ok && pt != tt.release {
+				t.Errorf("clicked = %v, %v; want %v, %v", pt, ok, tt.release, tt.want)
+			}
+			other := ebiten.MouseButtonRight
+			if button == ebiten.MouseButtonRight {
+				other = ebiten.MouseButtonLeft
+			}
+			if _, ok := c.clicked(other); ok {
+				t.Error("the other button clicked too")
+			}
+			in.frame()
+			c.update(in, regions, inArea, scope)
+			if _, ok := c.clicked(button); ok {
+				t.Error("click still fired a frame later")
+			}
+		})
+	}
+}
+
+// The App steps its tracker over its own hit regions and game area.
+func TestTrackClicks(t *testing.T) {
+	a, in := inputApp(panelCombat())
+	clickAt(a, in, ebiten.MouseButtonLeft, ptE1)
+	if pt, ok := a.clicks.clicked(ebiten.MouseButtonLeft); !ok || pt != ptE1 {
+		t.Errorf("clicked = %v, %v; want %v, true", pt, ok, ptE1)
+	}
+	a.gameUI.CenterRect = image.Rect(500, 500, 1000, 1000) // ptEmpty is outside
+	clickAt(a, in, ebiten.MouseButtonLeft, ptEmpty)
+	if _, ok := a.clicks.clicked(ebiten.MouseButtonLeft); ok {
+		t.Error("a click on empty space outside the game area fired")
 	}
 }

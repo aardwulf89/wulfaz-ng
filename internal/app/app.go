@@ -45,6 +45,7 @@ type App struct {
 	intent          *intentState          // Per-unit arrow strength (spec M: view state, not Model)
 	panels          lightPanels           // Open explanation and die panels (spec M G5: view state, not Model)
 	buttonPressed   bool                  // The left button went down on the target button and is down still
+	clicks          clickTracker          // Presses waiting for their release; this frame's clicks (spec P)
 	input           inputSource           // Keyboard and mouse for combat; nil reads Ebitengine (see in)
 	savePath        string                // Where the campaign is saved; "" = saving is off (title.go)
 	title           titleState            // The title screen's view of the save (view state, not Model)
@@ -131,6 +132,7 @@ func (a *App) Update() error {
 	// Update ebitenui
 	a.gameUI.Update()
 
+	a.trackClicks() // every frame, so a press made while input holds is still matched
 	if _, holding := a.presentingNow(); !holding {
 		a.pollInput() // no input while the last fight's ending still plays
 		a.pollDebugKeys()
