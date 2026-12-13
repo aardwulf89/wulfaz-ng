@@ -130,7 +130,9 @@ type RoundStarted struct {
 func (RoundStarted) msgKind() Kind { return KindResult }
 
 // PreviewDone signals player acknowledged preview, ready for command phase.
-type PreviewDone struct{}
+type PreviewDone struct {
+	Timestamp int64 // Unix nanoseconds: when initial cantrips play
+}
 
 func (PreviewDone) msgKind() Kind { return KindInput }
 
@@ -143,17 +145,37 @@ func (DieLockToggled) msgKind() Kind { return KindInput }
 
 // RerollClicked: the player asked to reroll every unlocked die. Update
 // answers with the reroll Cmd (spec J).
-type RerollClicked struct{}
+type RerollClicked struct {
+	Timestamp int64 // Unix nanoseconds: when reroll cantrips play
+}
 
 func (RerollClicked) msgKind() Kind { return KindInput }
 
 // RerollRequested carries the reroll results for all unlocked player dice.
 // Carries pre-rolled results (RNG in Cmd, not Update).
 type RerollRequested struct {
-	Results map[string]int // UnitID -> new face index (only unlocked units)
+	Results   map[string]int // UnitID -> new face index (only unlocked units)
+	Timestamp int64          // from the RerollClicked: when cantrips play
 }
 
 func (RerollRequested) msgKind() Kind { return KindResult }
+
+// CantripsFired carries the cantrips that fired as hero dice landed (Ref
+// §10), in firing order, each resolved on the state the one before left.
+// Initial is true for the round's first roll.
+type CantripsFired struct {
+	Results   []CantripResult
+	Initial   bool
+	Timestamp int64 // Unix nanoseconds: when they play
+}
+
+func (CantripsFired) msgKind() Kind { return KindResult }
+
+// CantripResult is one cantrip: its die's owner and the events it had.
+type CantripResult struct {
+	SourceUnitID string
+	Events       []Event
+}
 
 // DieSelected signals player selected a unit's die for activation.
 type DieSelected struct {

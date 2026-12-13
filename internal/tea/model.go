@@ -157,9 +157,11 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 	case model.DieLockToggled:
 		return m.handleDieLockToggled(msg)
 	case model.RerollClicked:
-		return m.handleRerollClicked()
+		return m.handleRerollClicked(msg)
 	case model.RerollRequested:
 		return m.handleRerollRequested(msg)
+	case model.CantripsFired:
+		return m.handleCantripsFired(msg)
 	case model.FightWon:
 		return m.handleFightWon()
 	case model.HealthSet:
@@ -497,7 +499,7 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 	return m, ComputeAITargets(m.Combat, m.FightSeed()+int64(msg.Round)*7919)
 }
 
-func (m Model) handlePreviewDone(_ model.PreviewDone) (Model, model.Cmd) {
+func (m Model) handlePreviewDone(msg model.PreviewDone) (Model, model.Cmd) {
 	// Validate game and combat state
 	if m.Phase != model.PhaseCombat {
 		return m, nil
@@ -517,6 +519,13 @@ func (m Model) handlePreviewDone(_ model.PreviewDone) (Model, model.Cmd) {
 	combat.InitialRerolls = combat.RerollsRemaining
 	m.Combat = combat
 	m = m.startUndo()
+
+	// The hero dice land face up now, after the monsters committed: their
+	// cantrips fire (Ref §10, oracle 15). The result auto-advances.
+	if landed := landedCantrips(m.Combat, playerIDs(m.Combat)); len(landed) > 0 {
+		seed := m.FightSeed() + int64(combat.Round)*7_919 + 1
+		return m, FireCantrips(m.Combat, landed, seed, msg.Timestamp, true)
+	}
 
 	// Auto-advance if player has no actionable dice (all blank) and can't cast
 	if turnSpent(m.Combat) {
@@ -550,7 +559,7 @@ func (m Model) handleDieLockToggled(msg model.DieLockToggled) (Model, model.Cmd)
 
 // handleRerollClicked answers a reroll press with the reroll Cmd (spec J).
 // The seed adds the rerolls used this round, so successive rerolls differ.
-func (m Model) handleRerollClicked() (Model, model.Cmd) {
+func (m Model) handleRerollClicked(msg model.RerollClicked) (Model, model.Cmd) {
 	c := m.Combat
 	if m.Phase != model.PhaseCombat || c.Phase != model.CombatActive {
 		return m, nil
@@ -562,7 +571,12 @@ func (m Model) handleRerollClicked() (Model, model.Cmd) {
 		return m, nil
 	}
 	used := int64(c.InitialRerolls - c.RerollsRemaining)
-	return m, RerollAllUnlockedDice(m.FightSeed()+int64(c.Round)*100+used*7_907, c)
+	return m, RerollAllUnlockedDice(rerollSeed(m, used), c, msg.Timestamp)
+}
+
+// rerollSeed is the seed of the reroll after used rerolls this round.
+func rerollSeed(m Model, used int64) int64 {
+	return m.FightSeed() + int64(m.Combat.Round)*100 + used*7_907
 }
 
 // handleFightWon is the win cheat (spec J): the fight ends as a player win
@@ -587,6 +601,7 @@ func (m Model) handleRerollRequested(msg model.RerollRequested) (Model, model.Cm
 	}
 
 	combat := m.Combat
+	seed := rerollSeed(m, int64(combat.InitialRerolls-combat.RerollsRemaining)) + 1
 	combat.RerollsRemaining--
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
 
@@ -612,6 +627,12 @@ func (m Model) handleRerollRequested(msg model.RerollRequested) (Model, model.Cm
 
 	m.Combat = combat
 	m = m.startUndo() // rerolls are not undoable: undo starts over from here
+
+	// The rerolled dice land: their cantrips fire (Ref §10). Locked dice
+	// don't roll, so don't re-fire (oracle 14). The result auto-advances.
+	if landed := landedCantrips(m.Combat, slices.Sorted(maps.Keys(msg.Results))); len(landed) > 0 {
+		return m, FireCantrips(m.Combat, landed, seed, msg.Timestamp, false)
+	}
 
 	// Auto-advance if player has no actionable dice after rerolls exhausted
 	if m.Combat.RerollsRemaining == 0 && turnSpent(m.Combat) {
@@ -707,39 +728,8 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 // schedules the presentation, applies the events, logs them, prunes dead
 // targets, then ends the fight, chains the next enemy or ends the turn.
 func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd) {
+	m = m.foldAction(msg.SourceUnitID, msg.Events, msg.Timestamp)
 	combat := m.Combat
-
-	// Record the presented action on the schedule before applying the
-	// events, so each target's before-values are captured.
-	// EventDieUsed feeds the history only: it is neither played nor logged.
-	shown := presentedEvents(msg.Events)
-	var textStartedAt int64
-	if msg.Timestamp > 0 {
-		entry := model.ScheduledAction{
-			SourceUnitID: msg.SourceUnitID,
-			Targets:      actionTargetsBefore(combat, shown),
-			Events:       shown,
-		}
-		combat.NextActionSeq++
-		entry.Seq = combat.NextActionSeq
-		entry.PlayAt = model.NextPlayAt(combat.ScheduleTail, msg.Timestamp)
-		combat.Schedule = append(model.CopySchedule(combat.Schedule), entry)
-		combat.ScheduleTail = entry.End()
-		textStartedAt = entry.Impact()
-	}
-
-	combat = resolve.Apply(combat, msg.Events)
-
-	// One log line per event; a spell has no source unit (spec K: Burst)
-	source := msg.SourceUnitID
-	if source == "" {
-		source = "Burst"
-	}
-	for _, ev := range shown {
-		combat.Log = appendLogEntryAt(combat.Log, eventLogLine(source, ev), textStartedAt)
-	}
-
-	m.Combat = combat
 	m = m.logUndo(msg)
 
 	// Check if combat ended
@@ -760,6 +750,74 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 	}
 
 	return m, nil
+}
+
+// foldAction folds one action's events into the combat: a schedule entry
+// when timestamp is set (before Apply, so each target's before-values are
+// captured), the events, and one log line per presented event.
+func (m Model) foldAction(source string, events []model.Event, timestamp int64) Model {
+	combat := m.Combat
+	// EventDieUsed feeds the history only: it is neither played nor logged.
+	shown := presentedEvents(events)
+	var textStartedAt int64
+	if timestamp > 0 {
+		entry := model.ScheduledAction{
+			SourceUnitID: source,
+			Targets:      actionTargetsBefore(combat, shown),
+			Events:       shown,
+		}
+		combat.NextActionSeq++
+		entry.Seq = combat.NextActionSeq
+		entry.PlayAt = model.NextPlayAt(combat.ScheduleTail, timestamp)
+		combat.Schedule = append(model.CopySchedule(combat.Schedule), entry)
+		combat.ScheduleTail = entry.End()
+		textStartedAt = entry.Impact()
+	}
+
+	combat = resolve.Apply(combat, events)
+
+	// A spell has no source unit (spec K: Burst)
+	if source == "" {
+		source = "Burst"
+	}
+	for _, ev := range shown {
+		combat.Log = appendLogEntryAt(combat.Log, eventLogLine(source, ev), textStartedAt)
+	}
+	m.Combat = combat
+	return m
+}
+
+// handleCantripsFired folds each cantrip in order, ends the fight if one won
+// it, and starts undo over: a cantrip is not undoable (Ref §1.1). Then it
+// auto-advances as the roll or reroll that landed the dice would have.
+func (m Model) handleCantripsFired(msg model.CantripsFired) (Model, model.Cmd) {
+	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatActive || m.Combat.DicePhase != model.DicePhasePlayerCommand {
+		return m, nil
+	}
+	for _, r := range msg.Results {
+		m = m.foldAction(r.SourceUnitID, r.Events, msg.Timestamp)
+	}
+	if m.checkCombatEnd() != model.VictorNone {
+		return m.applyCombatEnd()
+	}
+	m = m.startUndo()
+	spent := turnSpent(m.Combat)
+	if !msg.Initial {
+		spent = spent && m.Combat.RerollsRemaining == 0
+	}
+	if spent {
+		return m, func() model.Msg { return model.PlayerCommandDone{} }
+	}
+	return m, nil
+}
+
+// playerIDs lists the ids of combat's heroes in line order.
+func playerIDs(combat model.CombatModel) []string {
+	ids := make([]string, 0, len(combat.PlayerUnits))
+	for _, u := range combat.PlayerUnits {
+		ids = append(ids, u.ID)
+	}
+	return ids
 }
 
 // presentedEvents is the events of evs that are played and logged, in order.

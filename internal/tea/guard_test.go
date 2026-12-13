@@ -135,6 +135,7 @@ var (
 	acAttack       = accepted{func() Model { return selectedModel("A") }, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1}}
 	acHeal         = accepted{func() Model { return selectedModel("H") }, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "A", Timestamp: 1}}
 	acCommandDone  = accepted{lockedModel, model.PlayerCommandDone{}}
+	acCantrips     = accepted{lockedModel, model.CantripsFired{Results: []model.CantripResult{{SourceUnitID: "A", Events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 1}}}}, Timestamp: 1}}
 	acUndo         = accepted{func() Model {
 		m, _ := selectedModel("A").Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
 		return m
@@ -345,6 +346,8 @@ var guardCases = []guardCase{
 	{"DieDeselected/not in combat", acDeselected, notInCombat, nil},
 	{"DieDeselected/paused", acDeselected, paused, nil},
 
+	{"CantripsFired/not player command", acCantrips, inPreview, nil},
+	{"CantripsFired/not in combat", acCantrips, notInCombat, nil},
 	{"DiceActivated/not player command", acAttack, inPreview, nil},
 	{"DiceActivated/source not selected", acAttack, func(m *Model) { m.Combat.SelectedUnitID = "H" }, nil},
 	{"DiceActivated/source has no rolled die", acAttack, func(m *Model) {

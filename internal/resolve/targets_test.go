@@ -102,3 +102,64 @@ func TestUsable(t *testing.T) {
 		}
 	}
 }
+
+func TestCantripTargets(t *testing.T) {
+	heroes := func(hps ...int) []entity.Unit {
+		ids := []string{"p1", "h1", "h2", "h3"}
+		var out []entity.Unit
+		for i, h := range hps {
+			out = append(out, unitWith(ids[i], h, 5, 0))
+		}
+		return out
+	}
+	threat := func(c model.CombatModel, target string) model.CombatModel {
+		c.EnemyUnits = append(slices.Clone(c.EnemyUnits), unitWith("x", 5, 5, 0))
+		c.RolledDice["x"] = kwFace(entity.DieDamage, 3)
+		c.EnemyTargets = map[string]string{"x": target}
+		return c
+	}
+	for _, tc := range []struct {
+		name  string
+		build func() model.CombatModel
+		want  []string
+	}{
+		{"damage: every living enemy", func() model.CombatModel {
+			return combatWith(heroes(5), []entity.Unit{unitWith("e1", 5, 5, 0), unitWith("e2", 0, 5, 0), unitWith("e3", 5, 5, 0)},
+				map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 1, entity.KeywordCantrip)})
+		}, []string{"e1", "e3"}},
+		{"shield: the threatened", func() model.CombatModel {
+			return threat(combatWith(heroes(5, 5, 5), nil, map[string]entity.RolledDie{"p1": kwFace(entity.DieShield, 1, entity.KeywordCantrip)}), "h1")
+		}, []string{"h1"}},
+		{"shield: nobody threatened", func() model.CombatModel {
+			return combatWith(heroes(5, 5, 5), nil, map[string]entity.RolledDie{"p1": kwFace(entity.DieShield, 1, entity.KeywordCantrip)})
+		}, []string{"p1", "h1", "h2"}},
+		{"heal: the damaged", func() model.CombatModel {
+			return combatWith(heroes(5, 3, 5), nil, map[string]entity.RolledDie{"p1": kwFace(entity.DieHeal, 1, entity.KeywordCantrip)})
+		}, []string{"h1"}},
+		{"heal: nobody damaged", func() model.CombatModel {
+			return combatWith(heroes(5, 5), nil, map[string]entity.RolledDie{"p1": kwFace(entity.DieHeal, 1, entity.KeywordCantrip)})
+		}, []string{"p1", "h1"}},
+		{"heal with mana gain: all", func() model.CombatModel {
+			return combatWith(heroes(5, 3, 5), nil, map[string]entity.RolledDie{"p1": kwFace(entity.DieHeal, 1, entity.KeywordCantrip, entity.KeywordManaGain)})
+		}, []string{"p1", "h1", "h2"}},
+		{"cleave damage: all enemies", func() model.CombatModel {
+			return combatWith(heroes(5), []entity.Unit{unitWith("e1", 5, 5, 0), unitWith("e2", 5, 5, 0)},
+				map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 1, entity.KeywordCantrip, entity.KeywordCleave)})
+		}, []string{"e1", "e2"}},
+		{"cleave shield adds the neighbors", func() model.CombatModel {
+			return threat(combatWith(heroes(5, 5, 5, 5), nil, map[string]entity.RolledDie{"p1": kwFace(entity.DieShield, 1, entity.KeywordCantrip, entity.KeywordCleave)}), "h2")
+		}, []string{"h1", "h2", "h3"}},
+		{"descend shield adds the unit above", func() model.CombatModel {
+			return threat(combatWith(heroes(5, 5, 5, 5), nil, map[string]entity.RolledDie{"p1": kwFace(entity.DieShield, 1, entity.KeywordCantrip, entity.KeywordDescend)}), "h2")
+		}, []string{"h1", "h2"}},
+		{"mana: self", func() model.CombatModel {
+			return combatWith(heroes(5, 5), nil, map[string]entity.RolledDie{"p1": kwFace(entity.DieMana, 1, entity.KeywordCantrip)})
+		}, []string{"p1"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := resolve.CantripTargets(tc.build(), "p1"); !slices.Equal(got, tc.want) {
+				t.Errorf("CantripTargets = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

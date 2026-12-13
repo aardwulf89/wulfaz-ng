@@ -150,3 +150,65 @@ func Usable(combat model.CombatModel, unitID string) bool {
 	}
 	return len(LegalTargets(combat, unitID)) > 0
 }
+
+// CantripTargets is the pool a cantrip on hero unitID picks its target from,
+// in line order (Ref §10, oracle 13). A mana face fires on its user. Of the
+// legal targets, the recommended ones are: for damage, all; for shield, the
+// heroes projected to take damage from queued enemy actions; for heal, the
+// heroes below max health. A face with the damage or mana gain keyword
+// recommends all. cleave adds the legal units directly above and below a
+// recommended target, descend the one directly above (its descend reaches
+// the target; ruling: cantrip descend). With nothing recommended, the pool is
+// every legal target.
+func CantripTargets(combat model.CombatModel, unitID string) []string {
+	f, pips := CurrentPips(combat, unitID)
+	if f.Type == entity.DieMana {
+		if pips > 0 && aliveIn(combat, unitID) {
+			return []string{unitID}
+		}
+		return nil
+	}
+	legal := LegalTargets(combat, unitID)
+	if len(legal) == 0 {
+		return nil
+	}
+	recommend := func(string) bool { return true }
+	if !f.Has(entity.KeywordDamage) && !f.Has(entity.KeywordManaGain) {
+		switch f.Type {
+		case entity.DieShield:
+			loss := Project(combat).Loss
+			recommend = func(id string) bool { return loss[id] > 0 }
+		case entity.DieHeal:
+			recommend = func(id string) bool {
+				u, _ := findUnit(combat, id)
+				return health(u) < maxHealth(u)
+			}
+		case entity.DieDamage, entity.DieBlank, entity.DieMana:
+		}
+	}
+	line := lineOf(combat, unitID, legal[0]) // the target team's living units
+	pool := map[string]bool{}
+	for _, id := range legal {
+		if !recommend(id) {
+			continue
+		}
+		pool[id] = true
+		i := slices.Index(line, id)
+		if i > 0 && (f.Has(entity.KeywordCleave) || f.Has(entity.KeywordDescend)) {
+			pool[line[i-1]] = true
+		}
+		if i >= 0 && i+1 < len(line) && f.Has(entity.KeywordCleave) {
+			pool[line[i+1]] = true
+		}
+	}
+	var out []string
+	for _, id := range legal {
+		if pool[id] {
+			out = append(out, id)
+		}
+	}
+	if len(out) == 0 {
+		return legal
+	}
+	return out
+}

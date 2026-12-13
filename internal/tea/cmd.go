@@ -2,6 +2,7 @@ package tea
 
 import (
 	"math/rand"
+	"slices"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
@@ -27,7 +28,7 @@ func RollAllDice(seed int64, round int, allUnits []entity.Unit) model.Cmd {
 }
 
 // RerollAllUnlockedDice creates a Cmd that rerolls all unlocked player dice.
-func RerollAllUnlockedDice(seed int64, combat model.CombatModel) model.Cmd {
+func RerollAllUnlockedDice(seed int64, combat model.CombatModel, timestamp int64) model.Cmd {
 	return func() model.Msg {
 		rng := rand.New(rand.NewSource(seed))
 		results := make(map[string]int)
@@ -49,7 +50,7 @@ func RerollAllUnlockedDice(seed int64, combat model.CombatModel) model.Cmd {
 			results[unit.ID] = rng.Intn(len(rd.Faces))
 		}
 
-		return model.RerollRequested{Results: results}
+		return model.RerollRequested{Results: results, Timestamp: timestamp}
 	}
 }
 
@@ -112,4 +113,55 @@ func ResolveAction(combat model.CombatModel, action model.Action, timestamp int6
 			Timestamp:    timestamp,
 		}
 	}
+}
+
+// FireCantrips fires the cantrips of the landed hero dice (Ref §10): in line
+// order (ruling: cantrip order), each living hero in landed whose current
+// face has cantrip picks a target uniformly from resolve.CantripTargets with
+// rolls seeded by seed, and resolves on the state the cantrips before it
+// left. A cantrip with no target fires nothing (oracle 16). The die is not
+// used; its after-use keywords run (oracle 18).
+func FireCantrips(combat model.CombatModel, landed []string, seed, timestamp int64, initial bool) model.Cmd {
+	return func() model.Msg {
+		rng := rand.New(rand.NewSource(seed))
+		work := combat
+		var results []model.CantripResult
+		for _, u := range combat.PlayerUnits {
+			if !slices.Contains(landed, u.ID) || !hasCantrip(work, u.ID) {
+				continue
+			}
+			pool := resolve.CantripTargets(work, u.ID)
+			if len(pool) == 0 {
+				continue
+			}
+			target := pool[rng.Intn(len(pool))]
+			evs := resolve.Resolve(work, model.Action{SourceUnitID: u.ID, TargetUnitID: target})
+			if len(evs) == 0 {
+				continue
+			}
+			results = append(results, model.CantripResult{SourceUnitID: u.ID, Events: evs})
+			work = resolve.Apply(work, evs)
+		}
+		return model.CantripsFired{Results: results, Initial: initial, Timestamp: timestamp}
+	}
+}
+
+// hasCantrip reports whether living hero unitID's current face has cantrip.
+func hasCantrip(combat model.CombatModel, unitID string) bool {
+	if u := findUnitByID(combat, unitID); u == nil || !u.IsAlive() {
+		return false
+	}
+	f, _ := resolve.CurrentPips(combat, unitID)
+	return f.Has(entity.KeywordCantrip)
+}
+
+// landedCantrips lists the ids among ids whose current face has cantrip.
+func landedCantrips(combat model.CombatModel, ids []string) []string {
+	var out []string
+	for _, id := range ids {
+		if hasCantrip(combat, id) {
+			out = append(out, id)
+		}
+	}
+	return out
 }

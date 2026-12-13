@@ -254,14 +254,14 @@ func candidates(m Model, now int64) []candidate {
 		c := m.Combat
 		switch c.Phase {
 		case model.CombatActive:
-			play(model.PreviewDone{})
+			play(model.PreviewDone{Timestamp: now})
 			play(model.ExecutionAdvanceClicked{Timestamp: now})
 			play(model.RoundEndClicked{})
 			play(model.EndTurnConfirmed{})
 			play(model.EndTurnCanceled{})
 			play(model.AllDiceLocked{})
 			play(model.EndTurnRequested{UsableDiceCount: CountUsablePlayerDice(c)})
-			play(model.RerollClicked{})
+			play(model.RerollClicked{Timestamp: now})
 			play(model.UndoRequested{})
 			play(model.UnlockAllDiceRequested{})
 			play(model.DieDeselected{})

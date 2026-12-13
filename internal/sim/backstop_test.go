@@ -22,6 +22,7 @@ func TestBackstop_MsgCoverage(t *testing.T) {
 		"SaveDeleted":          "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
 		"QuitUnsavedRequested": "only a failed save write offers it, and the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
 		"ExitUnsavedRequested": "only a failed save write offers it, and the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
+		"CantripsFired":        "no shipped side carries cantrip until Q3.8; tea tests cover it",
 	}
 	kinds, err := MsgKinds(ModelDir)
 	if err != nil {
