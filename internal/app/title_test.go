@@ -401,3 +401,15 @@ func TestCampaignSmoke_CloseMidFightAndContinue(t *testing.T) {
 		t.Error("the continued fight differs from the one closed")
 	}
 }
+
+// A screenshot run plays a campaign of its own: the player's save stays.
+func TestEnableShots_LeavesTheSaveAlone(t *testing.T) {
+	a := titleApp(t)
+	writeUsableSave(t, a, 3)
+	before := fileBytes(t, a.savePath)
+	path := a.savePath
+	a.EnableShots(filepath.Join(t.TempDir(), "shot"))
+	if !bytes.Equal(fileBytes(t, path), before) {
+		t.Error("screenshot mode rewrote the player's save")
+	}
+}

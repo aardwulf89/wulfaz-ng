@@ -234,10 +234,25 @@ func interCombatSidebar(m tea.Model) sidebarText {
 	}
 }
 
-// interCombatHint is the left sidebar hint between fights: how to equip.
-// The choices themselves are cards.
+// interCombatHint is the left sidebar hint between fights: how to equip,
+// after a failed save's notice. The choices themselves are cards.
 func interCombatHint(m tea.Model) string {
-	return "Drag items between slots and bag"
+	return noticeFirst(m.SaveNotice, "Drag items between slots and bag")
+}
+
+// combatSidebarHint is the sidebar hint in a fight: a failed save's notice,
+// then the phase's hint. The game saves after every action, so a failure
+// mid-fight must show there.
+func combatSidebarHint(m tea.Model, now int64) string {
+	return noticeFirst(m.SaveNotice, combatHint(m.Combat, now, tea.UndoDepth(m)))
+}
+
+// noticeFirst puts notice on a line above hint, or returns hint alone.
+func noticeFirst(notice, hint string) string {
+	if notice == "" {
+		return hint
+	}
+	return notice + "\n" + hint
 }
 
 // syncUIState updates the sidebar UI widgets from the current model state
@@ -266,7 +281,7 @@ func (a *App) syncUIState() {
 		a.gameUI.SetKeysText(combatKeysText(combat))
 
 		// Phase-specific hints
-		a.gameUI.SetHintText(combatHint(combat, time.Now().UnixNano(), tea.UndoDepth(a.shown())))
+		a.gameUI.SetHintText(combatSidebarHint(a.shown(), time.Now().UnixNano()))
 
 		// Combat log - show last N lines that fit
 		logLines := visibleLogLines(combat.Log, time.Now().UnixNano())

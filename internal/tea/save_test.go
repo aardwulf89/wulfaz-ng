@@ -427,6 +427,30 @@ func TestAutosave_AfterEveryAction(t *testing.T) {
 	}
 }
 
+// An action that leaves the save's bytes as they were writes nothing: a
+// settings change in the pause menu changes only the unsaved Settings.
+func TestAutosave_SkipsAnUnchangedSave(t *testing.T) {
+	m := midFightModel(t)
+	m.SavePath = filepath.Join(t.TempDir(), "campaign.json")
+	r := NewRuntime(m)
+	if !r.DoKey(KeyFor[model.PlayerPaused](ActionKey{}), now) {
+		t.Fatal("PlayerPaused not listed")
+	}
+	if err := os.WriteFile(m.SavePath, []byte("sentinel"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !r.DoKey(KeyFor[model.SettingValueCycled](ActionKey{Delta: 1}), now) {
+		t.Fatal("SettingValueCycled not listed")
+	}
+	if got := string(fileBytes(t, m.SavePath)); got != "sentinel" {
+		t.Error("an unchanged save was written again")
+	}
+	if !r.DoKey(KeyFor[model.PlayerResumed](ActionKey{}), now) {
+		t.Fatal("PlayerResumed not listed")
+	}
+	fileIsModel(t, r, m.SavePath, "a changed save after a skipped one")
+}
+
 func TestAutosave_UpdateReturnsNoSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "never.json")
 	run := func(cmd model.Cmd) {

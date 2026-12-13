@@ -116,3 +116,21 @@ func TestScreenSidebar_HubShowsSaveNotice(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayHints_ShowSaveNotice(t *testing.T) {
+	const notice = "Could not save the campaign: disk full"
+	inter := tea.Model{Phase: model.PhaseInterCombat, SaveNotice: notice}
+	if got := interCombatHint(inter); !strings.HasPrefix(got, notice) {
+		t.Errorf("between fights: hint %q, want the save notice first", got)
+	}
+	fight := tea.Model{Phase: model.PhaseCombat, SaveNotice: notice}
+	fight.Combat.Phase, fight.Combat.DicePhase = model.CombatActive, model.DicePhaseExecution
+	got := combatSidebarHint(fight, 0)
+	if !strings.HasPrefix(got, notice+"\n") || !strings.Contains(got, "Click to continue") {
+		t.Errorf("in a fight: hint %q, want the save notice then the phase hint", got)
+	}
+	fight.SaveNotice = ""
+	if got := combatSidebarHint(fight, 0); got != combatHint(fight.Combat, 0, 0) {
+		t.Errorf("no notice: hint %q, want the phase hint alone", got)
+	}
+}

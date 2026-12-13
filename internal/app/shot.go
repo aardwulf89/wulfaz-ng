@@ -150,6 +150,7 @@ func writePNG(path string, img image.Image) error {
 // the sequence begins in combat.
 func (a *App) EnableShots(prefix string) {
 	a.shots = newShooter(prefix)
+	a.savePath = "" // the shot campaign is throwaway: the player's save stays
 	a.startCampaign()
 	if k, ok := choiceKey(a.shown(), 0); ok {
 		a.do(k)

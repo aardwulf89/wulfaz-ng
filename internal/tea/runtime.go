@@ -1,6 +1,7 @@
 package tea
 
 import (
+	"bytes"
 	"fmt"
 
 	"wulfaz/internal/model"
@@ -12,6 +13,7 @@ import (
 type Runtime struct {
 	model   Model
 	observe func(model.Msg)
+	saved   []byte // the save last written, so an unchanged one is not rewritten
 }
 
 // NewRuntime starts a runtime on m.
@@ -31,7 +33,7 @@ func (r *Runtime) Send(msg model.Msg) error {
 	switch k {
 	case model.KindSetup:
 		r.dispatch(msg)
-		r.run(r.model.autosave())
+		r.save()
 		return nil
 	case model.KindInput, model.KindResult, model.KindCheat:
 		// Refused below: these arrive through Do, Cmds and Cheat.
@@ -47,7 +49,31 @@ func (r *Runtime) Do(a Action) {
 	}
 	r.model = a.next
 	r.run(a.cmd)
-	r.run(r.model.autosave())
+	r.save()
+}
+
+// save runs the Model's autosave once a chain has settled, skipping it when
+// the save's bytes are the ones last written (a pause-menu step, a settings
+// change). A failed write is retried on the next action.
+func (r *Runtime) save() {
+	cmd := r.model.autosave()
+	if cmd == nil {
+		r.saved = nil
+		return
+	}
+	data, err := r.model.EncodeSave()
+	if err != nil {
+		r.run(cmd) // reports the encoding failure
+		return
+	}
+	if bytes.Equal(data, r.saved) {
+		return
+	}
+	r.run(writeSaveCmd(r.model.SavePath, data))
+	r.saved = nil
+	if r.model.SaveNotice == "" {
+		r.saved = data
+	}
 }
 
 // DoKey dispatches the action with key k if Actions lists it at now.

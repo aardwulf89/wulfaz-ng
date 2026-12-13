@@ -229,10 +229,17 @@ func checkRefs(m Model, c template.Content) error {
 func SaveCampaign(path string, m Model) model.Cmd {
 	return func() model.Msg {
 		data, err := m.EncodeSave()
-		if err == nil {
-			err = writeSave(path, data)
-		}
 		if err != nil {
+			return model.CampaignSaved{Code: 1, Message: SaveErrorReason(err)}
+		}
+		return writeSaveCmd(path, data)()
+	}
+}
+
+// writeSaveCmd returns the Cmd that writes an encoded save to path.
+func writeSaveCmd(path string, data []byte) model.Cmd {
+	return func() model.Msg {
+		if err := writeSave(path, data); err != nil {
 			return model.CampaignSaved{Code: 1, Message: SaveErrorReason(err)}
 		}
 		return model.CampaignSaved{}
