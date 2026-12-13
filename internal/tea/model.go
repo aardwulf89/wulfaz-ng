@@ -531,25 +531,6 @@ func findUnitByID(combat model.CombatModel, unitID string) *entity.Unit {
 	return nil
 }
 
-// allPlayerDiceActivated checks if all player unit dice are activated.
-// Blank faces are skipped - they don't need activation.
-func allPlayerDiceActivated(combat model.CombatModel) bool {
-	for _, u := range combat.PlayerUnits {
-		if !u.IsAlive() || !u.HasDie() {
-			continue
-		}
-		rd, exists := combat.RolledDice[u.ID]
-		// A blank face needs no activation
-		if !exists || rd.Type() == entity.DieBlank {
-			continue
-		}
-		if !combat.ActivatedDice[u.ID] {
-			return false
-		}
-	}
-	return true
-}
-
 // AllPlayerDiceLocked checks if all player unit dice are locked.
 // Exported for use by renderer and app packages.
 func AllPlayerDiceLocked(combat model.CombatModel) bool {
@@ -564,21 +545,53 @@ func AllPlayerDiceLocked(combat model.CombatModel) bool {
 	return true
 }
 
-// CountUsablePlayerDice returns the count of unactivated non-blank dice.
-// Exported for use by app package when dispatching EndTurnRequested.
+// CountUsablePlayerDice counts the hero dice still usable this turn
+// (resolve.Usable). The app sends it with EndTurnRequested.
 func CountUsablePlayerDice(combat model.CombatModel) int {
 	count := 0
 	for _, u := range combat.PlayerUnits {
-		if !u.IsAlive() || !u.HasDie() {
-			continue
+		if resolve.Usable(combat, u.ID) {
+			count++
 		}
-		rd, exists := combat.RolledDice[u.ID]
-		if !exists || rd.Type() == entity.DieBlank || combat.ActivatedDice[u.ID] {
-			continue
-		}
-		count++
 	}
 	return count
+}
+
+// MandatoryUnused counts the living heroes whose current face carries
+// mandatory and whose die is still usable: the turn can't end while any
+// remain (oracle 12).
+func MandatoryUnused(combat model.CombatModel) int {
+	count := 0
+	for _, u := range combat.PlayerUnits {
+		if f, _ := resolve.CurrentPips(combat, u.ID); f.Has(entity.KeywordMandatory) && resolve.Usable(combat, u.ID) {
+			count++
+		}
+	}
+	return count
+}
+
+// stickyLocked reports whether hero unitID's current face carries sticky:
+// its die locks when rolled and can't be unlocked (oracle 13).
+func stickyLocked(combat model.CombatModel, unitID string) bool {
+	if !combat.IsPlayerUnit(unitID) {
+		return false
+	}
+	if _, ok := combat.RolledDice[unitID]; !ok {
+		return false
+	}
+	f, _ := resolve.CurrentPips(combat, unitID)
+	return f.Has(entity.KeywordSticky)
+}
+
+// lockSticky locks every hero die whose current face is sticky. The caller
+// owns combat.RolledDice.
+func lockSticky(combat model.CombatModel) {
+	for _, u := range combat.PlayerUnits {
+		if rd, ok := combat.RolledDice[u.ID]; ok && stickyLocked(combat, u.ID) {
+			rd.Locked = true
+			combat.RolledDice[u.ID] = rd
+		}
+	}
 }
 
 // ===== Dice Phase Handlers (Wave 2) =====
@@ -617,6 +630,7 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 		}
 		combat.ActivatedDice[unit.ID] = false
 	}
+	lockSticky(combat)
 
 	m.Combat = combat
 
@@ -660,6 +674,9 @@ func (m Model) handleDieLockToggled(msg model.DieLockToggled) (Model, model.Cmd)
 	combat := m.Combat
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
 
+	if rd, ok := combat.RolledDice[msg.UnitID]; ok && rd.Locked && stickyLocked(combat, msg.UnitID) {
+		return m, nil // a sticky die stays locked
+	}
 	if rd, ok := combat.RolledDice[msg.UnitID]; ok {
 		rd.Locked = !rd.Locked
 		combat.RolledDice[msg.UnitID] = rd
@@ -722,6 +739,8 @@ func (m Model) handleRerollRequested(msg model.RerollRequested) (Model, model.Cm
 		}
 	}
 
+	lockSticky(combat)
+
 	// Auto-lock all player dice if no rerolls remaining
 	if combat.RerollsRemaining == 0 {
 		for _, u := range combat.PlayerUnits {
@@ -756,7 +775,7 @@ func (m Model) handleDieSelected(msg model.DieSelected) (Model, model.Cmd) {
 		return m, nil
 	}
 	// A mana face has no target: it is used by ManaDieUsed (spec K)
-	if ManaReady(m.Combat.RolledDice[msg.UnitID]) {
+	if ManaReady(m.Combat, msg.UnitID) {
 		return m, nil
 	}
 
@@ -796,21 +815,9 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 		return m, nil
 	}
 
-	// Determine target type (an unknown target is rejected below with the
-	// dead/command check: findUnitByID finds nothing)
-	targetIsEnemy := m.Combat.IsEnemyUnit(msg.TargetUnitID)
-	targetIsPlayer := m.Combat.IsPlayerUnit(msg.TargetUnitID)
-
-	// The face must suit the target: damage hits an enemy, shield or heal
-	// an ally
-	if targetIsEnemy && rd.Type() != entity.DieDamage {
-		return m, nil
-	}
-	if targetIsPlayer && rd.Type() != entity.DieShield && rd.Type() != entity.DieHeal {
-		return m, nil
-	}
-	// Unknown and dead units (either side) are never targets.
-	if targetUnit := findUnitByID(m.Combat, msg.TargetUnitID); targetUnit == nil || !CanTargetUnit(*targetUnit) {
+	// The engine says what the face may target: the alive source, its face
+	// type, eliminate and heavy, and the pips (resolve.LegalTargets).
+	if !slices.Contains(resolve.LegalTargets(m.Combat, msg.SourceUnitID), msg.TargetUnitID) {
 		return m, nil
 	}
 
@@ -1045,6 +1052,9 @@ func (m Model) handleEndTurnRequested(msg model.EndTurnRequested) (Model, model.
 	if !AllPlayerDiceLocked(m.Combat) {
 		return m, nil // Must lock all dice first
 	}
+	if MandatoryUnused(m.Combat) > 0 {
+		return m, nil // mandatory dice must be used (oracle 12)
+	}
 
 	// Edge case: 0 usable dice - skip confirmation, unless mana above the
 	// max would be lost (spec K: "You can only keep 3 max mana")
@@ -1064,7 +1074,7 @@ func (m Model) handleEndTurnRequested(msg model.EndTurnRequested) (Model, model.
 }
 
 func (m Model) handleEndTurnConfirmed(_ model.EndTurnConfirmed) (Model, model.Cmd) {
-	if !m.Combat.EndTurnConfirmPending {
+	if !m.Combat.EndTurnConfirmPending || MandatoryUnused(m.Combat) > 0 {
 		return m, nil
 	}
 
@@ -1179,7 +1189,7 @@ func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
 
 	combat := m.Combat
 	rd, exists := combat.RolledDice[msg.UnitID]
-	if !exists || !rd.Locked || combat.ActivatedDice[msg.UnitID] {
+	if !exists || !rd.Locked || combat.ActivatedDice[msg.UnitID] || stickyLocked(combat, msg.UnitID) {
 		return m, nil
 	}
 
@@ -1213,7 +1223,7 @@ func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (M
 		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
-		if rd, ok := combat.RolledDice[u.ID]; ok && !combat.ActivatedDice[u.ID] {
+		if rd, ok := combat.RolledDice[u.ID]; ok && !combat.ActivatedDice[u.ID] && !stickyLocked(combat, u.ID) {
 			rd.Locked = false
 			combat.RolledDice[u.ID] = rd
 		}

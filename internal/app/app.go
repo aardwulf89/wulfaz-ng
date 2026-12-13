@@ -6,12 +6,14 @@ import (
 	"image"
 	"log"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 	"wulfaz/internal/tea"
 	"wulfaz/internal/template"
 	"wulfaz/ui/audio"
@@ -334,6 +336,9 @@ func combatHint(combat model.CombatModel, now int64, undoDepth int) string {
 				combat.RerollsRemaining, combat.InitialRerolls)
 		default:
 			hint = activationHint(combat, undoDepth)
+			if tea.MandatoryUnused(combat) > 0 {
+				hint += "\nMandatory unused dice remaining"
+			}
 		}
 	case model.DicePhaseRoundEnd:
 		if scheduleDone(combat, now) {
@@ -640,10 +645,8 @@ func (a *App) pollCombatInput() {
 		// ENTER key = Done Rolling or End Turn
 		if in.IsKeyJustPressed(ebiten.KeyEnter) {
 			a.closePanels()
-			if !tea.AllPlayerDiceLocked(combat) {
-				a.do(tea.KeyFor[model.AllDiceLocked](tea.ActionKey{}))
-			} else {
-				a.do(tea.KeyFor[model.EndTurnRequested](tea.ActionKey{}))
+			if k, ok := enterAction(combat); ok {
+				a.do(k)
 			}
 		}
 
@@ -848,12 +851,25 @@ func activationClick(regions []renderer.HitRegion, pt image.Point, combat model.
 		if region.Type != "unit" || !pt.In(region.Rect) || !combat.IsEnemyUnit(region.UnitID) {
 			continue
 		}
-		if rd := combat.RolledDice[selected]; rd.Fired || rd.Type() != entity.DieDamage {
+		if combat.RolledDice[selected].Fired || !slices.Contains(resolve.LegalTargets(combat, selected), region.UnitID) {
 			break
 		}
 		return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: selected, Target: region.UnitID}), true
 	}
 	return emptySpaceClick(combat)
+}
+
+// enterAction is what Enter sends at dice use: lock every die while
+// rolling, else end the turn. It sends nothing while a mandatory die is
+// unused; the sidebar hint says why (oracle 12).
+func enterAction(combat model.CombatModel) (tea.ActionKey, bool) {
+	if !tea.AllPlayerDiceLocked(combat) {
+		return tea.KeyFor[model.AllDiceLocked](tea.ActionKey{}), true
+	}
+	if tea.MandatoryUnused(combat) > 0 {
+		return tea.ActionKey{}, false
+	}
+	return tea.KeyFor[model.EndTurnRequested](tea.ActionKey{}), true
 }
 
 // spellRegionAt reports whether pt is on the Burst button.
@@ -896,7 +912,7 @@ func spellKeyAction(combat model.CombatModel) (tea.ActionKey, bool) {
 // manaUsable reports whether player unit id's die shows an unused mana
 // face: using it pools the mana, with no target (spec K).
 func manaUsable(combat model.CombatModel, id string) bool {
-	return !combat.ActivatedDice[id] && tea.ManaReady(combat.RolledDice[id])
+	return !combat.ActivatedDice[id] && tea.ManaReady(combat, id)
 }
 
 // emptySpaceClick deselects once the selected unit's die is spent.
@@ -929,15 +945,10 @@ func selectable(combat model.CombatModel, id string) bool {
 	return ok && u.IsAlive() && !combat.ActivatedDice[id] && combat.RolledDice[id].Type() != entity.DieBlank
 }
 
-// canAidTarget reports whether the selected unit's dice can shield or heal
-// player unit id: an unfired shield or heal die, and a target that is alive.
+// canAidTarget reports whether the selected unit's unfired die may target
+// player unit id (resolve.LegalTargets).
 func canAidTarget(combat model.CombatModel, selected, id string) bool {
-	rd := combat.RolledDice[selected]
-	if rd.Fired || (rd.Type() != entity.DieShield && rd.Type() != entity.DieHeal) {
-		return false
-	}
-	u, ok := playerUnit(combat, id)
-	return ok && tea.CanTargetUnit(u)
+	return !combat.RolledDice[selected].Fired && slices.Contains(resolve.LegalTargets(combat, selected), id)
 }
 
 // playerUnit finds a player unit by ID in the model.

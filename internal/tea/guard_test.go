@@ -2,6 +2,7 @@ package tea
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -92,6 +93,16 @@ func setDieType(m *Model, unitID string, t entity.DieType) {
 	}
 }
 
+// setFaceKeywords sets the keywords of unitID's current rolled face.
+func setFaceKeywords(m *Model, unitID string, ks ...entity.Keyword) {
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	if rd, ok := m.Combat.RolledDice[unitID]; ok {
+		rd.Faces = entity.CopyFaces(rd.Faces)
+		rd.Faces[rd.FaceIndex].Keywords = ks
+		m.Combat.RolledDice[unitID] = rd
+	}
+}
+
 // accepted is a Model and a Msg that Update acts on: it changes the Model or
 // returns a Cmd. Build returns a fresh Model each call, so no two Updates share maps.
 type accepted struct {
@@ -129,6 +140,13 @@ var (
 		return m
 	}, model.UndoRequested{}}
 	acUnlocked     = accepted{lockedModel, model.DieUnlocked{UnitID: "A"}}
+	acLockOff      = accepted{lockedModel, model.DieLockToggled{UnitID: "A"}}
+	eliminateModel = with(func() Model { return selectedModel("A") }, func(m *Model) {
+		m.Combat.EnemyUnits = append(slices.Clone(m.Combat.EnemyUnits), setHealth(m.Combat.EnemyUnits[0], 5))
+		m.Combat.EnemyUnits[1].ID = "e2"
+		setFaceKeywords(m, "A", entity.KeywordEliminate)
+	})
+	acEliminate    = accepted{eliminateModel, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e2", Timestamp: 1}}
 	acUnlockAll    = accepted{lockedModel, model.UnlockAllDiceRequested{}}
 	acAllLocked    = accepted{commandModel, model.AllDiceLocked{}}
 	acEndTurn      = accepted{lockedModel, model.EndTurnRequested{UsableDiceCount: 1}}
@@ -335,6 +353,13 @@ var guardCases = []guardCase{
 	{"DiceActivated/unknown target", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "nobody", Timestamp: 1}},
 	{"DiceActivated/enemy target without damage die", acAttack, func(m *Model) { setDieType(m, "A", entity.DieHeal) }, nil},
 	{"DiceActivated/friendly target without heal or shield die", acHeal, func(m *Model) { setDieType(m, "H", entity.DieDamage) }, nil},
+	{"DiceActivated/not an eliminate target", acEliminate, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1}},
+	{"DiceActivated/dead source", acAttack, func(m *Model) { m.Combat.PlayerUnits[0] = setHealth(m.Combat.PlayerUnits[0], 0) }, nil},
+	{"DiceActivated/zero pips", acAttack, func(m *Model) { setFaceValue(m, "A", 0) }, nil},
+	{"DieLockToggled/sticky die", acLockOff, func(m *Model) { setFaceKeywords(m, "A", entity.KeywordSticky) }, nil},
+	{"DieUnlocked/sticky die", acUnlocked, func(m *Model) { setFaceKeywords(m, "A", entity.KeywordSticky) }, nil},
+	{"EndTurnRequested/mandatory unused", acEndTurn, func(m *Model) { setFaceKeywords(m, "A", entity.KeywordMandatory) }, nil},
+	{"EndTurnConfirmed/mandatory unused", acEndConfirmed, func(m *Model) { setFaceKeywords(m, "A", entity.KeywordMandatory) }, nil},
 	{"DiceActivated/dead friendly target", acHeal, func(m *Model) { m.Combat.PlayerUnits[0] = setHealth(m.Combat.PlayerUnits[0], 0) }, nil},
 
 	{"PlayerCommandDone/not player command", acCommandDone, inPreview, nil},

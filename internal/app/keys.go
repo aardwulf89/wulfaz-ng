@@ -1,8 +1,11 @@
 package app
 
 import (
+	"slices"
+
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/resolve"
 	"wulfaz/internal/tea"
 	"wulfaz/ui/renderer"
 
@@ -106,8 +109,8 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 
 	// A die is selected: pick a target. Enemies by default while a damage die
 	// is unfired, else own units; Left Shift flips the side (Q3).
-	rd := combat.RolledDice[combat.SelectedUnitID]
-	enemies := !rd.Fired && rd.Type() == entity.DieDamage
+	sel := combat.SelectedUnitID
+	enemies := !combat.RolledDice[sel].Fired && slices.ContainsFunc(resolve.LegalTargets(combat, sel), combat.IsEnemyUnit)
 	if shift {
 		enemies = !enemies
 	}
@@ -119,7 +122,7 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 	if !ok {
 		return tea.ActionKey{}, false
 	}
-	return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: combat.SelectedUnitID, Target: target}), true
+	return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: sel, Target: target}), true
 }
 
 // backspaceAction returns the Msg Backspace produces in the player-command

@@ -69,3 +69,84 @@ func aliveIn(combat model.CombatModel, id string) bool {
 	u, ok := findUnit(combat, id)
 	return ok && u.IsAlive()
 }
+
+// LegalTargets lists the units hero unitID's current face may target, in
+// line order. It lists nothing for a dead unit, a unit with no rolled die, a
+// blank or mana face, or a face of 0 or fewer pips. A damage face targets
+// living enemies; a shield or heal face living heroes. eliminate keeps the
+// units with the least current hp and heavy those with the most; ties all
+// qualify.
+func LegalTargets(combat model.CombatModel, unitID string) []string {
+	if !aliveIn(combat, unitID) {
+		return nil
+	}
+	if _, ok := combat.RolledDice[unitID]; !ok {
+		return nil
+	}
+	f, pips := CurrentPips(combat, unitID)
+	if pips <= 0 {
+		return nil
+	}
+	var team []entity.Unit
+	switch f.Type {
+	case entity.DieDamage:
+		team = combat.EnemyUnits
+	case entity.DieShield, entity.DieHeal:
+		team = combat.PlayerUnits
+	case entity.DieBlank, entity.DieMana:
+		return nil
+	}
+	var living []entity.Unit
+	for _, u := range team {
+		if u.IsAlive() {
+			living = append(living, u)
+		}
+	}
+	if f.Has(entity.KeywordEliminate) {
+		living = extremeHP(living, func(a, b int) bool { return a < b })
+	}
+	if f.Has(entity.KeywordHeavy) {
+		living = extremeHP(living, func(a, b int) bool { return a > b })
+	}
+	ids := make([]string, 0, len(living))
+	for _, u := range living {
+		ids = append(ids, u.ID)
+	}
+	return ids
+}
+
+// extremeHP keeps the units whose health no other unit beats by better.
+func extremeHP(units []entity.Unit, better func(a, b int) bool) []entity.Unit {
+	if len(units) == 0 {
+		return nil
+	}
+	best := health(units[0])
+	for _, u := range units[1:] {
+		if better(health(u), best) {
+			best = health(u)
+		}
+	}
+	var out []entity.Unit
+	for _, u := range units {
+		if health(u) == best {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// Usable reports whether hero unitID's die can still be used this turn: the
+// unit is alive, its die is rolled and not activated, and its face is a mana
+// face of more than 0 pips or has a legal target.
+func Usable(combat model.CombatModel, unitID string) bool {
+	if !aliveIn(combat, unitID) || combat.ActivatedDice[unitID] {
+		return false
+	}
+	if _, ok := combat.RolledDice[unitID]; !ok {
+		return false
+	}
+	if f, pips := CurrentPips(combat, unitID); f.Type == entity.DieMana {
+		return pips > 0
+	}
+	return len(LegalTargets(combat, unitID)) > 0
+}

@@ -25,6 +25,7 @@ type UndoEntry struct {
 	Spell        string // SpellSelected / SpellCast
 	Timestamp    int64
 	Events       []model.Event
+	Seq          int // ActionResolved: the schedule Seq its action got
 }
 
 func undoEntryOf(msg model.Msg) UndoEntry {
@@ -103,7 +104,11 @@ func (m Model) logUndo(msg model.Msg) Model {
 	if m.Phase != model.PhaseCombat || m.Combat.DicePhase != model.DicePhasePlayerCommand {
 		return m
 	}
-	m.UndoLog = append(slices.Clip(m.UndoLog), undoEntryOf(msg))
+	e := undoEntryOf(msg)
+	if ar, ok := msg.(model.ActionResolved); ok && ar.Timestamp > 0 {
+		e.Seq = m.Combat.NextActionSeq // a timed action was just scheduled
+	}
+	m.UndoLog = append(slices.Clip(m.UndoLog), e)
 	return m
 }
 
@@ -168,6 +173,11 @@ func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
 	r.Combat = m.UndoBase
 	r.UndoLog = nil
 	for _, e := range m.UndoLog[:last] {
+		if e.Seq > 0 {
+			// Replay hands the action the Seq it had: a later Seq may have
+			// been presented after an earlier undo, and Seqs never repeat.
+			r.Combat.NextActionSeq = e.Seq - 1
+		}
 		r, _ = r.Update(e.Msg())
 	}
 	// Seq stays unique across undo.

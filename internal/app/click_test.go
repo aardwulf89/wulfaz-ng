@@ -513,3 +513,29 @@ func TestTrackClicks_MenuBetweenPressAndRelease(t *testing.T) {
 		t.Error("a press made before the menu opened clicked after it")
 	}
 }
+
+func TestActivationClick_EliminateSkipsIllegalEnemy(t *testing.T) {
+	regions, combat := activationFixture()
+	combat.EnemyUnits = []entity.Unit{withHP(alive("e1"), 1), withHP(alive("e2"), 5)}
+	combat.RolledDice["a"] = entity.RolledDie{
+		Faces:  []entity.DieFace{{Type: entity.DieDamage, Value: 2, Keywords: []entity.Keyword{entity.KeywordEliminate}}},
+		Locked: true,
+	}
+	combat.SelectedUnitID = "a"
+	msg, ok := activationClick(regions, enemyPt(2), combat, testNow)
+	assertNoMsg(t, msg, ok)
+	msg, ok = activationClick(regions, enemyPt(1), combat, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "e1", Timestamp: testNow})
+}
+
+func TestCombatHint_MandatoryUnused(t *testing.T) {
+	combat := keyCombat(false)
+	combat.Phase, combat.DicePhase = model.CombatActive, model.DicePhasePlayerCommand
+	combat.RolledDice["a"] = entity.RolledDie{
+		Faces:  []entity.DieFace{{Type: entity.DieDamage, Value: 2, Keywords: []entity.Keyword{entity.KeywordMandatory}}},
+		Locked: true,
+	}
+	if got := combatHint(combat, 0, 0); !strings.Contains(got, "Mandatory unused dice remaining") {
+		t.Errorf("hint = %q, want the mandatory notice", got)
+	}
+}

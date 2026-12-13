@@ -46,3 +46,59 @@ func TestHitTargets(t *testing.T) {
 		})
 	}
 }
+
+func TestLegalTargets(t *testing.T) {
+	el, hv := entity.KeywordEliminate, entity.KeywordHeavy
+	line := func(prefix string, hps ...int) []entity.Unit {
+		var us []entity.Unit
+		for i, h := range hps {
+			us = append(us, unitWith(prefix+string(rune('0'+i)), h, 5, 0))
+		}
+		return us
+	}
+	tests := []struct {
+		name   string
+		heroes []entity.Unit
+		foes   []entity.Unit
+		die    entity.RolledDie
+		layers map[string][]model.SideLayer
+		want   []string
+	}{
+		{"damage lists living enemies", line("h", 5), line("f", 3, 0, 5), kwFace(entity.DieDamage, 1), nil, []string{"f0", "f2"}},
+		{"eliminate keeps the least hp, ties both", line("h", 5), line("f", 3, 1, 1, 5), kwFace(entity.DieDamage, 1, el), nil, []string{"f1", "f2"}},
+		{"heavy keeps the most", line("h", 5), line("f", 3, 5, 1, 5), kwFace(entity.DieDamage, 1, hv), nil, []string{"f1", "f3"}},
+		{"heal lists living heroes", line("h", 5, 0, 2), line("f", 5), kwFace(entity.DieHeal, 1), nil, []string{"h0", "h2"}},
+		{
+			"a decayed 0-pip face lists nothing", line("h", 5), line("f", 5), kwFace(entity.DieDamage, 1),
+			map[string][]model.SideLayer{"h0": {{Face: 0, Delta: -1}}},
+			nil,
+		},
+		{"a dead source lists nothing", line("h", 0), line("f", 5), kwFace(entity.DieDamage, 1), nil, nil},
+		{"a mana face lists nothing", line("h", 5), line("f", 5), kwFace(entity.DieMana, 2), nil, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := combatWith(tt.heroes, tt.foes, map[string]entity.RolledDie{"h0": tt.die})
+			c.SideLayers = tt.layers
+			if got := resolve.LegalTargets(c, "h0"); !slices.Equal(got, tt.want) {
+				t.Errorf("LegalTargets = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestUsable(t *testing.T) {
+	c := combatWith([]entity.Unit{unitWith("h0", 5, 5, 0), unitWith("h1", 5, 5, 0), unitWith("h2", 5, 5, 0)},
+		[]entity.Unit{unitWith("f0", 5, 5, 0)},
+		map[string]entity.RolledDie{
+			"h0": kwFace(entity.DieMana, 2),
+			"h1": kwFace(entity.DieDamage, 0),
+			"h2": kwFace(entity.DieDamage, 2),
+		})
+	c.ActivatedDice = map[string]bool{"h2": true}
+	for id, want := range map[string]bool{"h0": true, "h1": false, "h2": false} {
+		if got := resolve.Usable(c, id); got != want {
+			t.Errorf("Usable(%s) = %v, want %v", id, got, want)
+		}
+	}
+}

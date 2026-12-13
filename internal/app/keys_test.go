@@ -215,3 +215,37 @@ func TestBackspaceAction_RollingDoesNothing(t *testing.T) {
 	msg, ok := backspaceAction(c, 1)
 	assertNoMsg(t, msg, ok)
 }
+
+// withHP gives u a health and max_health of hp.
+func withHP(u entity.Unit, hp int) entity.Unit {
+	u.Attributes = map[string]core.Attribute{"health": {Base: hp}, "max_health": {Base: 5}}
+	return u
+}
+
+func TestEnterAction_EndsTurn(t *testing.T) {
+	msg, ok := enterAction(keyCombat(false))
+	assertMsg(t, msg, ok, model.EndTurnRequested{})
+}
+
+func TestEnterAction_LocksWhileRolling(t *testing.T) {
+	msg, ok := enterAction(keyCombat(true))
+	assertMsg(t, msg, ok, model.AllDiceLocked{})
+}
+
+func TestEnterAction_MandatoryUnusedSendsNothing(t *testing.T) {
+	combat := keyCombat(false)
+	combat.RolledDice["a"] = entity.RolledDie{
+		Faces:  []entity.DieFace{{Type: entity.DieDamage, Value: 2, Keywords: []entity.Keyword{entity.KeywordMandatory}}},
+		Locked: true,
+	}
+	msg, ok := enterAction(combat)
+	assertNoMsg(t, msg, ok)
+}
+
+func TestSlotAction_ZeroPipDamageDefaultsToPlayers(t *testing.T) {
+	combat := keyCombat(false)
+	combat.RolledDice["a"] = entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage}}, Locked: true}
+	combat.SelectedUnitID = "a"
+	msg, ok := slotAction(combat, 1, false, testNow)
+	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "a", Timestamp: testNow})
+}
