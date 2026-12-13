@@ -38,6 +38,7 @@ type Content struct {
 	Encounters []EncounterTemplate     // sorted by ID
 	Lines      map[string]UnitLine     // template ID → role line; role templates only
 	Route      Route                   // the run's zones in order (spec H)
+	Keywords   map[entity.Keyword]KeywordText
 }
 
 // Pool returns the sorted template IDs of the (role, level) pool, nil when empty.
@@ -157,6 +158,12 @@ func ValidateContent(reg *Registry) error {
 		} else if n := len(u.Die.Faces); n != 6 {
 			errs = append(errs, fmt.Sprintf("unit template %q: die has %d faces, want 6", u.ID, n))
 		}
+		errs = append(errs, validateFaceKeywords(u)...)
+	}
+	for _, k := range entity.AllKeywords() {
+		if t, ok := reg.keywords[k]; !ok || t.Name == "" || t.Text == "" {
+			errs = append(errs, fmt.Sprintf("keyword %q: no text", k))
+		}
 	}
 	errs = append(errs, validateLines(reg)...)
 	errs = append(errs, validateItems(reg)...)
@@ -164,6 +171,23 @@ func ValidateContent(reg *Registry) error {
 		return fmt.Errorf("invalid content: %s", strings.Join(errs, "; "))
 	}
 	return nil
+}
+
+// validateFaceKeywords checks that each face keyword fits its face (oracle
+// item 5) and that descend never follows cleave on a side. Faces count from 1.
+func validateFaceKeywords(u entity.Unit) []string {
+	var errs []string
+	for i, f := range u.Die.Faces {
+		for j, k := range f.Keywords {
+			if !k.Fits(f.Type) {
+				errs = append(errs, fmt.Sprintf("unit template %q: face %d: keyword %q does not fit a %s face", u.ID, i+1, k, f.Type))
+			}
+			if k == entity.KeywordDescend && slices.Contains(f.Keywords[:j], entity.KeywordCleave) {
+				errs = append(errs, fmt.Sprintf("unit template %q: face %d: descend cannot be added to a side with cleave", u.ID, i+1))
+			}
+		}
+	}
+	return errs
 }
 
 // validateLines checks role lines: each is on a unit with HP, and each

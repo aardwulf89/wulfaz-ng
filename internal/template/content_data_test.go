@@ -26,6 +26,9 @@ func loadRealContent(t *testing.T) *Registry {
 	if err := LoadRoutesFromDir("../../data/templates/routes", reg); err != nil {
 		t.Fatalf("routes: %v", err)
 	}
+	if err := LoadKeywordsFile("../../data/templates/keywords.kdl", reg); err != nil {
+		t.Fatalf("keywords: %v", err)
+	}
 	return reg
 }
 

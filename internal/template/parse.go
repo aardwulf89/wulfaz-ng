@@ -2,6 +2,8 @@ package template
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
@@ -286,9 +288,14 @@ func parseDieFace(node *document.Node, filename string) (entity.DieFace, error) 
 		return entity.DieFace{}, &ParseError{File: filename, Node: "face", Field: "type", Message: err.Error()}
 	}
 
+	keywords, err := parseFaceKeywords(node, filename)
+	if err != nil {
+		return entity.DieFace{}, err
+	}
+
 	// Blank faces have no value
 	if dieType == entity.DieBlank {
-		return entity.DieFace{Type: entity.DieBlank, Value: 0}, nil
+		return entity.DieFace{Type: entity.DieBlank, Value: 0, Keywords: keywords}, nil
 	}
 
 	// Non-blank faces require a value
@@ -299,7 +306,25 @@ func parseDieFace(node *document.Node, filename string) (entity.DieFace, error) 
 	if err != nil {
 		return entity.DieFace{}, &ParseError{File: filename, Node: "face", Field: "value", Message: "must be integer"}
 	}
-	return entity.DieFace{Type: dieType, Value: value}, nil
+	return entity.DieFace{Type: dieType, Value: value, Keywords: keywords}, nil
+}
+
+// parseFaceKeywords reads a face's space-separated keywords="…" property, in
+// authored order. Unknown and repeated ids are errors (D8, Ref §15). Fit is
+// checked in ValidateContent.
+func parseFaceKeywords(node *document.Node, filename string) ([]entity.Keyword, error) {
+	var out []entity.Keyword
+	for id := range strings.FieldsSeq(getOptStringProp(node, "keywords", "")) {
+		k, ok := entity.ParseKeyword(id)
+		if !ok {
+			return nil, &ParseError{File: filename, Node: "face", Field: "keywords", Message: fmt.Sprintf("unknown keyword %q", id)}
+		}
+		if slices.Contains(out, k) {
+			return nil, &ParseError{File: filename, Node: "face", Field: "keywords", Message: fmt.Sprintf("duplicate keyword %q", id)}
+		}
+		out = append(out, k)
+	}
+	return out, nil
 }
 
 // parseDie parses a single "die" node with child "face" nodes.

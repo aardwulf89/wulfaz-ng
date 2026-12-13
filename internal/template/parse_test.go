@@ -103,3 +103,52 @@ func TestParseUnit_RejectsTwoDieNodes(t *testing.T) {
 		t.Fatalf("err = %v, want a parse error naming two.kdl and die", err)
 	}
 }
+
+func TestParseDieFace_Keywords(t *testing.T) {
+	tests := []struct {
+		name    string
+		src     string
+		want    entity.DieFace
+		wantErr []string
+	}{
+		{
+			name: "two keywords",
+			src:  `face "damage" 2 keywords="cleave engage"`,
+			want: entity.DieFace{Type: entity.DieDamage, Value: 2, Keywords: []entity.Keyword{entity.KeywordCleave, entity.KeywordEngage}},
+		},
+		{
+			name: "blank with stasis",
+			src:  `face "blank" keywords="stasis"`,
+			want: entity.DieFace{Type: entity.DieBlank, Keywords: []entity.Keyword{entity.KeywordStasis}},
+		},
+		{name: "none", src: `face "heal" 3`, want: entity.DieFace{Type: entity.DieHeal, Value: 3}},
+		{name: "unknown", src: `face "damage" 2 keywords="ranged"`, wantErr: []string{"face.keywords", `"ranged"`}},
+		{name: "duplicate", src: `face "damage" 2 keywords="cleave cleave"`, wantErr: []string{`duplicate keyword "cleave"`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			doc, err := kdl.Parse(strings.NewReader(tt.src))
+			if err != nil {
+				t.Fatalf("parse KDL: %v", err)
+			}
+			got, err := parseDieFace(doc.Nodes[0], "k.kdl")
+			if tt.wantErr != nil {
+				if err == nil {
+					t.Fatalf("got %+v, want error", got)
+				}
+				for _, w := range tt.wantErr {
+					if !strings.Contains(err.Error(), w) {
+						t.Errorf("err %q lacks %q", err, w)
+					}
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("parseDieFace: %v", err)
+			}
+			if !got.Equal(tt.want) {
+				t.Errorf("got %+v, want %+v", got, tt.want)
+			}
+		})
+	}
+}

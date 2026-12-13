@@ -127,3 +127,18 @@ func TestEffectiveUnit_NoDice(t *testing.T) {
 		t.Errorf("die = %v, want none", got.Die)
 	}
 }
+
+func TestApplyItemEffect_SkipsStasis(t *testing.T) {
+	stasis := entity.DieFace{Type: entity.DieDamage, Value: 3, Keywords: []entity.Keyword{entity.KeywordStasis}}
+	u := entity.Unit{Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 2}, stasis}}}
+
+	got := applyItemEffect(entity.Unit{Die: entity.CopyDie(u.Die)}, ItemEffect{Kind: ItemAddPips, Side: SideAll, Amount: 2})
+	if !got.Die.Faces[0].Equal(entity.DieFace{Type: entity.DieDamage, Value: 4}) || !got.Die.Faces[1].Equal(stasis) {
+		t.Errorf("add_pips: got %+v, want [D4, D3 stasis]", got.Die.Faces)
+	}
+
+	got = applyItemEffect(entity.Unit{Die: entity.CopyDie(u.Die)}, ItemEffect{Kind: ItemSetSide, Side: SideAll, Type: "heal", Value: 1})
+	if !got.Die.Faces[0].Equal(entity.DieFace{Type: entity.DieHeal, Value: 1}) || !got.Die.Faces[1].Equal(stasis) {
+		t.Errorf("set_side: got %+v, want [H1, D3 stasis]", got.Die.Faces)
+	}
+}

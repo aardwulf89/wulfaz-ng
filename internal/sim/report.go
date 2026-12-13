@@ -439,7 +439,8 @@ var ContentSections = map[string]string{
 	"Items":      "items",
 	"Encounters": "encounters",
 	"Lines":      "roles",
-	"Route":      "fights", // the route's zones key the fight rows
+	"Route":      "fights",     // the route's zones key the fight rows
+	"Keywords":   "encounters", // UI text only; keywords reach play on unit faces
 }
 
 // SectionSeen reports whether section has a row the runs observed.

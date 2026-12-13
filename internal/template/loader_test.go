@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"wulfaz/internal/core"
+	"wulfaz/internal/entity"
 
 	"github.com/sblinch/kdl-go"
 )
@@ -636,5 +637,39 @@ func TestLoadContentDir_Repo(t *testing.T) {
 	c := reg.Snapshot()
 	if len(c.Route.Zones) != 5 || len(c.Encounters) == 0 {
 		t.Errorf("route zones=%d encounters=%d, want 5 and >0", len(c.Route.Zones), len(c.Encounters))
+	}
+}
+
+func TestLoadKeywordsFile(t *testing.T) {
+	tests := []struct {
+		name string
+		src  string
+		want string
+	}{
+		{"ok", `keyword "cleave" name="Cleave" text="Also hits the neighbors."`, ""},
+		{"unknown id", `keyword "ranged" name="Ranged" text="x"`, `unknown keyword "ranged"`},
+		{"duplicate id", "keyword \"cleave\" name=\"A\" text=\"a\"\nkeyword \"cleave\" name=\"B\" text=\"b\"", `duplicate keyword "cleave"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "keywords.kdl")
+			if err := os.WriteFile(path, []byte(tt.src), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			reg := NewRegistry()
+			err := LoadKeywordsFile(path, reg)
+			if tt.want == "" {
+				if err != nil {
+					t.Fatalf("LoadKeywordsFile: %v", err)
+				}
+				if got := reg.Snapshot().Keywords[entity.KeywordCleave]; got != (KeywordText{Name: "Cleave", Text: "Also hits the neighbors."}) {
+					t.Errorf("cleave text = %+v", got)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v, want %q", err, tt.want)
+			}
+		})
 	}
 }

@@ -74,6 +74,7 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"Content.Route.ID":      "set once per campaign by CampaignStarted, before the first step",
 		"Content.Route.Zones":   "set once per campaign by CampaignStarted, before the first step",
 		"Content.Units":         "set once per campaign by CampaignStarted, before the first step",
+		"Content.Keywords":      "set once per campaign by CampaignStarted, before the first step",
 		"Settings.TargetButton": "its row is the fourth: three MenuNavigated in one menu visit, which neither the bot (it closes the menu) nor the explorer (one tour step at a time) strings together; tea tests cycle every settings row",
 		"SavePath":              "the sim never saves (spec N: SavePath is empty)",
 		"SaveNotice":            "the sim never saves (spec N: SavePath is empty)",
