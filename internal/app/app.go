@@ -280,7 +280,7 @@ func combatKeysText(combat model.CombatModel) string {
 	if combat.Phase == model.CombatPaused {
 		return "ESC=Resume  UP/DN  L/R"
 	}
-	return "ESC=Pause  TAB=Targeting"
+	return "ESC=Close/Pause  TAB=Targeting"
 }
 
 // combatHint chooses the sidebar hint for the combat phase at now. Empty once
@@ -294,7 +294,7 @@ func combatHint(combat model.CombatModel, now int64, undoDepth int) string {
 	case model.DicePhaseExecution:
 		hint = "Click to continue..."
 	case model.DicePhasePreview:
-		hint = "Click to continue..."
+		hint = "LClick hero or 1-5 to lock\nClick to continue..."
 	case model.DicePhasePlayerCommand:
 		switch {
 		case combat.EndTurnConfirmPending:
@@ -774,11 +774,11 @@ func activationHint(combat model.CombatModel, undoDepth int) string {
 	}
 	switch {
 	case combat.SelectedUnitID != "" || combat.SelectedSpell != "":
-		lines = append(lines, "BKSP - Cancel")
+		lines = append(lines, "BKSP/Z - Cancel")
 	case undoDepth > 0:
-		lines = append(lines, fmt.Sprintf("BKSP - Undo (%d/%d rolls)", combat.RerollsRemaining, combat.InitialRerolls))
+		lines = append(lines, fmt.Sprintf("BKSP/Z - Undo (%d/%d rolls)", combat.RerollsRemaining, combat.InitialRerolls))
 	case combat.RerollsRemaining > 0:
-		lines = append(lines, "BKSP - Unlock all")
+		lines = append(lines, "BKSP/Z - Unlock all")
 	}
 	lines = append(lines, "ENTER - End turn", "RClick unit - Info")
 	return strings.Join(lines, "\n")

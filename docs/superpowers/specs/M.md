@@ -87,6 +87,8 @@ What sets the strength:
 
 ### R4. Inputs that open and close panels
 
+> Spec P replaces this for heroes in preview: a left-click ends preview and locks (P1).
+
 A tap is a left click.
 
 **Tap on a monster** (panel or die), with nothing selected, in any phase:
@@ -336,6 +338,7 @@ App view state holds the open light panels, as a stack:
 - **D2. In preview, execution and round end, a click on a unit opens a panel.**
   A click on empty space with no panel open continues, as today. The
   reference has no click-to-continue to collide with.
+  Spec P replaces this for heroes in preview: a left-click ends preview and locks (P1).
 - **D3. Right-click keeps spec F's meaning where it applies.**
   - With a selection, it deselects (spec D/F).
   - In dice use with rerolls left, a non-activated hero's box unlocks it

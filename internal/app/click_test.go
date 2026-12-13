@@ -67,7 +67,7 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 		InitialRerolls:   2,
 	}
 	got := activationHint(combat, 3)
-	want := "LClick unit or 1-5 to select\nLClick unit or 1-5 to target\nBKSP - Undo (0/2 rolls)\nENTER - End turn\nRClick unit - Info"
+	want := "LClick unit or 1-5 to select\nLClick unit or 1-5 to target\nBKSP/Z - Undo (0/2 rolls)\nENTER - End turn\nRClick unit - Info"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -89,8 +89,8 @@ func TestActivationHintSelectedShowsCancel(t *testing.T) {
 		SelectedUnitID: "a",
 	}
 	got := activationHint(combat, 2)
-	if !strings.Contains(got, "BKSP - Cancel") || strings.Contains(got, "Undo") {
-		t.Fatalf("got\n%s\nwant a BKSP - Cancel line and no Undo line", got)
+	if !strings.Contains(got, "BKSP/Z - Cancel") || strings.Contains(got, "Undo") {
+		t.Fatalf("got\n%s\nwant a BKSP/Z - Cancel line and no Undo line", got)
 	}
 	if !strings.Contains(got, "LShift - Target other side") {
 		t.Fatalf("got\n%s\nwant an LShift line while a die is selected", got)
@@ -353,4 +353,12 @@ func TestRightClickAction_RollingNoUnlock(t *testing.T) {
 	combat.RerollsRemaining = 1
 	msg, ok := rightClickAction(regions, panelPt(1), combat)
 	assertNoMsg(t, msg, ok)
+}
+
+// The preview hint says a hero click locks (spec P).
+func TestCombatHint_Preview(t *testing.T) {
+	combat := model.CombatModel{Phase: model.CombatActive, DicePhase: model.DicePhasePreview}
+	if got, want := combatHint(combat, 0, 0), "LClick hero or 1-5 to lock\nClick to continue..."; got != want {
+		t.Errorf("hint = %q, want %q", got, want)
+	}
 }
