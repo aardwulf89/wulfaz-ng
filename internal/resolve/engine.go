@@ -308,10 +308,12 @@ func (r *actionRun) deathLoop() {
 	}
 }
 
-// ready emits one DieReadied for a living source whose rampage killed
-// something, or whose rescue saved a hero (ruling: both give one).
+// ready emits one DieReadied for a living hero source whose rampage killed
+// something, or whose rescue saved a hero (ruling: both give one). A
+// monster's die never acts twice in a round, so a monster readies nothing:
+// an un-fired monster die would make Project count its attack again.
 func (r *actionRun) ready() {
-	if r.source == "" || r.died[r.source] || !aliveIn(r.work, r.source) {
+	if r.source == "" || r.died[r.source] || !aliveIn(r.work, r.source) || !r.work.IsPlayerUnit(r.source) {
 		return
 	}
 	rampage := r.face.Has(entity.KeywordRampage) && len(r.died) > 0

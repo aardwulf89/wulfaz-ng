@@ -51,3 +51,14 @@ func TestCopySchedule_DeepCopiesTargets(t *testing.T) {
 		t.Error("CopySchedule(nil) should be nil")
 	}
 }
+
+func TestScheduledAction_LandsAt(t *testing.T) {
+	a := ScheduledAction{PlayAt: 100, Events: []Event{
+		{Kind: EventDamaged, TargetUnitID: "e1"}, {Kind: EventDamaged, TargetUnitID: "e2"}, {Kind: EventDied, TargetUnitID: "e2"},
+	}}
+	for id, want := range map[string]int64{"e1": a.Impact(), "e2": a.EventAt(1), "x": a.Impact()} {
+		if got := a.LandsAt(id); got != want {
+			t.Errorf("LandsAt(%s) = %d, want %d", id, got, want)
+		}
+	}
+}

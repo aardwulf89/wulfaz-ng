@@ -38,6 +38,17 @@ func (a ScheduledAction) EventAt(i int) int64 {
 	return a.Impact() + int64(i)*EventStagger
 }
 
+// LandsAt is when the action first reaches unitID: the time of its first
+// event on that unit, or Impact() if it has none.
+func (a ScheduledAction) LandsAt(unitID string) int64 {
+	for i, ev := range a.Events {
+		if ev.TargetUnitID == unitID {
+			return a.EventAt(i)
+		}
+	}
+	return a.Impact()
+}
+
 // End is when the source unit is back at rest, after its last event.
 func (a ScheduledAction) End() int64 {
 	return a.EventAt(max(len(a.Events)-1, 0)) + BumpBackDuration

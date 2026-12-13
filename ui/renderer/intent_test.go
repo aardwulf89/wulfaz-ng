@@ -204,3 +204,12 @@ func TestIntentLines_ComputedPips(t *testing.T) {
 		t.Errorf("IntentLines = %+v, want one line of width 6", got)
 	}
 }
+
+// A damage face whose computed pips are 0 or less draws no intent line.
+func TestIntentLines_NoLineAtZeroPips(t *testing.T) {
+	c := intentCombat()
+	c.RolledDice["e1"] = entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 0}}}
+	if got := IntentLines(c, map[string]float32{"e1": 1}); len(got) != 0 {
+		t.Errorf("IntentLines = %+v, want none for a 0-pip attack", got)
+	}
+}

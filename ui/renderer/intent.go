@@ -87,12 +87,13 @@ func VirtualScale(w, h int) int {
 	return max(1, min(max(w, h)/290, min(w, h)/155))
 }
 
-// damageValue is enemy id's computed damage pips, if its face deals damage.
+// damageValue is enemy id's computed damage pips, if its face deals damage
+// and has pips above 0.
 func damageValue(combat model.CombatModel, id string) (int, bool) {
 	if _, ok := combat.RolledDice[id]; !ok {
 		return 0, false
 	}
-	if f, pips := resolve.CurrentPips(combat, id); f.Type == entity.DieDamage {
+	if f, pips := resolve.CurrentPips(combat, id); f.Type == entity.DieDamage && pips > 0 {
 		return pips, true
 	}
 	return 0, false

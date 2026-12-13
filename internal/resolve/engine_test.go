@@ -192,6 +192,15 @@ func TestApply(t *testing.T) {
 			want:   []want{{"health", -7, true}, {"shields", 0, true}},
 		},
 		{
+			name:   "heal adds up from negative hp",
+			target: unitWith("p1", 5, 5, 0),
+			events: []model.Event{
+				{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 30},
+				{Kind: model.EventHealed, TargetUnitID: "p1", Value: 2},
+			},
+			want: []want{{"health", -23, true}},
+		},
+		{
 			name:   "died sets hp to 0 when above",
 			target: unitWith("p1", 4, 10, 0),
 			events: []model.Event{{Kind: model.EventDied, TargetUnitID: "p1"}},
@@ -397,5 +406,20 @@ func TestResolve_SideChanges(t *testing.T) {
 				t.Errorf("side events = %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// A monster's die never acts twice in a round, so its rampage readies
+// nothing: a DieReadied would un-fire it and Project would count its attack
+// again for the rest of the round.
+func TestResolve_EnemyRampageReadiesNothing(t *testing.T) {
+	c := combatWith([]entity.Unit{unitWith("p1", 2, 10, 0), unitWith("p2", 10, 10, 0)}, []entity.Unit{unitWith("e1", 5, 5, 0)},
+		map[string]entity.RolledDie{"e1": kwFace(entity.DieDamage, 3, entity.KeywordRampage)})
+	evs := resolve.Resolve(c, model.Action{SourceUnitID: "e1", TargetUnitID: "p1"})
+	if countKind(evs, model.EventDied) != 1 {
+		t.Fatalf("events = %+v, want p1 to die", evs)
+	}
+	if n := countKind(evs, model.EventDieReadied); n != 0 {
+		t.Errorf("%d DieReadied for a monster's rampage, want 0", n)
 	}
 }
