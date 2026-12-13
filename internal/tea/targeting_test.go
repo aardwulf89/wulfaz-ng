@@ -1,12 +1,10 @@
 package tea
 
 import (
-	"math/rand"
 	"testing"
 
 	"wulfaz/internal/core"
 	"wulfaz/internal/entity"
-	"wulfaz/internal/model"
 )
 
 // ===== AnyAliveUnits Tests =====
@@ -98,22 +96,6 @@ func TestCanTargetUnit_AliveUnit(t *testing.T) {
 	}
 }
 
-// ===== GetValidEnemyTargets Tests =====
-
-func TestGetValidEnemyTargets_Basic(t *testing.T) {
-	enemies := []entity.Unit{
-		{ID: "alive1", Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-		{ID: "dead", Attributes: map[string]core.Attribute{"health": {Base: 0}}},
-		{ID: "alive2", Attributes: map[string]core.Attribute{"health": {Base: 30}}},
-	}
-
-	result := GetValidEnemyTargets(enemies)
-
-	if len(result) != 2 {
-		t.Fatalf("expected 2 valid targets, got %d", len(result))
-	}
-}
-
 // ===== GetValidAlliedTargets Tests =====
 
 func TestGetValidAlliedTargets_Basic(t *testing.T) {
@@ -165,110 +147,5 @@ func TestSelectLowestHP_Empty(t *testing.T) {
 
 	if result != "" {
 		t.Errorf("SelectLowestHP(empty) = %s, want empty", result)
-	}
-}
-
-// ===== SelectRandomTarget Tests =====
-
-func TestSelectRandomTarget_Basic(t *testing.T) {
-	units := []entity.Unit{
-		{ID: "a"},
-		{ID: "b"},
-		{ID: "c"},
-	}
-	rng := rand.New(rand.NewSource(42))
-
-	result := SelectRandomTarget(units, rng)
-
-	// Should return one of the IDs
-	valid := result == "a" || result == "b" || result == "c"
-	if !valid {
-		t.Errorf("SelectRandomTarget() = %s, want one of a/b/c", result)
-	}
-}
-
-func TestSelectRandomTarget_Empty(t *testing.T) {
-	var units []entity.Unit
-	rng := rand.New(rand.NewSource(42))
-
-	result := SelectRandomTarget(units, rng)
-
-	if result != "" {
-		t.Errorf("SelectRandomTarget(empty) = %s, want empty", result)
-	}
-}
-
-// ===== FilterDoomedTargets Tests =====
-
-func TestFilterDoomedTargets_NoIncoming(t *testing.T) {
-	enemies := []entity.Unit{
-		{ID: "a", Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-		{ID: "b", Attributes: map[string]core.Attribute{"health": {Base: 30}}},
-	}
-	incoming := map[string]int{}
-	combat := model.CombatModel{}
-
-	result := FilterDoomedTargets(enemies, incoming, combat)
-
-	if len(result) != 2 {
-		t.Errorf("expected 2, got %d", len(result))
-	}
-}
-
-func TestFilterDoomedTargets_FiltersDoomedUnits(t *testing.T) {
-	enemies := []entity.Unit{
-		{ID: "doomed", Attributes: map[string]core.Attribute{"health": {Base: 30}}},
-		{ID: "safe", Attributes: map[string]core.Attribute{"health": {Base: 50}}},
-	}
-	incoming := map[string]int{
-		"doomed": 30, // Exactly lethal
-	}
-	combat := model.CombatModel{}
-
-	result := FilterDoomedTargets(enemies, incoming, combat)
-
-	if len(result) != 1 {
-		t.Fatalf("expected 1, got %d", len(result))
-	}
-	if result[0].ID != "safe" {
-		t.Errorf("expected safe, got %s", result[0].ID)
-	}
-}
-
-func TestFilterDoomedTargets_ShieldsProtect(t *testing.T) {
-	enemies := []entity.Unit{
-		{ID: "shielded", Attributes: map[string]core.Attribute{
-			"health":  {Base: 30},
-			"shields": {Base: 20},
-		}},
-	}
-	incoming := map[string]int{
-		"shielded": 30, // Only 30 damage, but 50 effective HP
-	}
-	combat := model.CombatModel{}
-
-	result := FilterDoomedTargets(enemies, incoming, combat)
-
-	if len(result) != 1 {
-		t.Fatalf("expected 1 (shields protect), got %d", len(result))
-	}
-}
-
-func TestFilterDoomedTargets_AllDoomedReturnsOriginal(t *testing.T) {
-	enemies := []entity.Unit{
-		{ID: "a", Attributes: map[string]core.Attribute{"health": {Base: 10}}},
-		{ID: "b", Attributes: map[string]core.Attribute{"health": {Base: 10}}},
-	}
-	incoming := map[string]int{
-		"a": 20,
-		"b": 20,
-	}
-	combat := model.CombatModel{}
-
-	result := FilterDoomedTargets(enemies, incoming, combat)
-
-	// When all are doomed, return original list
-	if len(result) != 2 {
-		t.Errorf("expected 2 (all doomed returns original), got %d", len(result))
 	}
 }

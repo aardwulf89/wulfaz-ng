@@ -60,53 +60,39 @@ func AdvanceDicePhase(next model.DicePhase) model.Cmd {
 	}
 }
 
-// ComputeAITargets computes targets for all enemy units.
-// Damage dice: random target (filtered for doomed).
-// Shield/Heal dice: lowest HP ally -> stored in DefenseTargets.
+// ComputeAITargets commits every enemy's target for the round, in line
+// order (Ref §13.3). Each damage face picks through resolve.ChooseEnemyTarget
+// on a working combat that already holds the picks before it, so later
+// monsters see earlier commitments in the projection. A shield or heal face
+// picks the lowest-hp ally (D11). Dead enemies, diceless ones and blank faces
+// pick nothing.
 func ComputeAITargets(combat model.CombatModel, seed int64) model.Cmd {
 	return func() model.Msg {
 		rng := rand.New(rand.NewSource(seed))
-		targets := make(map[string]string)
-		defenseTargets := make(map[string]string)
-
-		// Track incoming damage to filter doomed targets
-		incoming := make(map[string]int)
-
+		work := combat
+		work.EnemyTargets = map[string]string{}
+		work.EnemyDefenseTargets = map[string]string{}
 		for _, enemy := range combat.EnemyUnits {
 			if !enemy.IsAlive() || !enemy.HasDie() {
 				continue
 			}
-
-			rd, exists := combat.RolledDice[enemy.ID]
-			if !exists || rd.Type() == entity.DieBlank {
+			if _, ok := combat.RolledDice[enemy.ID]; !ok {
 				continue
 			}
-
-			// A damage face picks a player target
-			if rd.Type() == entity.DieDamage {
-				validTargets := GetValidEnemyTargets(combat.PlayerUnits)
-				if len(validTargets) > 0 {
-					validTargets = FilterDoomedTargets(validTargets, incoming, combat)
-					targetID := SelectRandomTarget(validTargets, rng)
-
-					if targetID != "" {
-						targets[enemy.ID] = targetID
-						incoming[targetID] += rd.Value()
-					}
+			face, _ := resolve.CurrentPips(work, enemy.ID)
+			switch face.Type {
+			case entity.DieDamage:
+				if id := resolve.ChooseEnemyTarget(work, enemy.ID, rng.Int()); id != "" {
+					work.EnemyTargets[enemy.ID] = id
 				}
-			}
-
-			// A shield or heal face picks an ally
-			if rd.Type() == entity.DieShield || rd.Type() == entity.DieHeal {
-				validAllies := GetValidAlliedTargets(combat.EnemyUnits)
-				allyID := SelectLowestHP(validAllies)
-				if allyID != "" {
-					defenseTargets[enemy.ID] = allyID
+			case entity.DieShield, entity.DieHeal:
+				if id := SelectLowestHP(GetValidAlliedTargets(work.EnemyUnits)); id != "" {
+					work.EnemyDefenseTargets[enemy.ID] = id
 				}
+			case entity.DieBlank, entity.DieMana:
 			}
 		}
-
-		return model.AITargetsComputed{Targets: targets, DefenseTargets: defenseTargets}
+		return model.AITargetsComputed{Targets: work.EnemyTargets, DefenseTargets: work.EnemyDefenseTargets}
 	}
 }
 
