@@ -355,3 +355,47 @@ func TestApply_LeavesInputUnchanged(t *testing.T) {
 		t.Errorf("Apply wrote through to its input:\nbefore %s\nafter  %s", snapshot, after)
 	}
 }
+
+// sideEvents is the PipsChanged and SideBlanked events in evs, in order.
+func sideEvents(evs []model.Event) []model.Event {
+	var out []model.Event
+	for _, ev := range evs {
+		if ev.Kind == model.EventPipsChanged || ev.Kind == model.EventSideBlanked {
+			out = append(out, ev)
+		}
+	}
+	return out
+}
+
+// TestResolve_SideChanges pins the after-use side keywords (Ref §8.1 step 11)
+// and that a stasis side emits none of them.
+func TestResolve_SideChanges(t *testing.T) {
+	pips := func(face, v int) model.Event {
+		return model.Event{Kind: model.EventPipsChanged, TargetUnitID: "p1", Face: face, Value: v}
+	}
+	blank := model.Event{Kind: model.EventSideBlanked, TargetUnitID: "p1", Face: 0}
+	for _, tc := range []struct {
+		name string
+		kws  []entity.Keyword
+		want []model.Event
+	}{
+		{"growth", []entity.Keyword{entity.KeywordGrowth}, []model.Event{pips(0, 1)}},
+		{"decay", []entity.Keyword{entity.KeywordDecay}, []model.Event{pips(0, -1)}},
+		{"groooooowth", []entity.Keyword{entity.KeywordGroooooowth}, []model.Event{pips(model.AllFaces, 1)}},
+		{"single use", []entity.Keyword{entity.KeywordSingleUse}, []model.Event{blank}},
+		{"in keyword order", []entity.Keyword{entity.KeywordDecay, entity.KeywordSingleUse}, []model.Event{pips(0, -1), blank}},
+		{"stasis stops growth", []entity.Keyword{entity.KeywordStasis, entity.KeywordGrowth}, nil},
+		{"stasis stops decay", []entity.Keyword{entity.KeywordDecay, entity.KeywordStasis}, nil},
+		{"stasis stops groooooowth", []entity.Keyword{entity.KeywordStasis, entity.KeywordGroooooowth}, nil},
+		{"stasis stops single use", []entity.Keyword{entity.KeywordStasis, entity.KeywordSingleUse}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := combatWith([]entity.Unit{unitWith("p1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 5, 5, 0)},
+				map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 2, tc.kws...)})
+			got := sideEvents(resolve.Resolve(c, model.Action{SourceUnitID: "p1", TargetUnitID: "e1"}))
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("side events = %+v, want %+v", got, tc.want)
+			}
+		})
+	}
+}

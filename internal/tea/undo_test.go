@@ -198,14 +198,34 @@ func TestUndo_ReplaysActionResolvedEvents(t *testing.T) {
 	}
 }
 
+// A rampage kill readies A's die; undo replays the logged ActionResolved,
+// DieReadied included, so each undo steps back exactly one use.
 func TestUndo_RestoresReadiedDie(t *testing.T) {
-	m := settle(rampageModel(), model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
+	m := rampageModel().startUndo() // the base holds the rampage fixture
+	m = settle(m, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
+	m, _ = m.Update(model.DieSelected{UnitID: "A"})
+	m = settle(m, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e2", Timestamp: 2})
+	if !m.Combat.ActivatedDice["A"] {
+		t.Fatal("A's die is not spent after the second use")
+	}
+
 	got, _ := m.Update(model.UndoRequested{})
 	if got.Combat.RolledDice["A"].Fired || got.Combat.ActivatedDice["A"] {
-		t.Error("A's die is used after undo")
+		t.Error("first undo: A's die is used, want it readied by the replayed rampage")
 	}
-	if e1 := findUnitByID(got.Combat, "e1"); e1 == nil || !e1.IsAlive() {
-		t.Error("e1 is dead after undo")
+	if e1 := findUnitByID(got.Combat, "e1"); e1 == nil || e1.IsAlive() {
+		t.Error("first undo: e1 is alive, want the first use kept")
+	}
+	if e2 := findUnitByID(got.Combat, "e2"); e2 == nil || e2.Attributes["health"].Base != 10 {
+		t.Error("first undo: e2 is hurt, want the second use undone")
+	}
+
+	got, _ = got.Update(model.UndoRequested{})
+	if got.Combat.RolledDice["A"].Fired || got.Combat.ActivatedDice["A"] {
+		t.Error("second undo: A's die is used")
+	}
+	if e1 := findUnitByID(got.Combat, "e1"); e1 == nil || e1.Attributes["health"].Base != 3 {
+		t.Error("second undo: e1 is not back at 3 hp")
 	}
 	if UndoDepth(got) != 0 {
 		t.Errorf("UndoDepth = %d, want 0", UndoDepth(got))

@@ -47,8 +47,11 @@ func currentFace(combat model.CombatModel, unitID string) entity.DieFace {
 
 // userPips is f's value with its ClassUser keywords applied in order on the
 // running total. A multiplier xK adds value × (K-1). Deathwish and defy read
-// the projection for a hero at depth 0 only: an enemy's reads x1 and +0
-// (oracle item 11), and inside a projection they don't nest.
+// the projection for a hero at depth 0 only, and inside a projection they
+// don't nest (Q2 ruling 3). An enemy's read x1 and +0, per the Q2.5
+// acceptance. Ref §20 fact 11 has a monster read the projection too [L]; the
+// two differ only when a monster's own queued self cost (pain, death, guilt)
+// projects it hurt, and no monster side carries deathwish or defy.
 func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth int) int {
 	v := clampPips(f.Value)
 	u, _ := findUnit(combat, unitID)
