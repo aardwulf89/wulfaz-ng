@@ -374,3 +374,49 @@ func TestPollCombatInput_BackspaceAndZActOnce(t *testing.T) {
 		t.Error("H unlocked, want still locked (one action only)")
 	}
 }
+
+// Number keys behave like a left-click on that hero with respect to panels
+// (spec P, Number keys). Slot 2 is H.
+func TestPollCombatInput_SlotKeys(t *testing.T) {
+	preview := func(c *model.CombatModel) { c.DicePhase = model.DicePhasePreview; lockPhase(c) }
+	tests := []struct {
+		name      string
+		setup     func(c *model.CombatModel)
+		panel     bool
+		wantPhase model.DicePhase
+		wantHLock bool
+		wantSel   string
+	}{
+		{name: "preview no panel locks", setup: preview, wantPhase: model.DicePhasePlayerCommand, wantHLock: true},
+		{name: "preview with panel only closes", setup: preview, panel: true, wantPhase: model.DicePhasePreview},
+		{name: "lock phase with panel only closes", setup: lockPhase, panel: true, wantPhase: model.DicePhasePlayerCommand},
+		{name: "dice use with panel closes and selects", panel: true, wantPhase: model.DicePhasePlayerCommand, wantHLock: true, wantSel: "H"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			if tt.setup != nil {
+				tt.setup(&combat)
+			}
+			a, in := inputApp(combat)
+			if tt.panel {
+				a.panels.apply(panelAction{Kind: actOpenExplanation, UnitID: "e1"}, a.intent, 0)
+			}
+			in.key(ebiten.Key2)
+			a.pollCombatInput()
+			got := a.rt.Model().Combat
+			if got.DicePhase != tt.wantPhase {
+				t.Errorf("dice phase = %v, want %v", got.DicePhase, tt.wantPhase)
+			}
+			if locked := got.RolledDice["H"][0].Locked; locked != tt.wantHLock {
+				t.Errorf("H locked = %v, want %v", locked, tt.wantHLock)
+			}
+			if got.SelectedUnitID != tt.wantSel {
+				t.Errorf("selected = %q, want %q", got.SelectedUnitID, tt.wantSel)
+			}
+			if open := openPanels(&a.panels); len(open) != 0 {
+				t.Errorf("open panels = %+v, want none", open)
+			}
+		})
+	}
+}

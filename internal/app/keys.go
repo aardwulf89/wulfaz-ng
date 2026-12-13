@@ -29,6 +29,16 @@ var slotKeys = []slotKey{
 	{ebiten.KeyNumpad5, 5},
 }
 
+// slotKeyPressed returns the slot of the first slot key pressed this frame.
+func slotKeyPressed(in inputSource) (int, bool) {
+	for _, sk := range slotKeys {
+		if in.IsKeyJustPressed(sk.Key) {
+			return sk.Slot, true
+		}
+	}
+	return 0, false
+}
+
 // unitForSlot returns the ID of the unit a slot names on one side: the
 // slot-th living unit in column (slice) order, top to bottom, counted from 1.
 // Dead units don't count, so keys shift when one dies, as the column closes up.

@@ -587,6 +587,19 @@ func (a *App) pollCombatInput() {
 				a.do(tea.KeyFor[model.DieLockToggled](tea.ActionKey{Unit: id}))
 			}
 		}
+		// A number key is a click on that hero (spec P): with a panel open it
+		// only closes it, else it ends preview and toggles the lock.
+		if slot, ok := slotKeyPressed(in); ok {
+			if topOpen(a.panels.stack) >= 0 {
+				a.closePanels()
+				return
+			}
+			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
+			shift := in.IsKeyPressed(ebiten.KeyShiftLeft)
+			if k, ok := slotAction(a.shown().Combat, slot, shift, time.Now().UnixNano()); ok {
+				a.do(k)
+			}
+		}
 		return
 	}
 
@@ -623,12 +636,19 @@ func (a *App) pollCombatInput() {
 
 		// Number keys 1–5 = act on a unit by slot (spec D).
 		// One slot key per frame; it preempts the other inputs this frame.
-		for _, sk := range slotKeys {
-			if !in.IsKeyJustPressed(sk.Key) {
-				continue
+		// Like a click on that hero (spec P): while rolling, an open panel
+		// only closes; in dice use the panels close and the key acts.
+		if slot, ok := slotKeyPressed(in); ok {
+			rolling := !tea.AllPlayerDiceLocked(combat)
+			if rolling && topOpen(a.panels.stack) >= 0 {
+				a.closePanels()
+				return
+			}
+			if !rolling {
+				a.closePanels()
 			}
 			shift := in.IsKeyPressed(ebiten.KeyShiftLeft)
-			if k, ok := slotAction(combat, sk.Slot, shift, time.Now().UnixNano()); ok {
+			if k, ok := slotAction(combat, slot, shift, time.Now().UnixNano()); ok {
 				a.do(k)
 			}
 			return
