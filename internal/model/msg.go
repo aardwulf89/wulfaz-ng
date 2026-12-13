@@ -183,10 +183,10 @@ type FollowUpEvent struct {
 // ===== Dice Phase Messages (Wave 2) =====
 
 // RoundStarted signals a new round began with pre-rolled dice.
-// UnitRolls maps UnitID -> face indices (one per die on the unit).
+// UnitRolls maps UnitID -> the face index its one die rolled.
 type RoundStarted struct {
 	Round     int
-	UnitRolls map[string][]int // UnitID -> []faceIndex
+	UnitRolls map[string]int // UnitID -> faceIndex
 }
 
 func (RoundStarted) msgKind() Kind { return KindResult }
@@ -212,7 +212,7 @@ func (RerollClicked) msgKind() Kind { return KindInput }
 // RerollRequested carries the reroll results for all unlocked player dice.
 // Carries pre-rolled results (RNG in Cmd, not Update).
 type RerollRequested struct {
-	Results map[string][]int // UnitID -> new face indices (one per die, only unlocked units)
+	Results map[string]int // UnitID -> new face index (only unlocked units)
 }
 
 func (RerollRequested) msgKind() Kind { return KindResult }
@@ -258,7 +258,7 @@ type SpellCast struct {
 
 func (SpellCast) msgKind() Kind { return KindInput }
 
-// DiceActivated signals a die activation on a target (split-activation: compatible dice fire).
+// DiceActivated signals a die activation on a target: the source unit's one die fires.
 type DiceActivated struct {
 	SourceUnitID string
 	TargetUnitID string

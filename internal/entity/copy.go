@@ -115,26 +115,14 @@ func CopyRolledDie(rd RolledDie) RolledDie {
 	}
 }
 
-// CopyRolledDiceSlice copies a slice of RolledDie.
-func CopyRolledDiceSlice(dice []RolledDie) []RolledDie {
-	if dice == nil {
-		return nil
-	}
-	result := make([]RolledDie, len(dice))
-	for i, d := range dice {
-		result[i] = CopyRolledDie(d)
-	}
-	return result
-}
-
-// CopyRolledDiceMap copies a map of unit ID to rolled dice slice.
-func CopyRolledDiceMap(m map[string][]RolledDie) map[string][]RolledDie {
+// CopyRolledDiceMap copies a map of unit ID to its rolled die. Nil stays nil.
+func CopyRolledDiceMap(m map[string]RolledDie) map[string]RolledDie {
 	if m == nil {
 		return nil
 	}
-	result := make(map[string][]RolledDie, len(m))
+	result := make(map[string]RolledDie, len(m))
 	for k, v := range m {
-		result[k] = CopyRolledDiceSlice(v)
+		result[k] = CopyRolledDie(v)
 	}
 	return result
 }

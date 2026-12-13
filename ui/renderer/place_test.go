@@ -12,9 +12,9 @@ func placeFixture() (Layout, model.CombatModel) {
 	c := model.CombatModel{
 		PlayerUnits: []entity.Unit{unit("p1", 2, 2, true), unit("p2", 2, 2, false)},
 		EnemyUnits:  []entity.Unit{unit("e1", 2, 2, true)},
-		RolledDice: map[string][]entity.RolledDie{
-			"p1": {{}, {}},
-			"e1": {{}, {}},
+		RolledDice: map[string]entity.RolledDie{
+			"p1": {},
+			"e1": {},
 		},
 	}
 	return CombatLayout(minCenter, c.PlayerUnits, c.EnemyUnits), c
@@ -71,8 +71,8 @@ func TestPlaceCombat_DiceFollowTween(t *testing.T) {
 	l, c := placeFixture()
 	a := l.Dice["p1"]
 	p := findPlacement(t, placeCombat(l, c, map[string]float32{"p1": 1}, nil), "p1")
-	if p.Dice[0].Min != a.Out || p.Dice[1].Min != a.Out.Add(a.Step) {
-		t.Errorf("out dice at %v, %v; want %v, %v", p.Dice[0].Min, p.Dice[1].Min, a.Out, a.Out.Add(a.Step))
+	if len(p.Dice) != 1 || p.Dice[0].Min != a.Out {
+		t.Errorf("out dice at %v; want one at %v", p.Dice, a.Out)
 	}
 	p = findPlacement(t, placeCombat(l, c, map[string]float32{"p1": 0}, nil), "p1")
 	if p.Dice[0].Min != a.In {
@@ -100,7 +100,6 @@ func TestCombatRegions_UnitThenDice(t *testing.T) {
 	want := []HitRegion{
 		{Rect: p.Panel, Type: "unit", UnitID: "p1", DieIndex: -1},
 		{Rect: p.Dice[0], Type: "die", UnitID: "p1", DieIndex: 0},
-		{Rect: p.Dice[1], Type: "die", UnitID: "p1", DieIndex: 1},
 	}
 	var got []HitRegion
 	for _, r := range combatRegions(ps) {

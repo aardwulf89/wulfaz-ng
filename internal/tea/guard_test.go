@@ -26,8 +26,8 @@ import (
 //
 // Rerolls 2, one base undo snapshot, and every map non-nil.
 func commandModel() Model {
-	die := func(t entity.DieType) []entity.RolledDie {
-		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: t, Value: 3}}}}
+	die := func(t entity.DieType) entity.RolledDie {
+		return entity.RolledDie{Faces: []entity.DieFace{{Type: t, Value: 3}}}
 	}
 	unit := func(id string, pos, hp int) entity.Unit {
 		return entity.Unit{
@@ -50,7 +50,7 @@ func commandModel() Model {
 			EnemyUnits:          []entity.Unit{unit("e1", 0, 10)},
 			EnemyTargets:        map[string]string{"e1": "A"},
 			EnemyDefenseTargets: map[string]string{},
-			RolledDice:          map[string][]entity.RolledDie{"A": die(entity.DieDamage), "H": die(entity.DieHeal)},
+			RolledDice:          map[string]entity.RolledDie{"A": die(entity.DieDamage), "H": die(entity.DieHeal)},
 			ActivatedDice:       map[string]bool{},
 			PlayerTargets:       map[string]string{},
 		},
@@ -74,19 +74,21 @@ func selectedModel(unitID string) Model {
 	return m
 }
 
-// setLocked sets the lock on unitID's rolled dice without aliasing the fixture's map.
+// setLocked sets the lock on unitID's rolled die without aliasing the fixture's map.
 func setLocked(m *Model, unitID string, locked bool) {
 	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
-	for i := range m.Combat.RolledDice[unitID] {
-		m.Combat.RolledDice[unitID][i].Locked = locked
+	if rd, ok := m.Combat.RolledDice[unitID]; ok {
+		rd.Locked = locked
+		m.Combat.RolledDice[unitID] = rd
 	}
 }
 
-// setDieType replaces the face type of unitID's rolled dice.
+// setDieType replaces the face type of unitID's rolled die.
 func setDieType(m *Model, unitID string, t entity.DieType) {
 	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
-	for i := range m.Combat.RolledDice[unitID] {
-		m.Combat.RolledDice[unitID][i].Faces = []entity.DieFace{{Type: t, Value: 3}}
+	if rd, ok := m.Combat.RolledDice[unitID]; ok {
+		rd.Faces = []entity.DieFace{{Type: t, Value: 3}}
+		m.Combat.RolledDice[unitID] = rd
 	}
 }
 
@@ -109,7 +111,7 @@ func with(build func() Model, edit func(*Model)) func() Model {
 var (
 	acPreviewDone  = accepted{with(commandModel, func(m *Model) { m.Combat.DicePhase = model.DicePhasePreview }), model.PreviewDone{}}
 	acLockToggled  = accepted{commandModel, model.DieLockToggled{UnitID: "A"}}
-	acReroll       = accepted{commandModel, model.RerollRequested{Results: map[string][]int{"A": {0}}}}
+	acReroll       = accepted{commandModel, model.RerollRequested{Results: map[string]int{"A": 0}}}
 	acSelected     = accepted{lockedModel, model.DieSelected{UnitID: "A"}}
 	acManaUsed     = accepted{manaModel, model.ManaDieUsed{UnitID: "H", Timestamp: 1}}
 	acSelectOnMana = accepted{manaModel, model.DieSelected{UnitID: "A"}}
@@ -318,7 +320,7 @@ var guardCases = []guardCase{
 
 	{"DieSelected/not player command", acSelected, inPreview, nil},
 	{"DieSelected/no rolled die", acSelected, func(m *Model) {
-		m.Combat.RolledDice = map[string][]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
+		m.Combat.RolledDice = map[string]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
 	}, nil},
 	{"DieSelected/already activated", acSelected, activatedA, nil},
 
@@ -328,7 +330,7 @@ var guardCases = []guardCase{
 	{"DiceActivated/not player command", acAttack, inPreview, nil},
 	{"DiceActivated/source not selected", acAttack, func(m *Model) { m.Combat.SelectedUnitID = "H" }, nil},
 	{"DiceActivated/source has no rolled die", acAttack, func(m *Model) {
-		m.Combat.RolledDice = map[string][]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
+		m.Combat.RolledDice = map[string]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
 	}, nil},
 	{"DiceActivated/unknown target", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "nobody", Timestamp: 1}},
 	{"DiceActivated/enemy target without damage die", acAttack, func(m *Model) { setDieType(m, "A", entity.DieHeal) }, nil},
@@ -360,7 +362,7 @@ var guardCases = []guardCase{
 	{"DieUnlocked/not player command", acUnlocked, inPreview, nil},
 	{"DieUnlocked/no rerolls", acUnlocked, noRerolls, nil},
 	{"DieUnlocked/no rolled die", acUnlocked, func(m *Model) {
-		m.Combat.RolledDice = map[string][]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
+		m.Combat.RolledDice = map[string]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
 	}, nil},
 	{"DieUnlocked/not locked", acUnlocked, unlockA, nil},
 	{"DieUnlocked/already activated", acUnlocked, activatedA, nil},

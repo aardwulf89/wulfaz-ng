@@ -85,8 +85,8 @@ func findUnit(combat model.CombatModel, id string) (entity.Unit, bool) {
 // unitFaces returns the faces of a unit's die: the rolled die if it has
 // one, else its template die.
 func unitFaces(combat model.CombatModel, u entity.Unit) []entity.DieFace {
-	if rolled := combat.RolledDice[u.ID]; len(rolled) > 0 {
-		return rolled[0].Faces
+	if rolled, ok := combat.RolledDice[u.ID]; ok {
+		return rolled.Faces
 	}
 	if u.HasDie() {
 		return u.Die.Faces
@@ -96,8 +96,8 @@ func unitFaces(combat model.CombatModel, u entity.Unit) []entity.DieFace {
 
 // currentFaceIndex is the unit's rolled face index, or -1 without a roll.
 func currentFaceIndex(combat model.CombatModel, id string) int {
-	if rolled := combat.RolledDice[id]; len(rolled) > 0 {
-		return rolled[0].FaceIndex
+	if rolled, ok := combat.RolledDice[id]; ok {
+		return rolled.FaceIndex
 	}
 	return -1
 }

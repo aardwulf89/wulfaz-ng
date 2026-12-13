@@ -16,9 +16,9 @@ func tweenCombat(round int, locked bool) model.CombatModel {
 		Round:       round,
 		PlayerUnits: []entity.Unit{{ID: "p1"}},
 		EnemyUnits:  []entity.Unit{{ID: "e1"}},
-		RolledDice: map[string][]entity.RolledDie{
-			"p1": {{Locked: locked}},
-			"e1": {{Locked: false}},
+		RolledDice: map[string]entity.RolledDie{
+			"p1": {Locked: locked},
+			"e1": {Locked: false},
 		},
 	}
 }
@@ -121,7 +121,7 @@ func TestDiceTweenDropsUnitsWithoutDice(t *testing.T) {
 	tw.Frame(1, tweenCombat(1, false), 0)
 	tw.Frame(1, tweenCombat(1, false), 200*ms)
 	c := tweenCombat(1, false)
-	c.RolledDice = map[string][]entity.RolledDie{}
+	c.RolledDice = map[string]entity.RolledDie{}
 	if _, ok := tw.Frame(1, c, 300*ms)["p1"]; ok {
 		t.Errorf("p1 present after its dice were removed")
 	}

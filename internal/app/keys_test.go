@@ -23,16 +23,12 @@ func dead(id string) entity.Unit {
 	return u
 }
 
-func rolled(locked bool, faces ...entity.DieType) []entity.RolledDie {
-	dice := make([]entity.RolledDie, len(faces))
-	for i, f := range faces {
-		dice[i] = entity.RolledDie{Faces: []entity.DieFace{{Type: f, Value: 2}}, Locked: locked}
-	}
-	return dice
+func rolled(locked bool, face entity.DieType) entity.RolledDie {
+	return entity.RolledDie{Faces: []entity.DieFace{{Type: face, Value: 2}}, Locked: locked}
 }
 
-func fired(d []entity.RolledDie, i int) []entity.RolledDie {
-	d[i].Fired = true
+func fired(d entity.RolledDie) entity.RolledDie {
+	d.Fired = true
 	return d
 }
 
@@ -43,7 +39,7 @@ func keyCombat(rolling bool) model.CombatModel {
 	return model.CombatModel{
 		PlayerUnits: []entity.Unit{alive("a"), alive("b")},
 		EnemyUnits:  []entity.Unit{alive("e1"), alive("e2")},
-		RolledDice: map[string][]entity.RolledDie{
+		RolledDice: map[string]entity.RolledDie{
 			"a": rolled(locked, entity.DieDamage),
 			"b": rolled(true, entity.DieHeal),
 		},
@@ -150,7 +146,7 @@ func TestSlotAction_HealTargetsPlayers(t *testing.T) {
 
 func TestSlotAction_DefaultSideFollowsUnfiredDamage(t *testing.T) {
 	c := keyCombat(false)
-	c.RolledDice["a"] = fired(rolled(true, entity.DieDamage, entity.DieHeal), 0)
+	c.RolledDice["a"] = fired(rolled(true, entity.DieDamage))
 	c.SelectedUnitID = "a"
 	msg, ok := slotAction(c, 2, false, testNow)
 	assertMsg(t, msg, ok, model.DiceActivated{SourceUnitID: "a", TargetUnitID: "b", Timestamp: testNow})

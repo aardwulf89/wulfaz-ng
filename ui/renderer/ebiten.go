@@ -217,9 +217,9 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 		}
 		drawPanel(screen, p.Unit, c, p.Panel, panelTextInset(p.Unit, p.Player))
 		rolled := combat.RolledDice[p.Unit.ID]
-		for i, d := range p.Dice {
-			state := getDieState(p.Unit.ID, rolled[i], combat, p.Player)
-			drawDieBox(screen, float32(d.Min.X), float32(d.Min.Y), rolled[i].CurrentFace(), state)
+		for _, d := range p.Dice {
+			state := getDieState(p.Unit.ID, rolled, combat, p.Player)
+			drawDieBox(screen, float32(d.Min.X), float32(d.Min.Y), rolled.CurrentFace(), state)
 		}
 	}
 

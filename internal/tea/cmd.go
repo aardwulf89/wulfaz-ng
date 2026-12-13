@@ -7,18 +7,18 @@ import (
 	"wulfaz/internal/model"
 )
 
-// RollAllDice creates a Cmd that rolls each die for each unit.
+// RollAllDice creates a Cmd that rolls each unit's die.
 // RNG happens here (in Cmd), results passed via Msg (TEA compliance).
 func RollAllDice(seed int64, round int, allUnits []entity.Unit) model.Cmd {
 	return func() model.Msg {
 		rng := rand.New(rand.NewSource(seed))
-		rolls := make(map[string][]int)
+		rolls := make(map[string]int)
 
 		for _, unit := range allUnits {
 			if !unit.HasDie() {
 				continue
 			}
-			rolls[unit.ID] = []int{rng.Intn(len(unit.Die.Faces))}
+			rolls[unit.ID] = rng.Intn(len(unit.Die.Faces))
 		}
 
 		return model.RoundStarted{Round: round, UnitRolls: rolls}
@@ -29,31 +29,23 @@ func RollAllDice(seed int64, round int, allUnits []entity.Unit) model.Cmd {
 func RerollAllUnlockedDice(seed int64, combat model.CombatModel) model.Cmd {
 	return func() model.Msg {
 		rng := rand.New(rand.NewSource(seed))
-		results := make(map[string][]int)
+		results := make(map[string]int)
 
 		for _, unit := range combat.PlayerUnits {
 			if !unit.HasDie() {
 				continue
 			}
 
-			rolledDice, exists := combat.RolledDice[unit.ID]
-			if !exists {
+			rd, exists := combat.RolledDice[unit.ID]
+			if !exists || rd.Locked {
 				continue
 			}
 
-			if entity.IsUnitLocked(rolledDice) {
+			if len(rd.Faces) == 0 {
+				results[unit.ID] = 0
 				continue
 			}
-
-			// Reroll each die independently
-			unitResults := make([]int, len(rolledDice))
-			for i, rd := range rolledDice {
-				if len(rd.Faces) == 0 {
-					continue
-				}
-				unitResults[i] = rng.Intn(len(rd.Faces))
-			}
-			results[unit.ID] = unitResults
+			results[unit.ID] = rng.Intn(len(rd.Faces))
 		}
 
 		return model.RerollRequested{Results: results}
@@ -191,13 +183,13 @@ func ComputeAITargets(combat model.CombatModel, seed int64) model.Cmd {
 				continue
 			}
 
-			rolledDice, exists := combat.RolledDice[enemy.ID]
-			if !exists || !entity.HasNonBlankDie(rolledDice) {
+			rd, exists := combat.RolledDice[enemy.ID]
+			if !exists || rd.Type() == entity.DieBlank {
 				continue
 			}
 
-			// Process damage dice
-			if entity.HasDieOfType(rolledDice, entity.DieDamage) {
+			// A damage face picks a player target
+			if rd.Type() == entity.DieDamage {
 				validTargets := GetValidEnemyTargets(combat.PlayerUnits)
 				if len(validTargets) > 0 {
 					validTargets = FilterDoomedTargets(validTargets, incoming, combat)
@@ -205,18 +197,13 @@ func ComputeAITargets(combat model.CombatModel, seed int64) model.Cmd {
 
 					if targetID != "" {
 						targets[enemy.ID] = targetID
-						// Sum ALL damage dice values for incoming tracking
-						for _, rd := range rolledDice {
-							if rd.CurrentFace().Type == entity.DieDamage {
-								incoming[targetID] += rd.CurrentFace().Value
-							}
-						}
+						incoming[targetID] += rd.Value()
 					}
 				}
 			}
 
-			// Process shield/heal dice
-			if entity.HasDieOfType(rolledDice, entity.DieShield) || entity.HasDieOfType(rolledDice, entity.DieHeal) {
+			// A shield or heal face picks an ally
+			if rd.Type() == entity.DieShield || rd.Type() == entity.DieHeal {
 				validAllies := GetValidAlliedTargets(combat.EnemyUnits)
 				allyID := SelectLowestHP(validAllies)
 				if allyID != "" {
@@ -233,7 +220,7 @@ func ComputeAITargets(combat model.CombatModel, seed int64) model.Cmd {
 // Damage dice resolve against PlayerUnits (via EnemyTargets), shield/heal against EnemyUnits (via EnemyDefenseTargets).
 func ApplyEnemyUnitEffects(unitID string, combat model.CombatModel, timestamp int64) model.Cmd {
 	return func() model.Msg {
-		rolledDice := combat.RolledDice[unitID]
+		rolledDice := []entity.RolledDie{combat.RolledDice[unitID]}
 		var results []model.DiceEffectResult
 
 		// Damage dice → target from EnemyTargets

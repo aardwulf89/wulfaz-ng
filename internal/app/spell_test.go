@@ -23,7 +23,7 @@ func spellFixture() ([]renderer.HitRegion, model.CombatModel) {
 		DicePhase:   model.DicePhasePlayerCommand,
 		PlayerUnits: []entity.Unit{alive("m"), alive("a")},
 		EnemyUnits:  []entity.Unit{alive("e1")},
-		RolledDice: map[string][]entity.RolledDie{
+		RolledDice: map[string]entity.RolledDie{
 			"m": rolled(true, entity.DieMana),
 			"a": rolled(true, entity.DieDamage),
 		},

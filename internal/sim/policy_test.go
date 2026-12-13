@@ -124,17 +124,21 @@ func diceUse(t *testing.T, mana bool) tea.Model {
 	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
 	first := ""
 	for _, u := range m.Combat.PlayerUnits {
-		dice := m.Combat.RolledDice[u.ID]
-		for i := range dice {
-			dice[i].Locked = true
+		rd, ok := m.Combat.RolledDice[u.ID]
+		if !ok {
+			continue
 		}
-		if first == "" && len(dice) > 0 {
+		rd.Locked = true
+		m.Combat.RolledDice[u.ID] = rd
+		if first == "" {
 			first = u.ID
 		}
 	}
 	if mana {
-		m.Combat.RolledDice[first][0].Faces = []entity.DieFace{{Type: entity.DieMana, Value: 2}}
-		m.Combat.RolledDice[first][0].FaceIndex = 0
+		rd := m.Combat.RolledDice[first]
+		rd.Faces = []entity.DieFace{{Type: entity.DieMana, Value: 2}}
+		rd.FaceIndex = 0
+		m.Combat.RolledDice[first] = rd
 	}
 	return m
 }
@@ -153,10 +157,9 @@ func TestGreedy_UsesManaDieFirst(t *testing.T) {
 func TestGreedy_CastsBurstWhenAffordable(t *testing.T) {
 	m := diceUse(t, false)
 	m.Combat.ActivatedDice = map[string]bool{}
-	for id, dice := range m.Combat.RolledDice {
-		for i := range dice {
-			dice[i].Fired = true
-		}
+	for id, rd := range m.Combat.RolledDice {
+		rd.Fired = true
+		m.Combat.RolledDice[id] = rd
 		m.Combat.ActivatedDice[id] = true
 	}
 	m.Combat.Mana = 2

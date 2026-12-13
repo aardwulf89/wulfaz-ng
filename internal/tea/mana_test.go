@@ -14,18 +14,21 @@ func manaModel() Model {
 	return m
 }
 
-// setFaceValue sets the value of unitID's current faces.
+// setFaceValue sets the value of unitID's current face.
 func setFaceValue(m *Model, unitID string, v int) {
 	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
-	for i := range m.Combat.RolledDice[unitID] {
-		m.Combat.RolledDice[unitID][i].Faces = []entity.DieFace{{Type: m.Combat.RolledDice[unitID][i].Type(), Value: v}}
+	if rd, ok := m.Combat.RolledDice[unitID]; ok {
+		rd.Faces = []entity.DieFace{{Type: rd.Type(), Value: v}}
+		m.Combat.RolledDice[unitID] = rd
 	}
 }
 
 // spendA marks A's die fired and A activated, as a used damage die leaves it.
 func spendA(m *Model) {
 	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
-	m.Combat.RolledDice["A"][0].Fired = true
+	rd := m.Combat.RolledDice["A"]
+	rd.Fired = true
+	m.Combat.RolledDice["A"] = rd
 	m.Combat.ActivatedDice = map[string]bool{"A": true}
 }
 
@@ -42,7 +45,7 @@ func TestManaDieUsed_AddsValueAndActivates(t *testing.T) {
 	if got.Combat.Mana != 3 {
 		t.Errorf("Mana = %d, want 3", got.Combat.Mana)
 	}
-	if !got.Combat.RolledDice["H"][0].Fired {
+	if !got.Combat.RolledDice["H"].Fired {
 		t.Error("H's mana die not fired")
 	}
 	if !got.Combat.ActivatedDice["H"] {
@@ -59,7 +62,7 @@ func TestManaDieUsed_AddsValueAndActivates(t *testing.T) {
 func TestManaDieUsed_DoesNotAliasFixture(t *testing.T) {
 	m := manaModel()
 	m.Update(model.ManaDieUsed{UnitID: "H"})
-	if m.Combat.RolledDice["H"][0].Fired || m.Combat.ActivatedDice["H"] {
+	if m.Combat.RolledDice["H"].Fired || m.Combat.ActivatedDice["H"] {
 		t.Error("Update wrote the caller's maps")
 	}
 }
@@ -113,7 +116,7 @@ func TestRerollRequested_LastRerollAllBlankWithManaHoldsTurn(t *testing.T) {
 	setDieType(&m, "A", entity.DieBlank)
 	setDieType(&m, "H", entity.DieBlank)
 	m.Combat.Mana = 2
-	if _, cmd := m.Update(model.RerollRequested{Results: map[string][]int{"A": {0}}}); cmd != nil {
+	if _, cmd := m.Update(model.RerollRequested{Results: map[string]int{"A": 0}}); cmd != nil {
 		t.Error("Mana 2 affords Burst: the turn must stay open")
 	}
 }
@@ -122,7 +125,9 @@ func TestDiceActivated_LastDieHoldsTurnWhenAffordable(t *testing.T) {
 	m := selectedModel("A")
 	m.Combat.ActivatedDice = map[string]bool{"H": true}
 	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
-	m.Combat.RolledDice["H"][0].Fired = true
+	h := m.Combat.RolledDice["H"]
+	h.Fired = true
+	m.Combat.RolledDice["H"] = h
 	m.Combat.Mana = 2
 	r := NewRuntime(m)
 	if !r.DoKey(KeyFor[model.DiceActivated](ActionKey{Unit: "A", Target: "e1"}), 1) {
@@ -185,7 +190,7 @@ func TestUndo_RestoresManaDie(t *testing.T) {
 	if got.Combat.Mana != 0 {
 		t.Errorf("Mana = %d after undo, want 0", got.Combat.Mana)
 	}
-	if got.Combat.RolledDice["H"][0].Fired || got.Combat.ActivatedDice["H"] {
+	if got.Combat.RolledDice["H"].Fired || got.Combat.ActivatedDice["H"] {
 		t.Error("H still used after undo")
 	}
 }
@@ -205,25 +210,23 @@ func TestActions_ListsManaDieUsed(t *testing.T) {
 	}
 }
 
-func TestHasOnlyManaUnfired(t *testing.T) {
+func TestManaReady(t *testing.T) {
 	die := func(t entity.DieType, fired bool) entity.RolledDie {
 		return entity.RolledDie{Faces: []entity.DieFace{{Type: t, Value: 1}}, Fired: fired}
 	}
 	for _, tc := range []struct {
 		name string
-		dice []entity.RolledDie
+		rd   entity.RolledDie
 		want bool
 	}{
-		{"mana", []entity.RolledDie{die(entity.DieMana, false)}, true},
-		{"mana and blank", []entity.RolledDie{die(entity.DieMana, false), die(entity.DieBlank, false)}, true},
-		{"mana and damage", []entity.RolledDie{die(entity.DieMana, false), die(entity.DieDamage, false)}, false},
-		{"mana fired", []entity.RolledDie{die(entity.DieMana, true)}, false},
-		{"blank", []entity.RolledDie{die(entity.DieBlank, false)}, false},
-		{"none", nil, false},
+		{"mana", die(entity.DieMana, false), true},
+		{"mana fired", die(entity.DieMana, true), false},
+		{"blank", die(entity.DieBlank, false), false},
+		{"none", entity.RolledDie{}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := HasOnlyManaUnfired(tc.dice); got != tc.want {
-				t.Errorf("HasOnlyManaUnfired = %v, want %v", got, tc.want)
+			if got := manaReady(tc.rd); got != tc.want {
+				t.Errorf("manaReady = %v, want %v", got, tc.want)
 			}
 		})
 	}

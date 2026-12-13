@@ -42,16 +42,13 @@ func placeCombat(l Layout, combat model.CombatModel, diceOut, bump map[string]fl
 			}
 			shift := image.Pt(int(math.Round(float64(bumpedX(0, bump[u.ID], side.player)))), 0)
 			p := placement{Unit: u, Player: side.player, Panel: panel.Add(shift)}
-			if rolled := combat.RolledDice[u.ID]; len(rolled) > 0 {
+			if _, ok := combat.RolledDice[u.ID]; ok {
 				out := float32(0)
 				if side.player {
 					out = diceOut[u.ID]
 				}
-				a := l.Dice[u.ID]
-				for i := range rolled {
-					topLeft := a.At(i, out).Add(shift)
-					p.Dice = append(p.Dice, image.Rectangle{Min: topLeft, Max: topLeft.Add(image.Pt(DieBoxSize, DieBoxSize))})
-				}
+				topLeft := l.Dice[u.ID].At(0, out).Add(shift)
+				p.Dice = append(p.Dice, image.Rectangle{Min: topLeft, Max: topLeft.Add(image.Pt(DieBoxSize, DieBoxSize))})
 			}
 			ps = append(ps, p)
 		}

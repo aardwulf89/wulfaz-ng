@@ -53,7 +53,7 @@ func IntentLines(combat model.CombatModel, strength map[string]float32) []Intent
 		if !unitAlive(combat.PlayerUnits, t) {
 			continue
 		}
-		value, ok := firstDamage(combat.RolledDice[e])
+		value, ok := damageValue(combat.RolledDice, e)
 		if !ok {
 			continue
 		}
@@ -85,11 +85,9 @@ func VirtualScale(w, h int) int {
 	return max(1, min(max(w, h)/290, min(w, h)/155))
 }
 
-func firstDamage(dice []entity.RolledDie) (int, bool) {
-	for _, d := range dice {
-		if f := d.CurrentFace(); f.Type == entity.DieDamage {
-			return f.Value, true
-		}
+func damageValue(rolled map[string]entity.RolledDie, id string) (int, bool) {
+	if f := rolled[id].CurrentFace(); f.Type == entity.DieDamage {
+		return f.Value, true
 	}
 	return 0, false
 }

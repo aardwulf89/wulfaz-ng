@@ -207,7 +207,7 @@ func (g *greedy) decide(m tea.Model, acts []tea.Action, rng *rand.Rand) (int, bo
 		}
 		if !tea.AllPlayerDiceLocked(c) {
 			for i, a := range acts {
-				if u := a.Key().Unit; a.Key().Type == "DieLockToggled" && !entity.IsUnitLocked(c.RolledDice[u]) && keepable(c.RolledDice[u]) {
+				if u := a.Key().Unit; a.Key().Type == "DieLockToggled" && keepable(c.RolledDice, u) {
 					return i, true
 				}
 			}
@@ -309,13 +309,9 @@ func pickZone(m tea.Model, acts []tea.Action, rng *rand.Rand) int {
 }
 
 // keepable: no die of the unit shows a blank face.
-func keepable(dice []entity.RolledDie) bool {
-	for _, d := range dice {
-		if d.CurrentFace().Type == entity.DieBlank {
-			return false
-		}
-	}
-	return len(dice) > 0
+func keepable(rolled map[string]entity.RolledDie, id string) bool {
+	rd, ok := rolled[id]
+	return ok && !rd.Locked && rd.Type() != entity.DieBlank
 }
 
 func hasEmptySlot(m tea.Model) bool {

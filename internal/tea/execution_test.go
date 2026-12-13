@@ -383,10 +383,8 @@ func TestApplyEnemyUnitEffects_DamageWithShieldAbsorption(t *testing.T) {
 				},
 			},
 		},
-		RolledDice: map[string][]entity.RolledDie{
-			"enemy1": {
-				{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}, FaceIndex: 0},
-			},
+		RolledDice: map[string]entity.RolledDie{
+			"enemy1": {Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}, FaceIndex: 0},
 		},
 		EnemyTargets:        map[string]string{"enemy1": "player1"},
 		EnemyDefenseTargets: map[string]string{},
@@ -427,10 +425,8 @@ func TestApplyEnemyUnitEffects_HealCappedAtMaxHealth(t *testing.T) {
 				},
 			},
 		},
-		RolledDice: map[string][]entity.RolledDie{
-			"enemy1": {
-				{Faces: []entity.DieFace{{Type: entity.DieHeal, Value: 10}}, FaceIndex: 0},
-			},
+		RolledDice: map[string]entity.RolledDie{
+			"enemy1": {Faces: []entity.DieFace{{Type: entity.DieHeal, Value: 10}}, FaceIndex: 0},
 		},
 		EnemyTargets:        map[string]string{},
 		EnemyDefenseTargets: map[string]string{"enemy1": "enemy1"},
@@ -465,11 +461,8 @@ func TestApplyEnemyUnitEffects_OnlyDamageDice(t *testing.T) {
 				},
 			},
 		},
-		RolledDice: map[string][]entity.RolledDie{
-			"enemy1": {
-				{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0},
-				{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 4}}, FaceIndex: 0},
-			},
+		RolledDice: map[string]entity.RolledDie{
+			"enemy1": {Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0},
 		},
 		EnemyTargets:        map[string]string{"enemy1": "player1"},
 		EnemyDefenseTargets: map[string]string{},
@@ -478,16 +471,12 @@ func TestApplyEnemyUnitEffects_OnlyDamageDice(t *testing.T) {
 	cmd := ApplyEnemyUnitEffects("enemy1", combat, 1000)
 	result := cmd().(model.UnitDiceEffectsApplied)
 
-	if len(result.Results) != 2 {
-		t.Fatalf("len(Results) = %d, want 2", len(result.Results))
+	if len(result.Results) != 1 {
+		t.Fatalf("len(Results) = %d, want 1", len(result.Results))
 	}
-	// First die: 3 dmg -> 97 HP
+	// The die: 3 dmg -> 97 HP
 	if result.Results[0].NewHealth != 97 {
 		t.Errorf("Results[0].NewHealth = %d, want 97", result.Results[0].NewHealth)
-	}
-	// Second die: 4 dmg -> 93 HP
-	if result.Results[1].NewHealth != 93 {
-		t.Errorf("Results[1].NewHealth = %d, want 93", result.Results[1].NewHealth)
 	}
 }
 
@@ -502,10 +491,8 @@ func TestApplyEnemyUnitEffects_OnlyHealDice(t *testing.T) {
 				},
 			},
 		},
-		RolledDice: map[string][]entity.RolledDie{
-			"e0": {
-				{Faces: []entity.DieFace{{Type: entity.DieHeal, Value: 5}}, FaceIndex: 0},
-			},
+		RolledDice: map[string]entity.RolledDie{
+			"e0": {Faces: []entity.DieFace{{Type: entity.DieHeal, Value: 5}}, FaceIndex: 0},
 		},
 		EnemyTargets:        map[string]string{},
 		EnemyDefenseTargets: map[string]string{"e0": "e0"},

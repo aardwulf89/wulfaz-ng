@@ -41,10 +41,10 @@ func panelCombat(face entity.DieFace) model.CombatModel {
 	c := intentCombat()
 	c.PlayerUnits[0].TemplateID = "archer"
 	c.EnemyUnits[1].TemplateID = "goblin_chief"
-	c.RolledDice["e1"] = []entity.RolledDie{{
+	c.RolledDice["e1"] = entity.RolledDie{
 		Faces:     []entity.DieFace{{Type: entity.DieBlank}, face, {Type: entity.DieMana, Value: 1}, {Type: entity.DieBlank}, {Type: entity.DieBlank}, {Type: entity.DieBlank}},
 		FaceIndex: 1,
-	}}
+	}
 	c.EnemyDefenseTargets = map[string]string{"e1": "e2"}
 	return c
 }

@@ -848,7 +848,7 @@ func activationClick(regions []renderer.HitRegion, pt image.Point, combat model.
 		if region.Type != "unit" || !pt.In(region.Rect) || !combat.IsEnemyUnit(region.UnitID) {
 			continue
 		}
-		if !entity.HasUnfiredDieOfType(combat.RolledDice[selected], entity.DieDamage) {
+		if rd := combat.RolledDice[selected]; rd.Fired || rd.Type() != entity.DieDamage {
 			break
 		}
 		return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: selected, Target: region.UnitID}), true
@@ -893,20 +893,20 @@ func spellKeyAction(combat model.CombatModel) (tea.ActionKey, bool) {
 	return tea.KeyFor[model.SpellSelected](tea.ActionKey{Spell: model.SpellBurst}), true
 }
 
-// manaUsable reports whether player unit id's dice show only unused mana
-// faces: using it pools the mana, with no target (spec K).
+// manaUsable reports whether player unit id's die shows an unused mana
+// face: using it pools the mana, with no target (spec K).
 func manaUsable(combat model.CombatModel, id string) bool {
-	return !combat.ActivatedDice[id] && tea.HasOnlyManaUnfired(combat.RolledDice[id])
+	rd := combat.RolledDice[id]
+	return !combat.ActivatedDice[id] && !rd.Fired && rd.Type() == entity.DieMana
 }
 
-// emptySpaceClick deselects only once the selected unit has no unfired dice
-// left; mid-split activation keeps the selection.
+// emptySpaceClick deselects once the selected unit's die is spent.
 func emptySpaceClick(combat model.CombatModel) (tea.ActionKey, bool) {
 	if combat.SelectedUnitID == "" {
 		return tea.ActionKey{}, false
 	}
-	rolledDice, exists := combat.RolledDice[combat.SelectedUnitID]
-	if !exists || entity.AllNonBlankFired(rolledDice) {
+	rd, exists := combat.RolledDice[combat.SelectedUnitID]
+	if !exists || rd.Spent() {
 		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 	}
 	return tea.ActionKey{}, false
@@ -927,14 +927,14 @@ func playerBoxAt(regions []renderer.HitRegion, pt image.Point, combat model.Comb
 // the model, not yet activated, and holding a non-blank die.
 func selectable(combat model.CombatModel, id string) bool {
 	u, ok := playerUnit(combat, id)
-	return ok && u.IsAlive() && !combat.ActivatedDice[id] && entity.HasNonBlankDie(combat.RolledDice[id])
+	return ok && u.IsAlive() && !combat.ActivatedDice[id] && combat.RolledDice[id].Type() != entity.DieBlank
 }
 
 // canAidTarget reports whether the selected unit's dice can shield or heal
 // player unit id: an unfired shield or heal die, and a target that is alive.
 func canAidTarget(combat model.CombatModel, selected, id string) bool {
-	dice := combat.RolledDice[selected]
-	if !entity.HasUnfiredDieOfType(dice, entity.DieShield) && !entity.HasUnfiredDieOfType(dice, entity.DieHeal) {
+	rd := combat.RolledDice[selected]
+	if rd.Fired || (rd.Type() != entity.DieShield && rd.Type() != entity.DieHeal) {
 		return false
 	}
 	u, ok := playerUnit(combat, id)

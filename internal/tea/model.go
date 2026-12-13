@@ -560,12 +560,9 @@ func allPlayerDiceActivated(combat model.CombatModel) bool {
 		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
-		rolledDice, exists := combat.RolledDice[u.ID]
-		if !exists {
-			continue
-		}
-		// Skip units where ALL rolled dice are blank
-		if !entity.HasNonBlankDie(rolledDice) {
+		rd, exists := combat.RolledDice[u.ID]
+		// A blank face needs no activation
+		if !exists || rd.Type() == entity.DieBlank {
 			continue
 		}
 		if !combat.ActivatedDice[u.ID] {
@@ -582,11 +579,7 @@ func AllPlayerDiceLocked(combat model.CombatModel) bool {
 		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
-		rolledDice, exists := combat.RolledDice[u.ID]
-		if !exists {
-			continue
-		}
-		if !entity.IsUnitLocked(rolledDice) {
+		if rd, exists := combat.RolledDice[u.ID]; exists && !rd.Locked {
 			return false
 		}
 	}
@@ -601,14 +594,8 @@ func CountUsablePlayerDice(combat model.CombatModel) int {
 		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
-		rolledDice, exists := combat.RolledDice[u.ID]
-		if !exists {
-			continue
-		}
-		if !entity.HasNonBlankDie(rolledDice) {
-			continue
-		}
-		if combat.ActivatedDice[u.ID] {
+		rd, exists := combat.RolledDice[u.ID]
+		if !exists || rd.Type() == entity.DieBlank || combat.ActivatedDice[u.ID] {
 			continue
 		}
 		count++
@@ -626,7 +613,7 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 	combat.Round = msg.Round
 	combat.DicePhase = model.DicePhasePreview
 	combat.RerollsRemaining = model.DefaultRerollsPerRound
-	combat.RolledDice = make(map[string][]entity.RolledDie)
+	combat.RolledDice = make(map[string]entity.RolledDie)
 	combat.ActivatedDice = make(map[string]bool)
 	combat.PlayerTargets = make(map[string]string)
 	combat.EnemyTargets = make(map[string]string)
@@ -637,23 +624,19 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 	combat.EndTurnConfirmPending = false
 	combat.UsableDiceRemaining = 0
 
-	// Convert roll indices to []RolledDie for all units
+	// Turn each roll index into the unit's RolledDie
 	allUnits := getAllUnits(combat)
 	for _, unit := range allUnits {
-		faceIndices, ok := msg.UnitRolls[unit.ID]
+		faceIdx, ok := msg.UnitRolls[unit.ID]
 		if !ok || !unit.HasDie() {
 			continue
 		}
-		faceIdx := 0
-		if len(faceIndices) > 0 {
-			faceIdx = faceIndices[0]
-		}
-		combat.RolledDice[unit.ID] = []entity.RolledDie{{
+		combat.RolledDice[unit.ID] = entity.RolledDie{
 			Faces:     unit.Die.Faces,
 			FaceIndex: faceIdx,
 			Locked:    false,
 			Fired:     false,
-		}}
+		}
 		combat.ActivatedDice[unit.ID] = false
 	}
 
@@ -699,13 +682,10 @@ func (m Model) handleDieLockToggled(msg model.DieLockToggled) (Model, model.Cmd)
 	combat := m.Combat
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
 
-	if dice, ok := combat.RolledDice[msg.UnitID]; ok {
-		newLocked := !entity.IsUnitLocked(dice)
-		for i := range dice {
-			dice[i].Locked = newLocked
-		}
-		combat.RolledDice[msg.UnitID] = dice
-		if !newLocked {
+	if rd, ok := combat.RolledDice[msg.UnitID]; ok {
+		rd.Locked = !rd.Locked
+		combat.RolledDice[msg.UnitID] = rd
+		if !rd.Locked {
 			combat.SelectedSpell = "" // dice use ends: spells need every die locked
 		}
 	}
@@ -756,26 +736,20 @@ func (m Model) handleRerollRequested(msg model.RerollRequested) (Model, model.Cm
 	combat.RerollsRemaining--
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
 
-	// Apply new face indices per-die for all rerolled dice
-	for unitID, newFaceIndices := range msg.Results {
-		if dice, ok := combat.RolledDice[unitID]; ok {
-			for i := range dice {
-				if i < len(newFaceIndices) {
-					dice[i].FaceIndex = newFaceIndices[i]
-				}
-			}
-			combat.RolledDice[unitID] = dice
+	// Apply the new face index of every rerolled die
+	for unitID, faceIdx := range msg.Results {
+		if rd, ok := combat.RolledDice[unitID]; ok {
+			rd.FaceIndex = faceIdx
+			combat.RolledDice[unitID] = rd
 		}
 	}
 
 	// Auto-lock all player dice if no rerolls remaining
 	if combat.RerollsRemaining == 0 {
 		for _, u := range combat.PlayerUnits {
-			if dice, ok := combat.RolledDice[u.ID]; ok {
-				for i := range dice {
-					dice[i].Locked = true
-				}
-				combat.RolledDice[u.ID] = dice
+			if rd, ok := combat.RolledDice[u.ID]; ok {
+				rd.Locked = true
+				combat.RolledDice[u.ID] = rd
 			}
 		}
 	}
@@ -804,7 +778,7 @@ func (m Model) handleDieSelected(msg model.DieSelected) (Model, model.Cmd) {
 		return m, nil
 	}
 	// A mana face has no target: it is used by ManaDieUsed (spec K)
-	if HasOnlyManaUnfired(m.Combat.RolledDice[msg.UnitID]) {
+	if manaReady(m.Combat.RolledDice[msg.UnitID]) {
 		return m, nil
 	}
 
@@ -839,8 +813,8 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 		return m, nil
 	}
 
-	rolledDice, exists := m.Combat.RolledDice[msg.SourceUnitID]
-	if !exists {
+	rd, exists := m.Combat.RolledDice[msg.SourceUnitID]
+	if !exists || rd.Fired {
 		return m, nil
 	}
 
@@ -849,11 +823,12 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 	targetIsEnemy := m.Combat.IsEnemyUnit(msg.TargetUnitID)
 	targetIsPlayer := m.Combat.IsPlayerUnit(msg.TargetUnitID)
 
-	// Validate compatible unfired dice exist
-	if targetIsEnemy && !entity.HasUnfiredDieOfType(rolledDice, entity.DieDamage) {
+	// The face must suit the target: damage hits an enemy, shield or heal
+	// an ally
+	if targetIsEnemy && rd.Type() != entity.DieDamage {
 		return m, nil
 	}
-	if targetIsPlayer && !entity.HasUnfiredDieOfType(rolledDice, entity.DieShield) && !entity.HasUnfiredDieOfType(rolledDice, entity.DieHeal) {
+	if targetIsPlayer && rd.Type() != entity.DieShield && rd.Type() != entity.DieHeal {
 		return m, nil
 	}
 	// Unknown and dead units (either side) are never targets.
@@ -866,35 +841,18 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 	combat.ActivatedDice = maps.Clone(combat.ActivatedDice)
 	combat.PlayerTargets = maps.Clone(combat.PlayerTargets)
 
-	// Mark compatible unfired dice as Fired
-	newDice := combat.RolledDice[msg.SourceUnitID]
-	for i := range newDice {
-		if newDice[i].Fired {
-			continue
-		}
-		face := newDice[i].CurrentFace()
-		if targetIsEnemy && face.Type == entity.DieDamage {
-			newDice[i].Fired = true
-		}
-		if targetIsPlayer && (face.Type == entity.DieShield || face.Type == entity.DieHeal) {
-			newDice[i].Fired = true
-		}
-	}
-	combat.RolledDice[msg.SourceUnitID] = newDice
-
+	// Fire the one die: the unit is done for the turn
+	fired := rd
+	fired.Fired = true
+	combat.RolledDice[msg.SourceUnitID] = fired
 	combat.PlayerTargets[msg.SourceUnitID] = msg.TargetUnitID
-
-	// Check if all non-blank dice are fired
-	if entity.AllNonBlankFired(newDice) {
-		combat.ActivatedDice[msg.SourceUnitID] = true
-		combat.SelectedUnitID = ""
-	}
-	// Otherwise keep unit selected for second target
+	combat.ActivatedDice[msg.SourceUnitID] = true
+	combat.SelectedUnitID = ""
 
 	m.Combat = combat
 
 	// Apply compatible dice effects
-	return m.logUndo(msg), ApplyCompatibleDiceEffects(msg.SourceUnitID, msg.TargetUnitID, rolledDice, targetIsEnemy, m.Combat, msg.Timestamp)
+	return m.logUndo(msg), ApplyCompatibleDiceEffects(msg.SourceUnitID, msg.TargetUnitID, []entity.RolledDie{rd}, targetIsEnemy, m.Combat, msg.Timestamp)
 }
 
 func (m Model) handleUnitDiceEffectsApplied(msg model.UnitDiceEffectsApplied) (Model, model.Cmd) {
@@ -1080,11 +1038,9 @@ func (m Model) handleAllDiceLocked(msg model.AllDiceLocked) (Model, model.Cmd) {
 		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
-		if dice, ok := combat.RolledDice[u.ID]; ok {
-			for i := range dice {
-				dice[i].Locked = true
-			}
-			combat.RolledDice[u.ID] = dice
+		if rd, ok := combat.RolledDice[u.ID]; ok {
+			rd.Locked = true
+			combat.RolledDice[u.ID] = rd
 		}
 	}
 
@@ -1238,17 +1194,14 @@ func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
 	}
 
 	combat := m.Combat
-	dice, exists := combat.RolledDice[msg.UnitID]
-	if !exists || !entity.IsUnitLocked(dice) || combat.ActivatedDice[msg.UnitID] {
+	rd, exists := combat.RolledDice[msg.UnitID]
+	if !exists || !rd.Locked || combat.ActivatedDice[msg.UnitID] {
 		return m, nil
 	}
 
 	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
-	newDice := combat.RolledDice[msg.UnitID]
-	for i := range newDice {
-		newDice[i].Locked = false
-	}
-	combat.RolledDice[msg.UnitID] = newDice
+	rd.Locked = false
+	combat.RolledDice[msg.UnitID] = rd
 	combat.SelectedSpell = "" // dice use ends: spells need every die locked
 	m.Combat = combat
 	return m.logUndo(msg), nil
@@ -1276,11 +1229,9 @@ func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (M
 		if !u.IsAlive() || !u.HasDie() {
 			continue
 		}
-		if dice, ok := combat.RolledDice[u.ID]; ok && !combat.ActivatedDice[u.ID] {
-			for i := range dice {
-				dice[i].Locked = false
-			}
-			combat.RolledDice[u.ID] = dice
+		if rd, ok := combat.RolledDice[u.ID]; ok && !combat.ActivatedDice[u.ID] {
+			rd.Locked = false
+			combat.RolledDice[u.ID] = rd
 		}
 	}
 

@@ -250,7 +250,7 @@ func TestActivationClick_UnselectableFriendlyKeepsSelection(t *testing.T) {
 func TestActivationClick_UnselectableFriendlyDeselectsWhenSpent(t *testing.T) {
 	regions, combat := activationFixture()
 	combat.SelectedUnitID = "a"
-	combat.RolledDice["a"] = fired(rolled(true, entity.DieDamage), 0)
+	combat.RolledDice["a"] = fired(rolled(true, entity.DieDamage))
 	combat.ActivatedDice["b"] = true
 	msg, ok := activationClick(regions, panelPt(2), combat, testNow)
 	assertMsg(t, msg, ok, model.DieDeselected{})

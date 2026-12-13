@@ -3,7 +3,6 @@ package renderer
 import (
 	"time"
 
-	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 )
 
@@ -61,12 +60,12 @@ func (t *DiceTweener) Frame(fightNumber int, combat model.CombatModel, now int64
 
 	out := make(map[string]float32)
 	for _, u := range combat.PlayerUnits {
-		dice := combat.RolledDice[u.ID]
-		if len(dice) == 0 {
+		rd, ok := combat.RolledDice[u.ID]
+		if !ok {
 			continue
 		}
 		var target float32 = 1
-		if entity.IsUnitLocked(dice) {
+		if rd.Locked {
 			target = 0
 		}
 		tw, seen := t.units[u.ID]

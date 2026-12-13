@@ -30,7 +30,7 @@ func TestHandleRoundStarted(t *testing.T) {
 
 	msg := model.RoundStarted{
 		Round:     1,
-		UnitRolls: map[string][]int{"unit1": {2}}, // face index 2 = value 3
+		UnitRolls: map[string]int{"unit1": 2}, // face index 2 = value 3
 	}
 
 	newM, _ := m.Update(msg)
@@ -49,11 +49,11 @@ func TestHandleRoundStarted(t *testing.T) {
 	if !exists {
 		t.Fatal("expected rolled die for unit1")
 	}
-	if rolled[0].Value() != 3 {
-		t.Errorf("rolled[0].Value() = %d, want 3", rolled[0].Value())
+	if rolled.Value() != 3 {
+		t.Errorf("rolled.Value() = %d, want 3", rolled.Value())
 	}
-	if rolled[0].FaceIndex != 2 {
-		t.Errorf("rolled[0].FaceIndex = %d, want 2", rolled[0].FaceIndex)
+	if rolled.FaceIndex != 2 {
+		t.Errorf("rolled.FaceIndex = %d, want 2", rolled.FaceIndex)
 	}
 }
 
@@ -106,8 +106,8 @@ func TestHandleDieLockToggled(t *testing.T) {
 			PlayerUnits: []entity.Unit{unit},
 			Phase:       model.CombatActive,
 			DicePhase:   model.DicePhasePlayerCommand,
-			RolledDice: map[string][]entity.RolledDie{
-				"p0": {{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}, FaceIndex: 0, Locked: false}},
+			RolledDice: map[string]entity.RolledDie{
+				"p0": {Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}, FaceIndex: 0, Locked: false},
 			},
 		},
 	}
@@ -115,13 +115,13 @@ func TestHandleDieLockToggled(t *testing.T) {
 	msg := model.DieLockToggled{UnitID: "p0"}
 	newM, _ := m.Update(msg)
 
-	if !entity.IsUnitLocked(newM.Combat.RolledDice["p0"]) {
+	if !newM.Combat.RolledDice["p0"].Locked {
 		t.Error("die should be locked after toggle")
 	}
 
 	// Toggle again
 	newM2, _ := newM.Update(msg)
-	if entity.IsUnitLocked(newM2.Combat.RolledDice["p0"]) {
+	if newM2.Combat.RolledDice["p0"].Locked {
 		t.Error("die should be unlocked after second toggle")
 	}
 }
@@ -140,8 +140,8 @@ func TestHandleDieSelected(t *testing.T) {
 			Phase:          model.CombatActive,
 			DicePhase:      model.DicePhasePlayerCommand,
 			SelectedUnitID: "",
-			RolledDice: map[string][]entity.RolledDie{
-				"p0": {{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}, FaceIndex: 0}},
+			RolledDice: map[string]entity.RolledDie{
+				"p0": {Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}}, FaceIndex: 0},
 			},
 			ActivatedDice: map[string]bool{"p0": false},
 		},
@@ -213,9 +213,9 @@ func TestUnlockAllDiceRequested_UnlocksAllDice(t *testing.T) {
 				{ID: "p1", Position: 0, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
 				{ID: "p2", Position: 1, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
 			},
-			RolledDice: map[string][]entity.RolledDie{
-				"p1": {{Locked: true, Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}},
-				"p2": {{Locked: true, Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}, FaceIndex: 0}},
+			RolledDice: map[string]entity.RolledDie{
+				"p1": {Locked: true, Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0},
+				"p2": {Locked: true, Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}, FaceIndex: 0},
 			},
 			ActivatedDice: map[string]bool{"p1": false, "p2": false},
 		},
@@ -223,10 +223,10 @@ func TestUnlockAllDiceRequested_UnlocksAllDice(t *testing.T) {
 
 	newM, _ := m.Update(model.UnlockAllDiceRequested{})
 
-	if entity.IsUnitLocked(newM.Combat.RolledDice["p1"]) {
+	if newM.Combat.RolledDice["p1"].Locked {
 		t.Error("p1 die should be unlocked")
 	}
-	if entity.IsUnitLocked(newM.Combat.RolledDice["p2"]) {
+	if newM.Combat.RolledDice["p2"].Locked {
 		t.Error("p2 die should be unlocked")
 	}
 }
@@ -243,9 +243,9 @@ func TestUnlockAllDiceRequested_SkipsActivatedDice(t *testing.T) {
 				{ID: "p1", Position: 0, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
 				{ID: "p2", Position: 1, Die: entity.Die{Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}}, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
 			},
-			RolledDice: map[string][]entity.RolledDie{
-				"p1": {{Locked: true, Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}},
-				"p2": {{Locked: true, Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}, FaceIndex: 0}},
+			RolledDice: map[string]entity.RolledDie{
+				"p1": {Locked: true, Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0},
+				"p2": {Locked: true, Faces: []entity.DieFace{{Type: entity.DieShield, Value: 2}}, FaceIndex: 0},
 			},
 			ActivatedDice: map[string]bool{"p1": true, "p2": false}, // p1 already activated
 		},
@@ -254,11 +254,11 @@ func TestUnlockAllDiceRequested_SkipsActivatedDice(t *testing.T) {
 	newM, _ := m.Update(model.UnlockAllDiceRequested{})
 
 	// p1 should remain locked (activated)
-	if !entity.IsUnitLocked(newM.Combat.RolledDice["p1"]) {
+	if !newM.Combat.RolledDice["p1"].Locked {
 		t.Error("activated die p1 should remain locked")
 	}
 	// p2 should be unlocked (not activated)
-	if entity.IsUnitLocked(newM.Combat.RolledDice["p2"]) {
+	if newM.Combat.RolledDice["p2"].Locked {
 		t.Error("p2 die should be unlocked")
 	}
 }
@@ -275,8 +275,8 @@ func TestUnlockAllDiceRequested_ClearsSelection(t *testing.T) {
 			PlayerUnits: []entity.Unit{
 				{ID: "p1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 10}}},
 			},
-			RolledDice: map[string][]entity.RolledDie{
-				"p1": {{Locked: true, Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}},
+			RolledDice: map[string]entity.RolledDie{
+				"p1": {Locked: true, Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0},
 			},
 			ActivatedDice: map[string]bool{"p1": false},
 		},
@@ -333,7 +333,7 @@ func TestRoundStarted_NoDiceUnit(t *testing.T) {
 	// Verify: RoundStarted doesn't panic, unit is skipped gracefully
 	msg := model.RoundStarted{
 		Round:     1,
-		UnitRolls: map[string][]int{"p0": {0}, "e0": {0}}, // No rolls for no_dice_unit
+		UnitRolls: map[string]int{"p0": 0, "e0": 0}, // No rolls for no_dice_unit
 	}
 
 	newM, _ := m.Update(msg)
@@ -357,13 +357,13 @@ func TestComputeAITargets_DamageAndDefenseTargets(t *testing.T) {
 			Attributes: map[string]core.Attribute{"health": {Name: "health", Base: hp}},
 		}
 	}
-	rolled := func(t entity.DieType) []entity.RolledDie {
-		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: t, Value: 10}}}}
+	rolled := func(t entity.DieType) entity.RolledDie {
+		return entity.RolledDie{Faces: []entity.DieFace{{Type: t, Value: 10}}}
 	}
 	combat := model.CombatModel{
 		PlayerUnits: []entity.Unit{unit("p1", 5), unit("p2", 30), unit("p3", 0)},
 		EnemyUnits:  []entity.Unit{unit("e1", 20), unit("e2", 8), unit("e3", 15)},
-		RolledDice: map[string][]entity.RolledDie{
+		RolledDice: map[string]entity.RolledDie{
 			"e1": rolled(entity.DieDamage),
 			"e2": rolled(entity.DieDamage),
 			"e3": rolled(entity.DieShield),
@@ -448,9 +448,9 @@ func TestHandlePreviewDone_AllBlankDice(t *testing.T) {
 			Phase:       model.CombatActive,
 			DicePhase:   model.DicePhasePreview,
 			PlayerUnits: []entity.Unit{unit},
-			RolledDice: map[string][]entity.RolledDie{
+			RolledDice: map[string]entity.RolledDie{
 				// Empty Faces slice makes CurrentFace() return DieBlank
-				"p0": {{Faces: nil, FaceIndex: 0}},
+				"p0": {Faces: nil, FaceIndex: 0},
 			},
 		},
 	}
@@ -482,13 +482,13 @@ func TestHandleRerollRequested_AllBlankAfterReroll(t *testing.T) {
 			DicePhase:        model.DicePhasePlayerCommand,
 			PlayerUnits:      []entity.Unit{unit},
 			RerollsRemaining: 1,
-			RolledDice: map[string][]entity.RolledDie{
-				"p0": {{Faces: blankFaces, FaceIndex: 0, Locked: false}},
+			RolledDice: map[string]entity.RolledDie{
+				"p0": {Faces: blankFaces, FaceIndex: 0, Locked: false},
 			},
 		},
 	}
 
-	_, cmd := m.Update(model.RerollRequested{Results: map[string][]int{"p0": {0}}})
+	_, cmd := m.Update(model.RerollRequested{Results: map[string]int{"p0": 0}})
 
 	// Should return PlayerCommandDone cmd to auto-advance
 	if cmd == nil {
@@ -514,10 +514,8 @@ func TestHandleDiceActivated_SingleType_CompletesInOneClick(t *testing.T) {
 				{ID: "enemy1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
 			},
 			SelectedUnitID: "p0",
-			RolledDice: map[string][]entity.RolledDie{
-				"p0": {
-					{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}, FaceIndex: 0, Locked: true, Fired: false},
-				},
+			RolledDice: map[string]entity.RolledDie{
+				"p0": {Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 5}, {Type: entity.DieDamage, Value: 3}, {Type: entity.DieDamage, Value: 8}, {Type: entity.DieDamage, Value: 5}, {Type: entity.DieBlank, Value: 0}, {Type: entity.DieBlank, Value: 0}}, FaceIndex: 0, Locked: true, Fired: false},
 			},
 			ActivatedDice: map[string]bool{"p0": false},
 			PlayerTargets: map[string]string{},
@@ -540,8 +538,8 @@ func TestHandleDiceActivated_SingleType_CompletesInOneClick(t *testing.T) {
 // undoTestModel builds a combat in player command with three damage-die player
 // units (A, B, C), an enemy e1 (HP 10) and a base undo snapshot.
 func undoTestModel() Model {
-	dmg := func() []entity.RolledDie {
-		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}}
+	dmg := func() entity.RolledDie {
+		return entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}
 	}
 	unit := func(id string, pos int) entity.Unit {
 		return entity.Unit{ID: id, Position: pos, Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 10}}}
@@ -561,7 +559,7 @@ func undoTestModel() Model {
 			EnemyUnits:          []entity.Unit{unit("e1", 0), spare("spareE", 1)},
 			EnemyTargets:        map[string]string{"e1": "A"},
 			EnemyDefenseTargets: map[string]string{},
-			RolledDice:          map[string][]entity.RolledDie{"A": dmg(), "B": dmg(), "C": dmg()},
+			RolledDice:          map[string]entity.RolledDie{"A": dmg(), "B": dmg(), "C": dmg()},
 			ActivatedDice:       map[string]bool{},
 			PlayerTargets:       map[string]string{},
 		},
@@ -650,15 +648,15 @@ func TestUndo_OneActionPerUndo(t *testing.T) {
 // Spec J: each reroll in a round is seeded by the rerolls used, so a second
 // reroll with the same dice unlocked doesn't repeat the first.
 func TestRerollClicked_SuccessiveRerollsDiffer(t *testing.T) {
-	six := func(dt entity.DieType) []entity.RolledDie {
+	six := func(dt entity.DieType) entity.RolledDie {
 		faces := make([]entity.DieFace, 6)
 		for i := range faces {
 			faces[i] = entity.DieFace{Type: dt, Value: i + 1}
 		}
-		return []entity.RolledDie{{Faces: faces}}
+		return entity.RolledDie{Faces: faces}
 	}
 	m := commandModel()
-	m.Combat.RolledDice = map[string][]entity.RolledDie{"A": six(entity.DieDamage), "H": six(entity.DieHeal)}
+	m.Combat.RolledDice = map[string]entity.RolledDie{"A": six(entity.DieDamage), "H": six(entity.DieHeal)}
 	m.Combat.RerollsRemaining, m.Combat.InitialRerolls = 3, 3
 
 	reroll := func(m Model) (Model, model.RerollRequested) {

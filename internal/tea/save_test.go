@@ -49,7 +49,7 @@ func midFightModel(t *testing.T) Model {
 func firstActingPlayer(t *testing.T, c model.CombatModel) string {
 	t.Helper()
 	for _, u := range c.PlayerUnits {
-		if entity.HasNonBlankDie(c.RolledDice[u.ID]) {
+		if c.RolledDice[u.ID].Type() != entity.DieBlank {
 			return u.ID
 		}
 	}
@@ -458,7 +458,7 @@ func attack(t *testing.T, m Model) Action {
 		}
 		// A blank die selects but has nothing to hit: picking it again
 		// would loop, so it ranks last.
-		if sel, ok := a.Msg().(model.DieSelected); ok && !entity.HasNonBlankDie(m.Combat.RolledDice[sel.UnitID]) {
+		if sel, ok := a.Msg().(model.DieSelected); ok && m.Combat.RolledDice[sel.UnitID].Type() == entity.DieBlank {
 			return 99
 		}
 		order := []ActionKey{
@@ -603,7 +603,9 @@ func TestResume_UndoSurvives(t *testing.T) {
 	// hit leaves a usable die and the turn, with its undo, goes on.
 	rolled := entity.CopyRolledDiceMap(m.Combat.RolledDice)
 	for _, u := range m.Combat.PlayerUnits {
-		rolled[u.ID][0].FaceIndex = 0
+		rd := rolled[u.ID]
+		rd.FaceIndex = 0
+		rolled[u.ID] = rd
 	}
 	m.Combat.RolledDice = rolled
 	m.SavePath = filepath.Join(t.TempDir(), "campaign.json")

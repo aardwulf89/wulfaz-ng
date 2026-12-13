@@ -369,22 +369,22 @@ func TestCopyUnit_NilSlices(t *testing.T) {
 	}
 }
 
-func TestCopyRolledDiceSlice_Independence(t *testing.T) {
-	orig := []RolledDie{
-		{
+func TestCopyRolledDiceMap_Independence(t *testing.T) {
+	orig := map[string]RolledDie{
+		"a": {
 			Faces:     []DieFace{{Type: DieDamage, Value: 3}, {Type: DieBlank, Value: 0}},
 			FaceIndex: 0,
 			Locked:    false,
 			Fired:     false,
 		},
-		{
+		"b": {
 			Faces:     []DieFace{{Type: DieShield, Value: 2}, {Type: DieHeal, Value: 1}},
 			FaceIndex: 1,
 			Locked:    true,
 			Fired:     true,
 		},
 	}
-	copied := CopyRolledDiceSlice(orig)
+	copied := CopyRolledDiceMap(orig)
 
 	// Verify round-trip
 	if len(copied) != len(orig) {
@@ -392,17 +392,22 @@ func TestCopyRolledDiceSlice_Independence(t *testing.T) {
 	}
 
 	// Mutate copied values
-	copied[0].Fired = true
-	copied[1].Fired = false
-	copied[0].Faces[0] = DieFace{Type: DieDamage, Value: 999}
+	a, b := copied["a"], copied["b"]
+	a.Fired = true
+	b.Fired = false
+	a.Faces[0] = DieFace{Type: DieDamage, Value: 999}
+	copied["a"], copied["b"] = a, b
 
-	if orig[0].Fired != false {
-		t.Error("original Fired[0] was mutated")
+	if orig["a"].Fired != false {
+		t.Error("original Fired[a] was mutated")
 	}
-	if orig[1].Fired != true {
-		t.Error("original Fired[1] was mutated")
+	if orig["b"].Fired != true {
+		t.Error("original Fired[b] was mutated")
 	}
-	if orig[0].Faces[0].Value != 3 {
+	if orig["a"].Faces[0].Value != 3 {
 		t.Error("original Faces was mutated")
+	}
+	if CopyRolledDiceMap(nil) != nil {
+		t.Error("nil map copied to non-nil")
 	}
 }

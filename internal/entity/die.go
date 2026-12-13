@@ -44,62 +44,6 @@ func (rd RolledDie) Type() DieType { return rd.CurrentFace().Type }
 // Value returns the value of the current face.
 func (rd RolledDie) Value() int { return rd.CurrentFace().Value }
 
-// IsUnitLocked returns true if the unit's dice are locked.
-// All dice on a unit lock together, so we check the first die.
-func IsUnitLocked(dice []RolledDie) bool {
-	if len(dice) == 0 {
-		return false
-	}
-	return dice[0].Locked
-}
-
-// HasNonBlankDie returns true if any die has a non-blank current face.
-func HasNonBlankDie(dice []RolledDie) bool {
-	for _, d := range dice {
-		if d.CurrentFace().Type != DieBlank {
-			return true
-		}
-	}
-	return false
-}
-
-// HasDieOfType returns true if any die has a current face of the given type.
-func HasDieOfType(dice []RolledDie, t DieType) bool {
-	for _, d := range dice {
-		if d.CurrentFace().Type == t {
-			return true
-		}
-	}
-	return false
-}
-
-// HasUnfiredDieOfType returns true if any unfired die has a current face of the given type.
-func HasUnfiredDieOfType(dice []RolledDie, t DieType) bool {
-	for _, d := range dice {
-		if !d.Fired && d.CurrentFace().Type == t {
-			return true
-		}
-	}
-	return false
-}
-
-// AllNonBlankFired returns true if every non-blank die has Fired == true.
-// Returns true for blank-only units (vacuous truth).
-func AllNonBlankFired(dice []RolledDie) bool {
-	for _, d := range dice {
-		if d.CurrentFace().Type != DieBlank && !d.Fired {
-			return false
-		}
-	}
-	return true
-}
-
-// PrimaryEffectType returns the type of the first non-blank die face, or DieBlank if all blank.
-func PrimaryEffectType(dice []RolledDie) DieType {
-	for _, d := range dice {
-		if d.CurrentFace().Type != DieBlank {
-			return d.CurrentFace().Type
-		}
-	}
-	return DieBlank
-}
+// Spent reports whether the die has nothing left to do this turn: it fired,
+// or its face is blank. The zero value (no die) is spent.
+func (rd RolledDie) Spent() bool { return rd.Fired || rd.Type() == DieBlank }

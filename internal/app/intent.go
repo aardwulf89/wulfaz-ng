@@ -37,7 +37,8 @@ func (s *intentState) observe(fight int, combat model.CombatModel, now int64) {
 	}
 	s.seen, s.fight, s.round = true, fight, combat.Round
 	for _, e := range combat.EnemyUnits {
-		if e.IsAlive() && (e.HasDie() || len(combat.RolledDice[e.ID]) > 0) {
+		_, rolled := combat.RolledDice[e.ID]
+		if e.IsAlive() && (e.HasDie() || rolled) {
 			delete(s.full, e.ID)
 			s.landed[e.ID] = now
 		}

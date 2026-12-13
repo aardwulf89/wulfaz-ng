@@ -95,7 +95,7 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 			return tea.ActionKey{}, false
 		}
 		id, ok := unitForSlot(drawn.PlayerUnits, slot)
-		if !ok || combat.ActivatedDice[id] || !entity.HasNonBlankDie(combat.RolledDice[id]) {
+		if !ok || combat.ActivatedDice[id] || combat.RolledDice[id].Type() == entity.DieBlank {
 			return tea.ActionKey{}, false
 		}
 		if manaUsable(combat, id) {
@@ -106,7 +106,8 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 
 	// A die is selected: pick a target. Enemies by default while a damage die
 	// is unfired, else own units; Left Shift flips the side (Q3).
-	enemies := entity.HasUnfiredDieOfType(combat.RolledDice[combat.SelectedUnitID], entity.DieDamage)
+	rd := combat.RolledDice[combat.SelectedUnitID]
+	enemies := !rd.Fired && rd.Type() == entity.DieDamage
 	if shift {
 		enemies = !enemies
 	}

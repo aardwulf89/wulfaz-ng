@@ -17,27 +17,17 @@ func turnSpent(c model.CombatModel) bool {
 	return allPlayerDiceActivated(c) && c.Mana < model.BurstCost
 }
 
-// HasOnlyManaUnfired reports whether dice hold an unfired mana face and no
-// other unfired non-blank face: using them is a ManaDieUsed, not a selection.
-func HasOnlyManaUnfired(dice []entity.RolledDie) bool {
-	mana := false
-	for _, d := range dice {
-		switch t := d.Type(); {
-		case d.Fired || t == entity.DieBlank:
-		case t == entity.DieMana:
-			mana = true
-		default:
-			return false
-		}
-	}
-	return mana
+// manaReady reports whether rd shows an unused mana face: using it is a
+// ManaDieUsed, not a selection (spec K).
+func manaReady(rd entity.RolledDie) bool {
+	return !rd.Fired && rd.Type() == entity.DieMana
 }
 
 func (m Model) handleManaDieUsed(msg model.ManaDieUsed) (Model, model.Cmd) {
 	if !m.isValidDiceInteraction(msg.UnitID, model.DicePhasePlayerCommand) || !AllPlayerDiceLocked(m.Combat) {
 		return m, nil
 	}
-	if m.Combat.ActivatedDice[msg.UnitID] || !entity.HasUnfiredDieOfType(m.Combat.RolledDice[msg.UnitID], entity.DieMana) {
+	if m.Combat.ActivatedDice[msg.UnitID] || !manaReady(m.Combat.RolledDice[msg.UnitID]) {
 		return m, nil
 	}
 	if u := findUnitByID(m.Combat, msg.UnitID); u == nil || !u.IsAlive() {
@@ -50,20 +40,14 @@ func (m Model) handleManaDieUsed(msg model.ManaDieUsed) (Model, model.Cmd) {
 	if combat.ActivatedDice == nil {
 		combat.ActivatedDice = map[string]bool{}
 	}
-	dice := combat.RolledDice[msg.UnitID]
-	gained := 0
-	for i := range dice {
-		if !dice[i].Fired && dice[i].Type() == entity.DieMana {
-			dice[i].Fired = true
-			gained += dice[i].Value()
-		}
-	}
+	rd := combat.RolledDice[msg.UnitID]
+	rd.Fired = true
+	combat.RolledDice[msg.UnitID] = rd
+	gained := rd.Value()
 	combat.Mana += gained
-	if entity.AllNonBlankFired(dice) {
-		combat.ActivatedDice[msg.UnitID] = true
-		if combat.SelectedUnitID == msg.UnitID {
-			combat.SelectedUnitID = ""
-		}
+	combat.ActivatedDice[msg.UnitID] = true
+	if combat.SelectedUnitID == msg.UnitID {
+		combat.SelectedUnitID = ""
 	}
 	combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("%s +%d mana", msg.UnitID, gained), logShowAt(combat))
 	m.Combat = combat

@@ -28,8 +28,8 @@ func panelCombat() model.CombatModel {
 		DicePhase:   model.DicePhasePlayerCommand,
 		PlayerUnits: []entity.Unit{alive("A"), alive("H")},
 		EnemyUnits:  []entity.Unit{alive("e1"), alive("e2")},
-		RolledDice: map[string][]entity.RolledDie{
-			"A":  fired(rolled(true, entity.DieDamage), 0),
+		RolledDice: map[string]entity.RolledDie{
+			"A":  fired(rolled(true, entity.DieDamage)),
 			"H":  rolled(true, entity.DieDamage),
 			"e1": rolled(true, entity.DieDamage),
 			"e2": rolled(true, entity.DieDamage),

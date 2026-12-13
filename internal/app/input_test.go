@@ -341,7 +341,7 @@ func TestPollCombatInput_PreviewHeroClick(t *testing.T) {
 			if got.DicePhase != tt.wantPhase {
 				t.Errorf("dice phase = %v, want %v", got.DicePhase, tt.wantPhase)
 			}
-			if locked := got.RolledDice["H"][0].Locked; locked != tt.wantHLock {
+			if locked := got.RolledDice["H"].Locked; locked != tt.wantHLock {
 				t.Errorf("H locked = %v, want %v", locked, tt.wantHLock)
 			}
 		})
@@ -387,7 +387,7 @@ func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
 			if open := len(openPanels(&a.panels)) > 0; open != tt.wantOpen {
 				t.Errorf("panel open = %v, want %v", open, tt.wantOpen)
 			}
-			if tt.name == tests[unlockCase].name && a.rt.Model().Combat.RolledDice["H"][0].Locked {
+			if tt.name == tests[unlockCase].name && a.rt.Model().Combat.RolledDice["H"].Locked {
 				t.Error("H still locked, want the right-click to unlock it")
 			}
 		})
@@ -408,7 +408,7 @@ func TestPollCombatInput_BackspaceAndZActOnce(t *testing.T) {
 	if got.SelectedUnitID != "" {
 		t.Errorf("selected = %q, want none", got.SelectedUnitID)
 	}
-	if !got.RolledDice["H"][0].Locked {
+	if !got.RolledDice["H"].Locked {
 		t.Error("H unlocked, want still locked (one action only)")
 	}
 }
@@ -446,7 +446,7 @@ func TestPollCombatInput_SlotKeys(t *testing.T) {
 			if got.DicePhase != tt.wantPhase {
 				t.Errorf("dice phase = %v, want %v", got.DicePhase, tt.wantPhase)
 			}
-			if locked := got.RolledDice["H"][0].Locked; locked != tt.wantHLock {
+			if locked := got.RolledDice["H"].Locked; locked != tt.wantHLock {
 				t.Errorf("H locked = %v, want %v", locked, tt.wantHLock)
 			}
 			if got.SelectedUnitID != tt.wantSel {
@@ -567,7 +567,7 @@ func TestPollCombatInput_PreviewSlotKeyPreemptsClick(t *testing.T) {
 	in.key(ebiten.Key2)
 	a.pollCombatInput()
 	got := a.rt.Model().Combat
-	if !got.RolledDice["H"][0].Locked {
+	if !got.RolledDice["H"].Locked {
 		t.Error("H unlocked, want locked")
 	}
 	if got.SelectedUnitID != "" {
@@ -610,7 +610,7 @@ func TestPollCombatInput_ReleaseElsewhere(t *testing.T) {
 			release: ptE1,
 			check: func(t *testing.T, a *App) {
 				t.Helper()
-				if a.rt.Model().Combat.RolledDice["H"][0].Locked {
+				if a.rt.Model().Combat.RolledDice["H"].Locked {
 					t.Error("H locked, want unlocked")
 				}
 			},

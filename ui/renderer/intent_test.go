@@ -20,10 +20,10 @@ func intentCombat() model.CombatModel {
 	return model.CombatModel{
 		PlayerUnits: []entity.Unit{unit("A", 1, 1, true), unit("H", 1, 1, true), unit("Z", 1, 1, true)},
 		EnemyUnits:  []entity.Unit{unit("e1", 1, 1, true), unit("e2", 1, 1, true), unit("e3", 1, 1, true)},
-		RolledDice: map[string][]entity.RolledDie{
-			"e1": {faceDie(entity.DieDamage, 3)},
-			"e2": {faceDie(entity.DieDamage, 45)},
-			"e3": {faceDie(entity.DieShield, 2)},
+		RolledDice: map[string]entity.RolledDie{
+			"e1": faceDie(entity.DieDamage, 3),
+			"e2": faceDie(entity.DieDamage, 45),
+			"e3": faceDie(entity.DieShield, 2),
 		},
 		EnemyTargets:        map[string]string{"e1": "A", "e2": "A"},
 		EnemyDefenseTargets: map[string]string{"e3": "e1"},
@@ -74,7 +74,7 @@ func TestIntentLines_NoLine(t *testing.T) {
 		},
 		{
 			name:     "no damage die",
-			setup:    func(c *model.CombatModel) { c.RolledDice["e1"] = []entity.RolledDie{faceDie(entity.DieShield, 3)} },
+			setup:    func(c *model.CombatModel) { c.RolledDice["e1"] = faceDie(entity.DieShield, 3) },
 			strength: map[string]float32{"e1": 1},
 		},
 		{

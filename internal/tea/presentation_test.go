@@ -14,8 +14,8 @@ import (
 // units A and B, damage-die enemies e1 (HP 10, shields 2) and e2 (HP 10), both
 // targeting A, and a base undo snapshot.
 func scheduleTestModel() Model {
-	dmg := func() []entity.RolledDie {
-		return []entity.RolledDie{{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}}
+	dmg := func() entity.RolledDie {
+		return entity.RolledDie{Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 3}}, FaceIndex: 0}
 	}
 	unit := func(id string, pos, shields int) entity.Unit {
 		attrs := map[string]core.Attribute{"health": {Name: "health", Base: 10}}
@@ -35,7 +35,7 @@ func scheduleTestModel() Model {
 			EnemyUnits:          []entity.Unit{unit("e1", 0, 2), unit("e2", 1, 0)},
 			EnemyTargets:        map[string]string{"e1": "A", "e2": "A"},
 			EnemyDefenseTargets: map[string]string{},
-			RolledDice: map[string][]entity.RolledDie{
+			RolledDice: map[string]entity.RolledDie{
 				"A": dmg(), "B": dmg(), "C": dmg(), "e1": dmg(), "e2": dmg(),
 			},
 			ActivatedDice: map[string]bool{},
