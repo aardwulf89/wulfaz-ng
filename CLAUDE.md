@@ -21,6 +21,7 @@
 - Sim: `go run ./cmd/sim -runs 200` (from repo root)
   - Balance deltas: `-save-baseline /tmp/base.json` before a change, `-baseline /tmp/base.json` after
   - Debug one run: `-replay 42 -until 17 -dump`
+  - Same-tier zones (spec N): `-random 0.7` (the default bot clears everything); each `tier <t>` line gives the tier's first-pick clear rates and spread
 
 ### Verify Before Completing
 
