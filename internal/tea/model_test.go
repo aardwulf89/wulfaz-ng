@@ -508,3 +508,26 @@ func TestSettingValueCycled_TargetButtonToggles(t *testing.T) {
 		}
 	}
 }
+
+func TestEventLogLine(t *testing.T) {
+	tests := []struct {
+		name string
+		ev   model.Event
+		want string
+	}{
+		{"damage", model.Event{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 3}, "A -> e1: damage 3"},
+		{"mana", model.Event{Kind: model.EventManaGained, TargetUnitID: "A", Value: 2}, "A +2 mana"},
+		{"pips one side", model.Event{Kind: model.EventPipsChanged, TargetUnitID: "A", Face: 1, Value: 1}, "A side 2 +1"},
+		{"pips all sides", model.Event{Kind: model.EventPipsChanged, TargetUnitID: "A", Face: model.AllFaces, Value: -1}, "A all sides -1"},
+		{"blanked", model.Event{Kind: model.EventSideBlanked, TargetUnitID: "A", Face: 0}, "A side 1 blanked"},
+		{"died", model.Event{Kind: model.EventDied, TargetUnitID: "e1"}, "e1 dies"},
+		{"readied", model.Event{Kind: model.EventDieReadied, TargetUnitID: "A"}, "A's die is ready again"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := eventLogLine("A", tt.ev); got != tt.want {
+				t.Errorf("eventLogLine = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

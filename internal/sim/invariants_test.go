@@ -35,6 +35,17 @@ func TestInvariants_DetectsHPOverMax(t *testing.T) {
 	}
 }
 
+func TestInvariants_AllowsDeadNegativeHP(t *testing.T) {
+	m := tea.Model{Version: 1, Phase: model.PhaseCombat, Combat: model.CombatModel{
+		PlayerUnits: []entity.Unit{{ID: "p1", Attributes: map[string]core.Attribute{
+			"health": {Name: "health", Base: -23}, "max_health": {Name: "max_health", Base: 5},
+		}}},
+	}}
+	if vs := checkModel(m); len(vs) != 0 {
+		t.Fatalf("checkModel = %+v, want none for a dead unit at negative hp", vs)
+	}
+}
+
 func TestInvariants_DetectsMutation(t *testing.T) {
 	m := tea.Model{Version: 1, Bag: []string{"a"}}
 	before, err := json.Marshal(m)

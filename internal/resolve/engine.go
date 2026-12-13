@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"maps"
 	"slices"
 
 	"wulfaz/internal/core"
@@ -78,33 +79,76 @@ func findUnit(combat model.CombatModel, id string) (entity.Unit, bool) {
 }
 
 // Apply returns combat with events applied in order. It is the only code
-// that changes a unit's health and shields for an action, and it never
-// writes into its input: it clones the unit slices and each touched unit's
-// attributes. An unknown target or an EventInvalid changes nothing.
+// that changes a unit's health and shields, the party's mana, side layers
+// and readied dice for an action, and it never writes into its input: it
+// clones every slice and map it writes. An unknown target or an
+// EventInvalid changes nothing.
 func Apply(combat model.CombatModel, events []model.Event) model.CombatModel {
 	if len(events) == 0 {
 		return combat
 	}
 	combat.PlayerUnits = slices.Clone(combat.PlayerUnits)
 	combat.EnemyUnits = slices.Clone(combat.EnemyUnits)
+	ownLayers, ownDice := false, false
 	for _, ev := range events {
-		for _, units := range [][]entity.Unit{combat.PlayerUnits, combat.EnemyUnits} {
-			if i := slices.IndexFunc(units, func(u entity.Unit) bool { return u.ID == ev.TargetUnitID }); i >= 0 {
-				units[i].Attributes = applyEvent(units[i].Attributes, ev)
-				break
+		switch ev.Kind {
+		case model.EventManaGained:
+			combat.Mana += ev.Value
+		case model.EventPipsChanged, model.EventSideBlanked:
+			if !ownLayers {
+				combat.SideLayers = cloneLayers(combat.SideLayers)
+				ownLayers = true
 			}
+			l := model.SideLayer{Face: ev.Face, Delta: ev.Value}
+			if ev.Kind == model.EventSideBlanked {
+				l = model.SideLayer{Face: ev.Face, Blank: true}
+			}
+			combat.SideLayers[ev.TargetUnitID] = append(combat.SideLayers[ev.TargetUnitID], l)
+		case model.EventDieReadied:
+			if !ownDice {
+				combat.RolledDice = maps.Clone(combat.RolledDice)
+				combat.ActivatedDice = maps.Clone(combat.ActivatedDice)
+				ownDice = true
+			}
+			if rd, ok := combat.RolledDice[ev.TargetUnitID]; ok {
+				rd.Fired = false
+				combat.RolledDice[ev.TargetUnitID] = rd
+			}
+			if combat.ActivatedDice != nil {
+				combat.ActivatedDice[ev.TargetUnitID] = false
+			}
+		case model.EventDamaged, model.EventShielded, model.EventHealed, model.EventDied:
+			for _, units := range [][]entity.Unit{combat.PlayerUnits, combat.EnemyUnits} {
+				if i := slices.IndexFunc(units, func(u entity.Unit) bool { return u.ID == ev.TargetUnitID }); i >= 0 {
+					units[i].Attributes = applyEvent(units[i].Attributes, ev)
+					break
+				}
+			}
+		case model.EventInvalid:
 		}
 	}
 	return combat
 }
 
-// applyEvent returns a copy of attrs with ev applied.
+// cloneLayers copies m and each unit's layer slice, so appends never reach
+// the input. It returns a non-nil map.
+func cloneLayers(m map[string][]model.SideLayer) map[string][]model.SideLayer {
+	out := make(map[string][]model.SideLayer, len(m)+1)
+	for k, v := range m {
+		out[k] = slices.Clone(v)
+	}
+	return out
+}
+
+// applyEvent returns a copy of attrs with a unit event applied. Health has
+// no floor: a unit goes below 0 mid-action and a dead unit keeps it (oracle
+// 2026-12-13, item 1).
 func applyEvent(attrs map[string]core.Attribute, ev model.Event) map[string]core.Attribute {
 	switch ev.Kind {
 	case model.EventDamaged:
 		attrs = core.CopyAttributes(attrs)
 		if h, ok := attrs["health"]; ok {
-			h.Base = max(0, h.Base-(ev.Value-ev.ShieldAbsorbed))
+			h.Base -= ev.Value - ev.ShieldAbsorbed
 			attrs["health"] = h
 		}
 		if s, ok := attrs["shields"]; ok {
@@ -129,7 +173,13 @@ func applyEvent(attrs map[string]core.Attribute, ev model.Event) map[string]core
 			h.Base = min(h.Base+ev.Value, top)
 			attrs["health"] = h
 		}
-	case model.EventInvalid:
+	case model.EventDied:
+		attrs = core.CopyAttributes(attrs)
+		if h, ok := attrs["health"]; ok {
+			h.Base = min(h.Base, 0)
+			attrs["health"] = h
+		}
+	case model.EventInvalid, model.EventManaGained, model.EventPipsChanged, model.EventSideBlanked, model.EventDieReadied:
 	}
 	return attrs
 }

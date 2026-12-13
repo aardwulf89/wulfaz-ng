@@ -865,8 +865,7 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 		source = "Burst"
 	}
 	for _, ev := range msg.Events {
-		combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("%s -> %s: %s %d",
-			source, ev.TargetUnitID, ev.Kind, ev.Value), textStartedAt)
+		combat.Log = appendLogEntryAt(combat.Log, eventLogLine(source, ev), textStartedAt)
 	}
 
 	// Prune target entries for dead units so subsequent execution steps skip them.
@@ -894,6 +893,27 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 	}
 
 	return m, nil
+}
+
+// eventLogLine is ev's line in the combat log. Faces show 1-based.
+func eventLogLine(source string, ev model.Event) string {
+	switch ev.Kind {
+	case model.EventManaGained:
+		return fmt.Sprintf("%s +%d mana", ev.TargetUnitID, ev.Value)
+	case model.EventPipsChanged:
+		if ev.Face == model.AllFaces {
+			return fmt.Sprintf("%s all sides %+d", ev.TargetUnitID, ev.Value)
+		}
+		return fmt.Sprintf("%s side %d %+d", ev.TargetUnitID, ev.Face+1, ev.Value)
+	case model.EventSideBlanked:
+		return fmt.Sprintf("%s side %d blanked", ev.TargetUnitID, ev.Face+1)
+	case model.EventDied:
+		return ev.TargetUnitID + " dies"
+	case model.EventDieReadied:
+		return ev.TargetUnitID + "'s die is ready again"
+	case model.EventDamaged, model.EventShielded, model.EventHealed, model.EventInvalid:
+	}
+	return fmt.Sprintf("%s -> %s: %s %d", source, ev.TargetUnitID, ev.Kind, ev.Value)
 }
 
 // actionTargetsBefore returns each distinct event target's health and shields

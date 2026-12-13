@@ -17,10 +17,23 @@ const (
 	EventShielded
 	// EventHealed: the target healed Value, up to its max_health.
 	EventHealed
+	// EventManaGained: the party gained Value mana (negative: lost).
+	EventManaGained
+	// EventPipsChanged: Face of the target's die changed by Value pips for
+	// the rest of the fight.
+	EventPipsChanged
+	// EventSideBlanked: Face of the target's die became blank for the rest
+	// of the fight.
+	EventSideBlanked
+	// EventDied: the target died; its health becomes at most 0.
+	EventDied
+	// EventDieReadied: the target's die can be used again this turn.
+	EventDieReadied
 )
 
 // String returns the kind's word in the combat log: "damage", "shield",
-// "heal", or "invalid" for EventInvalid and unknown kinds.
+// "heal", "mana", "pips", "blank", "death", "ready", or "invalid" for
+// EventInvalid and unknown kinds.
 func (k EventKind) String() string {
 	switch k {
 	case EventDamaged:
@@ -29,6 +42,16 @@ func (k EventKind) String() string {
 		return "shield"
 	case EventHealed:
 		return "heal"
+	case EventManaGained:
+		return "mana"
+	case EventPipsChanged:
+		return "pips"
+	case EventSideBlanked:
+		return "blank"
+	case EventDied:
+		return "death"
+	case EventDieReadied:
+		return "ready"
 	case EventInvalid:
 		return "invalid"
 	}
@@ -41,6 +64,7 @@ type Event struct {
 	TargetUnitID   string
 	Value          int // pips the effect carried
 	ShieldAbsorbed int // EventDamaged: the part of Value the target's shields took
+	Face           int // EventPipsChanged, EventSideBlanked: face index or AllFaces
 }
 
 // Action is what resolves: a unit's rolled die on a target, or a spell

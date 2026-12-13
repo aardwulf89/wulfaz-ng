@@ -185,10 +185,22 @@ func TestApply(t *testing.T) {
 			want:   []want{{"health", 8, true}, {"shields", 0, true}},
 		},
 		{
-			name:   "overkill stops at 0",
+			name:   "overkill goes negative",
 			target: unitWith("p1", 2, 10, 0),
 			events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 9}},
-			want:   []want{{"health", 0, true}, {"shields", 0, true}},
+			want:   []want{{"health", -7, true}, {"shields", 0, true}},
+		},
+		{
+			name:   "died sets hp to 0 when above",
+			target: unitWith("p1", 4, 10, 0),
+			events: []model.Event{{Kind: model.EventDied, TargetUnitID: "p1"}},
+			want:   []want{{"health", 0, true}},
+		},
+		{
+			name:   "died keeps negative hp",
+			target: unitWith("p1", 2, 10, 0),
+			events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 5}, {Kind: model.EventDied, TargetUnitID: "p1"}},
+			want:   []want{{"health", -3, true}},
 		},
 		{
 			name:   "heal capped at max",
@@ -261,6 +273,59 @@ func TestApply(t *testing.T) {
 		got := resolve.Apply(c, []model.Event{{TargetUnitID: "p1", Value: 3}})
 		if !reflect.DeepEqual(got, c) {
 			t.Errorf("Apply of EventInvalid changed the combat: %+v", got)
+		}
+	})
+}
+
+func TestApply_CombatKinds(t *testing.T) {
+	base := func() model.CombatModel {
+		c := combatWith(
+			[]entity.Unit{unitWith("p1", 5, 10, 0)},
+			[]entity.Unit{unitWith("e1", 10, 10, 0)},
+			map[string]entity.RolledDie{"p1": {Faces: []entity.DieFace{{Type: entity.DieDamage, Value: 2}}, Fired: true}},
+		)
+		c.ActivatedDice = map[string]bool{"p1": true}
+		c.Mana = 1
+		return c
+	}
+	t.Run("mana gained adds with no floor", func(t *testing.T) {
+		got := resolve.Apply(base(), []model.Event{
+			{Kind: model.EventManaGained, TargetUnitID: "p1", Value: 3},
+			{Kind: model.EventManaGained, TargetUnitID: "p1", Value: -6},
+		})
+		if got.Mana != -2 {
+			t.Errorf("Mana = %d, want -2", got.Mana)
+		}
+	})
+	t.Run("layers append in order", func(t *testing.T) {
+		got := resolve.Apply(base(), []model.Event{
+			{Kind: model.EventPipsChanged, TargetUnitID: "p1", Face: 0, Value: 1},
+			{Kind: model.EventSideBlanked, TargetUnitID: "p1", Face: 2},
+			{Kind: model.EventPipsChanged, TargetUnitID: "p1", Face: model.AllFaces, Value: -1},
+		})
+		want := []model.SideLayer{{Face: 0, Delta: 1}, {Face: 2, Blank: true}, {Face: model.AllFaces, Delta: -1}}
+		if !reflect.DeepEqual(got.SideLayers["p1"], want) {
+			t.Errorf("SideLayers = %+v, want %+v", got.SideLayers["p1"], want)
+		}
+	})
+	t.Run("die readied clears fired and activated", func(t *testing.T) {
+		got := resolve.Apply(base(), []model.Event{{Kind: model.EventDieReadied, TargetUnitID: "p1"}})
+		if got.RolledDice["p1"].Fired || got.ActivatedDice["p1"] {
+			t.Errorf("after DieReadied: fired %v activated %v", got.RolledDice["p1"].Fired, got.ActivatedDice["p1"])
+		}
+	})
+	t.Run("input untouched", func(t *testing.T) {
+		c := base()
+		c.SideLayers = map[string][]model.SideLayer{"p1": {{Face: 0, Delta: 1}}}
+		before, _ := json.Marshal(c)
+		resolve.Apply(c, []model.Event{
+			{Kind: model.EventPipsChanged, TargetUnitID: "p1", Face: 0, Value: 1},
+			{Kind: model.EventDieReadied, TargetUnitID: "p1"},
+			{Kind: model.EventManaGained, TargetUnitID: "p1", Value: 2},
+		})
+		after, _ := json.Marshal(c)
+		if string(before) != string(after) {
+			t.Errorf("Apply wrote through:\nbefore %s\nafter  %s", before, after)
 		}
 	})
 }

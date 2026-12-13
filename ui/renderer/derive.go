@@ -35,7 +35,8 @@ func FloatingTexts(schedule []model.ScheduledAction) []model.FloatingText {
 				add(fmt.Sprintf("+%d", ev.Value), model.ColorTextHeal)
 			case model.EventShielded:
 				add(fmt.Sprintf("+%d", ev.Value), model.ColorTextShield)
-			case model.EventInvalid:
+			case model.EventInvalid, model.EventManaGained, model.EventPipsChanged, model.EventSideBlanked, model.EventDied, model.EventDieReadied:
+				// texts for the Q2 kinds arrive with Q2.9
 			}
 		}
 	}

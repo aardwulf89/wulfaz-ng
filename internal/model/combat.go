@@ -85,6 +85,23 @@ type CombatModel struct {
 
 	// Undo system
 	InitialRerolls int // RerollsRemaining at phase entry (for display; undo lives on tea.Model)
+
+	// SideLayers are each unit's fight-scoped side changes (growth, decay,
+	// groooooowth, single use), keyed by unit id, in the order they were
+	// added (spec Q, approach x). A new fight starts with none.
+	SideLayers map[string][]SideLayer
+}
+
+// AllFaces is SideLayer.Face (and Event.Face) for a change to every face.
+const AllFaces = -1
+
+// SideLayer is one fight-scoped change to a unit's die: Delta pips on a
+// non-blank face, or Blank turns the face blank. resolve.EffectiveFaces
+// folds them over the rolled faces.
+type SideLayer struct {
+	Face  int // face index, or AllFaces
+	Delta int
+	Blank bool
 }
 
 // IsPlayerUnit returns true if unitID belongs to player side.
