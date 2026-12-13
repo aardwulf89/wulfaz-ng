@@ -114,8 +114,19 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/N.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/N3.md",
+      "closing": {
+        "rulings": [
+          "N3 Plan: Execution Handoff answered by the standing approval of chaining-plans: Native (this session).",
+          "N3 Plan: departs from Proposed Tuning ('matched' over -runs 200 at the default bot): matched is measured under -random 0.7, because at the default -random 0.1 every zone clears at 100% (200/200 wins, every fight 100.0% on 2026-12-13), so the rule holds vacuously; at -random 0.7 Barrows' fights stay at 100% and Mire's are 95.2/96.3/96.2/100.",
+          "N3 Plan: adds a second matched check at -runs 1000 -random 0.7: at -runs 200 each tier-1 zone is first pick in about 100 runs, a standard error near 3 points, too noisy alone for a 5-point gate.",
+          "N3 Plan: the Mire retune may change only mire.kdl and hag.kdl: bog_hulk is also in peaks.kdl and bog_shaman in keep.kdl, so changing them would move other zones against N3's Limits.",
+          "N3 Plan: expeditions are recorded in a new RunLog.Expeditions list rather than derived from FightRecords: an expedition abandoned before its first fight has no fight record, and the final zone's boss win reaches PhaseCampaignWon with no PhaseExpeditionEnded."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     }
   ]
 }
