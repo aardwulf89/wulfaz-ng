@@ -307,8 +307,8 @@ func (l *RunLog) recordExpedition(before, after tea.Model) {
 		outcome = after.Expedition.Outcome
 	case model.PhaseCampaignWon:
 		outcome = model.OutcomeCleared
-	default:
-		return
+	case model.PhaseMenu, model.PhaseCombat, model.PhaseInterCombat, model.PhaseHub:
+		return // no expedition ends here
 	}
 	c := after.Campaign
 	cheated := slices.ContainsFunc(l.Fights, func(f FightRecord) bool {
