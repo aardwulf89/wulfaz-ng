@@ -3,6 +3,8 @@ package sim
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -116,5 +118,29 @@ func TestCheckModel_SpellAndDie(t *testing.T) {
 	}}
 	if vs := checkModel(m); len(vs) != 1 || vs[0].Rule != "spell-and-die" {
 		t.Errorf("checkModel = %+v, want one spell-and-die", vs)
+	}
+}
+
+func TestCheckSerialize_UsesTheSaveCodec(t *testing.T) {
+	m := combatAt(t, repoContent(t)).Model()
+	if vs := checkSerialize(m); len(vs) != 0 {
+		t.Fatalf("a valid fight: %+v", vs)
+	}
+	m.PlayerRoster = slices.Clone(m.PlayerRoster)
+	m.PlayerRoster[0].TemplateID = "nope" // plain JSON round-trips this
+	vs := checkSerialize(m)
+	if len(vs) != 1 || vs[0].Rule != "serialize" || !strings.Contains(vs[0].Detail, `unknown unit template "nope"`) {
+		t.Errorf("got %+v, want one serialize violation naming the template", vs)
+	}
+}
+
+func TestCheckResumable(t *testing.T) {
+	m := combatAt(t, repoContent(t)).Model()
+	if vs := checkResumable(m); len(vs) != 0 {
+		t.Fatalf("a valid fight: %+v", vs)
+	}
+	m.Bag = []string{"nope"}
+	if vs := checkResumable(m); len(vs) != 1 || !strings.Contains(vs[0].Detail, `unknown item "nope"`) {
+		t.Errorf("got %+v, want one violation naming the item", vs)
 	}
 }

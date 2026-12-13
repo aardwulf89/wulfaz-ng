@@ -50,17 +50,49 @@ func checkModel(m tea.Model) []Violation {
 }
 
 // checkSerialize checks the Model's types hold nothing JSON can't carry and
-// that m round-trips (serialize). Run calls it at the run's start and end: the
-// types are fixed, so a per-step round trip would only repeat the answer.
+// that m round-trips through the save (serialize). Run calls it at the run's
+// start and end; the types are fixed, so each step runs only the save
+// round trip, checkResumable.
 func checkSerialize(m tea.Model) []Violation {
 	var vs []Violation
 	for _, path := range unserializable(reflect.TypeOf(m)) {
 		vs = append(vs, Violation{Rule: "serialize", Detail: "Model." + path + " is not data"})
 	}
-	if detail := roundTrip(stripContent(m)); detail != "" {
+	if detail := saveRoundTrip(m); detail != "" {
 		vs = append(vs, Violation{Rule: "serialize", Detail: detail})
 	}
 	return vs
+}
+
+// checkResumable reports a serialize violation when m does not survive the
+// save round trip: the game could not resume this state exactly.
+func checkResumable(m tea.Model) []Violation {
+	if detail := saveRoundTrip(m); detail != "" {
+		return []Violation{{Rule: "serialize", Detail: detail}}
+	}
+	return nil
+}
+
+// saveRoundTrip saves m with the game's save codec, loads it back against
+// m's content and saves it again: "" when the two saves are the same bytes,
+// so the state can be resumed exactly; else what went wrong.
+func saveRoundTrip(m tea.Model) string {
+	data, err := m.EncodeSave()
+	if err != nil {
+		return "save: " + err.Error()
+	}
+	back, err := tea.DecodeSave(data, m.Content)
+	if err != nil {
+		return "load: " + err.Error()
+	}
+	again, err := back.EncodeSave()
+	if err != nil {
+		return "re-save: " + err.Error()
+	}
+	if !bytes.Equal(data, again) {
+		return "save round trip changed the bytes"
+	}
+	return ""
 }
 
 // unserializable lists the field paths under t whose types are funcs,

@@ -166,7 +166,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			for _, f := range ChangedFields(m, post) {
 				log.Changed[f] = true
 			}
-			log.add(step, action, checkModel(post))
+			log.add(step, action, append(checkModel(post), checkResumable(post)...))
 			log.recordFight(m, post)
 			log.recordExpedition(m, post, cfg.JumpTo)
 			continue
@@ -184,7 +184,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			for _, f := range ChangedFields(m, post) {
 				log.Changed[f] = true
 			}
-			log.add(step, action, checkModel(post))
+			log.add(step, action, append(checkModel(post), checkResumable(post)...))
 			log.recordFight(m, post)
 			log.recordExpedition(m, post, cfg.JumpTo)
 			continue
@@ -208,7 +208,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		if len(changed) == 0 {
 			log.violate(step, action, "dead-action", "the action left the model unchanged")
 		}
-		log.add(step, action, checkModel(post))
+		log.add(step, action, append(checkModel(post), checkResumable(post)...))
 		log.recordFight(m, post)
 		log.recordExpedition(m, post, cfg.JumpTo)
 	}
