@@ -20,6 +20,9 @@ func TestBackstop_MsgCoverage(t *testing.T) {
 		"EffectsResolved":   "unreachable: only TriggersCollected's resolution produces it",
 		"DicePhaseAdvanced": "unreachable: AdvanceDicePhase has no caller",
 		"CampaignLeft":      "the sim never leaves the campaign (spec N: a run that does is a violation); tea and app tests cover it",
+		"CampaignResumed":   "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
+		"CampaignSaved":     "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
+		"SaveDeleted":       "the sim never saves (spec N: SavePath is empty); tea and app tests cover it",
 	}
 	kinds, err := MsgKinds(ModelDir)
 	if err != nil {
@@ -69,6 +72,8 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"Content.Route.Zones": "set once per campaign by CampaignStarted, before the first step",
 		"Content.Units":       "set once per campaign by CampaignStarted, before the first step",
 		"Campaign.Replay":     "the fixed hub policy never replays a cleared zone (spec N); tea tests cover replays",
+		"SavePath":            "the sim never saves (spec N: SavePath is empty)",
+		"SaveNotice":          "the sim never saves (spec N: SavePath is empty)",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {

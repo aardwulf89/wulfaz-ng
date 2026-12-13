@@ -8,7 +8,7 @@ import (
 
 // msgTypeCount is the number of Msg types in internal/model. Update it when
 // adding a Msg.
-const msgTypeCount = 51 // J1.11: + HealthSet, ItemGranted; K1: + ManaDieUsed, SpellSelected, SpellDeselected, SpellCast; N1: + ZoneSelected, ResultsClosed, CampaignLeft
+const msgTypeCount = 54 // J1.11: + HealthSet, ItemGranted; K1: + ManaDieUsed, SpellSelected, SpellDeselected, SpellCast; N1: + ZoneSelected, ResultsClosed, CampaignLeft; N2: + CampaignResumed, CampaignSaved, SaveDeleted
 
 func TestMsgKinds_Repo(t *testing.T) {
 	kinds, err := MsgKinds("../model")

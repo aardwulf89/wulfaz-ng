@@ -44,6 +44,10 @@ type Model struct {
 	Campaign model.Campaign
 	// Expedition is the results screen's data (PhaseExpeditionEnded)
 	Expedition model.ExpeditionResult
+	// SavePath is where autosaves go (spec N, N2); "" = never save (the sim, tests)
+	SavePath string
+	// SaveNotice is one line for the screen: the last save or delete failed
+	SaveNotice string
 	// Undo (J1.13b, undo.go): the command phase's floor and the Msgs since, if HasUndo
 	UndoBase model.CombatModel
 	UndoLog  []UndoEntry
@@ -88,6 +92,21 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 
 	case model.CombatEnded:
 		return m.handleCombatEnded(msg)
+
+	case model.CampaignResumed:
+		return m, nil
+	case model.CampaignSaved:
+		m.SaveNotice = ""
+		if msg.Code != 0 {
+			m.SaveNotice = "Could not save the campaign: " + msg.Message
+		}
+		return m, nil
+	case model.SaveDeleted:
+		m.SaveNotice = ""
+		if msg.Code != 0 {
+			m.SaveNotice = "Could not delete the finished campaign's save: " + msg.Message
+		}
+		return m, nil
 
 	case model.ChoiceSelected:
 		return m.handleChoiceSelected(msg)
