@@ -89,10 +89,30 @@
       }
     },
     {
-      "id": "P3",
-      "title": "One pause menu for Escape",
-      "status": "known",
+      "id": "P3a",
+      "title": "The save is the Model",
       "depends_on": [],
+      "status": "known",
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/P.md",
+      "plan": null,
+      "closing": {
+        "rulings": [
+          "P3 Plan: P3 split into P3a (the save is the Model) and P3b (one pause menu for Escape), P3b depending on P3a, after the partner approved building the save system first as its own part of P3; a split, not an added P4, since record rules add phases only at the end round and only last."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
+    },
+    {
+      "id": "P3b",
+      "title": "One pause menu for Escape",
+      "depends_on": [
+        "P3a"
+      ],
+      "status": "known",
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/P.md",

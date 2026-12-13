@@ -425,7 +425,39 @@ confirm stay as they are.
 - **Waits on:** none
 - **Issues:** none
 
-### P3: One pause menu for Escape
+### P3a: The save is the Model
+
+**Split from:** P3 (its save-system part, from P3's Intent round).
+
+- **Purpose:** One save system for the campaign, the expedition and the fight.
+- **Limits:** the save is what P3b's menu rows rest on; the menu itself is P3b's.
+- **Decided:**
+  - The save is the whole Model, one file
+    `{format, model}`, without `Content` (re-attached from
+    `data/templates`), `Settings`, `SavePath` and `SaveNotice`.
+    `CampaignSave`, `SavedUnit` and rebuilding heroes from templates on
+    resume go away. One save system for the campaign, the expedition and
+    the fight.
+  - The game saves after every accepted player action (the existing
+    atomic temp-file-and-rename write). A window close or crash loses
+    nothing; no close handler.
+  - Continue resumes exactly where the save was made: hub, between
+    fights, results, or mid-fight with dice, locks, rerolls and undo
+    intact. A fight resumes with the pause menu open.
+  - A resumed run keeps its units and items as saved. A save is refused
+    only when an id it references is missing.
+  - No migration and no compatibility code: a save the build can't read
+    is ignored with the title's notice, left on disk, and overwritten by
+    the next save.
+  - Winning still deletes the save. Settings stay in `settings.kdl`,
+    outside the save.
+- **Depends on:** none
+- **Waits on:** none
+- **Issues:** none
+
+### P3b: One pause menu for Escape
+
+**Split from:** P3.
 
 From the end round: P1 (Escape during the end-turn confirm pauses), and
 a new request (Escape in the hub leaves the campaign; between fights it
@@ -460,25 +492,6 @@ abandons the expedition).
   - A Quit to title row leaves the run saved, with no confirm; Continue
     on the title resumes it. In the hub it replaces Escape leaving the
     campaign.
-  - Intent round (P3): the save is the whole Model, one file
-    `{format, model}`, without `Content` (re-attached from
-    `data/templates`), `Settings`, `SavePath` and `SaveNotice`.
-    `CampaignSave`, `SavedUnit` and rebuilding heroes from templates on
-    resume go away. One save system for the campaign, the expedition and
-    the fight.
-  - The game saves after every accepted player action (the existing
-    atomic temp-file-and-rename write). A window close or crash loses
-    nothing; no close handler.
-  - Continue resumes exactly where the save was made: hub, between
-    fights, results, or mid-fight with dice, locks, rerolls and undo
-    intact. A fight resumes with the pause menu open.
-  - A resumed run keeps its units and items as saved. A save is refused
-    only when an id it references is missing.
-  - No migration and no compatibility code: a save the build can't read
-    is ignored with the title's notice, left on disk, and overwritten by
-    the next save.
-  - Winning still deletes the save. Settings stay in `settings.kdl`,
-    outside the save.
   - Exits are sorted by loss. Lossless ("Save and quit to title", "Save
     and exit game") never confirm. Destructive (Abandon expedition, New
     Campaign over a save) always confirm, and the confirm states the
@@ -493,13 +506,12 @@ abandons the expedition).
   - In the menu, Enter activates the action rows; Left/Right cycle only
     the settings rows. Rows and the confirm's Y/N are clickable on
     release, through P2's click tracker.
-  - The save system is built first, as its own part of P3.
 - **Proposed:** a phase-independent menu state on the Model (open,
   cursor, a pending confirm) in place of `Combat.PauseMenuCursor`; combat
   pause becomes the menu open in combat. Rows: the settings rows; Quit to
   title during a campaign; Abandon expedition during an expedition; Exit
   game, with a confirm, on the title, results and victory screens.
-- **Depends on:** none
+- **Depends on:** P3a
 - **Waits on:** none
 - **Issues:** none
 
