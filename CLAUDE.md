@@ -108,8 +108,7 @@ case Parsed:
 Layer 5 (top):    sim
 Layer 4:          tea
 Layer 3:          model   resolve
-Layer 2:          effect  template
-Layer 1:          event
+Layer 2:          template
 Layer 0 (bottom): entity
 Foundation:       core
 ```

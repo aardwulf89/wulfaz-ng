@@ -56,7 +56,7 @@ func CopyConnections(conns map[string][]string) map[string][]string {
 }
 
 // CopyPart creates a deep copy.
-// Copies: Tags, Attributes, Mounts, Connections, Triggers, Abilities.
+// Copies: Tags, Attributes, Mounts, Connections.
 func CopyPart(p Part) Part {
 	return Part{
 		ID:          p.ID,
@@ -65,8 +65,6 @@ func CopyPart(p Part) Part {
 		Attributes:  core.CopyAttributes(p.Attributes),
 		Mounts:      CopyMounts(p.Mounts),
 		Connections: CopyConnections(p.Connections),
-		Triggers:    core.CopyTriggers(p.Triggers),
-		Abilities:   core.CopyAbilities(p.Abilities),
 	}
 }
 
@@ -121,7 +119,7 @@ func CopyRolledDiceMap(m map[string]RolledDie) map[string]RolledDie {
 }
 
 // CopyUnit creates a deep copy with a new ID.
-// Copies: Tags, Attributes, Parts, Triggers, Abilities, Die, Pilot, Position.
+// Copies: Tags, Attributes, Parts, Die, Pilot, Position.
 func CopyUnit(u Unit, newID string) Unit {
 	return Unit{
 		ID:         newID,
@@ -129,8 +127,6 @@ func CopyUnit(u Unit, newID string) Unit {
 		Tags:       core.CopyTags(u.Tags),
 		Attributes: core.CopyAttributes(u.Attributes),
 		Parts:      CopyParts(u.Parts),
-		Triggers:   core.CopyTriggers(u.Triggers),
-		Abilities:  core.CopyAbilities(u.Abilities),
 		Die:        CopyDie(u.Die),
 		Pilot:      CopyPilot(u.Pilot),
 		HasPilot:   u.HasPilot,

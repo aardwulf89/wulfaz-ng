@@ -64,10 +64,6 @@ linters:
           deny:
             - pkg: wulfaz/internal/entity
               desc: "layer violation: core is the foundation and imports no layer"
-            - pkg: wulfaz/internal/event
-              desc: "layer violation: core is the foundation and imports no layer"
-            - pkg: wulfaz/internal/effect
-              desc: "layer violation: core is the foundation and imports no layer"
             - pkg: wulfaz/internal/template
               desc: "layer violation: core is the foundation and imports no layer"
             - pkg: wulfaz/internal/model
@@ -85,10 +81,6 @@ linters:
         layer-0-entity:
           files: ["**/internal/entity/*.go"]
           deny:
-            - pkg: wulfaz/internal/event
-              desc: "layer violation: entity (L0) may import only core"
-            - pkg: wulfaz/internal/effect
-              desc: "layer violation: entity (L0) may import only core"
             - pkg: wulfaz/internal/template
               desc: "layer violation: entity (L0) may import only core"
             - pkg: wulfaz/internal/model
@@ -103,40 +95,17 @@ linters:
               desc: "layer violation: app sits above all layers"
             - pkg: wulfaz/ui
               desc: "layer violation: ui sits above all layers"
-        layer-1-event:
-          files: ["**/internal/event/*.go"]
+        layer-2-template:
+          files: ["**/internal/template/*.go"]
           deny:
-            - pkg: wulfaz/internal/effect
-              desc: "layer violation: event (L1) may import entity, core"
-            - pkg: wulfaz/internal/template
-              desc: "layer violation: event (L1) may import entity, core"
             - pkg: wulfaz/internal/model
-              desc: "layer violation: event (L1) may import entity, core"
+              desc: "layer violation: template (L2) may import entity, core"
             - pkg: wulfaz/internal/resolve
-              desc: "layer violation: event (L1) may import entity, core"
+              desc: "layer violation: template (L2) may import entity, core"
             - pkg: wulfaz/internal/tea
-              desc: "layer violation: event (L1) may import entity, core"
+              desc: "layer violation: template (L2) may import entity, core"
             - pkg: wulfaz/internal/sim
-              desc: "layer violation: event (L1) may import entity, core"
-            - pkg: wulfaz/internal/app
-              desc: "layer violation: app sits above all layers"
-            - pkg: wulfaz/ui
-              desc: "layer violation: ui sits above all layers"
-        layer-2-effect-template:
-          files: ["**/internal/effect/*.go", "**/internal/template/*.go"]
-          deny:
-            - pkg: wulfaz/internal/effect
-              desc: "layer violation: effect and template are both L2 (no same-layer edge)"
-            - pkg: wulfaz/internal/template
-              desc: "layer violation: effect and template are both L2 (no same-layer edge)"
-            - pkg: wulfaz/internal/model
-              desc: "layer violation: L2 may import event, entity, core"
-            - pkg: wulfaz/internal/resolve
-              desc: "layer violation: L2 may import event, entity, core"
-            - pkg: wulfaz/internal/tea
-              desc: "layer violation: L2 may import event, entity, core"
-            - pkg: wulfaz/internal/sim
-              desc: "layer violation: L2 may import event, entity, core"
+              desc: "layer violation: template (L2) may import entity, core"
             - pkg: wulfaz/internal/app
               desc: "layer violation: app sits above all layers"
             - pkg: wulfaz/ui
@@ -187,8 +156,6 @@ linters:
           files:
             - "**/internal/core/*.go"
             - "**/internal/entity/*.go"
-            - "**/internal/event/*.go"
-            - "**/internal/effect/*.go"
             - "**/internal/model/*.go"
             - "**/internal/resolve/*.go"
             - "!$test"
