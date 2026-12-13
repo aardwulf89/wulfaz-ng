@@ -58,6 +58,12 @@ func writeUsableSave(t *testing.T, a *App, expeditions int) tea.Model {
 	return m
 }
 
+// confirmLater answers the confirm up with Yes, long after it appeared.
+func confirmLater(a *App) {
+	a.syncConfirm(t0)
+	a.confirmYes(t0 + confirmGuard)
+}
+
 func fileBytes(t *testing.T, path string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -104,7 +110,7 @@ func TestLoadTitle(t *testing.T) {
 
 func TestChooseTitle_NoSaveStartsAtOnce(t *testing.T) {
 	a := titleApp(t)
-	a.chooseTitle(titleNew, tick())
+	a.chooseTitle(titleNew)
 	if a.rt.Model().Phase != model.PhaseHub {
 		t.Fatalf("phase %d, want the hub", a.rt.Model().Phase)
 	}
@@ -119,13 +125,13 @@ func TestChooseTitle_NewOverSaveConfirms(t *testing.T) {
 	a.titleLoaded = false
 	a.syncTitle()
 	old := fileBytes(t, a.savePath)
-	a.chooseTitle(titleNew, tick())
-	if a.rt.Model().Phase != model.PhaseMenu || !a.title.confirm || !bytes.Equal(fileBytes(t, a.savePath), old) {
-		t.Fatalf("first press: phase %d confirm %v; the save must be untouched", a.rt.Model().Phase, a.title.confirm)
+	a.chooseTitle(titleNew)
+	if a.rt.Model().Phase != model.PhaseMenu || a.rt.Model().Menu.Confirm != model.ConfirmNewCampaign || !bytes.Equal(fileBytes(t, a.savePath), old) {
+		t.Fatalf("New Campaign: phase %d menu %+v; the save must be untouched", a.rt.Model().Phase, a.rt.Model().Menu)
 	}
-	a.chooseTitle(titleNew, tick())
+	confirmLater(a)
 	if a.rt.Model().Phase != model.PhaseHub {
-		t.Fatalf("second press: phase %d, want the hub", a.rt.Model().Phase)
+		t.Fatalf("Yes: phase %d, want the hub", a.rt.Model().Phase)
 	}
 	s, err := tea.DecodeSave(fileBytes(t, a.savePath), a.registry.Snapshot())
 	if err != nil || s.Campaign.Expeditions != 0 {
@@ -140,14 +146,14 @@ func TestChooseTitle_UnusableSaveConfirms(t *testing.T) {
 	}
 	a.titleLoaded = false
 	a.syncTitle()
-	a.chooseTitle(titleContinue, tick()) // no Continue on an unusable save
-	a.chooseTitle(titleNew, tick())
-	if a.rt.Model().Phase != model.PhaseMenu || !a.title.confirm || string(fileBytes(t, a.savePath)) != "{" {
-		t.Fatalf("first press: phase %d confirm %v; the file must be untouched", a.rt.Model().Phase, a.title.confirm)
+	a.chooseTitle(titleContinue) // no Continue on an unusable save
+	a.chooseTitle(titleNew)
+	if a.rt.Model().Phase != model.PhaseMenu || a.rt.Model().Menu.Confirm != model.ConfirmNewCampaign || string(fileBytes(t, a.savePath)) != "{" {
+		t.Fatalf("New Campaign: phase %d menu %+v; the file must be untouched", a.rt.Model().Phase, a.rt.Model().Menu)
 	}
-	a.chooseTitle(titleNew, tick())
+	confirmLater(a)
 	if a.rt.Model().Phase != model.PhaseHub {
-		t.Errorf("second press: phase %d, want the hub", a.rt.Model().Phase)
+		t.Errorf("Yes: phase %d, want the hub", a.rt.Model().Phase)
 	}
 }
 
@@ -156,10 +162,10 @@ func TestChooseTitle_CancelClearsConfirm(t *testing.T) {
 	writeUsableSave(t, a, 1)
 	a.titleLoaded = false
 	a.syncTitle()
-	a.chooseTitle(titleNew, tick())
-	a.chooseTitle(titleCancel, tick())
-	if a.title.confirm || a.rt.Model().Phase != model.PhaseMenu {
-		t.Errorf("confirm %v phase %d, want the plain title", a.title.confirm, a.rt.Model().Phase)
+	a.chooseTitle(titleNew)
+	a.do(tea.KeyFor[model.ConfirmCanceled](tea.ActionKey{}))
+	if a.rt.Model().Menu != (model.Menu{}) || a.rt.Model().Phase != model.PhaseMenu {
+		t.Errorf("menu %+v phase %d, want the plain title", a.rt.Model().Menu, a.rt.Model().Phase)
 	}
 }
 
@@ -168,7 +174,7 @@ func TestChooseTitle_ContinueResumes(t *testing.T) {
 	s := writeUsableSave(t, a, 4)
 	a.titleLoaded = false
 	a.syncTitle()
-	a.chooseTitle(titleContinue, tick())
+	a.chooseTitle(titleContinue)
 	m := a.rt.Model()
 	if m.Phase != model.PhaseHub || m.Campaign.Expeditions != s.Campaign.Expeditions || m.Seed != s.Seed || m.SavePath != a.savePath {
 		t.Errorf("phase %d expeditions %d seed %d path %q, want the saved campaign in the hub", m.Phase, m.Campaign.Expeditions, m.Seed, m.SavePath)
@@ -181,15 +187,16 @@ func TestCampaignSmoke_LeaveAndContinue(t *testing.T) {
 	a := titleApp(t)
 	a.startCampaign()
 	party := a.rt.Model().PlayerRoster
-	a.do(escapeAction(a.rt.Model())) // CampaignLeft
+	a.do(tea.KeyFor[model.MenuOpened](tea.ActionKey{}))
+	a.do(tea.KeyFor[model.CampaignLeft](tea.ActionKey{}))
 	if a.rt.Model().Phase != model.PhaseMenu {
-		t.Fatalf("phase %d after ESC in the hub, want the title", a.rt.Model().Phase)
+		t.Fatalf("phase %d after Save and quit to title, want the title", a.rt.Model().Phase)
 	}
 	a.syncTitle()
 	if !a.title.canContinue {
 		t.Fatalf("title %+v after leaving the hub, want Continue", a.title)
 	}
-	a.chooseTitle(titleContinue, tick())
+	a.chooseTitle(titleContinue)
 	if m := a.rt.Model(); m.Phase != model.PhaseHub || !reflect.DeepEqual(m.PlayerRoster, party) {
 		t.Errorf("phase %d; party restored %v", m.Phase, reflect.DeepEqual(m.PlayerRoster, party))
 	}
@@ -201,10 +208,9 @@ func TestTitleSidebar(t *testing.T) {
 		t    titleState
 		want sidebarText
 	}{
-		{"no save", titleState{}, sidebarText{Round: "WULFAZ", Keys: "SPACE=New Campaign  ESC=Quit"}},
-		{"usable save", titleState{canContinue: true, hasFile: true}, sidebarText{Round: "WULFAZ", Keys: "SPACE=Continue  N=New Campaign  ESC=Quit"}},
-		{"confirm", titleState{canContinue: true, hasFile: true, confirm: true}, sidebarText{Round: "WULFAZ", Keys: "SPACE=Replace save  ESC=Cancel"}},
-		{"unusable", titleState{hasFile: true, notice: "Saved campaign can't be loaded: x"}, sidebarText{Round: "WULFAZ", Keys: "SPACE=New Campaign  ESC=Quit", Hint: "Saved campaign can't be loaded: x"}},
+		{"no save", titleState{}, sidebarText{Round: "WULFAZ", Keys: "SPACE=New Campaign  ESC=Menu"}},
+		{"usable save", titleState{canContinue: true, hasFile: true}, sidebarText{Round: "WULFAZ", Keys: "SPACE=Continue  N=New Campaign  ESC=Menu"}},
+		{"unusable", titleState{hasFile: true, notice: "Saved campaign can't be loaded: x"}, sidebarText{Round: "WULFAZ", Keys: "SPACE=New Campaign  ESC=Menu", Hint: "Saved campaign can't be loaded: x"}},
 	} {
 		if got := titleSidebar(tc.t); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
@@ -220,15 +226,10 @@ func TestChooseTitle_DoublePressKeepsSave(t *testing.T) {
 	a.titleLoaded = false
 	a.syncTitle()
 	old := fileBytes(t, a.savePath)
-	t0 := tick()
-	a.chooseTitle(titleNew, t0)
-	a.chooseTitle(titleNew, t0+int64(100*time.Millisecond))
-	if a.rt.Model().Phase != model.PhaseMenu || !a.title.confirm || !bytes.Equal(fileBytes(t, a.savePath), old) {
-		t.Fatalf("double press: phase %d confirm %v; the save must be untouched", a.rt.Model().Phase, a.title.confirm)
-	}
-	a.chooseTitle(titleNew, t0+int64(time.Second))
-	if a.rt.Model().Phase != model.PhaseHub {
-		t.Errorf("a deliberate second press: phase %d, want the hub", a.rt.Model().Phase)
+	a.chooseTitle(titleNew)
+	a.chooseTitle(titleNew)
+	if a.rt.Model().Phase != model.PhaseMenu || a.rt.Model().Menu.Confirm != model.ConfirmNewCampaign || !bytes.Equal(fileBytes(t, a.savePath), old) {
+		t.Fatalf("double press: phase %d menu %+v; the save must be untouched", a.rt.Model().Phase, a.rt.Model().Menu)
 	}
 }
 
@@ -270,14 +271,14 @@ func TestPollInput_ResultsCardOnRelease(t *testing.T) {
 	}
 	in.press(ebiten.MouseButtonLeft, image.Pt(50, 50))
 	a.trackClicks()
-	a.pollInput()
+	a.pollInput(t0)
 	if a.rt.Model().Phase != model.PhaseExpeditionEnded {
 		t.Fatalf("phase %d after a press alone, want the results", a.rt.Model().Phase)
 	}
 	in.frame()
 	in.release(ebiten.MouseButtonLeft)
 	a.trackClicks()
-	a.pollInput()
+	a.pollInput(t0)
 	if a.rt.Model().Phase != model.PhaseHub {
 		t.Errorf("phase %d after a click, want the hub", a.rt.Model().Phase)
 	}
@@ -294,14 +295,14 @@ func TestPollInput_VictoryCardOnRelease(t *testing.T) {
 	}
 	in.press(ebiten.MouseButtonLeft, image.Pt(50, 50))
 	a.trackClicks()
-	a.pollInput()
+	a.pollInput(t0)
 	if a.rt.Model().Phase != model.PhaseCampaignWon {
 		t.Fatalf("phase %d after a press alone, want victory", a.rt.Model().Phase)
 	}
 	in.frame()
 	in.release(ebiten.MouseButtonLeft)
 	a.trackClicks()
-	a.pollInput()
+	a.pollInput(t0)
 	if a.rt.Model().Phase != model.PhaseMenu {
 		t.Errorf("phase %d after a click, want the title", a.rt.Model().Phase)
 	}
@@ -359,7 +360,7 @@ func continueApp(t *testing.T, a *App) *App {
 	if !b.title.canContinue {
 		t.Fatalf("title %+v, want Continue", b.title)
 	}
-	b.chooseTitle(titleContinue, tick())
+	b.chooseTitle(titleContinue)
 	return b
 }
 
@@ -377,18 +378,18 @@ func TestResumeCampaign_PrimesImpacts(t *testing.T) {
 	}
 }
 
-// Closing the game mid-fight keeps the fight: Continue opens it paused,
+// Closing the game mid-fight keeps the fight: Continue opens it under the menu,
 // otherwise as it was.
 func TestCampaignSmoke_CloseMidFightAndContinue(t *testing.T) {
 	a := titleApp(t)
 	intoFight(t, a)
 	b := continueApp(t, a)
 	m := b.rt.Model()
-	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatPaused {
-		t.Fatalf("phase %d combat phase %d, want the fight paused", m.Phase, m.Combat.Phase)
+	if m.Phase != model.PhaseCombat || m.Menu != (model.Menu{Open: true}) {
+		t.Fatalf("phase %d menu %+v, want the fight under the open menu", m.Phase, m.Menu)
 	}
 	orig := a.rt.Model()
-	orig.Combat.Phase, orig.Combat.PauseMenuCursor = model.CombatPaused, 0
+	orig.Menu = model.Menu{Open: true}
 	want, err := orig.EncodeSave()
 	if err != nil {
 		t.Fatal(err)

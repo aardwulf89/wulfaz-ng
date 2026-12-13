@@ -13,7 +13,7 @@ import (
 )
 
 // menuHitW is the width of a menu row's or a confirm answer's click region,
-// centred on the screen (P3b).
+// centered on the screen (P3b).
 const menuHitW = 360
 
 // menuRowH is the height of one overlay line's click region: the line's

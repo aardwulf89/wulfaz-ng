@@ -45,9 +45,10 @@ func (s *intentState) observe(fight int, combat model.CombatModel, now int64) {
 }
 
 // holdActive reports whether every player arrow is held on: the target button
-// in any dice phase, or Tab while the player commands (confirm included).
-func holdActive(combat model.CombatModel, tabHeld, buttonHeld bool) bool {
-	if combat.Phase != model.CombatActive {
+// in any dice phase, or Tab while the player commands (confirm included);
+// never under the menu (P3b).
+func holdActive(combat model.CombatModel, menuUp, tabHeld, buttonHeld bool) bool {
+	if combat.Phase != model.CombatActive || menuUp {
 		return false
 	}
 	if buttonHeld && combat.DicePhase != model.DicePhaseNone {

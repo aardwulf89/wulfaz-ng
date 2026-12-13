@@ -389,7 +389,7 @@ func TestTargetAt(t *testing.T) {
 func TestClickTracker(t *testing.T) {
 	sidebar := image.Pt(900, 900)
 	active := clickScope{Phase: model.PhaseCombat, Combat: model.CombatActive}
-	paused := clickScope{Phase: model.PhaseCombat, Combat: model.CombatPaused}
+	paused := clickScope{Phase: model.PhaseCombat, Combat: model.CombatActive, Menu: true}
 	regions := append([]renderer.HitRegion{
 		{Rect: image.Rect(10, 150, 30, 170), Type: "die", UnitID: "H", DieIndex: 0},
 	}, panelRegions(nil)...)
@@ -497,19 +497,19 @@ func TestClickTracker_PanelIndexShift(t *testing.T) {
 }
 
 // The App's tracker takes its scope from the shown Model: a press in active
-// combat released after a pause is no click.
-func TestTrackClicks_PauseBetweenPressAndRelease(t *testing.T) {
+// combat released after the menu opened is no click.
+func TestTrackClicks_MenuBetweenPressAndRelease(t *testing.T) {
 	a, in := inputApp(panelCombat())
 	in.press(ebiten.MouseButtonLeft, ptE1)
 	a.trackClicks()
-	a.do(tea.KeyFor[model.PlayerPaused](tea.ActionKey{}))
-	if a.rt.Model().Combat.Phase != model.CombatPaused {
-		t.Fatal("combat did not pause")
+	a.do(tea.KeyFor[model.MenuOpened](tea.ActionKey{}))
+	if !a.rt.Model().Menu.Open {
+		t.Fatal("the menu did not open")
 	}
 	in.frame()
 	in.release(ebiten.MouseButtonLeft)
 	a.trackClicks()
 	if _, ok := a.clicks.clicked(ebiten.MouseButtonLeft); ok {
-		t.Error("a press made before the pause clicked after it")
+		t.Error("a press made before the menu opened clicked after it")
 	}
 }

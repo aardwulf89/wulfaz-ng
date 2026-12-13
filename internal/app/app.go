@@ -19,7 +19,6 @@ import (
 	"wulfaz/ui/renderer"
 
 	"github.com/hajimehoshi/ebiten/v2"
-	"github.com/hajimehoshi/ebiten/v2/inpututil"
 	kdl "github.com/sblinch/kdl-go"
 )
 
@@ -40,7 +39,9 @@ type App struct {
 	bagScroll       int                   // Party view bag scroll, in rows (spec G Q13: view state, not Model)
 	pointer         image.Point           // the mouse between fights, which the drag ghost follows (J1.13c: view state)
 	wheelAcc        float64               // Wheel offset not yet scrolled (touchpads send fractions)
-	exit            bool                  // ESC on the title or end screen: Update ends the game
+	exit            bool                  // the menu's exit row: Update ends the game
+	confirmAt       int64                 // when the app first saw the confirm up (unix ns), for confirmGuard
+	seenConfirm     model.MenuConfirm     // the confirm syncConfirm last saw
 	debug           debugState            // WULFAZ_DEBUG=1 cheat keys and overlay (J1.12)
 	intent          *intentState          // Per-unit arrow strength (spec M: view state, not Model)
 	panels          lightPanels           // Open explanation and die panels (spec M G5: view state, not Model)
@@ -136,7 +137,7 @@ func (a *App) Update() error {
 	// clicking once input returns.
 	a.trackClicks()
 	if _, holding := a.presentingNow(); !holding {
-		a.pollInput() // no input while the last fight's ending still plays
+		a.pollInput(time.Now().UnixNano()) // no input while the last fight's ending still plays
 		a.pollDebugKeys()
 	}
 	if a.shots != nil {
@@ -195,8 +196,8 @@ func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {
 }
 
 // interCombatKeysText lists the number keys for a choice screen of n
-// options, and ESC=Abandon when the expedition can be abandoned.
-func interCombatKeysText(n int, canAbandon bool) string {
+// options, and the menu's key.
+func interCombatKeysText(n int) string {
 	var parts []string
 	if n > 0 {
 		keys := make([]string, n)
@@ -205,9 +206,7 @@ func interCombatKeysText(n int, canAbandon bool) string {
 		}
 		parts = append(parts, strings.Join(keys, "/")+"=Select")
 	}
-	if canAbandon {
-		parts = append(parts, "ESC=Abandon")
-	}
+	parts = append(parts, "ESC=Menu")
 	return strings.Join(parts, "  ")
 }
 
@@ -229,7 +228,7 @@ func interCombatSidebar(m tea.Model) sidebarText {
 	}
 	return sidebarText{
 		Round: label,
-		Keys:  interCombatKeysText(n, canAbandon(m)),
+		Keys:  interCombatKeysText(n),
 		Hint:  interCombatHint(m),
 	}
 }
@@ -278,7 +277,7 @@ func (a *App) syncUIState() {
 	case model.PhaseCombat:
 		combat := a.shown().Combat
 		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.shown().Content, a.shown().Campaign.ZoneID, a.shown().FightNumber), combat.Round))
-		a.gameUI.SetKeysText(combatKeysText(a.shown().Menu.Open))
+		a.gameUI.SetKeysText(combatKeysText())
 
 		// Phase-specific hints
 		a.gameUI.SetHintText(combatSidebarHint(a.shown(), time.Now().UnixNano()))
@@ -291,15 +290,15 @@ func (a *App) syncUIState() {
 		}
 		a.gameUI.SetLogText("Combat Log:\n" + strings.Join(logLines, "\n"))
 	}
+	if keys, ok := menuKeysText(a.shown().Menu); ok {
+		a.gameUI.SetKeysText(keys)
+	}
 }
 
-// combatKeysText is the combat keys line: the pause menu's keys while
-// paused, else pause and the targeting hold (spec M G7).
-func combatKeysText(menuOpen bool) string {
-	if menuOpen {
-		return "ESC=Resume  UP/DN  L/R"
-	}
-	return "ESC=Close/Pause  TAB=Targeting"
+// combatKeysText is the combat keys line: Escape and the targeting hold
+// (spec M G7). The menu's keys replace it while the menu is up.
+func combatKeysText() string {
+	return "ESC=Close/Menu  TAB=Targeting"
 }
 
 // combatHint chooses the sidebar hint for the combat phase at now. Empty once
@@ -401,35 +400,18 @@ func formatSettings(s model.Settings) string {
 	)
 }
 
-// pollInput checks for player input and dispatches appropriate messages
-func (a *App) pollInput() {
+// pollInput checks for player input at now and dispatches the Msgs it
+// makes. Escape comes first on every screen; while the menu or a confirm is
+// up, only its input acts.
+func (a *App) pollInput(now int64) {
+	a.syncConfirm(now)
+	defer a.syncConfirm(now)
 	if a.in().IsKeyJustPressed(ebiten.KeyEscape) {
-		// Combat: ESC closes the panels, else drops a selection, else
-		// toggles pause (spec P).
-		if a.shown().Phase == model.PhaseCombat {
-			switch {
-			case a.shown().Menu.Open:
-				a.do(tea.KeyFor[model.MenuClosed](tea.ActionKey{}))
-			case a.shown().Combat.Phase == model.CombatActive:
-				a.escapeCombat()
-			}
-			return
-		}
-		// Title, results and victory screens: ESC exits the game (on the
-		// title it first backs out of a New Campaign confirm).
-		if a.shown().Phase == model.PhaseMenu && a.title.confirm {
-			a.chooseTitle(titleCancel, time.Now().UnixNano())
-			return
-		}
-		switch a.shown().Phase {
-		case model.PhaseMenu, model.PhaseExpeditionEnded, model.PhaseCampaignWon:
-			a.exit = true
-			return
-		case model.PhaseCombat, model.PhaseInterCombat, model.PhaseHub:
-		}
-		// Hub and between fights: cancel an item drag, else leave the
-		// campaign or abandon the expedition.
-		a.do(escapeAction(a.shown()))
+		a.escape()
+		return
+	}
+	if menuUp(a.shown()) {
+		a.pollMenuInput(now)
 		return
 	}
 
@@ -437,10 +419,7 @@ func (a *App) pollInput() {
 	case model.PhaseMenu:
 		a.pollTitleInput()
 	case model.PhaseCombat:
-		switch {
-		case a.shown().Menu.Open:
-			a.pollPauseMenuInput()
-		case a.shown().Combat.Phase == model.CombatActive:
+		if a.shown().Combat.Phase == model.CombatActive {
 			a.pollCombatInput()
 		}
 	case model.PhaseInterCombat, model.PhaseHub:
@@ -456,23 +435,6 @@ func (a *App) pollInput() {
 	}
 }
 
-// escapeCombat is Escape in active combat: it closes open panels if any;
-// else it drops a selected die or spell; else it pauses (spec P).
-func (a *App) escapeCombat() {
-	if topOpen(a.panels.stack) >= 0 {
-		a.closePanels()
-		return
-	}
-	combat := a.shown().Combat
-	if combat.SelectedSpell != "" && a.do(tea.KeyFor[model.SpellDeselected](tea.ActionKey{})) {
-		return
-	}
-	if combat.SelectedUnitID != "" && a.do(tea.KeyFor[model.DieDeselected](tea.ActionKey{})) {
-		return
-	}
-	a.do(tea.KeyFor[model.MenuOpened](tea.ActionKey{}))
-}
-
 // screenCardTriggered reports SPACE, Enter, or a click on the end screen's
 // one card.
 func (a *App) screenCardTriggered() bool {
@@ -486,58 +448,31 @@ func (a *App) screenCardTriggered() bool {
 // clickedCard reports the index of the screen card the left button clicked
 // this frame (on release, spec P).
 func (a *App) clickedCard() (int, bool) {
-	pt, ok := a.clicks.clicked(ebiten.MouseButtonLeft)
-	if !ok {
-		return 0, false
-	}
-	for _, r := range a.hitRegions {
-		if r.Type == "card" && pt.In(r.Rect) {
-			return r.Index, true
-		}
-	}
-	return 0, false
+	return a.clickedRegion("card")
 }
 
 // pollTitleInput maps the title's keys and cards to choices: SPACE/Enter
-// continue when a save loads (else, or while confirming, New Campaign); N
-// is New Campaign; card 0 is Continue, card 1 New Campaign.
+// continue when a save loads, else New Campaign; N is New Campaign; card 0
+// is Continue, card 1 New Campaign.
 func (a *App) pollTitleInput() {
-	now := time.Now().UnixNano()
 	in := a.in()
 	switch {
 	case in.IsKeyJustPressed(ebiten.KeySpace) || in.IsKeyJustPressed(ebiten.KeyEnter):
-		if a.title.canContinue && !a.title.confirm {
-			a.chooseTitle(titleContinue, now)
+		if a.title.canContinue {
+			a.chooseTitle(titleContinue)
 		} else {
-			a.chooseTitle(titleNew, now)
+			a.chooseTitle(titleNew)
 		}
 	case in.IsKeyJustPressed(ebiten.KeyN):
-		a.chooseTitle(titleNew, now)
+		a.chooseTitle(titleNew)
 	default:
 		if i, ok := a.clickedCard(); ok {
 			if i == 0 {
-				a.chooseTitle(titleContinue, now)
+				a.chooseTitle(titleContinue)
 			} else {
-				a.chooseTitle(titleNew, now)
+				a.chooseTitle(titleNew)
 			}
 		}
-	}
-}
-
-// pollPauseMenuInput handles arrow-key navigation of the pause settings menu.
-func (a *App) pollPauseMenuInput() {
-	if inpututil.IsKeyJustPressed(ebiten.KeyUp) {
-		a.do(tea.KeyFor[model.MenuNavigated](tea.ActionKey{Delta: -1}))
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyDown) {
-		a.do(tea.KeyFor[model.MenuNavigated](tea.ActionKey{Delta: 1}))
-	}
-	if inpututil.IsKeyJustPressed(ebiten.KeyLeft) || inpututil.IsKeyJustPressed(ebiten.KeyRight) {
-		delta := 1
-		if inpututil.IsKeyJustPressed(ebiten.KeyLeft) {
-			delta = -1
-		}
-		a.do(tea.KeyFor[model.SettingValueCycled](tea.ActionKey{Delta: delta}))
 	}
 }
 
@@ -1131,7 +1066,7 @@ func (a *App) syncIntent(now int64) {
 	combat := a.shown().Combat
 	a.panels.prune(fightID(a.shown()), combat, a.intent, now)
 	a.intent.observe(fightID(a.shown()), combat, now)
-	a.intent.setHold(holdActive(combat, a.in().IsKeyPressed(ebiten.KeyTab), a.targetButtonHeld()), combat)
+	a.intent.setHold(holdActive(combat, menuUp(a.shown()), a.in().IsKeyPressed(ebiten.KeyTab), a.targetButtonHeld()), combat)
 }
 
 // targetButtonHeld runs every combat frame. It reports whether the left
@@ -1161,14 +1096,14 @@ func screenSidebar(m tea.Model) sidebarText {
 		if m.SaveNotice != "" {
 			hint = m.SaveNotice
 		}
-		return sidebarText{Round: "HUB", Keys: "1-5=Zone  ESC=Title", Hint: hint}
+		return sidebarText{Round: "HUB", Keys: "1-5=Zone  ESC=Menu", Hint: hint}
 	case model.PhaseExpeditionEnded:
-		return sidebarText{Round: "EXPEDITION OVER", Keys: "SPACE=Hub  ESC=Quit", Hint: m.SaveNotice}
+		return sidebarText{Round: "EXPEDITION OVER", Keys: "SPACE=Hub  ESC=Menu", Hint: m.SaveNotice}
 	case model.PhaseCampaignWon:
-		return sidebarText{Round: "CAMPAIGN WON", Keys: "SPACE=Title  ESC=Quit", Hint: m.SaveNotice}
+		return sidebarText{Round: "CAMPAIGN WON", Keys: "SPACE=Title  ESC=Menu", Hint: m.SaveNotice}
 	case model.PhaseMenu, model.PhaseCombat, model.PhaseInterCombat:
 	}
-	return sidebarText{Round: "WULFAZ", Keys: "SPACE=Start  ESC=Quit"}
+	return sidebarText{Round: "WULFAZ", Keys: "SPACE=Start  ESC=Menu"}
 }
 
 // fightID tells fights apart for the view's per-fight trackers (impacts,
@@ -1176,9 +1111,4 @@ func screenSidebar(m tea.Model) sidebarText {
 // retried fight 1 needs the expedition too (spec N).
 func fightID(m tea.Model) int {
 	return m.Campaign.Expeditions<<16 | m.FightNumber
-}
-
-// canAbandon reports whether the action list offers ExpeditionAbandoned.
-func canAbandon(m tea.Model) bool {
-	return len(tea.ActionsWhere(m, 0, func(k tea.ActionKey) bool { return k.Type == "ExpeditionAbandoned" })) > 0
 }

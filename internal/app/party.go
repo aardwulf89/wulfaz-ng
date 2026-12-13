@@ -81,18 +81,6 @@ func releaseAction(regions []renderer.HitRegion, pt image.Point, m tea.Model, pr
 	return tea.KeyFor[model.ItemDropped](tea.ActionKey{Loc: renderer.DropTarget(regions, pt, m.Equipped)}), true
 }
 
-// escapeAction is ESC in the party view: cancel a drag, else leave the
-// campaign from the hub or abandon the expedition between fights.
-func escapeAction(m tea.Model) tea.ActionKey {
-	if m.ItemDrag.Active && (m.Phase == model.PhaseInterCombat || m.Phase == model.PhaseHub) {
-		return tea.KeyFor[model.ItemDragCancelled](tea.ActionKey{})
-	}
-	if m.Phase == model.PhaseHub {
-		return tea.KeyFor[model.CampaignLeft](tea.ActionKey{})
-	}
-	return tea.KeyFor[model.ExpeditionAbandoned](tea.ActionKey{})
-}
-
 // wheelRows adds a wheel offset to the accumulator and returns the whole
 // notches to scroll (truncated toward 0) and the remainder.
 func wheelRows(acc, yoff float64) (int, float64) {

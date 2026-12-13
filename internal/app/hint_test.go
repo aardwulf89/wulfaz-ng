@@ -13,17 +13,14 @@ import (
 // where Update takes the abandon.
 func TestInterCombatKeysText(t *testing.T) {
 	for n, want := range map[int]string{
-		0: "ESC=Abandon",
-		1: "1=Select  ESC=Abandon",
-		2: "1/2=Select  ESC=Abandon",
-		3: "1/2/3=Select  ESC=Abandon",
+		0: "ESC=Menu",
+		1: "1=Select  ESC=Menu",
+		2: "1/2=Select  ESC=Menu",
+		3: "1/2/3=Select  ESC=Menu",
 	} {
-		if got := interCombatKeysText(n, true); got != want {
-			t.Errorf("interCombatKeysText(%d, true) = %q, want %q", n, got, want)
+		if got := interCombatKeysText(n); got != want {
+			t.Errorf("interCombatKeysText(%d) = %q, want %q", n, got, want)
 		}
-	}
-	if got := interCombatKeysText(2, false); got != "1/2=Select" {
-		t.Errorf("interCombatKeysText(2, false) = %q, want 1/2=Select", got)
 	}
 }
 
@@ -37,13 +34,13 @@ func rewardScreen(n int) tea.Model {
 	}
 }
 
-// Final review minors 3 and 4: the boss's reward screen names the boss
-// fight and does not offer an abandon Update refuses.
+// Final review minor 3: the boss's reward screen names the boss fight.
+// Escape opens the menu on both (P3b); the menu lists Abandon only where
+// Update takes it.
 func TestInterCombatSidebar(t *testing.T) {
-	if got := interCombatSidebar(rewardScreen(1)); got.Round != "Fight 2/2 — Zone One" || got.Keys != "1/2=Select  ESC=Abandon" {
-		t.Errorf("after fight 1: %+v", got)
-	}
-	if got := interCombatSidebar(rewardScreen(2)); got.Round != "Fight 2/2 — Zone One" || got.Keys != "1/2=Select" {
-		t.Errorf("after the boss: %+v, want the boss's label and no ESC=Abandon", got)
+	for n := 1; n <= 2; n++ {
+		if got := interCombatSidebar(rewardScreen(n)); got.Round != "Fight 2/2 — Zone One" || got.Keys != "1/2=Select  ESC=Menu" {
+			t.Errorf("after fight %d: %+v", n, got)
+		}
 	}
 }

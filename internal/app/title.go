@@ -7,7 +7,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"time"
 
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
@@ -16,7 +15,8 @@ import (
 )
 
 // The title screen (spec N, N2): Continue when a usable save exists, New
-// Campaign always, and a confirm before New Campaign replaces any save file.
+// Campaign always, and a Y/N confirm (the menu's, P3b) before New Campaign
+// replaces any save file.
 // This is view state, read from disk each time the title opens.
 
 // savePath is where the campaign is saved: WULFAZ_SAVE when set, else
@@ -37,8 +37,6 @@ type titleState struct {
 	data        []byte // the usable save file's bytes, if canContinue
 	canContinue bool   // the save loads: Continue is offered
 	hasFile     bool   // a save file exists, usable or not: New Campaign confirms
-	confirm     bool   // New Campaign was pressed once over a save file
-	armedAt     int64  // when confirm was set (unix ns), for confirmGuard
 	notice      string // why the save file can't be loaded
 }
 
@@ -72,31 +70,22 @@ const (
 	titleChoiceUnknown titleChoice = iota
 	titleContinue                  // resume the saved campaign
 	titleNew                       // start a new campaign (confirmed over a save file)
-	titleCancel                    // back out of the confirm
 )
 
-// confirmGuard is how long after arming the confirm a second New Campaign
-// press is ignored, so a double-click can't replace the save unseen.
-const confirmGuard = int64(400 * time.Millisecond)
-
-// chooseTitle acts on a title-screen input made at now (unix ns).
-func (a *App) chooseTitle(c titleChoice, now int64) {
+// chooseTitle acts on a title-screen input. New Campaign over a save file
+// opens its confirm; Y on it starts the campaign (confirmYes).
+func (a *App) chooseTitle(c titleChoice) {
 	switch c {
 	case titleContinue:
 		if a.title.canContinue {
 			a.resumeCampaign()
 		}
 	case titleNew:
-		if a.title.hasFile && !a.title.confirm {
-			a.title.confirm, a.title.armedAt = true, now
-			return
-		}
-		if a.title.confirm && now-a.title.armedAt < confirmGuard {
+		if a.title.hasFile {
+			a.do(tea.KeyFor[model.NewCampaignRequested](tea.ActionKey{}))
 			return
 		}
 		a.startCampaign()
-	case titleCancel:
-		a.title.confirm = false
 	case titleChoiceUnknown:
 	}
 }
@@ -128,12 +117,9 @@ func (a *App) resumeCampaign() {
 
 // titleSidebar is the title screen's sidebar text.
 func titleSidebar(t titleState) sidebarText {
-	keys := "SPACE=New Campaign  ESC=Quit"
-	switch {
-	case t.confirm:
-		keys = "SPACE=Replace save  ESC=Cancel"
-	case t.canContinue:
-		keys = "SPACE=Continue  N=New Campaign  ESC=Quit"
+	keys := "SPACE=New Campaign  ESC=Menu"
+	if t.canContinue {
+		keys = "SPACE=Continue  N=New Campaign  ESC=Menu"
 	}
 	return sidebarText{Round: "WULFAZ", Keys: keys, Hint: t.notice}
 }

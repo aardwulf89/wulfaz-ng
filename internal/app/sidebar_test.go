@@ -97,10 +97,10 @@ func TestScreenSidebar(t *testing.T) {
 		phase model.GamePhase
 		want  sidebarText
 	}{
-		{model.PhaseMenu, sidebarText{Round: "WULFAZ", Keys: "SPACE=Start  ESC=Quit"}},
-		{model.PhaseHub, sidebarText{Round: "HUB", Keys: "1-5=Zone  ESC=Title", Hint: "Pick a zone. Drag items between slots and bag"}},
-		{model.PhaseExpeditionEnded, sidebarText{Round: "EXPEDITION OVER", Keys: "SPACE=Hub  ESC=Quit"}},
-		{model.PhaseCampaignWon, sidebarText{Round: "CAMPAIGN WON", Keys: "SPACE=Title  ESC=Quit"}},
+		{model.PhaseMenu, sidebarText{Round: "WULFAZ", Keys: "SPACE=Start  ESC=Menu"}},
+		{model.PhaseHub, sidebarText{Round: "HUB", Keys: "1-5=Zone  ESC=Menu", Hint: "Pick a zone. Drag items between slots and bag"}},
+		{model.PhaseExpeditionEnded, sidebarText{Round: "EXPEDITION OVER", Keys: "SPACE=Hub  ESC=Menu"}},
+		{model.PhaseCampaignWon, sidebarText{Round: "CAMPAIGN WON", Keys: "SPACE=Title  ESC=Menu"}},
 	} {
 		if got := screenSidebar(tea.Model{Phase: tc.phase}); got != tc.want {
 			t.Errorf("phase %d: %+v, want %+v", tc.phase, got, tc.want)

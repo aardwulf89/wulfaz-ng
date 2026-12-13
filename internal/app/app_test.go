@@ -84,8 +84,14 @@ func TestCampaignSmoke_HubAbandonResults(t *testing.T) {
 	if m = a.rt.Model(); m.Phase != model.PhaseInterCombat || m.Campaign.ZoneID != "marches" {
 		t.Fatalf("after zone 0: phase %d zone %q, want the Borderlands fight card", m.Phase, m.Campaign.ZoneID)
 	}
-	if !a.do(escapeAction(m)) {
-		t.Fatal("ESC between fights not taken")
+	for _, k := range []tea.ActionKey{
+		tea.KeyFor[model.MenuOpened](tea.ActionKey{}),
+		tea.KeyFor[model.AbandonRequested](tea.ActionKey{}),
+		tea.KeyFor[model.ExpeditionAbandoned](tea.ActionKey{}),
+	} {
+		if !a.do(k) {
+			t.Fatalf("%s between fights not taken", k.Type)
+		}
 	}
 	m = a.rt.Model()
 	if m.Phase != model.PhaseExpeditionEnded {

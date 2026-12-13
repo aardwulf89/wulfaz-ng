@@ -423,10 +423,7 @@ func TestLightPanels_SameSelectionKeepsPanels(t *testing.T) {
 }
 
 func TestCombatKeysText(t *testing.T) {
-	if got := combatKeysText(model.CombatModel{Phase: model.CombatActive}); got != "ESC=Close/Pause  TAB=Targeting" {
-		t.Errorf("active: %q", got)
-	}
-	if got := combatKeysText(model.CombatModel{Phase: model.CombatPaused}); got != "ESC=Resume  UP/DN  L/R" {
-		t.Errorf("paused: %q", got)
+	if got := combatKeysText(); got != "ESC=Close/Menu  TAB=Targeting" {
+		t.Errorf("combatKeysText() = %q", got)
 	}
 }

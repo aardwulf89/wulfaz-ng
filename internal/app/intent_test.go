@@ -89,16 +89,19 @@ func TestHoldActive(t *testing.T) {
 		name       string
 		dicePhase  model.DicePhase
 		phase      model.CombatPhase
+		menu       bool
 		confirm    bool
 		tab, press bool
 		want       bool
 	}{
-		{"tab in command", model.DicePhasePlayerCommand, model.CombatActive, false, true, false, true},
-		{"tab in command, confirm pending", model.DicePhasePlayerCommand, model.CombatActive, true, true, false, true},
-		{"tab in preview", model.DicePhasePreview, model.CombatActive, false, true, false, false},
-		{"button in execution", model.DicePhaseExecution, model.CombatActive, false, false, true, true},
-		{"button while paused", model.DicePhaseExecution, model.CombatPaused, false, false, true, false},
-		{"nothing", model.DicePhasePlayerCommand, model.CombatActive, false, false, false, false},
+		{"tab in command", model.DicePhasePlayerCommand, model.CombatActive, false, false, true, false, true},
+		{"tab in command, confirm pending", model.DicePhasePlayerCommand, model.CombatActive, false, true, true, false, true},
+		{"tab in preview", model.DicePhasePreview, model.CombatActive, false, false, true, false, false},
+		{"button in execution", model.DicePhaseExecution, model.CombatActive, false, false, false, true, true},
+		{"button under the menu", model.DicePhaseExecution, model.CombatActive, true, false, false, true, false},
+		{"tab under the menu", model.DicePhasePlayerCommand, model.CombatActive, true, false, true, false, false},
+		{"button after the fight", model.DicePhaseExecution, model.CombatResolved, false, false, false, true, false},
+		{"nothing", model.DicePhasePlayerCommand, model.CombatActive, false, false, false, false, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -106,7 +109,7 @@ func TestHoldActive(t *testing.T) {
 			c.DicePhase = tt.dicePhase
 			c.Phase = tt.phase
 			c.EndTurnConfirmPending = tt.confirm
-			if got := holdActive(c, tt.tab, tt.press); got != tt.want {
+			if got := holdActive(c, tt.menu, tt.tab, tt.press); got != tt.want {
 				t.Errorf("holdActive = %v, want %v", got, tt.want)
 			}
 		})

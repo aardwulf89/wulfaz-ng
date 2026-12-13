@@ -463,22 +463,21 @@ func TestPollCombatInput_SlotKeys(t *testing.T) {
 // (spec P, Escape).
 func TestPollInput_Escape(t *testing.T) {
 	tests := []struct {
-		name      string
-		setup     func(c *model.CombatModel)
-		panel     bool
-		wantPhase model.CombatPhase
-		wantSel   string
+		name     string
+		setup    func(c *model.CombatModel)
+		panel    bool
+		wantMenu bool
+		wantSel  string
 	}{
-		{name: "panel open closes it", panel: true, wantPhase: model.CombatActive},
-		{name: "selection deselects", setup: func(c *model.CombatModel) { c.SelectedUnitID = "H" }, wantPhase: model.CombatActive},
-		{name: "spell deselects", setup: func(c *model.CombatModel) { c.SelectedSpell = model.SpellBurst; c.Mana = model.BurstCost }, wantPhase: model.CombatActive},
-		{name: "nothing pauses", wantPhase: model.CombatPaused},
-		{name: "confirm with panel closes it", setup: func(c *model.CombatModel) { c.EndTurnConfirmPending = true }, panel: true, wantPhase: model.CombatActive},
+		{name: "panel open closes it", panel: true},
+		{name: "selection deselects", setup: func(c *model.CombatModel) { c.SelectedUnitID = "H" }},
+		{name: "spell deselects", setup: func(c *model.CombatModel) { c.SelectedSpell = model.SpellBurst; c.Mana = model.BurstCost }},
+		{name: "nothing opens the menu", wantMenu: true},
+		{name: "confirm with panel closes it", setup: func(c *model.CombatModel) { c.EndTurnConfirmPending = true }, panel: true},
 		{
-			name:      "confirm with selection pauses",
-			setup:     func(c *model.CombatModel) { c.EndTurnConfirmPending = true; c.SelectedUnitID = "H" },
-			wantPhase: model.CombatPaused,
-			wantSel:   "H",
+			name:    "confirm with selection cancels the confirm",
+			setup:   func(c *model.CombatModel) { c.EndTurnConfirmPending = true; c.SelectedUnitID = "H" },
+			wantSel: "H",
 		},
 	}
 	for _, tt := range tests {
@@ -492,15 +491,18 @@ func TestPollInput_Escape(t *testing.T) {
 				a.panels.apply(panelAction{Kind: actOpenDie, UnitID: "A"}, a.intent, 0)
 			}
 			in.key(ebiten.KeyEscape)
-			a.pollInput()
+			a.pollInput(t0)
 			got := a.rt.Model().Combat
-			if got.Phase != tt.wantPhase {
-				t.Errorf("combat phase = %v, want %v", got.Phase, tt.wantPhase)
+			if open := a.rt.Model().Menu.Open; open != tt.wantMenu {
+				t.Errorf("menu open = %v, want %v", open, tt.wantMenu)
+			}
+			if got.EndTurnConfirmPending && !tt.panel {
+				t.Error("end-turn prompt still up")
 			}
 			if got.SelectedUnitID != tt.wantSel {
 				t.Errorf("selected = %q, want %q", got.SelectedUnitID, tt.wantSel)
 			}
-			if got.Phase == model.CombatActive && got.SelectedSpell != "" {
+			if got.SelectedSpell != "" {
 				t.Errorf("spell = %q, want none", got.SelectedSpell)
 			}
 			if open := openPanels(&a.panels); len(open) != 0 {

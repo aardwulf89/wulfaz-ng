@@ -55,16 +55,19 @@ func (t clickTarget) matches(u clickTarget) bool {
 	return t == u && (t.Type != "" || t.inArea)
 }
 
-// clickScope is the screen a press began on. A release on another screen, or
-// after combat paused or resumed, is no click.
+// clickScope is the screen a press began on. A release on another screen,
+// after combat's phase changed, or after the menu or a confirm opened or
+// closed, is no click (P3b).
 type clickScope struct {
-	Phase  model.GamePhase
-	Combat model.CombatPhase
+	Phase   model.GamePhase
+	Combat  model.CombatPhase
+	Menu    bool
+	Confirm model.MenuConfirm
 }
 
 // scopeOf is m's click scope.
 func scopeOf(m tea.Model) clickScope {
-	return clickScope{Phase: m.Phase, Combat: m.Combat.Phase}
+	return clickScope{Phase: m.Phase, Combat: m.Combat.Phase, Menu: m.Menu.Open, Confirm: m.Menu.Confirm}
 }
 
 // buttonClick is one button's press record and this frame's click.

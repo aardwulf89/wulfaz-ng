@@ -95,18 +95,6 @@ func TestReleaseAction_ButtonUpWithoutJustReleased(t *testing.T) {
 	}
 }
 
-// Review Focus 4: ESC mid-drag cancels and never quits.
-func TestEscapeAction(t *testing.T) {
-	_, m := partyFixture()
-	if got := escapeAction(m); got != tea.KeyOf(model.ExpeditionAbandoned{}) {
-		t.Errorf("no drag: %#v, want ExpeditionAbandoned", got)
-	}
-	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
-	if got := escapeAction(m); got != tea.KeyOf(model.ItemDragCancelled{}) {
-		t.Errorf("drag: %#v, want ItemDragCancelled", got)
-	}
-}
-
 func TestWheelRows(t *testing.T) {
 	for _, tc := range []struct {
 		acc, yoff float64
@@ -136,18 +124,6 @@ func hubFixture() ([]renderer.HitRegion, tea.Model) {
 	}}}
 	m.Campaign.Cleared = map[string]bool{}
 	return regions, m
-}
-
-// Review Focus 4: ESC in the hub cancels a drag before it leaves.
-func TestEscapeAction_Hub(t *testing.T) {
-	_, m := hubFixture()
-	if got := escapeAction(m); got != tea.KeyOf(model.CampaignLeft{}) {
-		t.Errorf("hub, no drag: %#v, want CampaignLeft", got)
-	}
-	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
-	if got := escapeAction(m); got != tea.KeyOf(model.ItemDragCancelled{}) {
-		t.Errorf("hub, drag: %#v, want ItemDragCancelled", got)
-	}
 }
 
 func TestChoiceKey(t *testing.T) {
