@@ -96,10 +96,18 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/P.md",
-      "plan": null,
+      "plan": "docs/superpowers/plans/P3a.md",
       "closing": {
         "rulings": [
-          "P3 Plan: P3 split into P3a (the save is the Model) and P3b (one pause menu for Escape), P3b depending on P3a, after the partner approved building the save system first as its own part of P3; a split, not an added P4, since record rules add phases only at the end round and only last."
+          "P3 Plan: P3 split into P3a (the save is the Model) and P3b (one pause menu for Escape), P3b depending on P3a, after the partner approved building the save system first as its own part of P3; a split, not an added P4, since record rules add phases only at the end round and only last.",
+          "P3a Plan: the Execution Handoff of writing-plans was answered by the standing approval of chaining-plans: Native (this session).",
+          "P3a Plan: the save's format is a shape hash of tea.Model's type (minus Content, Settings, SavePath, SaveNotice), not a hand-bumped number, so any Model change refuses an older save with no bump to forget.",
+          "P3a Plan: the Runtime runs the Model's autosave Cmd after Do's and Send's whole Cmd chain settles; a save returned from Update would record a state whose pending Cmd is lost. autosave stays a pure Model method; it returns nil for an empty SavePath, PhaseMenu and PhaseCampaignWon. Cheats do not save.",
+          "P3a Plan: model.CampaignResumed carries the save's bytes (Data []byte), since model cannot import tea.Model; Update decodes it with the pure DecodeSave.",
+          "P3a Plan: a fight saved in CombatActive resumes in today's CombatPaused at cursor 0, standing in for P3b's shared menu.",
+          "P3a Plan: DecodeSave checks only ids later code looks up in Content (zones, unit templates, items, encounters); the old roster/slot integrity checks go, per 'refused only when an id it references is missing'.",
+          "P3a Plan: resumeCampaign primes the impact tracker to the resumed fight's NextActionSeq, so a mid-fight Continue plays no burst of past impacts.",
+          "P3a Plan: the sim's checkSerialize round-trips every step's Model through EncodeSave/DecodeSave, proving each reachable state resumable."
         ],
         "unfinished": [],
         "learned": null,
