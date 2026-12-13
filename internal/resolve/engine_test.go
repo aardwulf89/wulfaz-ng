@@ -131,9 +131,10 @@ func TestResolve(t *testing.T) {
 			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
 		},
 		{
-			name:   "mana face",
+			name:   "mana face gains mana through the engine",
 			combat: combatWith(heroes(), foes(0), die("p1", entity.DieMana, 2)),
-			action: model.Action{SourceUnitID: "p1", TargetUnitID: "e1"},
+			action: model.Action{SourceUnitID: "p1", TargetUnitID: "p1"},
+			want:   []model.Event{{Kind: model.EventManaGained, TargetUnitID: "p1", Value: 2}},
 		},
 		{
 			name:   "burst on enemy",

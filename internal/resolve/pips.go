@@ -1,0 +1,139 @@
+package resolve
+
+import (
+	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
+)
+
+// pipLimit bounds computed pips both ways (Ref §4.1).
+const pipLimit = 999
+
+// clampPips bounds v to [-pipLimit, pipLimit].
+func clampPips(v int) int { return min(max(v, -pipLimit), pipLimit) }
+
+// FacePips returns the computed pips of face index face on unitID's die: the
+// effective face's value (Ref §4.1 step 1) with its user-condition keywords
+// (step 4) applied in authored order, clamped to ±999. Target-condition
+// multipliers (step 5) are per hit and not included. An unknown face is 0.
+func FacePips(combat model.CombatModel, unitID string, face int) int {
+	faces := EffectiveFaces(combat, unitID)
+	if face < 0 || face >= len(faces) {
+		return 0
+	}
+	return userPips(combat, unitID, faces[face], 0)
+}
+
+// CurrentPips returns unitID's current effective face and its computed pips.
+// A unit with no rolled die shows a blank face of 0 pips.
+func CurrentPips(combat model.CombatModel, unitID string) (entity.DieFace, int) {
+	f := currentFace(combat, unitID)
+	return f, userPips(combat, unitID, f, 0)
+}
+
+// currentFace is unitID's current effective face, blank when it has none.
+func currentFace(combat model.CombatModel, unitID string) entity.DieFace {
+	faces := EffectiveFaces(combat, unitID)
+	i := combat.RolledDice[unitID].FaceIndex
+	if i < 0 || i >= len(faces) {
+		return entity.DieFace{Type: entity.DieBlank}
+	}
+	return faces[i]
+}
+
+// userPips is f's value with its ClassUser keywords applied in order on the
+// running total. A multiplier xK adds value × (K-1). depth > 0 means the
+// pips are read inside a projection, where deathwish and defy don't nest.
+func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth int) int {
+	v := clampPips(f.Value)
+	u, _ := findUnit(combat, unitID)
+	for _, k := range f.Keywords {
+		switch k {
+		case entity.KeywordPristine:
+			if health(u) == maxHealth(u) {
+				v *= 2
+			}
+		case entity.KeywordDeathwish:
+			// Q2.5: x2 when the projection has the user dead.
+		case entity.KeywordSteel:
+			v += u.Attributes["shields"].Base
+		case entity.KeywordBloodlust:
+			v += damagedOpponents(combat, unitID)
+		case entity.KeywordDefy:
+			// Q2.5: + the user's projected hp loss.
+		case entity.KeywordCharged:
+			if combat.IsPlayerUnit(unitID) {
+				v += combat.Mana
+			}
+		case entity.KeywordEra:
+			v += max(0, combat.Round-1) // turns completed (oracle item 4)
+		case entity.KeywordInvalid, entity.KeywordDamage, entity.KeywordShield, entity.KeywordHeal,
+			entity.KeywordCleave, entity.KeywordDescend, entity.KeywordHeavy, entity.KeywordEliminate,
+			entity.KeywordEngage, entity.KeywordCruel, entity.KeywordPain, entity.KeywordSelfHeal,
+			entity.KeywordSelfShield, entity.KeywordManaGain, entity.KeywordDeath, entity.KeywordGrowth,
+			entity.KeywordDecay, entity.KeywordGroooooowth, entity.KeywordSingleUse, entity.KeywordRampage,
+			entity.KeywordRescue, entity.KeywordGuilt, entity.KeywordRepel, entity.KeywordSticky,
+			entity.KeywordStasis, entity.KeywordMandatory:
+			// not a user-condition keyword
+		}
+		v = clampPips(v)
+	}
+	_ = depth
+	return v
+}
+
+// targetMultiplied is v with f's target-condition keywords (engage, cruel)
+// applied in order against target t (Ref §4.1 step 5).
+func targetMultiplied(v int, f entity.DieFace, t entity.Unit) int {
+	for _, k := range f.Keywords {
+		if targetCondition(k, t) {
+			v = clampPips(v * 2)
+		}
+	}
+	return v
+}
+
+// targetCondition reports whether k is a target-condition keyword whose
+// condition holds for t.
+func targetCondition(k entity.Keyword, t entity.Unit) bool {
+	switch k {
+	case entity.KeywordEngage:
+		return health(t) == maxHealth(t)
+	case entity.KeywordCruel:
+		return health(t) <= maxHealth(t)/2
+	case entity.KeywordInvalid, entity.KeywordDamage, entity.KeywordShield, entity.KeywordHeal,
+		entity.KeywordCleave, entity.KeywordDescend, entity.KeywordHeavy, entity.KeywordEliminate,
+		entity.KeywordPristine, entity.KeywordDeathwish, entity.KeywordSteel, entity.KeywordBloodlust,
+		entity.KeywordDefy, entity.KeywordCharged, entity.KeywordEra, entity.KeywordPain,
+		entity.KeywordSelfHeal, entity.KeywordSelfShield, entity.KeywordManaGain, entity.KeywordDeath,
+		entity.KeywordGrowth, entity.KeywordDecay, entity.KeywordGroooooowth, entity.KeywordSingleUse,
+		entity.KeywordRampage, entity.KeywordRescue, entity.KeywordGuilt, entity.KeywordRepel,
+		entity.KeywordSticky, entity.KeywordStasis, entity.KeywordMandatory:
+	}
+	return false
+}
+
+// damagedOpponents counts unitID's living opponents below max health.
+func damagedOpponents(combat model.CombatModel, unitID string) int {
+	foes := combat.EnemyUnits
+	if combat.IsEnemyUnit(unitID) {
+		foes = combat.PlayerUnits
+	}
+	n := 0
+	for _, u := range foes {
+		if u.IsAlive() && health(u) < maxHealth(u) {
+			n++
+		}
+	}
+	return n
+}
+
+// health is u's health, 0 when it has none.
+func health(u entity.Unit) int { return u.Attributes["health"].Base }
+
+// maxHealth is u's max_health, its health when it has none.
+func maxHealth(u entity.Unit) int {
+	if mh, ok := u.Attributes["max_health"]; ok {
+		return mh.Base
+	}
+	return health(u)
+}
