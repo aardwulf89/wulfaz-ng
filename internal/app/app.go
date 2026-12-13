@@ -585,18 +585,19 @@ func (a *App) pollCombatInput() {
 		return
 	}
 
+	// Clicks act on release over what was pressed (spec P, Click on release).
+	leftPt, left := a.clicks.clicked(ebiten.MouseButtonLeft)
+	rightPt, right := a.clicks.clicked(ebiten.MouseButtonRight)
+
 	// Light panels take a click first in every dice phase (spec M G5), the
 	// end-turn confirm included: they are view only. A click they take, or
-	// one that starts on the target button, reaches nothing else; the
-	// frame's keys still act.
-	clickTaken := a.routePanelClick(combat) ||
-		in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) &&
-			targetRegionAt(a.hitRegions, image.Pt(in.CursorPosition()))
+	// one on the target button, reaches nothing else; the frame's keys
+	// still act.
+	clickTaken := a.routePanelClick(combat) || left && targetRegionAt(a.hitRegions, leftPt)
 	// A click outside the game area (the sidebar) does nothing on the board
 	// (spec P).
-	onBoard := !clickTaken && a.gameUI.IsMouseInGameArea(in.CursorPosition())
-	leftClick := onBoard && in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
-	rightClick := onBoard && in.IsMouseButtonJustPressed(ebiten.MouseButtonRight)
+	leftClick := !clickTaken && left && a.gameUI.IsMouseInGameArea(leftPt.X, leftPt.Y)
+	rightClick := !clickTaken && right && a.gameUI.IsMouseInGameArea(rightPt.X, rightPt.Y)
 
 	// PREVIEW PHASE: any click advances to PlayerCommand; a click on a hero
 	// also toggles its lock, as in the lock phase (spec P). A number key is a
@@ -616,7 +617,7 @@ func (a *App) pollCombatInput() {
 		}
 		if leftClick {
 			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
-			if id, ok := lockToggleTarget(a.hitRegions, image.Pt(in.CursorPosition()), combat); ok {
+			if id, ok := lockToggleTarget(a.hitRegions, leftPt, combat); ok {
 				a.do(tea.KeyFor[model.DieLockToggled](tea.ActionKey{Unit: id}))
 			}
 		}
@@ -710,14 +711,12 @@ func (a *App) pollCombatInput() {
 
 		// Left-click = lock toggle OR select/target (depending on lock state)
 		if leftClick {
-			mx, my := in.CursorPosition()
-			a.handleLeftClick(mx, my)
+			a.handleLeftClick(leftPt.X, leftPt.Y)
 		}
 
 		// Right-click = cancel selection OR unlock die (depending on state)
 		if rightClick {
-			mx, my := in.CursorPosition()
-			pt := image.Point{mx, my}
+			pt := rightPt
 			if k, ok := rightClickAction(a.hitRegions, pt, combat); ok && a.do(k) {
 				switch k.Type {
 				case tea.KeyFor[model.DieUnlocked](tea.ActionKey{}).Type:
@@ -739,22 +738,23 @@ func (a *App) closePanels() {
 	a.panels.closeAll(a.intent, time.Now().UnixNano())
 }
 
-// routePanelClick offers a left or right click in the game area to the
-// light panels and applies the action if they consume it.
+// routePanelClick offers this frame's left (else right) click in the game
+// area to the light panels and applies the action if they consume it.
 func (a *App) routePanelClick(combat model.CombatModel) bool {
 	if combat.DicePhase == model.DicePhaseNone {
 		return false
 	}
-	in := a.in()
-	left := in.IsMouseButtonJustPressed(ebiten.MouseButtonLeft)
-	if !left && !in.IsMouseButtonJustPressed(ebiten.MouseButtonRight) {
+	pt, left := a.clicks.clicked(ebiten.MouseButtonLeft)
+	if !left {
+		var right bool
+		if pt, right = a.clicks.clicked(ebiten.MouseButtonRight); !right {
+			return false
+		}
+	}
+	if !a.gameUI.IsMouseInGameArea(pt.X, pt.Y) {
 		return false
 	}
-	mx, my := in.CursorPosition()
-	if !a.gameUI.IsMouseInGameArea(mx, my) {
-		return false
-	}
-	act, ok := panelClick(a.hitRegions, image.Pt(mx, my), combat, a.panels.stack, !left)
+	act, ok := panelClick(a.hitRegions, pt, combat, a.panels.stack, !left)
 	if ok {
 		a.panels.apply(act, a.intent, time.Now().UnixNano())
 	}

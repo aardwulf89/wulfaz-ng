@@ -183,7 +183,7 @@ func TestRoutePanelClick(t *testing.T) {
 			if tt.outside {
 				a.gameUI.CenterRect = image.Rect(500, 500, 1000, 1000)
 			}
-			in.press(tt.button, tt.pt)
+			clickAt(a, in, tt.button, tt.pt)
 			if got := a.routePanelClick(combat); got != tt.wantConsumed {
 				t.Errorf("consumed = %v, want %v", got, tt.wantConsumed)
 			}
@@ -213,7 +213,7 @@ func TestPollCombatInput_ConsumedClickKeepsKeys(t *testing.T) {
 			combat := panelCombat()
 			combat.EndTurnConfirmPending = true
 			a, in := inputApp(combat)
-			in.press(ebiten.MouseButtonLeft, tt.pt)
+			clickAt(a, in, ebiten.MouseButtonLeft, tt.pt)
 			in.key(ebiten.KeyN)
 			a.pollCombatInput()
 			assertPanels(t, &a.panels, tt.wantPanels...)
@@ -241,7 +241,7 @@ func TestPollCombatInput_TakenClickReachesNothingElse(t *testing.T) {
 			combat := panelCombat()
 			combat.DicePhase = model.DicePhasePreview
 			a, in := inputApp(combat)
-			in.press(ebiten.MouseButtonLeft, tt.pt)
+			clickAt(a, in, ebiten.MouseButtonLeft, tt.pt)
 			a.pollCombatInput()
 			continued := a.rt.Model().Combat.DicePhase != model.DicePhasePreview
 			if continued != tt.wantContinue {
@@ -309,7 +309,7 @@ func TestPollCombatInput_SidebarClick(t *testing.T) {
 			tt.setup(&combat)
 			a, in := inputApp(combat)
 			a.gameUI.CenterRect = image.Rect(500, 500, 1000, 1000) // ptEmpty is outside
-			in.press(tt.button, ptEmpty)
+			clickAt(a, in, tt.button, ptEmpty)
 			a.pollCombatInput()
 			tt.check(t, a.rt.Model().Combat)
 		})
@@ -335,7 +335,7 @@ func TestPollCombatInput_PreviewHeroClick(t *testing.T) {
 			combat.DicePhase = model.DicePhasePreview
 			lockPhase(&combat)
 			a, in := inputApp(combat)
-			in.press(ebiten.MouseButtonLeft, tt.pt)
+			clickAt(a, in, ebiten.MouseButtonLeft, tt.pt)
 			a.pollCombatInput()
 			got := a.rt.Model().Combat
 			if got.DicePhase != tt.wantPhase {
@@ -356,20 +356,20 @@ func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
 	tests := []struct {
 		name     string
 		setup    func(c *model.CombatModel)
-		act      func(in *fakeInput)
+		act      func(a *App, in *fakeInput)
 		wantOpen bool
 	}{
-		{name: "backspace in dice use with nothing to undo", act: func(in *fakeInput) { in.key(ebiten.KeyBackspace) }},
-		{name: "z in dice use with nothing to undo", act: func(in *fakeInput) { in.key(ebiten.KeyZ) }},
-		{name: "enter in dice use", act: func(in *fakeInput) { in.key(ebiten.KeyEnter) }},
-		{name: "y on the confirm", setup: confirm, act: func(in *fakeInput) { in.key(ebiten.KeyY) }},
-		{name: "n on the confirm", setup: confirm, act: func(in *fakeInput) { in.key(ebiten.KeyN) }},
-		{name: "r while rolling", setup: rolling, act: func(in *fakeInput) { in.key(ebiten.KeyR) }, wantOpen: true},
-		{name: "backspace while rolling", setup: rolling, act: func(in *fakeInput) { in.key(ebiten.KeyBackspace) }, wantOpen: true},
+		{name: "backspace in dice use with nothing to undo", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyBackspace) }},
+		{name: "z in dice use with nothing to undo", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyZ) }},
+		{name: "enter in dice use", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyEnter) }},
+		{name: "y on the confirm", setup: confirm, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyY) }},
+		{name: "n on the confirm", setup: confirm, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyN) }},
+		{name: "r while rolling", setup: rolling, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyR) }, wantOpen: true},
+		{name: "backspace while rolling", setup: rolling, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyBackspace) }, wantOpen: true},
 		{
 			name:  "right-click unlock",
 			setup: func(c *model.CombatModel) { c.RerollsRemaining = 1 },
-			act:   func(in *fakeInput) { in.press(ebiten.MouseButtonRight, ptH) },
+			act:   func(a *App, in *fakeInput) { clickAt(a, in, ebiten.MouseButtonRight, ptH) },
 		},
 	}
 	// The right-click unlock must have been accepted, not just closed panels.
@@ -382,7 +382,7 @@ func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
 			}
 			a, in := inputApp(combat)
 			a.panels.apply(panelAction{Kind: actOpenDie, UnitID: "A"}, a.intent, 0)
-			tt.act(in)
+			tt.act(a, in)
 			a.pollCombatInput()
 			if open := len(openPanels(&a.panels)) > 0; open != tt.wantOpen {
 				t.Errorf("panel open = %v, want %v", open, tt.wantOpen)
@@ -542,7 +542,7 @@ func TestPollCombatInput_RightClickWithSelection(t *testing.T) {
 				tt.setup(&combat)
 			}
 			a, in := inputApp(combat)
-			in.press(ebiten.MouseButtonRight, tt.pt)
+			clickAt(a, in, ebiten.MouseButtonRight, tt.pt)
 			a.pollCombatInput()
 			a.syncIntent(0)
 			if sel := a.rt.Model().Combat.SelectedUnitID; sel != "" {
@@ -561,7 +561,7 @@ func TestPollCombatInput_PreviewSlotKeyPreemptsClick(t *testing.T) {
 	combat.DicePhase = model.DicePhasePreview
 	lockPhase(&combat)
 	a, in := inputApp(combat)
-	in.press(ebiten.MouseButtonLeft, ptH)
+	clickAt(a, in, ebiten.MouseButtonLeft, ptH)
 	in.key(ebiten.Key2)
 	a.pollCombatInput()
 	got := a.rt.Model().Combat
@@ -570,5 +570,81 @@ func TestPollCombatInput_PreviewSlotKeyPreemptsClick(t *testing.T) {
 	}
 	if got.SelectedUnitID != "" {
 		t.Errorf("selected = %q, want none (one action per frame)", got.SelectedUnitID)
+	}
+}
+
+// A press with no release acts on nothing (spec P, Click on release).
+func TestPollCombatInput_PressAloneDoesNothing(t *testing.T) {
+	combat := panelCombat()
+	combat.DicePhase = model.DicePhasePreview
+	lockPhase(&combat)
+	a, in := inputApp(combat)
+	in.press(ebiten.MouseButtonLeft, ptH)
+	a.trackClicks()
+	a.pollCombatInput()
+	if got := a.rt.Model().Combat.DicePhase; got != model.DicePhasePreview {
+		t.Errorf("dice phase = %v, want preview", got)
+	}
+	if open := openPanels(&a.panels); len(open) != 0 {
+		t.Errorf("open panels = %+v, want none", open)
+	}
+}
+
+// A release over another target than the press is no click (spec P, Click on
+// release).
+func TestPollCombatInput_ReleaseElsewhere(t *testing.T) {
+	tests := []struct {
+		name           string
+		setup          func(c *model.CombatModel)
+		area           image.Rectangle
+		press, release image.Point
+		check          func(t *testing.T, a *App)
+	}{
+		{
+			name:    "hero to monster in lock phase",
+			setup:   lockPhase,
+			area:    image.Rect(0, 0, 1000, 1000),
+			press:   ptH,
+			release: ptE1,
+			check: func(t *testing.T, a *App) {
+				t.Helper()
+				if a.rt.Model().Combat.RolledDice["H"][0].Locked {
+					t.Error("H locked, want unlocked")
+				}
+			},
+		},
+		{
+			name:    "empty to sidebar in preview",
+			setup:   func(c *model.CombatModel) { c.DicePhase = model.DicePhasePreview },
+			area:    image.Rect(0, 0, 200, 1000),
+			press:   ptEmpty,
+			release: image.Pt(900, 900),
+			check: func(t *testing.T, a *App) {
+				t.Helper()
+				if got := a.rt.Model().Combat.DicePhase; got != model.DicePhasePreview {
+					t.Errorf("dice phase = %v, want preview", got)
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			tt.setup(&combat)
+			a, in := inputApp(combat)
+			a.gameUI.CenterRect = tt.area
+			in.press(ebiten.MouseButtonLeft, tt.press)
+			a.trackClicks()
+			a.pollCombatInput()
+			in.frame()
+			in.cursor = tt.release
+			in.release(ebiten.MouseButtonLeft)
+			a.trackClicks()
+			a.pollCombatInput()
+			tt.check(t, a)
+			if open := openPanels(&a.panels); len(open) != 0 {
+				t.Errorf("open panels = %+v, want none", open)
+			}
+		})
 	}
 }
