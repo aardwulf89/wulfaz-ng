@@ -265,7 +265,7 @@ type overlayLine struct {
 // model.PauseRow* with the cursor's marked, the resume key, and the target
 // button's description while its row is under the cursor (spec M D9).
 func pauseMenuLines(settings model.Settings, cursor int) []overlayLine {
-	labels := [model.PauseMenuItemCount]string{"Resolution", "Fullscreen", "VSync", "Target button", "Quit"}
+	labels := [model.PauseMenuItemCount]string{"Resolution", "Fullscreen", "VSync", "Target button", "Abandon expedition"}
 	idx := settings.ResolutionIndex
 	if idx < 0 || idx >= len(model.ResolutionPresets) {
 		idx = 0

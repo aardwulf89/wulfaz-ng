@@ -456,3 +456,34 @@ func TestItemGranted_InHub(t *testing.T) {
 		t.Errorf("phase %d bag %v, want a_item in the hub bag", m.Phase, m.Bag)
 	}
 }
+
+// Final review minor 1 (Review Focus 3): across several expeditions the same
+// choices give the same campaign, and re-entering a zone rolls anew.
+func TestCampaign_DeterministicAcrossExpeditions(t *testing.T) {
+	play := func() (Model, []int64) {
+		r := NewRuntime(hubModel())
+		var seeds []int64
+		for range 2 {
+			for _, msg := range []model.Msg{model.ZoneSelected{ZoneID: "z1"}, model.ExpeditionAbandoned{}, model.ResultsClosed{}} {
+				if !r.DoKey(KeyOf(msg), 0) {
+					t.Fatalf("%T not listed", msg)
+				}
+				if _, ok := msg.(model.ZoneSelected); ok {
+					seeds = append(seeds, r.Model().FightSeed())
+				}
+			}
+		}
+		return r.Model(), seeds
+	}
+	a, seeds := play()
+	b, _ := play()
+	if a.Campaign.Expeditions != 2 || a.Phase != model.PhaseHub {
+		t.Fatalf("expeditions %d phase %d, want 2 in the hub", a.Campaign.Expeditions, a.Phase)
+	}
+	if seeds[0] == seeds[1] {
+		t.Errorf("both expeditions into z1 rolled seed %d, want a new roll", seeds[0])
+	}
+	if !reflect.DeepEqual(a, b) {
+		t.Error("the same choices gave different campaigns")
+	}
+}

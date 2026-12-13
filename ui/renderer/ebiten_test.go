@@ -16,7 +16,7 @@ func TestPauseMenuLines(t *testing.T) {
 		{"  Fullscreen    < Off >", 50},
 		{"  VSync         < On  >", 70},
 		{"  Target button < Off >", 90},
-		{"  Quit", 110},
+		{"  Abandon expedition", 110},
 		{"ESC to resume", 150},
 	}
 	at := func(cursor int, extra ...overlayLine) []overlayLine {

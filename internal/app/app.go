@@ -180,16 +180,44 @@ func (a *App) Layout(outsideWidth, outsideHeight int) (int, int) {
 	return outsideWidth, outsideHeight
 }
 
-// interCombatKeysText lists the number keys for a choice screen of n options.
-func interCombatKeysText(n int) string {
-	keys := make([]string, n)
-	for i := range keys {
-		keys[i] = fmt.Sprint(i + 1)
+// interCombatKeysText lists the number keys for a choice screen of n
+// options, and ESC=Abandon when the expedition can be abandoned.
+func interCombatKeysText(n int, canAbandon bool) string {
+	var parts []string
+	if n > 0 {
+		keys := make([]string, n)
+		for i := range keys {
+			keys[i] = fmt.Sprint(i + 1)
+		}
+		parts = append(parts, strings.Join(keys, "/")+"=Select")
 	}
-	if n == 0 {
-		return "ESC=Abandon"
+	if canAbandon {
+		parts = append(parts, "ESC=Abandon")
 	}
-	return strings.Join(keys, "/") + "=Select  ESC=Abandon"
+	return strings.Join(parts, "  ")
+}
+
+// interCombatSidebar is the sidebar between fights: the next fight's label
+// (the boss's on its own reward screen, the expedition's last), the keys,
+// and the equip hint.
+func interCombatSidebar(m tea.Model) sidebarText {
+	label := tea.FightLabel(m.Content, m.Campaign.ZoneID, m.FightNumber+1)
+	if label == "" {
+		label = tea.FightLabel(m.Content, m.Campaign.ZoneID, m.FightNumber)
+	}
+	// The choices are cards in the party view (spec G Q8).
+	n := len(m.RewardOptions)
+	if m.ChoiceType == model.ChoiceFight {
+		n = 0
+		if m.HasNextFight {
+			n = 1
+		}
+	}
+	return sidebarText{
+		Round: label,
+		Keys:  interCombatKeysText(n, canAbandon(m)),
+		Hint:  interCombatHint(m),
+	}
 }
 
 // interCombatHint is the left sidebar hint between fights: how to equip.
@@ -202,18 +230,10 @@ func interCombatHint(m tea.Model) string {
 func (a *App) syncUIState() {
 	switch a.shown().Phase {
 	case model.PhaseInterCombat:
-		a.gameUI.SetRoundText(tea.FightLabel(a.shown().Content, a.shown().Campaign.ZoneID, a.shown().FightNumber+1))
-
-		// The choices are cards in the party view (spec G Q8).
-		n := len(a.shown().RewardOptions)
-		if a.shown().ChoiceType == model.ChoiceFight {
-			n = 0
-			if a.shown().HasNextFight {
-				n = 1
-			}
-		}
-		a.gameUI.SetKeysText(interCombatKeysText(n))
-		a.gameUI.SetHintText(interCombatHint(a.shown()))
+		s := interCombatSidebar(a.shown())
+		a.gameUI.SetRoundText(s.Round)
+		a.gameUI.SetKeysText(s.Keys)
+		a.gameUI.SetHintText(s.Hint)
 		a.gameUI.SetLogText("")
 
 	case model.PhaseMenu, model.PhaseHub, model.PhaseExpeditionEnded, model.PhaseCampaignWon:
@@ -1018,4 +1038,9 @@ func screenSidebar(m tea.Model) sidebarText {
 // retried fight 1 needs the expedition too (spec N).
 func fightID(m tea.Model) int {
 	return m.Campaign.Expeditions<<16 | m.FightNumber
+}
+
+// canAbandon reports whether the action list offers ExpeditionAbandoned.
+func canAbandon(m tea.Model) bool {
+	return len(tea.ActionsWhere(m, 0, func(k tea.ActionKey) bool { return k.Type == "ExpeditionAbandoned" })) > 0
 }

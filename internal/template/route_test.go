@@ -346,6 +346,11 @@ func TestValidateContent_RouteTree(t *testing.T) {
 			r.Zones[1].Requires = []string{"c"}
 			r.Zones[2].Requires = []string{"b"}
 		}), "cycle"},
+		"any-of self": {edit(func(r *Route) { r.Zones[1].Requires, r.Zones[1].AnyOf = []string{"a", "b"}, true }), "cycle"},
+		"any-of cycle": {edit(func(r *Route) {
+			r.Zones[1].Requires, r.Zones[1].AnyOf = []string{"a", "c"}, true
+			r.Zones[2].Requires = []string{"b"}
+		}), "cycle"},
 		"no start": {edit(func(r *Route) { r.Zones[0].Requires = []string{"b"} }), "no start zone"},
 		"final required": {edit(func(r *Route) {
 			r.Zones = append(r.Zones, Zone{ID: "f", Name: "F", Fights: 4, Requires: []string{"e"}})

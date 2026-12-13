@@ -237,7 +237,7 @@ func validateTree(r Route, zones map[string]Zone) []string {
 				errs = append(errs, fmt.Sprintf("zone %q: requires the final zone %q", z.ID, req))
 			}
 		}
-		if known && r.Tier(z.ID) < 0 {
+		if known && onCycle(z.ID, zones) {
 			errs = append(errs, fmt.Sprintf("zone %q: prerequisites form a cycle", z.ID))
 		}
 	}
@@ -245,4 +245,25 @@ func validateTree(r Route, zones map[string]Zone) []string {
 		errs = append(errs, fmt.Sprintf("route %q: no start zone", r.ID))
 	}
 	return errs
+}
+
+// onCycle reports whether zone id can reach itself through prerequisite
+// links, any-of or all-of: Tier alone misses an any-of cycle that another
+// prerequisite escapes.
+func onCycle(id string, zones map[string]Zone) bool {
+	seen := map[string]bool{}
+	stack := slices.Clone(zones[id].Requires)
+	for len(stack) > 0 {
+		next := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if next == id {
+			return true
+		}
+		if seen[next] {
+			continue
+		}
+		seen[next] = true
+		stack = append(stack, zones[next].Requires...)
+	}
+	return false
 }
