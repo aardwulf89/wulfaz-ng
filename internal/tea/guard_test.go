@@ -162,7 +162,7 @@ var (
 	}), model.ExpeditionAbandoned{}}
 	acAbandonBetween  = accepted{interReward, model.ExpeditionAbandoned{}}
 	acZone            = accepted{hubModel, model.ZoneSelected{ZoneID: "z1"}}
-	acCampaignResumed = accepted{titleModel, model.CampaignResumed{Save: validSave(), Content: testContent()}}
+	acCampaignResumed = accepted{titleModel, model.CampaignResumed{Data: hubSave(), Content: testContent()}}
 	acCampaignLeft    = accepted{hubModel, model.CampaignLeft{}}
 	acResultsClosed   = accepted{resultsModel, model.ResultsClosed{}}
 	acTitle           = accepted{with(commandModel, func(m *Model) { m.Phase = model.PhaseCampaignWon }), model.TitleReturned{}}
@@ -398,7 +398,7 @@ var guardCases = []guardCase{
 	{"TitleReturned/not campaign won", acTitle, inCombatPhase, nil},
 
 	{"CampaignResumed/not on title", acCampaignResumed, inCombatPhase, nil},
-	{"CampaignResumed/invalid save", acCampaignResumed, noChange, model.CampaignResumed{Save: model.CampaignSave{Format: 99}, Content: testContent()}},
+	{"CampaignResumed/invalid save", acCampaignResumed, noChange, model.CampaignResumed{Data: []byte("{"), Content: testContent()}},
 	{"ZoneSelected/not in hub", acZone, inCombatPhase, nil},
 	{"ZoneSelected/unknown zone", acZone, noChange, model.ZoneSelected{ZoneID: "nope"}},
 	{"ZoneSelected/locked zone", acZone, noChange, model.ZoneSelected{ZoneID: "z2"}},
@@ -491,4 +491,13 @@ func TestPreviewDone_UsableDieWaitsForPlayer(t *testing.T) {
 	if _, cmd := acPreviewDone.build().Update(model.PreviewDone{}); cmd != nil {
 		t.Error("PreviewDone auto-advanced with an unused usable die")
 	}
+}
+
+// hubSave is hubModel's save file.
+func hubSave() []byte {
+	data, err := hubModel().EncodeSave()
+	if err != nil {
+		panic(err)
+	}
+	return data
 }

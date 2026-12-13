@@ -1,13 +1,16 @@
 package tea
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -16,39 +19,80 @@ import (
 	"wulfaz/internal/template"
 )
 
-// validSave is a usable save of testContent: z1 cleared, two expeditions
-// taken, one item in the bag and one worn.
-func validSave() model.CampaignSave {
-	return model.CampaignSave{
-		Format:      model.SaveFormat,
-		Seed:        5,
-		Cleared:     map[string]bool{"z1": true},
-		Expeditions: 2,
-		Roster: []model.SavedUnit{
-			{ID: "player_1", TemplateID: "goblin", Position: 0},
-			{ID: "player_2", TemplateID: "orc", Position: 2},
-		},
-		Bag:      []string{"a_item"},
-		Equipped: map[string][2]string{"player_1": {"b_item", ""}, "player_2": {}},
+// midFightModel is a real z1 fight in dice use, with all dice locked, one
+// die selected and an undo log: the richest state a save holds. Its
+// running fields are set so the tests can see them left out.
+func midFightModel(t *testing.T) Model {
+	t.Helper()
+	r := NewRuntime(fightCardModel())
+	do := func(k ActionKey) {
+		t.Helper()
+		if !r.DoKey(k, 1) {
+			t.Fatalf("fixture: %s not listed", k.Type)
+		}
 	}
+	do(KeyFor[model.ChoiceSelected](ActionKey{Index: 0}))
+	do(KeyFor[model.PreviewDone](ActionKey{}))
+	do(KeyFor[model.AllDiceLocked](ActionKey{}))
+	do(KeyFor[model.DieSelected](ActionKey{Unit: r.model.Combat.PlayerUnits[0].ID}))
+	m := r.model
+	if m.Phase != model.PhaseCombat || len(m.Combat.EnemyUnits) == 0 || !m.HasUndo || m.Combat.SelectedUnitID == "" {
+		t.Fatalf("fixture: phase %d enemies %d undo %v selected %q", m.Phase, len(m.Combat.EnemyUnits), m.HasUndo, m.Combat.SelectedUnitID)
+	}
+	m.Combat.PauseMenuCursor = 2
+	m.SavePath, m.Settings, m.SaveNotice = "/x", vsync, "n"
+	return m
 }
 
-func mustJSON(t *testing.T, s model.CampaignSave) []byte {
+func mustEncode(t *testing.T, m Model) []byte {
 	t.Helper()
-	data, err := json.Marshal(s)
+	data, err := m.EncodeSave()
 	if err != nil {
 		t.Fatal(err)
 	}
 	return data
 }
 
-func TestDecodeSave(t *testing.T) {
-	edit := func(f func(*model.CampaignSave)) model.CampaignSave {
-		s := validSave()
-		f(&s)
-		return s
+func TestEncodeSave_LeavesOutTheRunningFields(t *testing.T) {
+	data := mustEncode(t, midFightModel(t))
+	var file map[string]json.RawMessage
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
 	}
-	valid := mustJSON(t, validSave())
+	if len(file) != 2 || file["shape"] == nil || file["model"] == nil {
+		t.Fatalf("keys %v, want shape and model", slices.Sorted(maps.Keys(file)))
+	}
+	var m Model
+	if err := json.Unmarshal(file["model"], &m); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(m.Content, template.Content{}) || m.Settings != (model.Settings{}) || m.SavePath != "" || m.SaveNotice != "" {
+		t.Errorf("saved running fields: content %v settings %+v path %q notice %q", !reflect.DeepEqual(m.Content, template.Content{}), m.Settings, m.SavePath, m.SaveNotice)
+	}
+}
+
+func TestDecodeSave_RoundTrip(t *testing.T) {
+	data := mustEncode(t, midFightModel(t))
+	got, err := DecodeSave(data, testContent())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Content, testContent()) || got.SavePath != "" || got.Settings != (model.Settings{}) || got.SaveNotice != "" {
+		t.Errorf("decoded running fields: path %q settings %+v notice %q", got.SavePath, got.Settings, got.SaveNotice)
+	}
+	if again := mustEncode(t, got); !bytes.Equal(again, data) {
+		t.Errorf("re-encode differs:\n%s\nwant\n%s", again, data)
+	}
+}
+
+func TestDecodeSave(t *testing.T) {
+	enc := func(f func(*Model)) []byte {
+		m := midFightModel(t)
+		f(&m)
+		return mustEncode(t, m)
+	}
+	valid := enc(func(*Model) {})
+	otherBuild := bytes.Replace(valid, []byte(`"shape":"`+SaveShape()+`"`), []byte(`"shape":"0000000000000000"`), 1)
 	tests := []struct {
 		name    string
 		data    []byte
@@ -57,26 +101,25 @@ func TestDecodeSave(t *testing.T) {
 		{name: "valid", data: valid},
 		{name: "empty file", data: []byte{}, wantErr: "corrupt"},
 		{name: "truncated", data: valid[:len(valid)/2], wantErr: "corrupt"},
-		{name: "other format", data: mustJSON(t, edit(func(s *model.CampaignSave) { s.Format = 2 })), wantErr: "format 2"},
-		{name: "unknown zone", data: mustJSON(t, edit(func(s *model.CampaignSave) { s.Cleared = map[string]bool{"zz": true} })), wantErr: `unknown zone "zz"`},
-		{name: "unknown template", data: mustJSON(t, edit(func(s *model.CampaignSave) { s.Roster[1].TemplateID = "dragon" })), wantErr: "unknown unit template"},
-		{name: "unknown item in bag", data: mustJSON(t, edit(func(s *model.CampaignSave) { s.Bag = []string{"x_item"} })), wantErr: "unknown item"},
-		{name: "unknown item in slot", data: mustJSON(t, edit(func(s *model.CampaignSave) { s.Equipped["player_2"] = [2]string{"", "x_item"} })), wantErr: "unknown item"},
-		{name: "no units", data: mustJSON(t, edit(func(s *model.CampaignSave) { s.Roster, s.Equipped = nil, map[string][2]string{} })), wantErr: "no units"},
-		{name: "duplicate unit id", data: mustJSON(t, edit(func(s *model.CampaignSave) { s.Roster[1].ID = "player_1" })), wantErr: "duplicate unit id"},
-		{name: "slots for a unit not in the roster", data: mustJSON(t, edit(func(s *model.CampaignSave) { s.Equipped["ghost"] = [2]string{} })), wantErr: "not in the roster"},
-		{name: "unit without slots", data: mustJSON(t, edit(func(s *model.CampaignSave) { delete(s.Equipped, "player_2") })), wantErr: "no item slots"},
-		{name: "negative expeditions", data: mustJSON(t, edit(func(s *model.CampaignSave) { s.Expeditions = -1 })), wantErr: "expeditions"},
+		{name: "another build", data: otherBuild, wantErr: "another build"},
+		{name: "unknown zone", data: enc(func(m *Model) { m.Campaign.Cleared = map[string]bool{"zz": true} }), wantErr: `unknown zone "zz"`},
+		{name: "unknown template", data: enc(func(m *Model) { m.PlayerRoster[1].TemplateID = "dragon" }), wantErr: `unknown unit template "dragon"`},
+		{name: "unknown enemy template", data: enc(func(m *Model) { m.Combat.EnemyUnits[0].TemplateID = "dragon" }), wantErr: `unknown unit template "dragon"`},
+		{name: "unknown item in bag", data: enc(func(m *Model) { m.Bag = []string{"x_item"} }), wantErr: `unknown item "x_item"`},
+		{name: "unknown item in slot", data: enc(func(m *Model) {
+			m.Equipped = map[string][2]string{m.PlayerRoster[0].ID: {"", "x_item"}}
+		}), wantErr: `unknown item "x_item"`},
+		{name: "unknown reward item", data: enc(func(m *Model) {
+			m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "x_item"}}
+		}), wantErr: `unknown item "x_item"`},
+		{name: "unknown encounter", data: enc(func(m *Model) { m.CurrentEncounterID = "nowhere" }), wantErr: `unknown encounter "nowhere"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := DecodeSave(tt.data, testContent())
+			_, err := DecodeSave(tt.data, testContent())
 			if tt.wantErr == "" {
 				if err != nil {
 					t.Fatalf("DecodeSave: %v", err)
-				}
-				if !reflect.DeepEqual(got, validSave()) {
-					t.Errorf("decoded %+v, want %+v", got, validSave())
 				}
 				return
 			}
@@ -90,27 +133,75 @@ func TestDecodeSave(t *testing.T) {
 	}
 }
 
-func readSave(t *testing.T, path string) model.CampaignSave {
-	t.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
+func TestSaveShape(t *testing.T) {
+	type a struct {
+		X int
+		Y []string
 	}
-	s, err := DecodeSave(data, testContent())
-	if err != nil {
-		t.Fatal(err)
+	type b struct {
+		X int
+		Y []int
 	}
-	return s
+	first, again := shapeOf(reflect.TypeFor[a]()), shapeOf(reflect.TypeFor[a]())
+	if first != again {
+		t.Error("shapeOf is not deterministic")
+	}
+	if first == shapeOf(reflect.TypeFor[b]()) {
+		t.Error("shapeOf misses a changed field type")
+	}
+	if len(SaveShape()) != 16 {
+		t.Errorf("SaveShape %q, want 16 hex digits", SaveShape())
+	}
+}
+
+func TestResume_Exact(t *testing.T) {
+	paused := midFightModel(t)
+	paused.Combat.Phase = model.CombatPaused
+	for name, saved := range map[string]Model{
+		"hub":            hubModel(),
+		"between fights": interModel(model.ChoiceReward),
+		"paused fight":   paused,
+	} {
+		t.Run(name, func(t *testing.T) {
+			data := mustEncode(t, saved)
+			m, _ := titleModel().Update(model.CampaignResumed{Data: data, Content: testContent(), SavePath: "/p"})
+			if m.SavePath != "/p" || m.Settings != titleModel().Settings || m.Phase != saved.Phase {
+				t.Errorf("path %q settings %+v phase %d", m.SavePath, m.Settings, m.Phase)
+			}
+			if got := mustEncode(t, m); !bytes.Equal(got, data) {
+				t.Errorf("resumed model re-encodes differently")
+			}
+		})
+	}
+}
+
+func TestResume_FightOpensPaused(t *testing.T) {
+	data := mustEncode(t, midFightModel(t))
+	m, _ := titleModel().Update(model.CampaignResumed{Data: data, Content: testContent(), SavePath: "/p"})
+	if m.Combat.Phase != model.CombatPaused || m.Combat.PauseMenuCursor != 0 {
+		t.Errorf("combat phase %d cursor %d, want paused at row 0", m.Combat.Phase, m.Combat.PauseMenuCursor)
+	}
+}
+
+func TestResume_RefusesBadDataAndOtherPhases(t *testing.T) {
+	data := mustEncode(t, hubModel())
+	if m, _ := titleModel().Update(model.CampaignResumed{Data: []byte("{"), Content: testContent()}); !reflect.DeepEqual(m, titleModel()) {
+		t.Error("bad data changed the title model")
+	}
+	hub := hubModel()
+	if m, _ := hub.Update(model.CampaignResumed{Data: data, Content: testContent()}); !reflect.DeepEqual(m, hub) {
+		t.Error("a resume outside the title changed the model")
+	}
 }
 
 func TestSaveCampaign_WritesAndReadsBack(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "campaign.json")
-	if got := SaveCampaign(path, validSave())(); got != (model.CampaignSaved{}) {
+	if got := SaveCampaign(path, hubModel())(); got != (model.CampaignSaved{}) {
 		t.Fatalf("SaveCampaign = %+v, want success", got)
 	}
-	if got := readSave(t, path); !reflect.DeepEqual(got, validSave()) {
-		t.Errorf("read back %+v, want %+v", got, validSave())
+	if got := fileBytes(t, path); !bytes.Equal(got, mustEncode(t, hubModel())) {
+		t.Errorf("read back %s, want the encoded hub model", got)
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -123,7 +214,7 @@ func TestSaveCampaign_WritesAndReadsBack(t *testing.T) {
 
 func TestSaveCampaign_CreatesDir(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "a", "b", "campaign.json")
-	if got := SaveCampaign(path, validSave())(); got != (model.CampaignSaved{}) {
+	if got := SaveCampaign(path, hubModel())(); got != (model.CampaignSaved{}) {
 		t.Fatalf("SaveCampaign = %+v, want success", got)
 	}
 	if _, err := os.Stat(path); err != nil {
@@ -138,27 +229,27 @@ func TestSaveCampaign_FailureKeepsOldFile(t *testing.T) {
 		}
 		dir := t.TempDir()
 		path := filepath.Join(dir, "campaign.json")
-		if got := SaveCampaign(path, validSave())(); got != (model.CampaignSaved{}) {
+		if got := SaveCampaign(path, hubModel())(); got != (model.CampaignSaved{}) {
 			t.Fatalf("first save failed: %+v", got)
 		}
 		if err := os.Chmod(dir, 0o500); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
-		other := validSave()
-		other.Expeditions = 9
+		other := hubModel()
+		other.Campaign.Expeditions = 9
 		got := SaveCampaign(path, other)()
 		saved, ok := got.(model.CampaignSaved)
 		if !ok || saved.Code != 1 || saved.Message == "" {
 			t.Fatalf("SaveCampaign = %+v, want Code 1 with a message", got)
 		}
-		if s := readSave(t, path); !reflect.DeepEqual(s, validSave()) {
-			t.Errorf("old save changed to %+v", s)
+		if got := fileBytes(t, path); !bytes.Equal(got, mustEncode(t, hubModel())) {
+			t.Errorf("old save changed to %s", got)
 		}
 	})
 	t.Run("path is a directory", func(t *testing.T) {
 		path := t.TempDir()
-		got := SaveCampaign(path, validSave())()
+		got := SaveCampaign(path, hubModel())()
 		if saved, ok := got.(model.CampaignSaved); !ok || saved.Code != 1 {
 			t.Fatalf("SaveCampaign = %+v, want Code 1", got)
 		}
@@ -167,7 +258,7 @@ func TestSaveCampaign_FailureKeepsOldFile(t *testing.T) {
 
 func TestDeleteSave(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "campaign.json")
-	if err := os.WriteFile(path, mustJSON(t, validSave()), 0o600); err != nil {
+	if err := os.WriteFile(path, mustEncode(t, hubModel()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if got := DeleteSave(path)(); got != (model.SaveDeleted{}) {
@@ -245,67 +336,58 @@ func equipFirstBagItem(t *testing.T, r *Runtime) {
 	}
 }
 
-func readSaveIn(t *testing.T, path string, c template.Content) model.CampaignSave {
+func fileBytes(t *testing.T, path string) []byte {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := DecodeSave(data, c)
+	return data
+}
+
+// readSaveIn decodes the save at path with content c.
+func readSaveIn(t *testing.T, path string, c template.Content) Model {
+	t.Helper()
+	m, err := DecodeSave(fileBytes(t, path), c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s
+	return m
 }
 
 // resumeFrom is what Continue does after a quit: a fresh title model resumes
-// the file on disk.
+// the file on disk, in its saved phase.
 func resumeFrom(t *testing.T, path string, c template.Content) Model {
 	t.Helper()
-	m, _ := titleModel().Update(model.CampaignResumed{Save: readSaveIn(t, path, c), Content: c, SavePath: path})
-	if m.Phase != model.PhaseHub {
-		t.Fatalf("resume: phase %d, want the hub", m.Phase)
+	m, _ := titleModel().Update(model.CampaignResumed{Data: fileBytes(t, path), Content: c, SavePath: path})
+	if m.Phase == model.PhaseMenu {
+		t.Fatal("resume: still on the title")
 	}
 	return m
 }
 
 func TestAutosave_Points(t *testing.T) {
 	r, path, c := savedRuntime(t)
-	check := func(step string, want model.CampaignSave) {
+	check := func(step string, expeditions int, cleared bool) {
 		t.Helper()
-		if got := readSaveIn(t, path, c); !reflect.DeepEqual(got, want) {
-			t.Errorf("%s: file %+v\nwant %+v", step, got, want)
+		s := readSaveIn(t, path, c)
+		if s.Campaign.Expeditions != expeditions || s.Campaign.Cleared["marches"] != cleared {
+			t.Errorf("%s: file expeditions %d cleared %v, want %d %v", step, s.Campaign.Expeditions, s.Campaign.Cleared["marches"], expeditions, cleared)
 		}
 	}
-	start := r.model.CampaignSave()
-	check("CampaignStarted", start)
-	if start.Expeditions != 0 || len(start.Cleared) != 0 || len(start.Roster) != 5 {
-		t.Errorf("start save %+v", start)
-	}
-
+	check("CampaignStarted", 0, false)
 	r.dispatch(model.ZoneSelected{ZoneID: "marches"})
-	want := start
-	want.Expeditions = 1
-	check("ZoneSelected", want)
-
+	check("ZoneSelected", 1, false)
 	r.dispatch(model.ExpeditionAbandoned{})
-	check("abandon", r.model.CampaignSave())
+	check("abandon", 1, false)
 	r.dispatch(model.ResultsClosed{})
-
 	clearZone(t, r, "marches")
-	check("clear", r.model.CampaignSave())
-	if s := readSaveIn(t, path, c); !s.Cleared["marches"] || s.Expeditions != 2 {
-		t.Errorf("clear save %+v, want marches cleared after 2 expeditions", s)
-	}
-
+	check("clear", 2, true)
 	r.dispatch(model.ResultsClosed{})
 	equipFirstBagItem(t, r)
-	check("hub ItemDropped", r.model.CampaignSave())
-
-	r.dispatch(model.ZoneSelected{ZoneID: "barrows"})
-	r.dispatch(model.ChoiceSelected{Index: 0})
-	r.dispatch(model.CombatEnded{Victor: model.VictorEnemy})
-	check("defeat", r.model.CampaignSave())
+	if s := readSaveIn(t, path, c); !reflect.DeepEqual(s.Equipped, r.model.Equipped) {
+		t.Errorf("hub ItemDropped: file equipped %v, want %v", s.Equipped, r.model.Equipped)
+	}
 }
 
 func TestAutosave_NoPathNoCmd(t *testing.T) {
@@ -328,80 +410,16 @@ func TestAutosave_NoPathNoCmd(t *testing.T) {
 	}
 }
 
-func TestResume_RoundTrip(t *testing.T) {
-	r, _, c := savedRuntime(t)
-	clearZone(t, r, "marches")
-	r.dispatch(model.ResultsClosed{})
-	equipFirstBagItem(t, r)
-	orig := r.model
-	data, err := json.Marshal(orig.CampaignSave())
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := DecodeSave(data, c)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, _ := titleModel().Update(model.CampaignResumed{Save: s, Content: c, SavePath: orig.SavePath})
-	if m.Phase != model.PhaseHub {
-		t.Fatalf("phase %d, want the hub", m.Phase)
-	}
-	for name, eq := range map[string]bool{
-		"PlayerRoster":         reflect.DeepEqual(m.PlayerRoster, orig.PlayerRoster),
-		"Bag":                  reflect.DeepEqual(m.Bag, orig.Bag),
-		"Equipped":             reflect.DeepEqual(m.Equipped, orig.Equipped),
-		"Campaign.Cleared":     reflect.DeepEqual(m.Campaign.Cleared, orig.Campaign.Cleared),
-		"Campaign.Expeditions": m.Campaign.Expeditions == orig.Campaign.Expeditions,
-		"Seed":                 m.Seed == orig.Seed,
-		"SavePath":             m.SavePath == orig.SavePath,
-	} {
-		if !eq {
-			t.Errorf("%s differs after resume", name)
-		}
-	}
-	if !reflect.DeepEqual(m.PlayerRoster, orig.PlayerRoster) {
-		t.Logf("resumed %+v\noriginal %+v", m.PlayerRoster, orig.PlayerRoster)
-	}
-}
-
 func TestResume_ReplaysLikeTheOriginal(t *testing.T) {
 	r, path, c := savedRuntime(t)
 	clearZone(t, r, "marches")
-	r.dispatch(model.ResultsClosed{})
 	resumed := NewRuntime(resumeFrom(t, path, c))
-	r.dispatch(model.ZoneSelected{ZoneID: "barrows"})
-	resumed.dispatch(model.ZoneSelected{ZoneID: "barrows"})
+	for _, rt := range []*Runtime{r, resumed} {
+		rt.dispatch(model.ResultsClosed{})
+		rt.dispatch(model.ZoneSelected{ZoneID: "barrows"})
+	}
 	if !r.model.HasNextFight || !reflect.DeepEqual(resumed.model.NextFight, r.model.NextFight) {
 		t.Errorf("resumed draws %+v, original %+v", resumed.model.NextFight, r.model.NextFight)
-	}
-}
-
-func TestQuitMidExpedition_ResumesAsAbandoned(t *testing.T) {
-	r, path, c := savedRuntime(t)
-	before := r.model.PlayerRoster
-	r.dispatch(model.ZoneSelected{ZoneID: "marches"})
-	r.dispatch(model.ChoiceSelected{Index: 0})
-	r.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
-	r.dispatch(model.ChoiceSelected{Index: 0}) // fight 1's level-up
-	if reflect.DeepEqual(r.model.PlayerRoster, before) {
-		t.Fatal("fixture: the level-up did not change the party")
-	}
-	m := resumeFrom(t, path, c) // the game quit mid-expedition
-	if !reflect.DeepEqual(m.PlayerRoster, before) || m.Campaign.Expeditions != 1 || len(m.Campaign.Cleared) != 0 {
-		t.Errorf("resumed expeditions %d cleared %v; party restored %v", m.Campaign.Expeditions, m.Campaign.Cleared, reflect.DeepEqual(m.PlayerRoster, before))
-	}
-	m, _ = m.Update(model.ZoneSelected{ZoneID: "marches"})
-	if m.Campaign.Expeditions != 2 || m.ExpeditionSeed() == r.model.ExpeditionSeed() {
-		t.Errorf("next expedition %d seed %d, want expedition 2 with a new seed (quit one %d)", m.Campaign.Expeditions, m.ExpeditionSeed(), r.model.ExpeditionSeed())
-	}
-}
-
-func TestQuitOnResults_KeepsTheClear(t *testing.T) {
-	r, path, c := savedRuntime(t)
-	clearZone(t, r, "marches") // ESC here quits the game
-	m := resumeFrom(t, path, c)
-	if !m.Campaign.Cleared["marches"] || !reflect.DeepEqual(m.Bag, r.model.Bag) || !reflect.DeepEqual(m.PlayerRoster, r.model.PlayerRoster) {
-		t.Errorf("resumed cleared %v bag %v, want the clear and its gains %v", m.Campaign.Cleared, m.Bag, r.model.Bag)
 	}
 }
 
@@ -436,7 +454,7 @@ func TestWin_DeletesSave(t *testing.T) {
 // fixed phrase for undecodable JSON, validation messages as they are.
 func TestSaveErrorReason(t *testing.T) {
 	_, jsonErr := DecodeSave([]byte("{"), testContent())
-	_, typeErr := DecodeSave([]byte(`{"roster": "x"}`), testContent())
+	_, typeErr := DecodeSave([]byte(`{"model": 3}`), testContent())
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -460,7 +478,7 @@ func TestSaveCampaign_FailureMessageIsShort(t *testing.T) {
 	if err := os.Mkdir(path, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	got, ok := SaveCampaign(path, validSave())().(model.CampaignSaved)
+	got, ok := SaveCampaign(path, hubModel())().(model.CampaignSaved)
 	if !ok || got.Code != 1 || strings.Contains(got.Message, dir) {
 		t.Errorf("got %+v, want Code 1 and a message without the path", got)
 	}

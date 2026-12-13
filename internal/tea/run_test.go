@@ -49,6 +49,9 @@ func testContent() template.Content {
 			"goblin": runUnit("goblin", 1, 4, 4, dmgDie(1, 2, 2, 3, 0, 0)),
 			"orc":    runUnit("orc", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
 			"ogre":   runUnit("ogre", 3, 12, 12, dmgDie(3, 4, 4, 5, 0, 0)),
+			// damagedRoster's templates, so a save of it decodes
+			"player_1": runUnit("player_1", 2, 8, 8, dmgDie(1, 2, 2, 3, 0, 0), dmgDie(1, 2, 2, 3, 0, 0)),
+			"player_2": runUnit("player_2", 1, 4, 4, dmgDie(1, 2, 2, 3, 0, 0)),
 		},
 		Route: template.Route{ID: "t", Zones: []template.Zone{
 			{ID: "z1", Name: "Zone One", Fights: 2},

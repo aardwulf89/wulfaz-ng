@@ -34,12 +34,12 @@ func savePath() (string, error) {
 
 // titleState is the title screen's view of the save file.
 type titleState struct {
-	save        model.CampaignSave // the usable save, if canContinue
-	canContinue bool               // the save loads: Continue is offered
-	hasFile     bool               // a save file exists, usable or not: New Campaign confirms
-	confirm     bool               // New Campaign was pressed once over a save file
-	armedAt     int64              // when confirm was set (unix ns), for confirmGuard
-	notice      string             // why the save file can't be loaded
+	data        []byte // the usable save file's bytes, if canContinue
+	canContinue bool   // the save loads: Continue is offered
+	hasFile     bool   // a save file exists, usable or not: New Campaign confirms
+	confirm     bool   // New Campaign was pressed once over a save file
+	armedAt     int64  // when confirm was set (unix ns), for confirmGuard
+	notice      string // why the save file can't be loaded
 }
 
 func (t titleState) view() renderer.TitleView {
@@ -57,9 +57,8 @@ func loadTitle(path string, c template.Content) titleState {
 		return titleState{}
 	}
 	if err == nil {
-		var s model.CampaignSave
-		if s, err = tea.DecodeSave(data, c); err == nil {
-			return titleState{save: s, canContinue: true, hasFile: true}
+		if _, err = tea.DecodeSave(data, c); err == nil {
+			return titleState{data: data, canContinue: true, hasFile: true}
 		}
 	}
 	log.Printf("saved campaign %s can't be loaded: %v", path, err)
@@ -115,12 +114,12 @@ func (a *App) syncTitle() {
 	}
 }
 
-// resumeCampaign continues the saved campaign in the hub. Like
+// resumeCampaign continues the saved campaign where it was saved. Like
 // startCampaign it resets the impact tracker.
 func (a *App) resumeCampaign() {
 	a.impacts = impactTracker{}
 	a.titleLoaded = false // the next visit to the title reads the save afresh
-	if err := a.rt.Send(model.CampaignResumed{Save: a.title.save, Content: a.registry.Snapshot(), SavePath: a.savePath}); err != nil {
+	if err := a.rt.Send(model.CampaignResumed{Data: a.title.data, Content: a.registry.Snapshot(), SavePath: a.savePath}); err != nil {
 		log.Fatalf("resume campaign: %v", err)
 	}
 }

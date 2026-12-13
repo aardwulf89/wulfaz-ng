@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"encoding/json"
 	"image"
 	"os"
 	"path/filepath"
@@ -41,23 +40,22 @@ func titleApp(t *testing.T) *App {
 }
 
 // writeUsableSave writes a save of a fresh campaign with expeditions taken.
-func writeUsableSave(t *testing.T, a *App, expeditions int) model.CampaignSave {
+func writeUsableSave(t *testing.T, a *App, expeditions int) tea.Model {
 	t.Helper()
 	roster, err := tea.StartingRoster(a.registry.Snapshot())
 	if err != nil {
 		t.Fatal(err)
 	}
 	m, _ := tea.Model{Version: 1, Phase: model.PhaseMenu}.Update(model.CampaignStarted{Seed: 77, Content: a.registry.Snapshot(), Roster: roster})
-	s := m.CampaignSave()
-	s.Expeditions = expeditions
-	data, err := json.Marshal(s)
+	m.Campaign.Expeditions = expeditions
+	data, err := m.EncodeSave()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(a.savePath, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	return s
+	return m
 }
 
 func fileBytes(t *testing.T, path string) []byte {
@@ -78,14 +76,15 @@ func TestLoadTitle(t *testing.T) {
 	if got := loadTitle(a.savePath, c); !reflect.DeepEqual(got, titleState{}) {
 		t.Errorf("no file: %+v, want zero", got)
 	}
-	want := writeUsableSave(t, a, 2)
-	if got := loadTitle(a.savePath, c); !got.canContinue || !got.hasFile || got.notice != "" || !reflect.DeepEqual(got.save, want) {
-		t.Errorf("usable save: %+v", got)
+	writeUsableSave(t, a, 2)
+	file := fileBytes(t, a.savePath)
+	if got := loadTitle(a.savePath, c); !got.canContinue || !got.hasFile || got.notice != "" || !bytes.Equal(got.data, file) {
+		t.Errorf("usable save: canContinue %v hasFile %v notice %q data equal %v", got.canContinue, got.hasFile, got.notice, bytes.Equal(got.data, file))
 	}
 	for name, data := range map[string]string{
-		"corrupt":      "{",
-		"wrong types":  `{"roster": "x"}`,
-		"other format": `{"format": 99}`,
+		"corrupt":       "{",
+		"wrong types":   `{"model": 3}`,
+		"another build": `{"shape": "x", "model": {}}`,
 	} {
 		if err := os.WriteFile(a.savePath, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
@@ -123,8 +122,8 @@ func TestChooseTitle_NewOverSaveConfirms(t *testing.T) {
 		t.Fatalf("second press: phase %d, want the hub", a.rt.Model().Phase)
 	}
 	s, err := tea.DecodeSave(fileBytes(t, a.savePath), a.registry.Snapshot())
-	if err != nil || s.Expeditions != 0 {
-		t.Errorf("save after replace: %+v (%v), want a new campaign", s, err)
+	if err != nil || s.Campaign.Expeditions != 0 {
+		t.Errorf("save after replace: expeditions %d (%v), want a new campaign", s.Campaign.Expeditions, err)
 	}
 }
 
@@ -165,7 +164,7 @@ func TestChooseTitle_ContinueResumes(t *testing.T) {
 	a.syncTitle()
 	a.chooseTitle(titleContinue, tick())
 	m := a.rt.Model()
-	if m.Phase != model.PhaseHub || m.Campaign.Expeditions != 4 || m.Seed != s.Seed || m.SavePath != a.savePath {
+	if m.Phase != model.PhaseHub || m.Campaign.Expeditions != s.Campaign.Expeditions || m.Seed != s.Seed || m.SavePath != a.savePath {
 		t.Errorf("phase %d expeditions %d seed %d path %q, want the saved campaign in the hub", m.Phase, m.Campaign.Expeditions, m.Seed, m.SavePath)
 	}
 }

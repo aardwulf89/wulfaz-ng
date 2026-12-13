@@ -1,6 +1,8 @@
 package tea
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,100 +10,187 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
+	"sync"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/template"
 )
 
-// Saving (spec N, N2): the campaign is written to one JSON file by a Cmd, so
-// Update stays pure; a Model with no SavePath (the sim, tests) never saves.
+// Saving (spec N, N2, P3a): the save is the whole Model, written to one JSON
+// file by a Cmd, so Update stays pure; a Model with no SavePath (the sim,
+// tests) never saves.
 
-// DecodeSave parses a save file and validates it against the content. Its
-// error is one line, for the title screen's notice.
-func DecodeSave(data []byte, c template.Content) (model.CampaignSave, error) {
-	var s model.CampaignSave
-	if err := json.Unmarshal(data, &s); err != nil {
-		return model.CampaignSave{}, fmt.Errorf("corrupt save: %w", err)
-	}
-	if err := ValidateSave(s, c); err != nil {
-		return model.CampaignSave{}, err
-	}
-	return s, nil
+// saveFile is the save file: the Model with the shape of the build that
+// wrote it.
+type saveFile struct {
+	Shape string `json:"shape"`
+	Model Model  `json:"model"`
 }
 
-// ValidateSave reports why s cannot be resumed with content c: another
-// format version, or an ID the content does not have.
-func ValidateSave(s model.CampaignSave, c template.Content) error {
-	if s.Format != model.SaveFormat {
-		return fmt.Errorf("save format %d, this build reads %d", s.Format, model.SaveFormat)
+// runningFields are the Model's fields that belong to the running game, not
+// to the campaign: a save leaves them out, and resume takes them from the
+// game it resumes in.
+var runningFields = map[string]bool{"Content": true, "Settings": true, "SavePath": true, "SaveNotice": true}
+
+// SaveShape identifies the saved Model's type: the first 16 hex digits of
+// the sha256 of its shape. A build that changes the saved type refuses an
+// older save with no version to bump.
+func SaveShape() string { return saveShape() }
+
+var saveShape = sync.OnceValue(func() string {
+	t := reflect.TypeFor[Model]()
+	var b strings.Builder
+	for f := range t.Fields() {
+		if runningFields[f.Name] {
+			continue
+		}
+		fmt.Fprintf(&b, "%s %s;", f.Name, shapeOf(f.Type))
 	}
-	if s.Expeditions < 0 {
-		return errors.New("negative expeditions")
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:])[:16]
+})
+
+// shapeOf is a deterministic text of t: its kind and name, and for a
+// struct its fields in order, for a map its key and element, for a slice
+// or array its element (and length). Interfaces are "any". A type met
+// again inside itself is written by name only.
+func shapeOf(t reflect.Type) string {
+	var b strings.Builder
+	writeShape(&b, t, map[reflect.Type]bool{})
+	return b.String()
+}
+
+func writeShape(b *strings.Builder, t reflect.Type, seen map[reflect.Type]bool) {
+	fmt.Fprintf(b, "%s:%s", t.Kind(), t.String())
+	if seen[t] {
+		return
 	}
-	for id := range s.Cleared {
+	switch t.Kind() {
+	case reflect.Struct:
+		seen[t] = true
+		b.WriteString("{")
+		for f := range t.Fields() {
+			fmt.Fprintf(b, "%s %s ", f.Name, f.Tag.Get("json"))
+			writeShape(b, f.Type, seen)
+			b.WriteString(";")
+		}
+		b.WriteString("}")
+		delete(seen, t)
+	case reflect.Map:
+		b.WriteString("[")
+		writeShape(b, t.Key(), seen)
+		b.WriteString("]")
+		writeShape(b, t.Elem(), seen)
+	case reflect.Array:
+		fmt.Fprintf(b, "[%d]", t.Len())
+		writeShape(b, t.Elem(), seen)
+	case reflect.Slice, reflect.Pointer:
+		b.WriteString("[]")
+		writeShape(b, t.Elem(), seen)
+	case reflect.Interface:
+		b.WriteString("any")
+	}
+}
+
+// EncodeSave is m's save file: compact JSON of m without its running fields.
+func (m Model) EncodeSave() ([]byte, error) {
+	m.Content, m.Settings, m.SavePath, m.SaveNotice = template.Content{}, model.Settings{}, "", ""
+	data, err := json.Marshal(saveFile{Shape: SaveShape(), Model: m})
+	if err != nil {
+		return nil, fmt.Errorf("encoding save: %w", err)
+	}
+	return data, nil
+}
+
+// DecodeSave parses a save file into its Model, with Content c. It refuses
+// corrupt JSON, a save of another shape, and a save that names an id c does
+// not have. Its error is one line, for the title screen's notice.
+func DecodeSave(data []byte, c template.Content) (Model, error) {
+	var f saveFile
+	if err := json.Unmarshal(data, &f); err != nil {
+		return Model{}, fmt.Errorf("corrupt save: %w", err)
+	}
+	if f.Shape != SaveShape() {
+		return Model{}, errors.New("save from another build")
+	}
+	if err := checkRefs(f.Model, c); err != nil {
+		return Model{}, err
+	}
+	f.Model.Content = c
+	return f.Model, nil
+}
+
+// checkRefs reports the first id of m that later code looks up in c and c
+// does not have.
+func checkRefs(m Model, c template.Content) error {
+	zones := slices.Collect(maps.Keys(m.Campaign.Cleared))
+	if m.Campaign.HasSnapshot {
+		zones = append(zones, m.Campaign.ZoneID)
+	}
+	if m.Expedition.ZoneID != "" {
+		zones = append(zones, m.Expedition.ZoneID)
+	}
+	for _, id := range zones {
 		if _, ok := c.Route.Zone(id); !ok {
 			return fmt.Errorf("unknown zone %q", id)
 		}
 	}
-	if len(s.Roster) == 0 {
-		return errors.New("no units")
-	}
-	inRoster := make(map[string]bool, len(s.Roster))
-	for _, u := range s.Roster {
-		if u.ID == "" {
-			return errors.New("a unit has no id")
-		}
-		if inRoster[u.ID] {
-			return fmt.Errorf("duplicate unit id %q", u.ID)
-		}
-		inRoster[u.ID] = true
-		if _, ok := c.Units[u.TemplateID]; !ok {
-			return fmt.Errorf("unknown unit template %q", u.TemplateID)
-		}
-		if _, ok := s.Equipped[u.ID]; !ok {
-			return fmt.Errorf("unit %q has no item slots", u.ID)
-		}
-	}
-	items := append([]string(nil), s.Bag...)
-	for id, slots := range s.Equipped {
-		if !inRoster[id] {
-			return fmt.Errorf("slots for %q, not in the roster", id)
-		}
-		for _, item := range slots {
-			if item != "" {
-				items = append(items, item)
+	for _, units := range [][]entity.Unit{m.PlayerRoster, m.Campaign.Snapshot.Roster, m.Combat.PlayerUnits, m.Combat.EnemyUnits, m.NextFight.EnemyUnits} {
+		for _, u := range units {
+			if _, ok := c.Units[u.TemplateID]; !ok {
+				return fmt.Errorf("unknown unit template %q", u.TemplateID)
 			}
 		}
 	}
-	for _, item := range items {
-		if _, ok := c.Items[item]; !ok {
-			return fmt.Errorf("unknown item %q", item)
+	items := slices.Concat(m.Bag, m.Campaign.Snapshot.Bag)
+	for _, equipped := range []map[string][2]string{m.Equipped, m.Campaign.Snapshot.Equipped} {
+		for _, slots := range equipped {
+			items = append(items, slots[:]...)
+		}
+	}
+	for _, o := range m.RewardOptions {
+		items = append(items, o.ItemID)
+	}
+	for _, id := range items {
+		if _, ok := c.Items[id]; id != "" && !ok {
+			return fmt.Errorf("unknown item %q", id)
+		}
+	}
+	encounters := []string{m.CurrentEncounterID}
+	if m.HasNextFight {
+		encounters = append(encounters, m.NextFight.EncounterID)
+	}
+	for _, id := range encounters {
+		if id != "" && !slices.ContainsFunc(c.Encounters, func(e template.EncounterTemplate) bool { return e.ID == id }) {
+			return fmt.Errorf("unknown encounter %q", id)
 		}
 	}
 	return nil
 }
 
-// SaveCampaign returns the Cmd that writes s to path: the directory is
-// created if missing, and the file is replaced by a rename, so a failed
+// SaveCampaign returns the Cmd that writes m's save to path: the directory
+// is created if missing, and the file is replaced by a rename, so a failed
 // write leaves the old save whole.
-func SaveCampaign(path string, s model.CampaignSave) model.Cmd {
+func SaveCampaign(path string, m Model) model.Cmd {
 	return func() model.Msg {
-		if err := writeSave(path, s); err != nil {
+		data, err := m.EncodeSave()
+		if err == nil {
+			err = writeSave(path, data)
+		}
+		if err != nil {
 			return model.CampaignSaved{Code: 1, Message: SaveErrorReason(err)}
 		}
 		return model.CampaignSaved{}
 	}
 }
 
-func writeSave(path string, s model.CampaignSave) error {
-	data, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return fmt.Errorf("encoding save: %w", err)
-	}
+func writeSave(path string, data []byte) error {
 	dir := filepath.Dir(path)
-	if err = os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("creating save dir: %w", err)
 	}
 	f, err := os.CreateTemp(dir, ".campaign-*.tmp")
@@ -153,32 +242,13 @@ func DeleteSave(path string) model.Cmd {
 	}
 }
 
-// CampaignSave is the campaign as the save file holds it: the progress and
-// the live party (in the hub, or at an expedition's start, the party the
-// expedition set out with).
-func (m Model) CampaignSave() model.CampaignSave {
-	roster := make([]model.SavedUnit, len(m.PlayerRoster))
-	for i, u := range m.PlayerRoster {
-		roster[i] = model.SavedUnit{ID: u.ID, TemplateID: u.TemplateID, Position: u.Position}
-	}
-	return model.CampaignSave{
-		Format:      model.SaveFormat,
-		Seed:        m.Seed,
-		Cleared:     maps.Clone(m.Campaign.Cleared),
-		Expeditions: m.Campaign.Expeditions,
-		Roster:      roster,
-		Bag:         slices.Clone(m.Bag),
-		Equipped:    maps.Clone(m.Equipped),
-	}
-}
-
-// autosave is the Cmd that writes m's campaign to m.SavePath, or nil when
-// m has no SavePath.
+// autosave is the Cmd that writes m's save to m.SavePath, or nil when m
+// has no SavePath.
 func (m Model) autosave() model.Cmd {
 	if m.SavePath == "" {
 		return nil
 	}
-	return SaveCampaign(m.SavePath, m.CampaignSave())
+	return SaveCampaign(m.SavePath, m)
 }
 
 // withSave runs save before cmd. With no save it is cmd unchanged, so a
@@ -193,32 +263,21 @@ func withSave(save, cmd model.Cmd) model.Cmd {
 	return model.Batch(save, cmd)
 }
 
-// resume handles CampaignResumed: on the title, with a save valid for its
-// content, the campaign continues in the hub. Each unit is rebuilt from its
-// template at full HP, as the hub holds it.
+// resume handles CampaignResumed: on the title, a save that decodes with
+// msg's content replaces the Model, which continues in its saved phase. The
+// running Version and Settings stay; a fight saved in play opens paused.
 func (m Model) resume(msg model.CampaignResumed) (Model, model.Cmd) {
-	if m.Phase != model.PhaseMenu || ValidateSave(msg.Save, msg.Content) != nil {
+	if m.Phase != model.PhaseMenu {
 		return m, nil
 	}
-	s := msg.Save
-	m = m.fresh()
-	m.Seed = s.Seed
-	m.Content = msg.Content
-	m.SavePath = msg.SavePath
-	roster := make([]entity.Unit, len(s.Roster))
-	for i, su := range s.Roster {
-		u := instantiate(msg.Content, su.TemplateID, su.ID)
-		u.Position = su.Position
-		roster[i] = nextFightVitals(u, false)
+	saved, err := DecodeSave(msg.Data, msg.Content)
+	if err != nil {
+		return m, nil
 	}
-	m.PlayerRoster = roster
-	m.Bag = slices.Clone(s.Bag)
-	m.Equipped = maps.Clone(s.Equipped)
-	cleared := maps.Clone(s.Cleared)
-	if cleared == nil {
-		cleared = map[string]bool{}
+	saved.Version, saved.Settings = m.Version, m.Settings
+	saved.SavePath, saved.SaveNotice = msg.SavePath, ""
+	if saved.Phase == model.PhaseCombat && saved.Combat.Phase == model.CombatActive {
+		saved.Combat.Phase, saved.Combat.PauseMenuCursor = model.CombatPaused, 0
 	}
-	m.Campaign = model.Campaign{Cleared: cleared, Expeditions: s.Expeditions}
-	m.Phase = model.PhaseHub
-	return m, nil
+	return saved, nil
 }
