@@ -36,6 +36,9 @@ type panelAction struct {
 type lightPanels struct {
 	stack []renderer.LightPanel
 	fight int
+	// round is the combat round last seen: a new round closes every panel
+	// (spec P).
+	round int
 	// The selection and the activated-hero count last seen, to close the
 	// panels when a die, spell or mana die is newly selected or used.
 	selUnit, selSpell string
@@ -250,13 +253,17 @@ func (p *lightPanels) toggleFace(id string, face int, now int64) {
 	p.stack = append(p.stack, renderer.LightPanel{Kind: renderer.PanelExplanation, UnitID: id, FaceIndex: face, OpenedAt: now})
 }
 
-// prune runs every combat frame. It closes the panels on a new fight, a
+// prune runs every combat frame. It closes the panels on a new fight, a new round, a
 // resolved combat, a new selection or a used die, and when their unit is
 // no longer living; it drops a closing die panel once its animation ends.
 func (p *lightPanels) prune(fight int, combat model.CombatModel, in *intentState, now int64) {
 	if fight != p.fight {
 		p.closeAll(in, now)
-		*p = lightPanels{fight: fight}
+		*p = lightPanels{fight: fight, round: combat.Round}
+	}
+	if combat.Round != p.round {
+		p.closeAll(in, now)
+		p.round = combat.Round
 	}
 	activated := 0
 	for _, u := range combat.PlayerUnits {

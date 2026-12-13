@@ -333,6 +333,41 @@ func TestLightPanels_PruneOnNewFight(t *testing.T) {
 	assertStrength(t, in, 0, "A", 0)
 }
 
+// A new round closes every panel (spec P); the first prune of a fight only
+// records the round.
+func TestLightPanels_PruneOnNewRound(t *testing.T) {
+	var p lightPanels
+	in := newIntentState()
+	combat := panelCombat()
+	combat.Round = 3
+	p.prune(1, combat, in, 0)
+	p.apply(panelAction{Kind: actOpenDie, UnitID: "H"}, in, 0)
+	p.prune(1, combat, in, 0)
+	assertPanels(t, &p, diePanel("H"))
+	combat.Round = 4
+	p.prune(1, combat, in, 0)
+	if got := openPanels(&p); len(got) != 0 {
+		t.Errorf("open panels after round change = %+v, want none", got)
+	}
+}
+
+// A unit's death closes only its own panels: another unit's panel that is
+// still closing stays as it is (spec P, Unit death).
+func TestLightPanels_PruneDeadUnitKeepsOthersClosing(t *testing.T) {
+	const ms = int64(1_000_000)
+	var p lightPanels
+	in := newIntentState()
+	combat := panelCombat()
+	p.prune(1, combat, in, 0)
+	p.apply(panelAction{Kind: actOpenDie, UnitID: "H"}, in, 0)
+	p.apply(panelAction{Kind: actOpenExplanation, UnitID: "e1"}, in, 10*ms) // H's panel starts closing at 10 ms
+	combat.EnemyUnits[0] = dead("e1")
+	p.prune(1, combat, in, 20*ms)
+	if len(p.stack) != 1 || p.stack[0].UnitID != "H" || p.stack[0].ClosingAt != 10*ms {
+		t.Errorf("stack = %+v, want only H's panel, still closing from 10 ms", p.stack)
+	}
+}
+
 func TestLightPanels_PruneOnResolve(t *testing.T) {
 	var p lightPanels
 	in := newIntentState()

@@ -66,6 +66,7 @@ func inputApp(combat model.CombatModel) (*App, *fakeInput) {
 		input:      in,
 	}
 	a.panels.fight = 1
+	a.panels.round = combat.Round
 	return a, in
 }
 
