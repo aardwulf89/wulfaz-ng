@@ -573,6 +573,9 @@ func Apply(combat model.CombatModel, events []model.Event) model.CombatModel {
 		case model.EventInvalid:
 		}
 	}
+	if ownStatuses && len(combat.Statuses) == 0 {
+		combat.Statuses = nil // a fight with no status holds none
+	}
 	return combat
 }
 

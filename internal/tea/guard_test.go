@@ -165,6 +165,7 @@ var (
 	roundEndModel   = with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseRoundEnd })
 	acRoundEndClick = accepted{roundEndModel, model.RoundEndClicked{}}
 	acRoundEnded    = accepted{roundEndModel, model.RoundEnded{}}
+	acUpkeep        = accepted{with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseExecution }), model.UpkeepResolved{}}
 	acMenuOpened    = accepted{commandModel, model.MenuOpened{}}
 	acMenuClosed    = accepted{menuOpen(hubModel, model.MenuRowResolution), model.MenuClosed{}}
 	acMenuNav       = accepted{menuOpen(hubModel, model.MenuRowResolution), model.MenuNavigated{Delta: 1}}
@@ -389,6 +390,9 @@ var guardCases = []guardCase{
 
 	{"ExecutionComplete/not execution or round end", acExecComplete, inCommand, nil},
 	{"RoundEnded/not round end", acRoundEnded, inExecution, nil},
+	{"UpkeepResolved/not execution", acUpkeep, inCommand, nil},
+	{"UpkeepResolved/combat resolved", acUpkeep, func(m *Model) { m.Combat.Phase = model.CombatResolved }, nil},
+	{"UpkeepResolved/not in combat", acUpkeep, notInCombat, nil},
 
 	{"UndoRequested/not in combat", acUndo, notInCombat, nil},
 	{"UndoRequested/paused", acUndo, paused, nil},

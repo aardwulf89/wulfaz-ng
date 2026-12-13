@@ -115,6 +115,13 @@ func ResolveAction(combat model.CombatModel, action model.Action, timestamp int6
 	}
 }
 
+// ResolveUpkeep runs the end-of-round upkeep on combat (phase Q4).
+func ResolveUpkeep(combat model.CombatModel, timestamp int64) model.Cmd {
+	return func() model.Msg {
+		return model.UpkeepResolved{Events: resolve.Upkeep(combat), Timestamp: timestamp}
+	}
+}
+
 // FireCantrips fires the cantrips of the landed hero dice (Ref §10): in line
 // order (ruling: cantrip order), each living hero in landed whose current
 // face has cantrip picks a target uniformly from resolve.CantripTargets with

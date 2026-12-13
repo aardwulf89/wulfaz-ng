@@ -237,6 +237,16 @@ type ActionResolved struct {
 
 func (ActionResolved) msgKind() Kind { return KindResult }
 
+// UpkeepResolved carries the end-of-round upkeep events resolve.Upkeep gave
+// (phase Q4): poison and regen, timer ticks and the deaths after them. It
+// comes after the last enemy action; Update folds it like an action.
+type UpkeepResolved struct {
+	Events    []Event // in order
+	Timestamp int64   // Unix nanoseconds; 0: not presented
+}
+
+func (UpkeepResolved) msgKind() Kind { return KindResult }
+
 // PlayerCommandDone signals player finished their command phase.
 type PlayerCommandDone struct{}
 

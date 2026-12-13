@@ -184,6 +184,8 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleDiceActivated(msg)
 	case model.ActionResolved:
 		return m.handleActionResolved(msg)
+	case model.UpkeepResolved:
+		return m.handleUpkeepResolved(msg)
 	case model.PlayerCommandDone:
 		return m.handlePlayerCommandDone(msg)
 	case model.DicePhaseAdvanced:
@@ -443,15 +445,37 @@ func stickyLocked(combat model.CombatModel, unitID string) bool {
 	return f.Has(entity.KeywordSticky)
 }
 
-// lockSticky locks every hero die whose current face is sticky. The caller
-// owns combat.RolledDice.
+// statusesOf is st cut to the units in line, nil when none have a status.
+func statusesOf(st map[string]model.UnitStatus, units []entity.Unit) map[string]model.UnitStatus {
+	var out map[string]model.UnitStatus
+	for _, u := range units {
+		if s, ok := st[u.ID]; ok {
+			if out == nil {
+				out = map[string]model.UnitStatus{}
+			}
+			out[u.ID] = s.Clone()
+		}
+	}
+	return out
+}
+
+// lockSticky locks every hero die whose current face is sticky, and every
+// exerted hero die that landed blank (oracle 2026-12-13, item 12: unlocking
+// it stays allowed). The caller owns combat.RolledDice.
 func lockSticky(combat model.CombatModel) {
 	for _, u := range combat.PlayerUnits {
-		if rd, ok := combat.RolledDice[u.ID]; ok && stickyLocked(combat, u.ID) {
+		exerted := combat.Statuses[u.ID].Has(model.StatusExert)
+		if rd, ok := combat.RolledDice[u.ID]; ok && (stickyLocked(combat, u.ID) || exerted && blankNow(combat, u.ID)) {
 			rd.Locked = true
 			combat.RolledDice[u.ID] = rd
 		}
 	}
+}
+
+// blankNow reports whether unitID's current effective face is blank.
+func blankNow(combat model.CombatModel, unitID string) bool {
+	f, _ := resolve.CurrentPips(combat, unitID)
+	return f.Type == entity.DieBlank
 }
 
 // ===== Dice Phase Handlers (Wave 2) =====
@@ -728,7 +752,7 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 // schedules the presentation, applies the events, logs them, prunes dead
 // targets, then ends the fight, chains the next enemy or ends the turn.
 func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd) {
-	m = m.foldAction(msg.SourceUnitID, msg.Events, msg.Timestamp)
+	m = m.foldAction(msg.SourceUnitID, logName(msg.SourceUnitID), msg.Events, msg.Timestamp)
 	combat := m.Combat
 	m = m.logUndo(msg)
 
@@ -752,10 +776,20 @@ func (m Model) handleActionResolved(msg model.ActionResolved) (Model, model.Cmd)
 	return m, nil
 }
 
+// logName is source's name in the combat log: "Burst" for a spell, which
+// has no source unit (spec K).
+func logName(source string) string {
+	if source == "" {
+		return "Burst"
+	}
+	return source
+}
+
 // foldAction folds one action's events into the combat: a schedule entry
 // when timestamp is set (before Apply, so each target's before-values are
-// captured), the events, and one log line per presented event.
-func (m Model) foldAction(source string, events []model.Event, timestamp int64) Model {
+// captured), the events, and one log line per presented event, credited to
+// logSource.
+func (m Model) foldAction(source, logSource string, events []model.Event, timestamp int64) Model {
 	combat := m.Combat
 	// EventDieUsed feeds the history only: it is neither played nor logged.
 	shown := presentedEvents(events)
@@ -775,13 +809,8 @@ func (m Model) foldAction(source string, events []model.Event, timestamp int64) 
 	}
 
 	combat = resolve.Apply(combat, events)
-
-	// A spell has no source unit (spec K: Burst)
-	if source == "" {
-		source = "Burst"
-	}
 	for _, ev := range shown {
-		combat.Log = appendLogEntryAt(combat.Log, eventLogLine(source, ev), textStartedAt)
+		combat.Log = appendLogEntryAt(combat.Log, eventLogLine(logSource, ev), textStartedAt)
 	}
 	m.Combat = combat
 	return m
@@ -795,7 +824,7 @@ func (m Model) handleCantripsFired(msg model.CantripsFired) (Model, model.Cmd) {
 		return m, nil
 	}
 	for _, r := range msg.Results {
-		m = m.foldAction(r.SourceUnitID, r.Events, msg.Timestamp)
+		m = m.foldAction(r.SourceUnitID, logName(r.SourceUnitID), r.Events, msg.Timestamp)
 	}
 	if m.checkCombatEnd() != model.VictorNone {
 		return m.applyCombatEnd()
@@ -1074,9 +1103,10 @@ func (m Model) handleRoundEnded(_ model.RoundEnded) (Model, model.Cmd) {
 	combat.PlayerUnits = slices.Clone(combat.PlayerUnits)
 	combat.EnemyUnits = slices.Clone(combat.EnemyUnits)
 
-	// F-152: Remove dead units (HP <= 0) from combat
+	// F-152: Remove dead units (HP <= 0) from combat, and their statuses
 	combat.PlayerUnits = removeDeadUnits(combat.PlayerUnits)
 	combat.EnemyUnits = removeDeadUnits(combat.EnemyUnits)
+	combat.Statuses = statusesOf(combat.Statuses, slices.Concat(combat.PlayerUnits, combat.EnemyUnits))
 
 	// F-154: Expire ALL shields
 	expireShields := func(units []entity.Unit) {
@@ -1204,9 +1234,27 @@ func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model
 		m.Combat = combat
 		return m, ResolveAction(m.Combat, resolve.EnemyAction(m.Combat, unit.ID), timestamp)
 	}
-	// All enemy units processed
-	combat.DicePhase = model.DicePhaseRoundEnd
+	// All enemy units processed: the upkeep comes next (phase Q4).
 	m.Combat = combat
+	return m, ResolveUpkeep(m.Combat, timestamp)
+}
+
+// handleUpkeepResolved folds the upkeep like an action, ends the fight if it
+// decided one (a win first, oracle 4), else waits at round end. Dead units
+// stay in the line until RoundEnded removes them.
+func (m Model) handleUpkeepResolved(msg model.UpkeepResolved) (Model, model.Cmd) {
+	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatActive || m.Combat.DicePhase != model.DicePhaseExecution {
+		return m, nil
+	}
+	ts := msg.Timestamp
+	if len(presentedEvents(msg.Events)) == 0 {
+		ts = 0 // nothing to play: no schedule entry
+	}
+	m = m.foldAction("", "Upkeep", msg.Events, ts)
+	if victor := m.checkCombatEnd(); victor != model.VictorNone {
+		return m.applyCombatEnd()
+	}
+	m.Combat.DicePhase = model.DicePhaseRoundEnd
 	return m, nil
 }
 
