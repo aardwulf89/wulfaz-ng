@@ -70,8 +70,19 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/N.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/N2.md",
+      "closing": {
+        "rulings": [
+          "Execution Handoff of writing-plans answered by the standing approval of chaining-plans: Native (this session).",
+          "Departure from Proposed Saving (autosave points): save at CampaignStarted, ZoneSelected, every expedition end (endExpedition) and every hub ItemDropped, instead of on entering PhaseHub; ResultsClosed and CampaignResumed write nothing. Saving at the expedition end fixes N1's parked 'ESC on the results screen loses the unsaved campaign' without changing ESC; hub item moves change the committed party, so CampaignLeft needs no save of its own.",
+          "Departure from Proposed Saving (roster): the save holds unit refs {ID, TemplateID, Position}, rebuilt from content at full HP on resume, not whole units; a round-trip test on the real content pins equality.",
+          "Departure from Proposed Saving: CampaignResumed re-validates the save against its content in Update and rejects an invalid one (guard row).",
+          "Builder's call: the title's Continue/New/confirm state is app view state (renderer.TitleView), re-read from disk each time the model enters PhaseMenu; WULFAZ_SAVE overrides the save path; a failed delete after a win sets SaveNotice, shown on the victory hint."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "N3",
