@@ -161,6 +161,15 @@ The user picked A.
 - Selecting a die or spell, and a hero becoming fully activated, still
   close panels (unchanged). Victory and leaving combat still close them.
 
+### Clicks outside the board
+
+- In combat, a left or right click outside the game area (the sidebar)
+  does nothing on the board: it does not end preview, advance execution
+  or round end, deselect, or lock. Today such a click ends preview without
+  passing through the panels, which leaves a panel open into the lock
+  phase. The board's panel routing and the hub already ignore clicks
+  outside the game area.
+
 ### Escape
 
 - In active combat, Escape closes open panels if any; otherwise it clears
@@ -219,6 +228,15 @@ therefore already closes only the dead unit's panels, and removes them
 at once (`panels.go:280-282`). P1 adds a regression test that pins this:
 a unit's death leaves a panel that is still closing for another unit
 untouched, and closes the dead unit's own panels.
+
+### Clicks outside the board (P1)
+
+`pollCombatInput` computes its left and right clicks only for points
+inside the game area (`a.gameUI.IsMouseInGameArea`), the same test
+`routePanelClick` uses (`app.go:684-686`). The preview, execution and
+round-end branches (`app.go:579-600`) and `rightClickAction` then never
+see a sidebar click. The target-button capture is unaffected (the button
+is on the board).
 
 ### Escape (P1)
 
@@ -356,6 +374,8 @@ locks. Wording is the builder's call. (G4)
     selection and no panel it deselects; otherwise it pauses;
   - a right-click on a unit with a die selected deselects and opens that
     unit's die panel.
+  - a sidebar click in preview leaves preview running; a sidebar
+    right-click with a selection keeps the selection.
 - P2 tests: press and release on the same unit clicks; press on one unit
   and release on another does nothing; press and release on empty board
   clicks; press on empty board and release over the sidebar does not; a
