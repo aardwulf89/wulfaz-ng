@@ -257,3 +257,57 @@ func TestRun_ItemCheatSurvivesDefeat(t *testing.T) {
 	}
 	t.Fatal("no fight in expedition 2")
 }
+
+// Spec N, N3: each finished expedition is recorded, the final zone's boss
+// win (straight to PhaseCampaignWon) included.
+func TestRun_ExpeditionRecords(t *testing.T) {
+	l := Run(repoContent(t), Config{Seed: 1, RandomRate: 0.1}, NewGreedy(0.1))
+	if len(l.Expeditions) != 5 {
+		t.Fatalf("expedition records %d, want 5: %+v", len(l.Expeditions), l.Expeditions)
+	}
+	for i, e := range l.Expeditions {
+		if e.Expedition != i+1 || e.Outcome != model.OutcomeCleared || e.Replay || e.Cheated {
+			t.Errorf("record %d = %+v, want expedition %d cleared, not replay, not cheated", i, e, i+1)
+		}
+	}
+	if last := l.Expeditions[4]; last.Zone != "keep" {
+		t.Errorf("last record zone %q, want keep", last.Zone)
+	}
+}
+
+// Expeditions -fight wins by cheat are marked; the played ones are not.
+func TestRun_ExpeditionRecordsCheated(t *testing.T) {
+	l := Run(repoContent(t), Config{Seed: 1, RandomRate: 0.1, JumpTo: 2}, NewGreedy(0.1))
+	if len(l.Expeditions) < 3 {
+		t.Fatalf("expedition records %d, want at least 3: %+v", len(l.Expeditions), l.Expeditions)
+	}
+	for i, e := range l.Expeditions {
+		if want := i < 2; e.Cheated != want {
+			t.Errorf("record %d = %+v, want Cheated %v", i, e, want)
+		}
+	}
+}
+
+// Review focus 4: an expedition still under way when the run stops is not
+// recorded, so it never counts as a failed attempt.
+func TestRun_UnfinishedExpeditionNotRecorded(t *testing.T) {
+	c := repoContent(t)
+	full := Run(c, Config{Seed: 1, RandomRate: 0.1}, NewGreedy(0.1))
+	selected := 0
+	stop := 0
+	for _, s := range full.Steps {
+		if s.Type == "ZoneSelected" {
+			if selected++; selected == 2 {
+				stop = s.N + 3
+				break
+			}
+		}
+	}
+	if stop == 0 {
+		t.Fatal("setup: no second ZoneSelected step")
+	}
+	l := Run(c, Config{Seed: 1, RandomRate: 0.1, Until: stop}, NewGreedy(0.1))
+	if len(l.Expeditions) != 1 {
+		t.Errorf("records %+v after stopping at step %d inside expedition 2, want only expedition 1", l.Expeditions, stop)
+	}
+}

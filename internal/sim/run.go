@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
+	"slices"
 	"strings"
 
 	"wulfaz/internal/model"
@@ -66,18 +67,30 @@ type RewardRecord struct {
 	Picked  int
 }
 
+// ExpeditionRecord is one finished expedition of a run (spec N, N3).
+type ExpeditionRecord struct {
+	Expedition int                     // Campaign.Expeditions while it ran (1-based)
+	Zone       string                  // the expedition's zone ID
+	Replay     bool                    // the zone was cleared when it started
+	Outcome    model.ExpeditionOutcome // OutcomeCleared, OutcomeDefeated or OutcomeAbandoned
+	Cheated    bool                    // its fights were won by -fight
+}
+
 // RunLog is everything one run did.
 type RunLog struct {
-	Seed       int64
-	Steps      []Step
-	Fights     []FightRecord
-	Rewards    []RewardRecord
-	MsgCounts  map[string]int
-	Violations []Violation
-	Changed    map[string]bool // Model leaf paths any step changed
-	Stalled    bool            // the campaign reached the hub at Config.MaxExpeditions unwon
-	Checked    map[string]int  // "Type@phase.dice" → determinism and mutation checks run
-	Final      tea.Model
+	Seed    int64
+	Steps   []Step
+	Fights  []FightRecord
+	Rewards []RewardRecord
+	// Expeditions holds each finished expedition in order; one still under
+	// way when the run stops has no record.
+	Expeditions []ExpeditionRecord
+	MsgCounts   map[string]int
+	Violations  []Violation
+	Changed     map[string]bool // Model leaf paths any step changed
+	Stalled     bool            // the campaign reached the hub at Config.MaxExpeditions unwon
+	Checked     map[string]int  // "Type@phase.dice" → determinism and mutation checks run
+	Final       tea.Model
 }
 
 // Run plays one seeded campaign headless to its end (specs J, N): the
@@ -156,6 +169,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			}
 			log.add(step, action, checkModel(post))
 			log.recordFight(m, post)
+			log.recordExpedition(m, post)
 			continue
 		}
 		if cfg.JumpTo > 0 && m.Phase == model.PhaseCombat && m.Combat.Phase == model.CombatActive && m.Campaign.Expeditions <= cfg.JumpTo {
@@ -173,6 +187,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			}
 			log.add(step, action, checkModel(post))
 			log.recordFight(m, post)
+			log.recordExpedition(m, post)
 			continue
 		}
 		acts := playable(tea.Actions(m, now), cfg.Chaos)
@@ -196,6 +211,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		}
 		log.add(step, action, checkModel(post))
 		log.recordFight(m, post)
+		log.recordExpedition(m, post)
 	}
 	log.Final = r.Model()
 	if len(pending) > 0 && cfg.Until == 0 {
@@ -276,6 +292,35 @@ func (l *RunLog) recordFight(before, after tea.Model) {
 		f.Lost = ended && after.Expedition.Outcome == model.OutcomeDefeated
 		f.Abandoned = ended && after.Expedition.Outcome == model.OutcomeAbandoned
 	}
+}
+
+// recordExpedition appends a record when an expedition ends: on the
+// results screen, or on the campaign victory screen after the final zone's
+// boss (which skips the results screen).
+func (l *RunLog) recordExpedition(before, after tea.Model) {
+	if after.Phase == before.Phase {
+		return
+	}
+	var outcome model.ExpeditionOutcome
+	switch after.Phase {
+	case model.PhaseExpeditionEnded:
+		outcome = after.Expedition.Outcome
+	case model.PhaseCampaignWon:
+		outcome = model.OutcomeCleared
+	default:
+		return
+	}
+	c := after.Campaign
+	cheated := slices.ContainsFunc(l.Fights, func(f FightRecord) bool {
+		return f.Expedition == c.Expeditions && f.Cheated
+	})
+	l.Expeditions = append(l.Expeditions, ExpeditionRecord{
+		Expedition: c.Expeditions,
+		Zone:       c.ZoneID,
+		Replay:     c.Replay,
+		Outcome:    outcome,
+		Cheated:    cheated,
+	})
 }
 
 // recordReward notes a pick on a reward screen.
