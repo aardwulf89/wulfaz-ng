@@ -65,8 +65,15 @@ func inputApp(combat model.CombatModel) (*App, *fakeInput) {
 		intent:     newIntentState(),
 		input:      in,
 	}
+	// prune has seen this state, as it has in a running game.
 	a.panels.fight = 1
 	a.panels.round = combat.Round
+	a.panels.selUnit, a.panels.selSpell = combat.SelectedUnitID, combat.SelectedSpell
+	for _, u := range combat.PlayerUnits {
+		if combat.ActivatedDice[u.ID] {
+			a.panels.activated++
+		}
+	}
 	return a, in
 }
 
@@ -339,6 +346,8 @@ func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
 			act:   func(in *fakeInput) { in.press(ebiten.MouseButtonRight, ptH) },
 		},
 	}
+	// The right-click unlock must have been accepted, not just closed panels.
+	unlockCase := len(tests) - 1
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			combat := panelCombat()
@@ -351,6 +360,9 @@ func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
 			a.pollCombatInput()
 			if open := len(openPanels(&a.panels)) > 0; open != tt.wantOpen {
 				t.Errorf("panel open = %v, want %v", open, tt.wantOpen)
+			}
+			if tt.name == tests[unlockCase].name && a.rt.Model().Combat.RolledDice["H"][0].Locked {
+				t.Error("H still locked, want the right-click to unlock it")
 			}
 		})
 	}
@@ -433,6 +445,7 @@ func TestPollInput_Escape(t *testing.T) {
 	}{
 		{name: "panel open closes it", panel: true, wantPhase: model.CombatActive},
 		{name: "selection deselects", setup: func(c *model.CombatModel) { c.SelectedUnitID = "H" }, wantPhase: model.CombatActive},
+		{name: "spell deselects", setup: func(c *model.CombatModel) { c.SelectedSpell = model.SpellBurst; c.Mana = model.BurstCost }, wantPhase: model.CombatActive},
 		{name: "nothing pauses", wantPhase: model.CombatPaused},
 		{name: "confirm with panel closes it", setup: func(c *model.CombatModel) { c.EndTurnConfirmPending = true }, panel: true, wantPhase: model.CombatActive},
 		{
@@ -461,6 +474,9 @@ func TestPollInput_Escape(t *testing.T) {
 			if got.SelectedUnitID != tt.wantSel {
 				t.Errorf("selected = %q, want %q", got.SelectedUnitID, tt.wantSel)
 			}
+			if got.Phase == model.CombatActive && got.SelectedSpell != "" {
+				t.Errorf("spell = %q, want none", got.SelectedSpell)
+			}
 			if open := openPanels(&a.panels); len(open) != 0 {
 				t.Errorf("open panels = %+v, want none", open)
 			}
@@ -481,6 +497,16 @@ func TestPollCombatInput_RightClickWithSelection(t *testing.T) {
 		{name: "on a hero", pt: ptA, wantPanels: []renderer.LightPanel{diePanel("A")}},
 		{name: "on empty board", pt: ptEmpty},
 		{name: "on a dead monster", setup: func(c *model.CombatModel) { c.EnemyUnits[0] = dead("e1") }, pt: ptE1},
+		{
+			name: "spell selected, on a monster",
+			setup: func(c *model.CombatModel) {
+				c.SelectedUnitID = ""
+				c.SelectedSpell = model.SpellBurst
+				c.Mana = model.BurstCost
+			},
+			pt:         ptE1,
+			wantPanels: []renderer.LightPanel{diePanel("e1")},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -490,7 +516,6 @@ func TestPollCombatInput_RightClickWithSelection(t *testing.T) {
 				tt.setup(&combat)
 			}
 			a, in := inputApp(combat)
-			a.syncIntent(0) // a frame before: prune has seen this state
 			in.press(ebiten.MouseButtonRight, tt.pt)
 			a.pollCombatInput()
 			a.syncIntent(0)
@@ -499,5 +524,25 @@ func TestPollCombatInput_RightClickWithSelection(t *testing.T) {
 			}
 			assertPanels(t, &a.panels, tt.wantPanels...)
 		})
+	}
+}
+
+// In preview, as in player command, a number key preempts a click in the
+// same frame: clicking H while pressing 2 locks H and does nothing else
+// (acting twice would lock H by the click, then select it by the key).
+func TestPollCombatInput_PreviewSlotKeyPreemptsClick(t *testing.T) {
+	combat := panelCombat()
+	combat.DicePhase = model.DicePhasePreview
+	lockPhase(&combat)
+	a, in := inputApp(combat)
+	in.press(ebiten.MouseButtonLeft, ptH)
+	in.key(ebiten.Key2)
+	a.pollCombatInput()
+	got := a.rt.Model().Combat
+	if !got.RolledDice["H"][0].Locked {
+		t.Error("H unlocked, want locked")
+	}
+	if got.SelectedUnitID != "" {
+		t.Errorf("selected = %q, want none (one action per frame)", got.SelectedUnitID)
 	}
 }

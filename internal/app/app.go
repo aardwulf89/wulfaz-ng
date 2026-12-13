@@ -597,16 +597,9 @@ func (a *App) pollCombatInput() {
 	rightClick := onBoard && in.IsMouseButtonJustPressed(ebiten.MouseButtonRight)
 
 	// PREVIEW PHASE: any click advances to PlayerCommand; a click on a hero
-	// also toggles its lock, as in the lock phase (spec P).
+	// also toggles its lock, as in the lock phase (spec P). A number key is a
+	// click on that hero; as in player command it preempts a click this frame.
 	if combat.DicePhase == model.DicePhasePreview {
-		if leftClick {
-			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
-			if id, ok := lockToggleTarget(a.hitRegions, image.Pt(in.CursorPosition()), combat); ok {
-				a.do(tea.KeyFor[model.DieLockToggled](tea.ActionKey{Unit: id}))
-			}
-		}
-		// A number key is a click on that hero (spec P): with a panel open it
-		// only closes it, else it ends preview and toggles the lock.
 		if slot, ok := slotKeyPressed(in); ok {
 			if topOpen(a.panels.stack) >= 0 {
 				a.closePanels()
@@ -616,6 +609,13 @@ func (a *App) pollCombatInput() {
 			shift := in.IsKeyPressed(ebiten.KeyShiftLeft)
 			if k, ok := slotAction(a.shown().Combat, slot, shift, time.Now().UnixNano()); ok {
 				a.do(k)
+			}
+			return
+		}
+		if leftClick {
+			a.do(tea.KeyFor[model.PreviewDone](tea.ActionKey{}))
+			if id, ok := lockToggleTarget(a.hitRegions, image.Pt(in.CursorPosition()), combat); ok {
+				a.do(tea.KeyFor[model.DieLockToggled](tea.ActionKey{Unit: id}))
 			}
 		}
 		return
@@ -717,10 +717,10 @@ func (a *App) pollCombatInput() {
 			mx, my := in.CursorPosition()
 			pt := image.Point{mx, my}
 			if k, ok := rightClickAction(a.hitRegions, pt, combat); ok && a.do(k) {
-				switch k {
-				case tea.KeyFor[model.DieUnlocked](tea.ActionKey{Unit: k.Unit}):
+				switch k.Type {
+				case tea.KeyFor[model.DieUnlocked](tea.ActionKey{}).Type:
 					a.closePanels() // an unlock acts: it closes the panels (spec P)
-				case tea.KeyFor[model.DieDeselected](tea.ActionKey{}), tea.KeyFor[model.SpellDeselected](tea.ActionKey{}):
+				case tea.KeyFor[model.DieDeselected](tea.ActionKey{}).Type, tea.KeyFor[model.SpellDeselected](tea.ActionKey{}).Type:
 					// Spec P: deselecting on a unit also opens its die panel.
 					if r, hit := regionAt(a.hitRegions, pt); hit && (r.Type == "unit" || r.Type == "die") && living(combat, r.UnitID) {
 						a.panels.apply(panelAction{Kind: actOpenDie, UnitID: r.UnitID}, a.intent, time.Now().UnixNano())

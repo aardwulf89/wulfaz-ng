@@ -261,9 +261,10 @@ func (p *lightPanels) toggleFace(id string, face int, now int64) {
 	p.stack = append(p.stack, renderer.LightPanel{Kind: renderer.PanelExplanation, UnitID: id, FaceIndex: face, OpenedAt: now})
 }
 
-// prune runs every combat frame. It closes the panels on a new fight, a new round, a
-// resolved combat, a new selection or a used die, and when their unit is
-// no longer living; it drops a closing die panel once its animation ends.
+// prune runs every combat frame. It closes the panels on a new fight, a
+// new round, a resolved combat, a new selection or a used die, and when
+// their unit is no longer living; it drops a closing die panel once its
+// animation ends.
 func (p *lightPanels) prune(fight int, combat model.CombatModel, in *intentState, now int64) {
 	if fight != p.fight {
 		p.closeAll(in, now)
