@@ -207,6 +207,8 @@ func TestSaveVersion_EnumsPinned(t *testing.T) {
 		{"KeywordDamage", int(entity.KeywordDamage), 1},
 		{"KeywordStasis", int(entity.KeywordStasis), 31},
 		{"KeywordMandatory", int(entity.KeywordMandatory), 32},
+		{"KeywordPair", int(entity.KeywordPair), 33},
+		{"KeywordFierce", int(entity.KeywordFierce), 43},
 	} {
 		if tc.got != tc.want {
 			t.Errorf("%s = %d, pinned at %d: bump SaveVersion (%d) and update this table", tc.name, tc.got, tc.want, SaveVersion)

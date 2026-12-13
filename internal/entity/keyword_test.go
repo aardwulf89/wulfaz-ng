@@ -11,6 +11,7 @@ func TestKeywordTable(t *testing.T) {
 		"pristine", "deathwish", "steel", "bloodlust", "defy", "charged", "era", "pain", "self_heal", "self_shield",
 		"mana_gain", "death", "growth", "decay", "groooooowth", "single_use", "rampage", "rescue", "guilt", "repel",
 		"sticky", "stasis", "mandatory",
+		"pair", "trio", "chain", "inspired", "focus", "echo", "copycat", "cantrip", "double_use", "quad_use", "fierce",
 	}
 	all := AllKeywords()
 	got := make([]string, 0, len(all))
@@ -47,8 +48,11 @@ func TestKeywordTable(t *testing.T) {
 }
 
 func TestKeywordClasses(t *testing.T) {
-	user := []Keyword{KeywordPristine, KeywordDeathwish, KeywordSteel, KeywordBloodlust, KeywordDefy, KeywordCharged, KeywordEra}
-	target := []Keyword{KeywordEngage, KeywordCruel}
+	user := []Keyword{
+		KeywordPristine, KeywordDeathwish, KeywordSteel, KeywordBloodlust, KeywordDefy, KeywordCharged, KeywordEra,
+		KeywordPair, KeywordTrio, KeywordChain, KeywordInspired,
+	}
+	target := []Keyword{KeywordEngage, KeywordCruel, KeywordFocus}
 	for _, k := range AllKeywords() {
 		want := ClassEffect
 		switch {
@@ -56,6 +60,10 @@ func TestKeywordClasses(t *testing.T) {
 			want = ClassUser
 		case slices.Contains(target, k):
 			want = ClassTarget
+		case k == KeywordCopycat:
+			want = ClassCopy
+		case k == KeywordEcho:
+			want = ClassRewrite
 		}
 		info := k.Info()
 		if info.Class != want {
@@ -63,6 +71,12 @@ func TestKeywordClasses(t *testing.T) {
 		}
 		if (info.Class == ClassUser || info.Class == ClassTarget) != (info.Stages&StagePips != 0) {
 			t.Errorf("%s: class %v disagrees with StagePips", k, info.Class)
+		}
+		if (info.Class == ClassCopy) != (info.Stages&StageCopy != 0) {
+			t.Errorf("%s: class %v disagrees with StageCopy", k, info.Class)
+		}
+		if (info.Class == ClassRewrite) != (info.Stages&StageRewrite != 0) {
+			t.Errorf("%s: class %v disagrees with StageRewrite", k, info.Class)
 		}
 	}
 }
@@ -86,6 +100,21 @@ func TestKeywordFits(t *testing.T) {
 		{"pain on blank", KeywordPain, DieBlank, false},
 		{"engage on shield", KeywordEngage, DieShield, true},
 		{"death on mana", KeywordDeath, DieMana, true},
+		{"fierce on damage", KeywordFierce, DieDamage, true},
+		{"fierce on shield", KeywordFierce, DieShield, false},
+		{"fierce on heal", KeywordFierce, DieHeal, false},
+		{"fierce on mana", KeywordFierce, DieMana, false},
+		{"copycat on mana", KeywordCopycat, DieMana, true},
+		{"copycat on blank", KeywordCopycat, DieBlank, false},
+		{"cantrip on heal", KeywordCantrip, DieHeal, true},
+		{"cantrip on mana", KeywordCantrip, DieMana, true},
+		{"cantrip on blank", KeywordCantrip, DieBlank, false},
+		{"double use on shield", KeywordDoubleUse, DieShield, true},
+		{"quad use on mana", KeywordQuadUse, DieMana, true},
+		{"quad use on blank", KeywordQuadUse, DieBlank, false},
+		{"focus on heal", KeywordFocus, DieHeal, true},
+		{"focus on mana", KeywordFocus, DieMana, false},
+		{"pair on mana", KeywordPair, DieMana, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -93,6 +122,25 @@ func TestKeywordFits(t *testing.T) {
 				t.Errorf("%s.Fits(%s) = %v, want %v", tt.k, tt.face, got, tt.fits)
 			}
 		})
+	}
+}
+
+func TestKeyword_Priority(t *testing.T) {
+	for _, tc := range []struct {
+		k    Keyword
+		want int
+	}{
+		{KeywordDamage, 0},
+		{KeywordCopycat, 0},
+		{KeywordPristine, 1},
+		{KeywordEcho, 1},
+		{KeywordPair, 1},
+		{KeywordEngage, 2},
+		{KeywordFocus, 2},
+	} {
+		if got := tc.k.Priority(); got != tc.want {
+			t.Errorf("%s.Priority() = %d, want %d", tc.k, got, tc.want)
+		}
 	}
 }
 

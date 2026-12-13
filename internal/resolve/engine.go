@@ -142,7 +142,10 @@ func (r *actionRun) selfEffects() {
 			entity.KeywordEra, entity.KeywordPain, entity.KeywordSelfHeal, entity.KeywordDeath,
 			entity.KeywordGrowth, entity.KeywordDecay, entity.KeywordGroooooowth, entity.KeywordSingleUse,
 			entity.KeywordRampage, entity.KeywordRescue, entity.KeywordGuilt, entity.KeywordRepel,
-			entity.KeywordSticky, entity.KeywordStasis, entity.KeywordMandatory:
+			entity.KeywordSticky, entity.KeywordStasis, entity.KeywordMandatory,
+			entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
+			entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
+			entity.KeywordFierce:
 		}
 	}
 	if r.face.Type == entity.DieMana {
@@ -184,7 +187,10 @@ func (r *actionRun) hitAll() {
 				entity.KeywordSelfShield, entity.KeywordManaGain, entity.KeywordDeath, entity.KeywordGrowth,
 				entity.KeywordDecay, entity.KeywordGroooooowth, entity.KeywordSingleUse, entity.KeywordRampage,
 				entity.KeywordRescue, entity.KeywordGuilt, entity.KeywordSticky, entity.KeywordStasis,
-				entity.KeywordMandatory:
+				entity.KeywordMandatory,
+				entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
+				entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
+				entity.KeywordFierce:
 			}
 		}
 	}
@@ -274,7 +280,10 @@ func (r *actionRun) afterUse() {
 			entity.KeywordEra, entity.KeywordPain, entity.KeywordSelfHeal, entity.KeywordSelfShield,
 			entity.KeywordManaGain, entity.KeywordDeath, entity.KeywordRampage, entity.KeywordRescue,
 			entity.KeywordGuilt, entity.KeywordRepel, entity.KeywordSticky, entity.KeywordStasis,
-			entity.KeywordMandatory:
+			entity.KeywordMandatory,
+			entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
+			entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
+			entity.KeywordFierce:
 		}
 	}
 	if r.face.Has(entity.KeywordDeath) {

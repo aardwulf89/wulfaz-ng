@@ -94,7 +94,10 @@ func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth i
 			entity.KeywordSelfShield, entity.KeywordManaGain, entity.KeywordDeath, entity.KeywordGrowth,
 			entity.KeywordDecay, entity.KeywordGroooooowth, entity.KeywordSingleUse, entity.KeywordRampage,
 			entity.KeywordRescue, entity.KeywordGuilt, entity.KeywordRepel, entity.KeywordSticky,
-			entity.KeywordStasis, entity.KeywordMandatory:
+			entity.KeywordStasis, entity.KeywordMandatory,
+			entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
+			entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
+			entity.KeywordFierce:
 			// not a user-condition keyword
 		}
 		v = clampPips(v)
@@ -128,7 +131,10 @@ func targetCondition(k entity.Keyword, t entity.Unit) bool {
 		entity.KeywordSelfHeal, entity.KeywordSelfShield, entity.KeywordManaGain, entity.KeywordDeath,
 		entity.KeywordGrowth, entity.KeywordDecay, entity.KeywordGroooooowth, entity.KeywordSingleUse,
 		entity.KeywordRampage, entity.KeywordRescue, entity.KeywordGuilt, entity.KeywordRepel,
-		entity.KeywordSticky, entity.KeywordStasis, entity.KeywordMandatory:
+		entity.KeywordSticky, entity.KeywordStasis, entity.KeywordMandatory,
+		entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
+		entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
+		entity.KeywordFierce:
 	}
 	return false
 }

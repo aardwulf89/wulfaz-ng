@@ -41,6 +41,17 @@ const (
 	KeywordSticky
 	KeywordStasis
 	KeywordMandatory
+	KeywordPair
+	KeywordTrio
+	KeywordChain
+	KeywordInspired
+	KeywordFocus
+	KeywordEcho
+	KeywordCopycat
+	KeywordCantrip
+	KeywordDoubleUse
+	KeywordQuadUse
+	KeywordFierce
 	keywordCount
 )
 
@@ -53,6 +64,8 @@ const (
 	ClassEffect               // not a pip modifier
 	ClassUser                 // step 4: reads the user, frozen at action start
 	ClassTarget               // step 5: reads each target, live per hit
+	ClassCopy                 // step 2: copies keywords onto the face
+	ClassRewrite              // step 3: rewrites the face's pips
 )
 
 // Fit says which faces a keyword may be authored on.
@@ -60,14 +73,15 @@ type Fit int
 
 // Fit shapes (oracle 2026-12-13, item 5).
 const (
-	FitInvalid          Fit = iota
-	FitTargetedPips         // damage, shield, heal
-	FitChosenTarget         // damage, shield, heal
-	FitPips                 // any non-blank face
-	FitNonBlank             // any non-blank face
-	FitNonBlankEffect       // damage, shield, heal: not mana, not blank
-	FitAllyTargetedPips     // shield, heal
-	FitAny                  // every face, blank included
+	FitInvalid           Fit = iota
+	FitTargetedPips          // damage, shield, heal
+	FitChosenTarget          // damage, shield, heal
+	FitPips                  // any non-blank face
+	FitNonBlank              // any non-blank face
+	FitNonBlankEffect        // damage, shield, heal: not mana, not blank
+	FitAllyTargetedPips      // shield, heal
+	FitAny                   // every face, blank included
+	FitEnemyTargetedPips     // damage only
 )
 
 // Stage is a bitset naming the resolve switches a keyword takes part in.
@@ -83,6 +97,8 @@ const (
 	StageDeath                       // the death loop
 	StageDice                        // die state: locking, readying, end of turn
 	StageSides                       // side-change layers
+	StageCopy                        // copy-type keywords (Ref §4.1 step 2)
+	StageRewrite                     // pip rewriters (Ref §4.1 step 3)
 )
 
 // KeywordInfo is one row of the metadata table.
@@ -126,6 +142,17 @@ var keywordTable = [keywordCount]KeywordInfo{
 	KeywordSticky:      {"sticky", ClassEffect, FitAny, StageDice},
 	KeywordStasis:      {"stasis", ClassEffect, FitAny, StageSides},
 	KeywordMandatory:   {"mandatory", ClassEffect, FitNonBlank, StageDice},
+	KeywordPair:        {"pair", ClassUser, FitPips, StagePips},
+	KeywordTrio:        {"trio", ClassUser, FitPips, StagePips},
+	KeywordChain:       {"chain", ClassUser, FitPips, StagePips},
+	KeywordInspired:    {"inspired", ClassUser, FitPips, StagePips},
+	KeywordFocus:       {"focus", ClassTarget, FitTargetedPips, StagePips},
+	KeywordEcho:        {"echo", ClassRewrite, FitPips, StageRewrite},
+	KeywordCopycat:     {"copycat", ClassCopy, FitNonBlank, StageCopy},
+	KeywordCantrip:     {"cantrip", ClassEffect, FitNonBlank, StageDice},
+	KeywordDoubleUse:   {"double_use", ClassEffect, FitNonBlank, StageDice},
+	KeywordQuadUse:     {"quad_use", ClassEffect, FitNonBlank, StageDice},
+	KeywordFierce:      {"fierce", ClassEffect, FitEnemyTargetedPips, StageHit},
 }
 
 // Info returns k's metadata row. An out-of-range keyword returns the zero row.
@@ -164,6 +191,22 @@ func AllKeywords() []Keyword {
 	return out
 }
 
+// Priority is the slot of a keyword added to a face by a copy (Ref §4.1,
+// oracle 7): effect and copy keywords first, then user and rewrite keywords,
+// then target conditions. An added keyword goes before the face's first
+// keyword of a higher priority.
+func (k Keyword) Priority() int {
+	switch k.Info().Class {
+	case ClassUser, ClassRewrite:
+		return 1
+	case ClassTarget:
+		return 2
+	case ClassInvalid, ClassEffect, ClassCopy:
+		return 0
+	}
+	return 0
+}
+
 // Fits reports whether k may be authored on a face of type t.
 func (k Keyword) Fits(t DieType) bool {
 	effect := t == DieDamage || t == DieShield || t == DieHeal
@@ -174,6 +217,8 @@ func (k Keyword) Fits(t DieType) bool {
 		return effect || t == DieMana
 	case FitAllyTargetedPips:
 		return t == DieShield || t == DieHeal
+	case FitEnemyTargetedPips:
+		return t == DieDamage
 	case FitAny:
 		return effect || t == DieMana || t == DieBlank
 	case FitInvalid:

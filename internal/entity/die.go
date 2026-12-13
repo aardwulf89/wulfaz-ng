@@ -23,6 +23,18 @@ type DieFace struct {
 // Has reports whether f carries keyword k.
 func (f DieFace) Has(k Keyword) bool { return slices.Contains(f.Keywords, k) }
 
+// UseLimit is how many uses the face takes before its die is used: 4 with
+// quad use, 2 with double use, else 1 (Ref §10).
+func (f DieFace) UseLimit() int {
+	switch {
+	case f.Has(KeywordQuadUse):
+		return 4
+	case f.Has(KeywordDoubleUse):
+		return 2
+	}
+	return 1
+}
+
 // Equal reports whether f and g have the same type, value and keywords in the
 // same order. Nil and empty keyword lists are equal.
 func (f DieFace) Equal(g DieFace) bool {
