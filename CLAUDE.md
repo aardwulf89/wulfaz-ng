@@ -7,7 +7,7 @@
 
 - Name: Wulfaz
 - Stack: Go 1.26, Ebitengine v2.10.6, Ebitenui v0.7.3, kdl-go
-- Description: Fantasy dice autobattler roguelike, built on TEA (The Elm Architecture)
+- Description: Fantasy dice roguelike (Slice & Dice–style, turn-based), built on TEA (The Elm Architecture)
 - Entry: `cmd/wulfaz/main.go` (game), `cmd/sim/main.go` (headless seeded runs + balance report)
 
 ## Build, Test & Verify
