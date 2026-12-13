@@ -62,7 +62,7 @@ Kept as they are today:
 - An empty-board click still keeps a selection whose dice are not all
   fired (spec F).
 - The end-turn confirm keeps blocking input as it does today. Only Y
-  gains closing panels.
+  and N gain closing panels.
 
 Out of scope:
 
@@ -126,6 +126,13 @@ The user picked A.
 - In preview, a hero left-click ends preview and toggles that hero's lock
   in the same click. A monster click in preview still opens its
   explanation. Right-click still gives a hero's die panel in preview.
+  The reference's closest state (enemy rolling at round start) opens
+  info on a hero tap, but it ends by itself; our preview waits for a
+  click, so the click does both jobs. Reaffirmed with those facts.
+- Number keys in preview do what a hero left-click does there (end
+  preview and lock). The reference ignores number keys in enemy rolling;
+  this follows the decision above instead, so a number key stays "a click
+  on that hero".
 - While rolling with a panel open, a hero click only closes the panel and
   does not lock (unchanged; the reference does the same).
 - Number keys 1 to 5 behave exactly like a left-click on that hero with
@@ -135,9 +142,15 @@ The user picked A.
 ### When panels close
 
 - The original "close panels whenever the phase changes" is withdrawn.
-- An input that acts closes all open panels first, then acts: Enter (lock
-  all, or request end turn), R (reroll), Backspace and Z (cancel, undo,
-  unlock all), right-click unlock, and Y (confirm end turn).
+- These inputs close all open panels on press, whether or not their
+  action then happens (the reference's undo and confirm close popups even
+  when they fail): Enter in player command (lock all, or request end
+  turn), Y and N on the end-turn confirm (the reference's cancel closes
+  every light popup too), and Backspace and Z once all dice are locked
+  (the reference's undo works only in targeting and closes nothing while
+  rolling). Right-click unlock closes panels when it unlocks.
+- R (reroll) does not close panels; the reference's R key closes nothing
+  while rolling.
 - A phase change on its own closes nothing (preview to rolling, the
   auto-lock when rerolls run out, execution, round end), with one
   exception: **the start of a new round closes all open panels.** The
@@ -175,18 +188,17 @@ The user picked A.
 
 ### Closing on acting inputs (P1)
 
-- Each acting key closes panels only when its action actually happens:
-  if `a.do` reports the key was listed, close all panels
-  (`lightPanels.closeAll`, so the close animation plays). A key that
-  does nothing (R with no rerolls, Backspace with nothing to undo)
-  changes nothing. (G1)
-- N (cancel end turn) does not close panels; it only cancels the
-  confirm. (G2)
+- Enter, Y, N, and Backspace or Z (when all dice are locked) call
+  `lightPanels.closeAll` (so the close animation plays) on the press,
+  before sending their action, and regardless of whether `a.do` accepts
+  it.
+- Backspace while rolling does nothing today (`backspaceAction`) and
+  still closes nothing.
 - Right-click unlock (`rightClickAction` returning `DieUnlocked`) closes
   panels when it is accepted. A right-click on a hero whose panel was
   opened by the right-click-with-selection rule therefore unlocks it and
   closes the panel in one click, which matches "right-click on its own
-  panel closes it" with no extra rule. (G3)
+  panel closes it" with no extra rule.
 - Keys act through an open panel; a hero click in the lock phase does
   not. This matches the reference (buttons and keys act, a tap on a unit
   dismisses) and must not be "fixed".
@@ -289,7 +301,9 @@ locks. Wording is the builder's call. (G4)
     this frame, at the release point. The record is then cleared either
     way.
 - Identity is a region's `Type`, `UnitID`, `DieIndex`, `Index` and `Loc`,
-  never its `Rect`. Two empty points match only if both are inside the
+  never its `Rect`, except that a unit's `unit` region and its `die`
+  regions are one target (the reference treats a hero's whole panel, die
+  area included, as one target). Two empty points match only if both are inside the
   game area, so a press on the empty board released over the sidebar is
   not a click.
 - Consumers that move from the pressed edge to the click:
@@ -329,9 +343,10 @@ locks. Wording is the builder's call. (G4)
     hero locked; a monster click in preview stays in preview;
   - a preview number key with no panel open locks; with a panel open it
     only closes the panel;
-  - a panel open in dice use closes when Backspace unlocks all, when Z
-    undoes, and when a right-click unlocks; Enter and R close panels when
-    they act and leave them when refused; N leaves them;
+  - a panel open in dice use closes on Backspace and Z (even with
+    nothing to undo), and when a right-click unlocks; Enter, Y and N
+    close panels on press whatever their result; R and Backspace while
+    rolling leave them;
   - a panel open at round end is gone when the next round starts;
   - a unit dying closes only its own panels (regression test; passes
     today);
