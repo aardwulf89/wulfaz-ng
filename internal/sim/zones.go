@@ -38,10 +38,16 @@ func zoneRows(logs []RunLog, route template.Route) []ZoneRow {
 		picked := map[int]bool{} // tiers whose first played zone is counted
 		for _, e := range l.Expeditions {
 			i, ok := index[e.Zone]
-			if !ok || e.Cheated {
+			if !ok {
 				continue
 			}
 			row := &rows[i]
+			if e.Cheated {
+				// Not counted, but it took its tier's first pick: a later
+				// zone of the tier starts with the cheated zone's gains.
+				picked[row.Tier] = true
+				continue
+			}
 			if e.Replay {
 				row.Replays++
 				continue
@@ -81,13 +87,15 @@ func writeZones(b *strings.Builder, r, base Report, hasBase bool, threshold floa
 		rate := pct(n, of)
 		return fmt.Sprintf("%.1f%s", rate, delta(rate, pct(baseN, baseOf), hasBase && inBase && baseOf > 0, threshold))
 	}
-	p("\nzone  tier  attempts  clear%%  1st%%  2nd%%  3rd+%%  first-pick  fp-clear%%  replays\n")
+	// Columns are right-aligned to their header labels; a delta widens its
+	// cell, so rows with deltas drift right.
+	p("\n%s\n", zoneHeader)
 	tiers := map[int][]ZoneRow{}
 	var order []int
 	for _, z := range r.Zones {
 		o, ok := baseRows[z.Zone]
 		attempts, clears := sum(z.Attempts), sum(z.Clears)
-		p("%-10s %4d  %8d  %6s  %4s  %4s  %5s  %10d  %9s  %7d\n", z.Zone, z.Tier, attempts,
+		p("%-10s%6d%10d%8s%6s%6s%7s%12d%11s%9d\n", z.Zone, z.Tier, attempts,
 			cell(clears, attempts, sum(o.Clears), sum(o.Attempts), ok),
 			cell(z.Clears[0], z.Attempts[0], o.Clears[0], o.Attempts[0], ok),
 			cell(z.Clears[1], z.Attempts[1], o.Clears[1], o.Attempts[1], ok),
@@ -118,5 +126,9 @@ func writeZones(b *strings.Builder, r, base Report, hasBase bool, threshold floa
 		p("  spread %.1f\n", hi-lo)
 	}
 }
+
+// zoneHeader labels the zone table; each label ends where its column's
+// values end.
+const zoneHeader = "zone        tier  attempts  clear%  1st%  2nd%  3rd+%  first-pick  fp-clear%  replays"
 
 func sum(xs [3]int) int { return xs[0] + xs[1] + xs[2] }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math/rand"
 	"reflect"
-	"slices"
 	"strings"
 
 	"wulfaz/internal/model"
@@ -169,7 +168,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			}
 			log.add(step, action, checkModel(post))
 			log.recordFight(m, post)
-			log.recordExpedition(m, post)
+			log.recordExpedition(m, post, cfg.JumpTo)
 			continue
 		}
 		if cfg.JumpTo > 0 && m.Phase == model.PhaseCombat && m.Combat.Phase == model.CombatActive && m.Campaign.Expeditions <= cfg.JumpTo {
@@ -187,7 +186,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 			}
 			log.add(step, action, checkModel(post))
 			log.recordFight(m, post)
-			log.recordExpedition(m, post)
+			log.recordExpedition(m, post, cfg.JumpTo)
 			continue
 		}
 		acts := playable(tea.Actions(m, now), cfg.Chaos)
@@ -211,7 +210,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		}
 		log.add(step, action, checkModel(post))
 		log.recordFight(m, post)
-		log.recordExpedition(m, post)
+		log.recordExpedition(m, post, cfg.JumpTo)
 	}
 	log.Final = r.Model()
 	if len(pending) > 0 && cfg.Until == 0 {
@@ -296,8 +295,8 @@ func (l *RunLog) recordFight(before, after tea.Model) {
 
 // recordExpedition appends a record when an expedition ends: on the
 // results screen, or on the campaign victory screen after the final zone's
-// boss (which skips the results screen).
-func (l *RunLog) recordExpedition(before, after tea.Model) {
+// boss (which skips the results screen). jumpTo is Config.JumpTo.
+func (l *RunLog) recordExpedition(before, after tea.Model, jumpTo int) {
 	if after.Phase == before.Phase {
 		return
 	}
@@ -311,9 +310,9 @@ func (l *RunLog) recordExpedition(before, after tea.Model) {
 		return // no expedition ends here
 	}
 	c := after.Campaign
-	cheated := slices.ContainsFunc(l.Fights, func(f FightRecord) bool {
-		return f.Expedition == c.Expeditions && f.Cheated
-	})
+	// -fight wins every fight of the first jumpTo expeditions, so one of
+	// them is cheated even when it ends before a fight (a chaos abandon).
+	cheated := c.Expeditions <= jumpTo
 	l.Expeditions = append(l.Expeditions, ExpeditionRecord{
 		Expedition: c.Expeditions,
 		Zone:       c.ZoneID,

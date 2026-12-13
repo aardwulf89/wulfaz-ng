@@ -311,3 +311,18 @@ func TestRun_UnfinishedExpeditionNotRecorded(t *testing.T) {
 		t.Errorf("records %+v after stopping at step %d inside expedition 2, want only expedition 1", l.Expeditions, stop)
 	}
 }
+
+// Final review minor 4: an expedition inside the -fight window is cheated
+// even when it ends before any fight is recorded (a chaos abandon).
+func TestRecordExpedition_CheatWindowWithoutFights(t *testing.T) {
+	before := tea.Model{Phase: model.PhaseInterCombat}
+	before.Campaign.Expeditions, before.Campaign.ZoneID = 1, "marches"
+	after := before
+	after.Phase = model.PhaseExpeditionEnded
+	after.Expedition.Outcome = model.OutcomeAbandoned
+	var l RunLog
+	l.recordExpedition(before, after, 2)
+	if len(l.Expeditions) != 1 || !l.Expeditions[0].Cheated {
+		t.Errorf("records %+v, want 1 cheated record (expedition 1 is inside -fight 2)", l.Expeditions)
+	}
+}

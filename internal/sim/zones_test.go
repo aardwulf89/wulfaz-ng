@@ -130,7 +130,7 @@ func TestReportText_ZoneTableAndTierLine(t *testing.T) {
 	txt := r.Text(nil, 2)
 	for _, want := range []string{
 		"expeditions to a win 5.00 (4..6)",
-		"zone  tier  attempts  clear%  1st%  2nd%  3rd+%  first-pick  fp-clear%  replays",
+		"tier  attempts  clear%  1st%  2nd%  3rd+%  first-pick  fp-clear%  replays",
 		"tier 1 first-pick clear: b 50.0% (2) c 100.0% (1)  spread 50.0",
 	} {
 		if !strings.Contains(txt, want) {
@@ -184,5 +184,43 @@ func TestReportText_OldBaselineNoZoneDeltas(t *testing.T) {
 	}
 	if !strings.Contains(txt, "expeditions to a win 5.00 (5..5)") {
 		t.Errorf("campaign line has a delta against a baseline without expedition totals:\n%s", txt)
+	}
+}
+
+// Final review minor 1: a -fight expedition still takes its tier's first
+// pick (uncounted), so a later zone of that tier is no first pick.
+func TestZoneRows_CheatedExpeditionTakesTierFirstPick(t *testing.T) {
+	a, b := exp(1, "a", won), exp(2, "b", won)
+	a.Cheated, b.Cheated = true, true
+	logs := []RunLog{{Seed: 1, Expeditions: []ExpeditionRecord{a, b, exp(3, "c", lost), exp(4, "c", won)}}}
+	r := Aggregate(logs, tierContent())
+	wantRow(t, r, ZoneRow{Zone: "b", Tier: 1})
+	wantRow(t, r, ZoneRow{Zone: "c", Tier: 1, Attempts: [3]int{1, 1, 0}, Clears: [3]int{0, 1, 0}})
+}
+
+// Final review minor 2: the header's labels end where the values under
+// them end (right-aligned columns), for a row with no deltas.
+func TestReportText_ZoneTableAligned(t *testing.T) {
+	r := Report{Runs: 1, Zones: []ZoneRow{{Zone: "barrows", Tier: 1, Attempts: [3]int{100, 10, 1}, Clears: [3]int{100, 10, 1}, FirstPick: 100, FirstPickClears: 100, Replays: 3}}}
+	txt := r.Text(nil, 2)
+	var header string
+	for l := range strings.SplitSeq(txt, "\n") {
+		if strings.HasPrefix(l, "zone ") && strings.Contains(l, "first-pick") {
+			header = l
+		}
+	}
+	row := textRow(t, txt, "barrows")
+	labels := strings.Fields(header)[1:]
+	values := strings.Fields(row)[1:]
+	if len(labels) != len(values) {
+		t.Fatalf("header %q and row %q differ in columns", header, row)
+	}
+	hEnd, rEnd := 0, 0
+	for i, l := range labels {
+		hEnd = strings.Index(header[hEnd:], l) + hEnd + len(l)
+		rEnd = strings.Index(row[rEnd:], values[i]) + rEnd + len(values[i])
+		if hEnd != rEnd {
+			t.Errorf("column %q ends at %d, its value %q at %d:\n%s\n%s", l, hEnd, values[i], rEnd, header, row)
+		}
 	}
 }
