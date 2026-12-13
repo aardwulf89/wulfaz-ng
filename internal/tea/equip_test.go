@@ -33,10 +33,10 @@ func maxHealth(u entity.Unit) int { return u.Attributes["max_health"].Base }
 func TestNewCombat_FoldsEquippedItems(t *testing.T) {
 	roster := damagedRoster()
 	c := newCombat(roster, nil, map[string][2]string{"player_2": {"shield4", ""}}, equipItems(), nil)
-	if got := unitByID(c.PlayerUnits, "player_2").Die.Faces[1]; got != (entity.DieFace{Type: entity.DieShield, Value: 4}) {
+	if got := unitByID(c.PlayerUnits, "player_2").Die.Faces[1]; !got.Equal(entity.DieFace{Type: entity.DieShield, Value: 4}) {
 		t.Errorf("combat face 1 = %v, want shield 4", got)
 	}
-	if got := unitByID(roster, "player_2").Die.Faces[1]; got != (entity.DieFace{Type: entity.DieDamage, Value: 2}) {
+	if got := unitByID(roster, "player_2").Die.Faces[1]; !got.Equal(entity.DieFace{Type: entity.DieDamage, Value: 2}) {
 		t.Errorf("roster face 1 = %v, want damage 2", got)
 	}
 }

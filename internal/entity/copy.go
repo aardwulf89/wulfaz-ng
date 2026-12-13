@@ -95,20 +95,13 @@ func CopyDie(d Die) Die {
 	if d.Faces == nil {
 		return Die{}
 	}
-	faces := make([]DieFace, len(d.Faces))
-	copy(faces, d.Faces)
-	return Die{Faces: faces}
+	return Die{Faces: CopyFaces(d.Faces)}
 }
 
 // CopyRolledDie creates a deep copy of a RolledDie.
 func CopyRolledDie(rd RolledDie) RolledDie {
-	var faces []DieFace
-	if rd.Faces != nil {
-		faces = make([]DieFace, len(rd.Faces))
-		copy(faces, rd.Faces)
-	}
 	return RolledDie{
-		Faces:     faces,
+		Faces:     CopyFaces(rd.Faces),
 		FaceIndex: rd.FaceIndex,
 		Locked:    rd.Locked,
 		Fired:     rd.Fired,

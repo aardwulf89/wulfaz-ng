@@ -95,7 +95,7 @@ func TestEffectiveUnit_NoAliasing(t *testing.T) {
 	}
 	in := foldUnit()
 	got := EffectiveUnit(in, [2]string{"big_shield", "leather_vest"}, items)
-	if in.Die.Faces[1] != (entity.DieFace{Type: entity.DieDamage, Value: 2}) {
+	if !in.Die.Faces[1].Equal(entity.DieFace{Type: entity.DieDamage, Value: 2}) {
 		t.Errorf("input face 1 = %v, want D2 (the fold wrote through)", in.Die.Faces[1])
 	}
 	if in.Attributes["max_health"].Base != 8 {

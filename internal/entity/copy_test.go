@@ -411,3 +411,19 @@ func TestCopyRolledDiceMap_Independence(t *testing.T) {
 		t.Error("nil map copied to non-nil")
 	}
 }
+
+func TestCopyDie_DeepCopiesKeywords(t *testing.T) {
+	orig := Die{Faces: []DieFace{{Type: DieDamage, Value: 2, Keywords: []Keyword{KeywordCleave}}}}
+	copied := CopyDie(orig)
+	copied.Faces[0].Keywords[0] = KeywordPain
+	if orig.Faces[0].Keywords[0] != KeywordCleave {
+		t.Errorf("CopyDie shares keywords: orig now %v", orig.Faces[0].Keywords)
+	}
+
+	rd := RolledDie{Faces: []DieFace{{Type: DieShield, Value: 1, Keywords: []Keyword{KeywordSteel}}}}
+	rc := CopyRolledDie(rd)
+	rc.Faces[0].Keywords[0] = KeywordPain
+	if rd.Faces[0].Keywords[0] != KeywordSteel {
+		t.Errorf("CopyRolledDie shares keywords: orig now %v", rd.Faces[0].Keywords)
+	}
+}

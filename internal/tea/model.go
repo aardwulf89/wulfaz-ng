@@ -610,7 +610,7 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 			continue
 		}
 		combat.RolledDice[unit.ID] = entity.RolledDie{
-			Faces:     unit.Die.Faces,
+			Faces:     entity.CopyFaces(unit.Die.Faces),
 			FaceIndex: faceIdx,
 			Locked:    false,
 			Fired:     false,
