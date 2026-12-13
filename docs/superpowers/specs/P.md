@@ -405,7 +405,7 @@ confirm stay as they are.
   info, number keys respect panels, and Z undoes.
 - **Limits:** Clicks still act on press (P2). No change to the end-turn
   confirm's blocking, spec F's empty-board rule, or spec M's D4 to D6.
-- **Decided:** everything under Decided above except Click on release. End round: item 6 (clicks act on press) Drop: delivered by P2 (commits 02037c5..0d3b913, merged 7ee3f56). Item 7 (tasks-file status churn) Drop: dropped at the end round on request.
+- **Decided:** everything under Decided above except Click on release. End round: item 6 (clicks act on press) Drop: delivered by P2 (commits 02037c5..0d3b913, merged 7ee3f56). Item 7 (tasks-file status churn) Drop: dropped at the end round on request. Item 2 (Escape during the end-turn confirm pauses) → Escape cancels the confirm. Phase P3, with Escape in the hub leaving the campaign (one pause menu for Escape everywhere).
 - **Proposed:** everything under Proposed above except The click
   tracker.
 - **Depends on:** none
