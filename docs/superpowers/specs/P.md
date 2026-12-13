@@ -425,4 +425,48 @@ confirm stay as they are.
 - **Waits on:** none
 - **Issues:** none
 
+### P3: One pause menu for Escape
+
+From the end round: P1 (Escape during the end-turn confirm pauses), and
+a new request (Escape in the hub leaves the campaign; between fights it
+abandons the expedition).
+
+- **Purpose:** Escape behaves one way on every screen, as in the
+  reference: it first closes what is open; when nothing was closed, it
+  opens one shared pause menu; Escape in the menu closes it. The menu
+  merges today's combat-only pause settings menu with the run controls,
+  so Escape alone never leaves a campaign, abandons an expedition, or
+  quits the game.
+- **Limits:**
+  - Pause-menu state may move into the Model, with its own past-tense
+    Msgs and Update cases. This is the one exception to the across-phases
+    rule against Model, Msg or Update changes, and it stays within TEA:
+    whether the menu is open, its cursor and its confirms decide which
+    actions are legal (`tea.Actions`), so they are Model state, like
+    today's CombatPaused and the end-turn confirm. Panels and hover stay
+    app view state.
+  - The end-turn confirm keeps blocking everything but Y, N and Escape.
+  - No new settings, no sound, no on-screen menu button.
+- **Decided:**
+  - Escape during the end-turn confirm cancels the confirm (P1 item 2).
+  - The menu opens from every screen: combat, between fights, the hub,
+    the title, results and victory.
+  - Escape order: close open panels, else cancel the end-turn confirm,
+    else drop a selection (spec P, P1), else open the menu. In the menu,
+    Escape backs out of a confirm, else closes the menu.
+  - One menu, built in one place: today's settings rows, then the run
+    rows that apply to the screen.
+  - Abandon expedition asks for confirmation first.
+  - A Quit to title row leaves the run saved, with no confirm; Continue
+    on the title resumes it. In the hub it replaces Escape leaving the
+    campaign.
+- **Proposed:** a phase-independent menu state on the Model (open,
+  cursor, a pending confirm) in place of `Combat.PauseMenuCursor`; combat
+  pause becomes the menu open in combat. Rows: the settings rows; Quit to
+  title during a campaign; Abandon expedition during an expedition; Exit
+  game, with a confirm, on the title, results and victory screens.
+- **Depends on:** none
+- **Waits on:** none
+- **Issues:** none
+
 **Carried:** none
