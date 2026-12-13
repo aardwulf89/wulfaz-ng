@@ -170,8 +170,7 @@ func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
 	for _, e := range m.UndoLog[:last] {
 		r, _ = r.Update(e.Msg())
 	}
-	// Seq stays unique across undo; the pause menu is not part of the play.
+	// Seq stays unique across undo.
 	r.Combat.NextActionSeq = m.Combat.NextActionSeq
-	r.Combat.PauseMenuCursor = m.Combat.PauseMenuCursor
 	return r, nil
 }

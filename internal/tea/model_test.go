@@ -400,45 +400,43 @@ func TestAppendLogEntries_Empty(t *testing.T) {
 
 func pausedModel() Model {
 	return Model{
-		Version: 1,
-		Phase:   model.PhaseCombat,
-		Combat: model.CombatModel{
-			Phase:           model.CombatPaused,
-			PauseMenuCursor: 0,
-		},
+		Version:  1,
+		Phase:    model.PhaseCombat,
+		Combat:   model.CombatModel{Phase: model.CombatActive},
+		Menu:     model.Menu{Open: true},
 		Settings: model.DefaultSettings(),
 	}
 }
 
-func TestPauseMenuNavigated_Down(t *testing.T) {
+func TestMenuNavigated_Down(t *testing.T) {
 	m := pausedModel()
-	m, _ = m.Update(model.PauseMenuNavigated{Delta: 1})
-	if m.Combat.PauseMenuCursor != 1 {
-		t.Errorf("expected cursor 1, got %d", m.Combat.PauseMenuCursor)
+	m, _ = m.Update(model.MenuNavigated{Delta: 1})
+	if m.Menu.Cursor != 1 {
+		t.Errorf("expected cursor 1, got %d", m.Menu.Cursor)
 	}
 }
 
-func TestPauseMenuNavigated_WrapDown(t *testing.T) {
+func TestMenuNavigated_WrapDown(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = model.PauseMenuItemCount - 1
-	m, _ = m.Update(model.PauseMenuNavigated{Delta: 1})
-	if m.Combat.PauseMenuCursor != 0 {
-		t.Errorf("expected cursor 0 (wrap), got %d", m.Combat.PauseMenuCursor)
+	m.Menu.Cursor = len(MenuRows(m)) - 1
+	m, _ = m.Update(model.MenuNavigated{Delta: 1})
+	if m.Menu.Cursor != 0 {
+		t.Errorf("expected cursor 0 (wrap), got %d", m.Menu.Cursor)
 	}
 }
 
-func TestPauseMenuNavigated_WrapUp(t *testing.T) {
+func TestMenuNavigated_WrapUp(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = 0
-	m, _ = m.Update(model.PauseMenuNavigated{Delta: -1})
-	if m.Combat.PauseMenuCursor != model.PauseMenuItemCount-1 {
-		t.Errorf("expected cursor %d (wrap), got %d", model.PauseMenuItemCount-1, m.Combat.PauseMenuCursor)
+	m.Menu.Cursor = 0
+	m, _ = m.Update(model.MenuNavigated{Delta: -1})
+	if m.Menu.Cursor != len(MenuRows(m))-1 {
+		t.Errorf("expected cursor %d (wrap), got %d", len(MenuRows(m))-1, m.Menu.Cursor)
 	}
 }
 
 func TestSettingValueCycled_ResolutionCycles(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = model.PauseRowResolution
+	m.Menu.Cursor = 0
 	m.Settings.ResolutionIndex = 0
 
 	m, cmd := m.Update(model.SettingValueCycled{Delta: 1})
@@ -452,7 +450,7 @@ func TestSettingValueCycled_ResolutionCycles(t *testing.T) {
 
 func TestSettingValueCycled_ResolutionWraps(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = 0
+	m.Menu.Cursor = 0
 	m.Settings.ResolutionIndex = len(model.ResolutionPresets) - 1
 
 	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
@@ -463,7 +461,7 @@ func TestSettingValueCycled_ResolutionWraps(t *testing.T) {
 
 func TestSettingValueCycled_ResolutionWrapsBackward(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = 0
+	m.Menu.Cursor = 0
 	m.Settings.ResolutionIndex = 0
 
 	m, _ = m.Update(model.SettingValueCycled{Delta: -1})
@@ -474,7 +472,7 @@ func TestSettingValueCycled_ResolutionWrapsBackward(t *testing.T) {
 
 func TestSettingValueCycled_FullscreenToggles(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = model.PauseRowFullscreen
+	m.Menu.Cursor = 1
 	m.Settings.Fullscreen = false
 
 	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
@@ -490,7 +488,7 @@ func TestSettingValueCycled_FullscreenToggles(t *testing.T) {
 
 func TestSettingValueCycled_VSyncToggles(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = model.PauseRowVSync
+	m.Menu.Cursor = 2
 
 	orig := m.Settings.VSync
 	m, _ = m.Update(model.SettingValueCycled{Delta: 1})
@@ -501,7 +499,7 @@ func TestSettingValueCycled_VSyncToggles(t *testing.T) {
 
 func TestSettingValueCycled_TargetButtonToggles(t *testing.T) {
 	m := pausedModel()
-	m.Combat.PauseMenuCursor = model.PauseRowTargetButton
+	m.Menu.Cursor = 3
 
 	for _, want := range []bool{true, false} {
 		m, _ = m.Update(model.SettingValueCycled{Delta: 1})

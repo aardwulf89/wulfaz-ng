@@ -35,9 +35,9 @@ func TestActions_CommandModel(t *testing.T) {
 			t.Errorf("missing %+v in %+v", k, keysOf(acts))
 		}
 	}
-	p, ok := findAction(acts, KeyFor[model.PlayerPaused](ActionKey{}))
+	p, ok := findAction(acts, KeyFor[model.MenuOpened](ActionKey{}))
 	if !ok || p.Category() != CategoryMeta {
-		t.Errorf("PlayerPaused: listed=%v category=%v, want listed Meta", ok, p.Category())
+		t.Errorf("MenuOpened: listed=%v category=%v, want listed Meta", ok, p.Category())
 	}
 	for _, a := range acts {
 		if a.Key().Type == "DiceActivated" {

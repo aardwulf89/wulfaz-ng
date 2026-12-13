@@ -7,7 +7,6 @@ type CombatPhase int
 const (
 	CombatSetup CombatPhase = iota
 	CombatActive
-	CombatPaused
 	CombatResolved
 )
 
@@ -86,9 +85,6 @@ type CombatModel struct {
 
 	// Undo system
 	InitialRerolls int // RerollsRemaining at phase entry (for display; undo lives on tea.Model)
-
-	// Settings menu cursor: one of the PauseRow* rows
-	PauseMenuCursor int
 }
 
 // IsPlayerUnit returns true if unitID belongs to player side.

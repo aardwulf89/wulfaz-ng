@@ -254,6 +254,7 @@ func TestNewCampaignAfterLeaving_NothingCarries(t *testing.T) {
 	if r.model.Phase != model.PhaseHub || r.model.Campaign.Expeditions != 1 {
 		t.Fatalf("phase %d expeditions %d after a defeat, want the hub after 1", r.model.Phase, r.model.Campaign.Expeditions)
 	}
+	r.dispatch(model.MenuOpened{})
 	r.dispatch(model.CampaignLeft{})
 	r.dispatch(start)
 
@@ -265,7 +266,9 @@ func TestNewCampaignAfterLeaving_NothingCarries(t *testing.T) {
 }
 
 func TestStaleCombatMsgsAfterAbandon(t *testing.T) {
-	m, _ := combatModel(2).Update(model.ExpeditionAbandoned{})
+	m := combatModel(2)
+	m.Menu = model.Menu{Open: true, Confirm: model.ConfirmAbandon}
+	m, _ = m.Update(model.ExpeditionAbandoned{})
 	for _, msg := range []model.Msg{
 		model.CombatEnded{Victor: model.VictorPlayer},
 		model.RoundStarted{Round: 2},

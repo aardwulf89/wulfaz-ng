@@ -24,7 +24,7 @@ const (
 type ActionKey struct {
 	Type         string        // the Input Msg's type name, e.g. "DieSelected"
 	Unit, Target string        // UnitID / SourceUnitID, TargetUnitID
-	Index, Delta int           // ChoiceSelected.Index; PauseMenuNavigated/SettingValueCycled.Delta
+	Index, Delta int           // ChoiceSelected.Index; MenuNavigated/SettingValueCycled.Delta
 	Loc          model.ItemLoc // ItemDragStarted.From / ItemDropped.To
 	Spell        string        // SpellSelected.Spell / SpellCast.Spell
 	Zone         string        // ZoneSelected.ZoneID
@@ -75,7 +75,7 @@ func (a Action) Label() string {
 	switch k.Type {
 	case "ChoiceSelected":
 		parts = append(parts, fmt.Sprint(k.Index))
-	case "PauseMenuNavigated", "SettingValueCycled":
+	case "MenuNavigated", "SettingValueCycled":
 		parts = append(parts, fmt.Sprintf("%+d", k.Delta))
 	case "ItemDragStarted", "ItemDropped":
 		parts = append(parts, locLabel(k.Loc))
@@ -113,7 +113,7 @@ func KeyOf(msg model.Msg) ActionKey {
 		k.Unit, k.Target = m.SourceUnitID, m.TargetUnitID
 	case model.ChoiceSelected:
 		k.Index = m.Index
-	case model.PauseMenuNavigated:
+	case model.MenuNavigated:
 		k.Delta = m.Delta
 	case model.SettingValueCycled:
 		k.Delta = m.Delta
@@ -209,24 +209,44 @@ func candidates(m Model, now int64) []candidate {
 	play := func(msg model.Msg) { out = append(out, candidate{msg, CategoryPlay}) }
 	meta := func(msg model.Msg) { out = append(out, candidate{msg, CategoryMeta}) }
 
+	switch {
+	case m.Menu.Confirm != model.ConfirmNone:
+		meta(model.ConfirmCanceled{})
+		meta(model.ExpeditionAbandoned{})
+		return out
+	case m.Menu.Open:
+		meta(model.MenuClosed{})
+		meta(model.MenuNavigated{Delta: -1})
+		meta(model.MenuNavigated{Delta: 1})
+		meta(model.SettingValueCycled{Delta: -1})
+		meta(model.SettingValueCycled{Delta: 1})
+		meta(model.CampaignLeft{})
+		meta(model.AbandonRequested{})
+		return out
+	}
+
 	switch m.Phase {
 	case model.PhaseMenu:
+		meta(model.MenuOpened{})
+		meta(model.NewCampaignRequested{})
 	case model.PhaseCampaignWon:
 		meta(model.TitleReturned{})
+		meta(model.MenuOpened{})
 	case model.PhaseExpeditionEnded:
 		play(model.ResultsClosed{})
+		meta(model.MenuOpened{})
 	case model.PhaseHub:
 		for _, z := range m.Content.Route.HubOrder() {
 			play(model.ZoneSelected{ZoneID: z.ID})
 		}
 		out = append(out, itemCandidates(m)...)
-		meta(model.CampaignLeft{})
+		meta(model.MenuOpened{})
 	case model.PhaseInterCombat:
 		for i := range 3 {
 			play(model.ChoiceSelected{Index: i})
 		}
 		out = append(out, itemCandidates(m)...)
-		meta(model.ExpeditionAbandoned{})
+		meta(model.MenuOpened{})
 	case model.PhaseCombat:
 		c := m.Combat
 		switch c.Phase {
@@ -260,14 +280,7 @@ func candidates(m Model, now int64) []candidate {
 					play(model.DiceActivated{SourceUnitID: c.SelectedUnitID, TargetUnitID: u.ID, Timestamp: now})
 				}
 			}
-			meta(model.PlayerPaused{})
-		case model.CombatPaused:
-			meta(model.PlayerResumed{})
-			meta(model.PauseMenuNavigated{Delta: -1})
-			meta(model.PauseMenuNavigated{Delta: 1})
-			meta(model.SettingValueCycled{Delta: -1})
-			meta(model.SettingValueCycled{Delta: 1})
-			meta(model.ExpeditionAbandoned{})
+			meta(model.MenuOpened{})
 		case model.CombatSetup, model.CombatResolved:
 			// No actions listed: the player can't act in these phases.
 		}

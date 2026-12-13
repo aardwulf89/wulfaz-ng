@@ -39,7 +39,6 @@ func midFightModel(t *testing.T) Model {
 	if m.Phase != model.PhaseCombat || len(m.Combat.EnemyUnits) == 0 || !m.HasUndo || m.Combat.SelectedUnitID == "" {
 		t.Fatalf("fixture: phase %d enemies %d undo %v selected %q", m.Phase, len(m.Combat.EnemyUnits), m.HasUndo, m.Combat.SelectedUnitID)
 	}
-	m.Combat.PauseMenuCursor = 2
 	m.SavePath, m.Settings, m.SaveNotice = "/x", vsync, "n"
 	return m
 }
@@ -153,7 +152,7 @@ func TestSaveShape(t *testing.T) {
 	if saveShapeOf(reflect.TypeFor[a](), "PhaseCombat=1") == saveShapeOf(reflect.TypeFor[a](), "PhaseCombat=2") {
 		t.Error("the shape misses a changed enum value")
 	}
-	for _, want := range []string{"PhaseCombat=1", "CombatPaused=2", "DicePhasePlayerCommand=2", "OutcomeCleared=1", "ChoiceFight=1", "PauseRowQuit=4"} {
+	for _, want := range []string{"PhaseCombat=1", "CombatResolved=2", "DicePhasePlayerCommand=2", "OutcomeCleared=1", "ChoiceFight=1", "MenuRowQuitToTitle=5", "ConfirmAbandon=1"} {
 		if !strings.Contains(saveEnums(), want) {
 			t.Errorf("saveEnums() lacks %s", want)
 		}
@@ -165,7 +164,7 @@ func TestSaveShape(t *testing.T) {
 
 func TestResume_Exact(t *testing.T) {
 	paused := midFightModel(t)
-	paused.Combat.Phase = model.CombatPaused
+	paused.Menu = model.Menu{Open: true}
 	for name, saved := range map[string]Model{
 		"hub":            hubModel(),
 		"between fights": interModel(model.ChoiceReward),
@@ -184,11 +183,24 @@ func TestResume_Exact(t *testing.T) {
 	}
 }
 
-func TestResume_FightOpensPaused(t *testing.T) {
-	data := mustEncode(t, midFightModel(t))
-	m, _ := titleModel().Update(model.CampaignResumed{Data: data, Content: testContent(), SavePath: "/p"})
-	if m.Combat.Phase != model.CombatPaused || m.Combat.PauseMenuCursor != 0 {
-		t.Errorf("combat phase %d cursor %d, want paused at row 0", m.Combat.Phase, m.Combat.PauseMenuCursor)
+func TestResume_MenuNormalised(t *testing.T) {
+	fight := midFightModel(t)
+	fight.Menu = model.Menu{Open: true, Cursor: 4, Confirm: model.ConfirmAbandon}
+	hub := hubModel()
+	hub.Menu = model.Menu{Open: true, Cursor: 2}
+	for name, tt := range map[string]struct {
+		saved Model
+		want  model.Menu
+	}{
+		"fight": {fight, model.Menu{Open: true}},
+		"hub":   {hub, model.Menu{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _ := titleModel().Update(model.CampaignResumed{Data: mustEncode(t, tt.saved), Content: testContent(), SavePath: "/p"})
+			if m.Menu != tt.want {
+				t.Errorf("Menu = %+v, want %+v", m.Menu, tt.want)
+			}
+		})
 	}
 }
 
@@ -428,13 +440,13 @@ func TestAutosave_AfterEveryAction(t *testing.T) {
 }
 
 // An action that leaves the save's bytes as they were writes nothing: a
-// settings change in the pause menu changes only the unsaved Settings.
+// settings change in the menu changes only the unsaved Settings.
 func TestAutosave_SkipsAnUnchangedSave(t *testing.T) {
 	m := midFightModel(t)
 	m.SavePath = filepath.Join(t.TempDir(), "campaign.json")
 	r := NewRuntime(m)
-	if !r.DoKey(KeyFor[model.PlayerPaused](ActionKey{}), now) {
-		t.Fatal("PlayerPaused not listed")
+	if !r.DoKey(KeyFor[model.MenuOpened](ActionKey{}), now) {
+		t.Fatal("MenuOpened not listed")
 	}
 	if err := os.WriteFile(m.SavePath, []byte("sentinel"), 0o600); err != nil {
 		t.Fatal(err)
@@ -445,8 +457,8 @@ func TestAutosave_SkipsAnUnchangedSave(t *testing.T) {
 	if got := string(fileBytes(t, m.SavePath)); got != "sentinel" {
 		t.Error("an unchanged save was written again")
 	}
-	if !r.DoKey(KeyFor[model.PlayerResumed](ActionKey{}), now) {
-		t.Fatal("PlayerResumed not listed")
+	if !r.DoKey(KeyFor[model.MenuClosed](ActionKey{}), now) {
+		t.Fatal("MenuClosed not listed")
 	}
 	fileIsModel(t, r, m.SavePath, "a changed save after a skipped one")
 }
@@ -508,7 +520,7 @@ func TestResume_MidFightPlaysOnLikeTheOriginal(t *testing.T) {
 	}
 	playFirst(t, r, 3)
 	resumed := NewRuntime(resumeFrom(t, path, c))
-	if !resumed.DoKey(KeyFor[model.PlayerResumed](ActionKey{}), now) {
+	if !resumed.DoKey(KeyFor[model.MenuClosed](ActionKey{}), now) {
 		t.Fatal("the resumed fight did not open paused")
 	}
 	if !bytes.Equal(mustEncode(t, resumed.Model()), mustEncode(t, r.Model())) {
@@ -539,7 +551,7 @@ func TestResume_UndoSurvives(t *testing.T) {
 		t.Fatal("fixture: the activation changed nothing")
 	}
 	resumed := NewRuntime(resumeFrom(t, m.SavePath, testContent()))
-	if !resumed.DoKey(KeyFor[model.PlayerResumed](ActionKey{}), now) || !resumed.DoKey(KeyFor[model.UndoRequested](ActionKey{}), now) {
+	if !resumed.DoKey(KeyFor[model.MenuClosed](ActionKey{}), now) || !resumed.DoKey(KeyFor[model.UndoRequested](ActionKey{}), now) {
 		t.Fatal("resume then undo not listed")
 	}
 	if got := resumed.Model().Combat.ActivatedDice; len(got) != len(before) || !maps.Equal(got, before) {

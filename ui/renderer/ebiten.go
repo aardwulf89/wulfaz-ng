@@ -181,7 +181,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 	case model.PhaseMenu:
 		return renderTitle(screen, centerRect, title)
 	case model.PhaseCombat:
-		return renderCombat(screen, centerRect, m.Combat, m.Settings, diceOut, bump, intent)
+		return renderCombat(screen, centerRect, m.Combat, m.Settings, m.Menu, diceOut, bump, intent)
 	case model.PhaseInterCombat, model.PhaseHub:
 		return renderParty(screen, centerRect, m, view)
 	case model.PhaseExpeditionEnded:
@@ -196,7 +196,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 
 // renderCombat draws the vertical columns (spec E, E3). Dead units are not
 // drawn: they leave the column at once and the survivors close up.
-func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, settings model.Settings, diceOut, bump map[string]float32, intent IntentView) []HitRegion {
+func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, settings model.Settings, menu model.Menu, diceOut, bump map[string]float32, intent IntentView) []HitRegion {
 	s := VirtualScale(screen.Bounds().Dx(), screen.Bounds().Dy())
 	l := CombatLayout(center, combat.PlayerUnits, combat.EnemyUnits, deathOrder(combat.Schedule)...)
 	ps := placeCombat(l, combat, diceOut, bump)
@@ -232,8 +232,8 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 	panelRegions := drawLightPanels(screen, intent.Panels, combat, l, center, s, intent.Now)
 
 	// Paused overlay (covers entire screen including sidebars)
-	if combat.Phase == model.CombatPaused {
-		renderPausedOverlay(screen, settings, combat.PauseMenuCursor)
+	if menu.Open {
+		renderPausedOverlay(screen, settings, menu.Cursor)
 	}
 
 	// Light panels first, then the target button, then everything else: the
@@ -263,26 +263,27 @@ type overlayLine struct {
 }
 
 // pauseMenuLines lays out the pause overlay's text: the title, one row per
-// model.PauseRow* with the cursor's marked, the resume key, and the target
+// settings row with the cursor's marked, the resume key, and the target
 // button's description while its row is under the cursor (spec M D9).
 func pauseMenuLines(settings model.Settings, cursor int) []overlayLine {
-	labels := [model.PauseMenuItemCount]string{"Resolution", "Fullscreen", "VSync", "Target button", "Abandon expedition"}
+	const resolutionRow, fullscreenRow, vsyncRow, targetRow, rowCount = 0, 1, 2, 3, 4
+	labels := [rowCount]string{"Resolution", "Fullscreen", "VSync", "Target button"}
 	idx := settings.ResolutionIndex
 	if idx < 0 || idx >= len(model.ResolutionPresets) {
 		idx = 0
 	}
-	values := [model.PauseMenuItemCount]string{
-		model.PauseRowResolution: fmt.Sprintf("%d x %d",
+	values := [rowCount]string{
+		resolutionRow: fmt.Sprintf("%d x %d",
 			model.ResolutionPresets[idx][0],
 			model.ResolutionPresets[idx][1]),
-		model.PauseRowFullscreen:   boolLabel(settings.Fullscreen),
-		model.PauseRowVSync:        boolLabel(settings.VSync),
-		model.PauseRowTargetButton: boolLabel(settings.TargetButton),
+		fullscreenRow: boolLabel(settings.Fullscreen),
+		vsyncRow:      boolLabel(settings.VSync),
+		targetRow:     boolLabel(settings.TargetButton),
 	}
 
 	lines := []overlayLine{{Text: "=== PAUSED ===", Y: 0}}
 	rowY := 30
-	for i := range model.PauseMenuItemCount {
+	for i := range rowCount {
 		prefix := "  "
 		if i == cursor {
 			prefix = "> "
@@ -296,7 +297,7 @@ func pauseMenuLines(settings model.Settings, cursor int) []overlayLine {
 	}
 
 	lines = append(lines, overlayLine{Text: "ESC to resume", Y: rowY + 20})
-	if cursor == model.PauseRowTargetButton {
+	if cursor == targetRow {
 		lines = append(lines, overlayLine{Text: targetButtonHelp, Y: rowY + 40})
 	}
 	return lines

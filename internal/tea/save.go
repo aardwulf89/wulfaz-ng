@@ -75,7 +75,6 @@ func saveEnums() string {
 	add("PhaseExpeditionEnded", int(model.PhaseExpeditionEnded))
 	add("CombatSetup", int(model.CombatSetup))
 	add("CombatActive", int(model.CombatActive))
-	add("CombatPaused", int(model.CombatPaused))
 	add("CombatResolved", int(model.CombatResolved))
 	add("DicePhaseNone", int(model.DicePhaseNone))
 	add("DicePhasePreview", int(model.DicePhasePreview))
@@ -88,12 +87,17 @@ func saveEnums() string {
 	add("OutcomeAbandoned", int(model.OutcomeAbandoned))
 	add("ChoiceReward", int(model.ChoiceReward))
 	add("ChoiceFight", int(model.ChoiceFight))
-	add("PauseRowResolution", model.PauseRowResolution)
-	add("PauseRowFullscreen", model.PauseRowFullscreen)
-	add("PauseRowVSync", model.PauseRowVSync)
-	add("PauseRowTargetButton", model.PauseRowTargetButton)
-	add("PauseRowQuit", model.PauseRowQuit)
-	add("PauseMenuItemCount", model.PauseMenuItemCount)
+	add("MenuRowUnknown", int(model.MenuRowUnknown))
+	add("MenuRowResolution", int(model.MenuRowResolution))
+	add("MenuRowFullscreen", int(model.MenuRowFullscreen))
+	add("MenuRowVSync", int(model.MenuRowVSync))
+	add("MenuRowTargetButton", int(model.MenuRowTargetButton))
+	add("MenuRowQuitToTitle", int(model.MenuRowQuitToTitle))
+	add("MenuRowAbandon", int(model.MenuRowAbandon))
+	add("MenuRowExit", int(model.MenuRowExit))
+	add("ConfirmNone", int(model.ConfirmNone))
+	add("ConfirmAbandon", int(model.ConfirmAbandon))
+	add("ConfirmNewCampaign", int(model.ConfirmNewCampaign))
 	return b.String()
 }
 
@@ -314,7 +318,8 @@ func (m Model) autosave() model.Cmd {
 
 // resume handles CampaignResumed: on the title, a save that decodes with
 // msg's content replaces the Model, which continues in its saved phase. The
-// running Version and Settings stay; a fight saved in play opens paused.
+// running Version and Settings stay. Every menu action saves, so the menu is
+// set afresh: open on a fight (P3a), closed elsewhere, never in a confirm.
 func (m Model) resume(msg model.CampaignResumed) (Model, model.Cmd) {
 	if m.Phase != model.PhaseMenu {
 		return m, nil
@@ -325,8 +330,6 @@ func (m Model) resume(msg model.CampaignResumed) (Model, model.Cmd) {
 	}
 	saved.Version, saved.Settings = m.Version, m.Settings
 	saved.SavePath, saved.SaveNotice = msg.SavePath, ""
-	if saved.Phase == model.PhaseCombat && saved.Combat.Phase == model.CombatActive {
-		saved.Combat.Phase, saved.Combat.PauseMenuCursor = model.CombatPaused, 0
-	}
+	saved.Menu = model.Menu{Open: saved.Phase == model.PhaseCombat}
 	return saved, nil
 }

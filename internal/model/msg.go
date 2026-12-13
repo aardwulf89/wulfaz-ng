@@ -104,15 +104,6 @@ type ChoiceSelected struct{ Index int }
 
 func (ChoiceSelected) msgKind() Kind { return KindInput }
 
-// Player control messages
-type PlayerPaused struct{}
-
-func (PlayerPaused) msgKind() Kind { return KindInput }
-
-type PlayerResumed struct{}
-
-func (PlayerResumed) msgKind() Kind { return KindInput }
-
 // ExpeditionAbandoned signals the player gave up the expedition: its
 // party is restored and the results screen follows.
 type ExpeditionAbandoned struct{}
@@ -383,12 +374,7 @@ func (RoundEndClicked) msgKind() Kind { return KindInput }
 
 // ===== Settings Menu Messages =====
 
-// PauseMenuNavigated signals cursor moved in pause settings menu.
-type PauseMenuNavigated struct{ Delta int } // -1=up, +1=down
-
-func (PauseMenuNavigated) msgKind() Kind { return KindInput }
-
-// SettingValueCycled signals a setting value was cycled.
+// SettingValueCycled signals the menu's settings row under the cursor was cycled.
 type SettingValueCycled struct{ Delta int } // -1=left, +1=right
 
 func (SettingValueCycled) msgKind() Kind { return KindInput }

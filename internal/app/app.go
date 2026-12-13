@@ -278,7 +278,7 @@ func (a *App) syncUIState() {
 	case model.PhaseCombat:
 		combat := a.shown().Combat
 		a.gameUI.SetRoundText(fmt.Sprintf("%s  Round %d", tea.FightLabel(a.shown().Content, a.shown().Campaign.ZoneID, a.shown().FightNumber), combat.Round))
-		a.gameUI.SetKeysText(combatKeysText(combat))
+		a.gameUI.SetKeysText(combatKeysText(a.shown().Menu.Open))
 
 		// Phase-specific hints
 		a.gameUI.SetHintText(combatSidebarHint(a.shown(), time.Now().UnixNano()))
@@ -295,8 +295,8 @@ func (a *App) syncUIState() {
 
 // combatKeysText is the combat keys line: the pause menu's keys while
 // paused, else pause and the targeting hold (spec M G7).
-func combatKeysText(combat model.CombatModel) string {
-	if combat.Phase == model.CombatPaused {
+func combatKeysText(menuOpen bool) string {
+	if menuOpen {
 		return "ESC=Resume  UP/DN  L/R"
 	}
 	return "ESC=Close/Pause  TAB=Targeting"
@@ -407,13 +407,11 @@ func (a *App) pollInput() {
 		// Combat: ESC closes the panels, else drops a selection, else
 		// toggles pause (spec P).
 		if a.shown().Phase == model.PhaseCombat {
-			switch a.shown().Combat.Phase {
-			case model.CombatActive:
+			switch {
+			case a.shown().Menu.Open:
+				a.do(tea.KeyFor[model.MenuClosed](tea.ActionKey{}))
+			case a.shown().Combat.Phase == model.CombatActive:
 				a.escapeCombat()
-			case model.CombatPaused:
-				a.do(tea.KeyFor[model.PlayerResumed](tea.ActionKey{}))
-			case model.CombatSetup, model.CombatResolved:
-				// ESC does nothing outside active or paused combat
 			}
 			return
 		}
@@ -439,13 +437,11 @@ func (a *App) pollInput() {
 	case model.PhaseMenu:
 		a.pollTitleInput()
 	case model.PhaseCombat:
-		switch a.shown().Combat.Phase {
-		case model.CombatActive:
-			a.pollCombatInput()
-		case model.CombatPaused:
+		switch {
+		case a.shown().Menu.Open:
 			a.pollPauseMenuInput()
-		case model.CombatSetup, model.CombatResolved:
-			// no input outside active or paused combat
+		case a.shown().Combat.Phase == model.CombatActive:
+			a.pollCombatInput()
 		}
 	case model.PhaseInterCombat, model.PhaseHub:
 		a.pollPartyInput()
@@ -474,7 +470,7 @@ func (a *App) escapeCombat() {
 	if combat.SelectedUnitID != "" && a.do(tea.KeyFor[model.DieDeselected](tea.ActionKey{})) {
 		return
 	}
-	a.do(tea.KeyFor[model.PlayerPaused](tea.ActionKey{}))
+	a.do(tea.KeyFor[model.MenuOpened](tea.ActionKey{}))
 }
 
 // screenCardTriggered reports SPACE, Enter, or a click on the end screen's
@@ -531,17 +527,12 @@ func (a *App) pollTitleInput() {
 // pollPauseMenuInput handles arrow-key navigation of the pause settings menu.
 func (a *App) pollPauseMenuInput() {
 	if inpututil.IsKeyJustPressed(ebiten.KeyUp) {
-		a.do(tea.KeyFor[model.PauseMenuNavigated](tea.ActionKey{Delta: -1}))
+		a.do(tea.KeyFor[model.MenuNavigated](tea.ActionKey{Delta: -1}))
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyDown) {
-		a.do(tea.KeyFor[model.PauseMenuNavigated](tea.ActionKey{Delta: 1}))
+		a.do(tea.KeyFor[model.MenuNavigated](tea.ActionKey{Delta: 1}))
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyLeft) || inpututil.IsKeyJustPressed(ebiten.KeyRight) {
-		// Quit row: dispatch ExpeditionAbandoned directly
-		if a.shown().Combat.PauseMenuCursor == model.PauseRowQuit {
-			a.do(tea.KeyFor[model.ExpeditionAbandoned](tea.ActionKey{}))
-			return
-		}
 		delta := 1
 		if inpututil.IsKeyJustPressed(ebiten.KeyLeft) {
 			delta = -1

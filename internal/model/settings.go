@@ -1,18 +1,5 @@
 package model
 
-// The pause settings menu's rows, top to bottom: CombatModel.PauseMenuCursor
-// holds one.
-const (
-	PauseRowResolution = iota
-	PauseRowFullscreen
-	PauseRowVSync
-	PauseRowTargetButton
-	PauseRowQuit
-
-	// PauseMenuItemCount is the number of rows.
-	PauseMenuItemCount
-)
-
 type Settings struct {
 	ResolutionIndex int
 	Fullscreen      bool

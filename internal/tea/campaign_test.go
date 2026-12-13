@@ -274,6 +274,7 @@ func TestDefeat_RestoresSnapshotAndHeals(t *testing.T) {
 func TestAbandon_EndsAsAbandoned(t *testing.T) {
 	for _, m := range []Model{combatModel(1), interModel(model.ChoiceFight)} {
 		m.Bag = []string{"c_item"}
+		m.Menu = model.Menu{Open: true, Confirm: model.ConfirmAbandon}
 		got, cmd := m.Update(model.ExpeditionAbandoned{})
 		if got.Phase != model.PhaseExpeditionEnded || got.Expedition.Outcome != model.OutcomeAbandoned || cmd != nil {
 			t.Errorf("from phase %d: phase %d outcome %d, want an abandoned expedition", m.Phase, got.Phase, got.Expedition.Outcome)
@@ -294,7 +295,7 @@ func TestResultsClosed_ReturnsToHub(t *testing.T) {
 }
 
 func TestCampaignLeft_FreshTitle(t *testing.T) {
-	if got, _ := hubModel().Update(model.CampaignLeft{}); !reflect.DeepEqual(got, titleModel()) {
+	if got, _ := menuOpen(hubModel, model.MenuRowQuitToTitle)().Update(model.CampaignLeft{}); !reflect.DeepEqual(got, titleModel()) {
 		t.Errorf("got %+v, want a fresh title model", got)
 	}
 }
@@ -414,8 +415,8 @@ func TestActions_Hub(t *testing.T) {
 	if got["ZoneSelected z1"] != CategoryPlay {
 		t.Errorf("hub actions %v, want ZoneSelected z1 as play", got)
 	}
-	if c, ok := got["CampaignLeft"]; !ok || c != CategoryMeta {
-		t.Errorf("hub actions %v, want CampaignLeft as meta", got)
+	if c, ok := got["MenuOpened"]; !ok || c != CategoryMeta {
+		t.Errorf("hub actions %v, want MenuOpened as meta", got)
 	}
 	if _, ok := got["ZoneSelected z2"]; ok {
 		t.Error("the hub lists locked z2")
@@ -424,8 +425,8 @@ func TestActions_Hub(t *testing.T) {
 
 func TestActions_ExpeditionEnded(t *testing.T) {
 	acts := Actions(resultsModel(), 0)
-	if len(acts) != 1 || acts[0].Label() != "ResultsClosed" || acts[0].Category() != CategoryPlay {
-		t.Errorf("results actions = %v, want only ResultsClosed", acts)
+	if len(acts) != 2 || acts[0].Label() != "ResultsClosed" || acts[0].Category() != CategoryPlay || acts[1].Label() != "MenuOpened" {
+		t.Errorf("results actions = %v, want ResultsClosed and MenuOpened", actionKeys(resultsModel()))
 	}
 }
 
@@ -433,8 +434,8 @@ func TestActions_CampaignWon(t *testing.T) {
 	m := hubModel()
 	m.Phase = model.PhaseCampaignWon
 	acts := Actions(m, 0)
-	if len(acts) != 1 || acts[0].Label() != "TitleReturned" {
-		t.Errorf("victory actions = %v, want only TitleReturned", acts)
+	if len(acts) != 2 || acts[0].Label() != "TitleReturned" || acts[1].Label() != "MenuOpened" {
+		t.Errorf("victory actions = %v, want TitleReturned and MenuOpened", actionKeys(m))
 	}
 }
 
@@ -464,7 +465,9 @@ func TestCampaign_DeterministicAcrossExpeditions(t *testing.T) {
 		r := NewRuntime(hubModel())
 		var seeds []int64
 		for range 2 {
-			for _, msg := range []model.Msg{model.ZoneSelected{ZoneID: "z1"}, model.ExpeditionAbandoned{}, model.ResultsClosed{}} {
+			for _, msg := range []model.Msg{
+				model.ZoneSelected{ZoneID: "z1"}, model.MenuOpened{}, model.AbandonRequested{}, model.ExpeditionAbandoned{}, model.ResultsClosed{},
+			} {
 				if !r.DoKey(KeyOf(msg), 0) {
 					t.Fatalf("%T not listed", msg)
 				}

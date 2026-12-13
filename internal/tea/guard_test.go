@@ -144,8 +144,12 @@ var (
 	roundEndModel   = with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseRoundEnd })
 	acRoundEndClick = accepted{roundEndModel, model.RoundEndClicked{}}
 	acRoundEnded    = accepted{roundEndModel, model.RoundEnded{}}
-	acPaused        = accepted{commandModel, model.PlayerPaused{}}
-	acResumed       = accepted{with(commandModel, func(m *Model) { m.Combat.Phase = model.CombatPaused }), model.PlayerResumed{}}
+	acMenuOpened    = accepted{commandModel, model.MenuOpened{}}
+	acMenuClosed    = accepted{menuOpen(hubModel, model.MenuRowResolution), model.MenuClosed{}}
+	acMenuNav       = accepted{menuOpen(hubModel, model.MenuRowResolution), model.MenuNavigated{Delta: 1}}
+	acAbandonAsked  = accepted{menuOpen(abandonableCombat, model.MenuRowAbandon), model.AbandonRequested{}}
+	acConfirmCancel = accepted{abandonConfirm, model.ConfirmCanceled{}}
+	acNewCampaign   = accepted{titleModel, model.NewCampaignRequested{}}
 
 	interReward    = func() Model { return interModel(model.ChoiceReward) }
 	acRewardsDrawn = accepted{interReward, model.RewardOptionsDrawn{Options: []model.RewardOption{{}}}}
@@ -156,14 +160,11 @@ var (
 	}), model.ChoiceSelected{Index: 0}}
 
 	acCampaignStarted = accepted{titleModel, model.CampaignStarted{Seed: 1, Content: testContent(), Roster: damagedRoster()}}
-	acAbandoned       = accepted{with(commandModel, func(m *Model) {
-		m.Content, m.FightNumber = testContent(), 1
-		m.Campaign = model.Campaign{ZoneID: "z1", HasSnapshot: true}
-	}), model.ExpeditionAbandoned{}}
-	acAbandonBetween  = accepted{interReward, model.ExpeditionAbandoned{}}
+	acAbandoned       = accepted{abandonConfirm, model.ExpeditionAbandoned{}}
+	acAbandonBetween  = accepted{with(interReward, func(m *Model) { m.Menu = model.Menu{Open: true, Confirm: model.ConfirmAbandon} }), model.ExpeditionAbandoned{}}
 	acZone            = accepted{hubModel, model.ZoneSelected{ZoneID: "z1"}}
 	acCampaignResumed = accepted{titleModel, model.CampaignResumed{Data: hubSave(), Content: testContent()}}
-	acCampaignLeft    = accepted{hubModel, model.CampaignLeft{}}
+	acCampaignLeft    = accepted{menuOpen(hubModel, model.MenuRowQuitToTitle), model.CampaignLeft{}}
 	acResultsClosed   = accepted{resultsModel, model.ResultsClosed{}}
 	acTitle           = accepted{with(commandModel, func(m *Model) { m.Phase = model.PhaseCampaignWon }), model.TitleReturned{}}
 	acCombatEnded     = accepted{commandModel, model.CombatEnded{Victor: model.VictorEnemy}}
@@ -181,8 +182,7 @@ var (
 	acItemGranted  = accepted{itemModel, model.ItemGranted{ItemID: "d_item"}}
 	acItemInCombat = accepted{with(commandModel, func(m *Model) { m.Content = testContent() }), model.ItemGranted{ItemID: "a_item"}}
 
-	acPauseNav     = accepted{pausedModel, model.PauseMenuNavigated{Delta: 1}}
-	acSettingCycle = accepted{pausedModel, model.SettingValueCycled{Delta: 1}}
+	acSettingCycle = accepted{menuOpen(hubModel, model.MenuRowResolution), model.SettingValueCycled{Delta: 1}}
 )
 
 // itemModel is the shared valid fixture for item drags: a reward screen with
@@ -215,7 +215,7 @@ type guardCase struct {
 }
 
 func notInCombat(m *Model)    { m.Phase = model.PhaseInterCombat }
-func paused(m *Model)         { m.Combat.Phase = model.CombatPaused }
+func paused(m *Model)         { m.Menu.Open = true }
 func inPreview(m *Model)      { m.Combat.DicePhase = model.DicePhasePreview }
 func inCommand(m *Model)      { m.Combat.DicePhase = model.DicePhasePlayerCommand }
 func inExecution(m *Model)    { m.Combat.DicePhase = model.DicePhaseExecution }
@@ -280,7 +280,6 @@ var guardCases = []guardCase{
 	{"DieLockToggled/enemy unit", acLockToggled, noChange, model.DieLockToggled{UnitID: "e1"}},
 
 	{"RerollRequested/not in combat", acReroll, notInCombat, nil},
-	{"RerollRequested/paused", acReroll, paused, nil},
 	{"RerollRequested/not player command", acReroll, inPreview, nil},
 	{"RerollRequested/no rerolls", acReroll, noRerolls, nil},
 
@@ -302,9 +301,7 @@ var guardCases = []guardCase{
 	{"AllDiceLocked/end turn pending", acAllLocked, endTurnPending, nil},
 
 	{"FightWon/not in combat", acFightWon, notInCombat, nil},
-	{"FightWon/paused", acFightWon, paused, nil},
 
-	{"HealthSet/paused", acHealthSet, paused, nil},
 	{"HealthSet/combat unit between fights", acHealthSet, notInCombat, nil},
 	{"HealthSet/no health", acHealthSet, func(m *Model) {
 		m.Combat.PlayerUnits = DeepCopyUnits(m.Combat.PlayerUnits)
@@ -376,8 +373,24 @@ var guardCases = []guardCase{
 	{"ExecutionAdvanceClicked/not execution", acExecAdvance, inCommand, nil},
 	{"RoundEndClicked/not round end", acRoundEndClick, inExecution, nil},
 
-	{"PlayerPaused/not in combat", acPaused, notInCombat, nil},
-	{"PlayerResumed/not in combat", acResumed, notInCombat, nil},
+	{"MenuOpened/menu open", acMenuOpened, paused, nil},
+	{"MenuOpened/confirm up", acMenuOpened, func(m *Model) { m.Menu.Confirm = model.ConfirmAbandon }, nil},
+	{"MenuOpened/end-turn pending", acMenuOpened, endTurnPending, nil},
+	{"MenuOpened/combat resolved", acMenuOpened, func(m *Model) { m.Combat.Phase = model.CombatResolved }, nil},
+	{"MenuOpened/item drag", accepted{itemModel, model.MenuOpened{}}, dragActive, nil},
+	{"MenuClosed/menu closed", acMenuClosed, func(m *Model) { m.Menu.Open = false }, nil},
+	{"MenuClosed/confirm up", acMenuClosed, func(m *Model) { m.Menu.Confirm = model.ConfirmAbandon }, nil},
+	{"MenuNavigated/menu closed", acMenuNav, func(m *Model) { m.Menu.Open = false }, nil},
+	{"MenuNavigated/confirm up", acMenuNav, func(m *Model) { m.Menu.Confirm = model.ConfirmAbandon }, nil},
+	{"AbandonRequested/menu closed", acAbandonAsked, func(m *Model) { m.Menu.Open = false }, nil},
+	{"AbandonRequested/boss reward", accepted{menuOpen(interReward, model.MenuRowAbandon), model.AbandonRequested{}}, func(m *Model) { m.FightNumber = 2 }, nil},
+	{"AbandonRequested/no expedition", acAbandonAsked, func(m *Model) { m.Campaign.HasSnapshot = false }, nil},
+	{"AbandonRequested/confirm up", acAbandonAsked, func(m *Model) { m.Menu.Confirm = model.ConfirmAbandon }, nil},
+	{"ConfirmCanceled/no confirm", acConfirmCancel, func(m *Model) { m.Menu.Confirm = model.ConfirmNone }, nil},
+	{"NewCampaignRequested/not on title", acNewCampaign, func(m *Model) { m.Phase = model.PhaseHub }, nil},
+	{"NewCampaignRequested/confirm up", acNewCampaign, func(m *Model) { m.Menu.Confirm = model.ConfirmNewCampaign }, nil},
+	{"NewCampaignRequested/menu open", acNewCampaign, paused, nil},
+	{"DieLockToggled/confirm up", acLockToggled, func(m *Model) { m.Menu.Confirm = model.ConfirmAbandon }, nil},
 
 	{"RewardOptionsDrawn/not inter-combat", acRewardsDrawn, inCombatPhase, nil},
 	{"RewardOptionsDrawn/fight choice", acRewardsDrawn, func(m *Model) { m.ChoiceType = model.ChoiceFight }, nil},
@@ -393,6 +406,7 @@ var guardCases = []guardCase{
 	{"ExpeditionAbandoned/on title", acAbandoned, onTitle, nil},
 	{"ExpeditionAbandoned/campaign won", acAbandoned, campaignWon, nil},
 	{"ExpeditionAbandoned/in hub", acAbandoned, func(m *Model) { m.Phase = model.PhaseHub }, nil},
+	{"ExpeditionAbandoned/no confirm", acAbandoned, func(m *Model) { m.Menu.Confirm = model.ConfirmNone }, nil},
 	{"ExpeditionAbandoned/no expedition", acAbandoned, func(m *Model) { m.Campaign.HasSnapshot = false }, nil},
 	{"ExpeditionAbandoned/boss reward screen", acAbandonBetween, func(m *Model) { m.FightNumber = 2 }, nil},
 	{"TitleReturned/not campaign won", acTitle, inCombatPhase, nil},
@@ -403,7 +417,9 @@ var guardCases = []guardCase{
 	{"ZoneSelected/unknown zone", acZone, noChange, model.ZoneSelected{ZoneID: "nope"}},
 	{"ZoneSelected/locked zone", acZone, noChange, model.ZoneSelected{ZoneID: "z2"}},
 	{"ZoneSelected/drag active", acZone, dragActive, nil},
-	{"CampaignLeft/not in hub", acCampaignLeft, inCombatPhase, nil},
+	{"CampaignLeft/menu closed", acCampaignLeft, func(m *Model) { m.Menu.Open = false }, nil},
+	{"CampaignLeft/on victory", acCampaignLeft, campaignWon, nil},
+	{"CampaignLeft/confirm up", acCampaignLeft, func(m *Model) { m.Menu.Confirm = model.ConfirmAbandon }, nil},
 	{"ResultsClosed/not results", acResultsClosed, func(m *Model) { m.Phase = model.PhaseHub }, nil},
 	{"CombatEnded/not in combat", acCombatEnded, notInCombat, nil},
 	{"CombatStarted/on title", acCombatStart, onTitle, nil},
@@ -430,11 +446,8 @@ var guardCases = []guardCase{
 	{"ItemDragCancelled/not inter-combat", acDragCancel, inCombatPhase, nil},
 	{"ItemDragCancelled/no drag", acDragCancel, func(m *Model) { m.ItemDrag.Active = false }, nil},
 
-	{"PauseMenuNavigated/not paused", acPauseNav, func(m *Model) { m.Combat.Phase = model.CombatActive }, nil},
-	{"PauseMenuNavigated/not in combat", acPauseNav, notInCombat, nil},
-	{"SettingValueCycled/not paused", acSettingCycle, func(m *Model) { m.Combat.Phase = model.CombatActive }, nil},
-	{"SettingValueCycled/not in combat", acSettingCycle, notInCombat, nil},
-	{"SettingValueCycled/quit row", acSettingCycle, func(m *Model) { m.Combat.PauseMenuCursor = model.PauseRowQuit }, nil},
+	{"SettingValueCycled/menu closed", acSettingCycle, func(m *Model) { m.Menu.Open = false }, nil},
+	{"SettingValueCycled/action row", acSettingCycle, func(m *Model) { m.Menu.Cursor = 4 }, nil},
 }
 
 func TestUpdateGuards(t *testing.T) {

@@ -16,8 +16,7 @@ func TestPauseMenuLines(t *testing.T) {
 		{"  Fullscreen    < Off >", 50},
 		{"  VSync         < On  >", 70},
 		{"  Target button < Off >", 90},
-		{"  Abandon expedition", 110},
-		{"ESC to resume", 150},
+		{"ESC to resume", 130},
 	}
 	at := func(cursor int, extra ...overlayLine) []overlayLine {
 		want := slices.Clone(rows)
@@ -29,12 +28,8 @@ func TestPauseMenuLines(t *testing.T) {
 		cursor int
 		want   []overlayLine
 	}{
-		{"resolution row", model.PauseRowResolution, at(model.PauseRowResolution)},
-		{
-			"target button row shows its description", model.PauseRowTargetButton,
-			at(model.PauseRowTargetButton, overlayLine{targetButtonHelp, 170}),
-		},
-		{"quit row", model.PauseRowQuit, at(model.PauseRowQuit)},
+		{"resolution row", 0, at(0)},
+		{"target button row shows its description", 3, at(3, overlayLine{targetButtonHelp, 150})},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

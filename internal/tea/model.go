@@ -38,6 +38,8 @@ type Model struct {
 	Equipped map[string][2]string
 	// G: the item drag in progress, if Active (Q12)
 	ItemDrag model.ItemDragState
+	// Menu is the pause menu on every screen and its confirms (spec P, P3b)
+	Menu model.Menu
 	// Settings (resolution, fullscreen, vsync)
 	Settings model.Settings
 	// Campaign is the campaign's progress and the expedition's snapshot (spec N)
@@ -65,12 +67,12 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 	if m.Phase == model.PhaseCombat && m.Combat.EndTurnConfirmPending && blockedByEndTurnPrompt(msg) {
 		return m, nil
 	}
+	if blockedByMenu(m, msg) {
+		return m, nil
+	}
 	switch msg := msg.(type) {
 	case model.ExpeditionAbandoned:
-		if !m.canAbandon() {
-			return m, nil
-		}
-		return m.endExpedition(model.OutcomeAbandoned, "")
+		return m.handleExpeditionAbandoned()
 	case model.TitleReturned:
 		if m.Phase != model.PhaseCampaignWon {
 			return m, nil
@@ -86,10 +88,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		m.Expedition = model.ExpeditionResult{}
 		return m, nil
 	case model.CampaignLeft:
-		if m.Phase != model.PhaseHub {
-			return m, nil
-		}
-		return m.fresh(), nil
+		return m.handleCampaignLeft(), nil
 
 	case model.CombatEnded:
 		return m.handleCombatEnded(msg)
@@ -150,25 +149,6 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		m.ItemDrag = model.ItemDragState{} // a drag never carries into a fight (Q12)
 		// Trigger first round (Wave 3)
 		return m, StartNextRound(m.FightSeed(), 1, getAllUnits(m.Combat))
-
-	case model.PlayerPaused:
-		if m.Phase != model.PhaseCombat {
-			return m, nil
-		}
-		combat := m.Combat
-		combat.Phase = model.CombatPaused
-		combat.PauseMenuCursor = 0
-		m.Combat = combat
-		return m, nil
-
-	case model.PlayerResumed:
-		if m.Phase != model.PhaseCombat {
-			return m, nil
-		}
-		combat := m.Combat
-		combat.Phase = model.CombatActive
-		m.Combat = combat
-		return m, nil
 
 	case model.TriggersCollected:
 		return m.handleTriggersCollected(msg)
@@ -241,34 +221,21 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 	case model.RoundEndClicked:
 		return m.handleRoundEndClicked(msg)
 
-	// Settings menu messages
-	case model.PauseMenuNavigated:
-		if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatPaused {
-			return m, nil
-		}
-		combat := m.Combat
-		combat.PauseMenuCursor = (combat.PauseMenuCursor + msg.Delta + model.PauseMenuItemCount) % model.PauseMenuItemCount
-		m.Combat = combat
-		return m, nil
-
+	// The pause menu (menu.go)
+	case model.MenuOpened:
+		return m.openMenu(), nil
+	case model.MenuClosed:
+		return m.handleMenuClosed(), nil
+	case model.MenuNavigated:
+		return m.handleMenuNavigated(msg), nil
 	case model.SettingValueCycled:
-		if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatPaused {
-			return m, nil
-		}
-		settings := m.Settings
-		switch m.Combat.PauseMenuCursor {
-		case model.PauseRowResolution:
-			n := len(model.ResolutionPresets)
-			settings.ResolutionIndex = (settings.ResolutionIndex + msg.Delta + n) % n
-		case model.PauseRowFullscreen:
-			settings.Fullscreen = !settings.Fullscreen
-		case model.PauseRowVSync:
-			settings.VSync = !settings.VSync
-		case model.PauseRowTargetButton:
-			settings.TargetButton = !settings.TargetButton
-		}
-		m.Settings = settings
-		return m, nil // the app writes settings.kdl when it sees the change (spec J)
+		return m.cycleSetting(msg.Delta), nil
+	case model.AbandonRequested:
+		return m.handleAbandonRequested(), nil
+	case model.ConfirmCanceled:
+		return m.handleConfirmCanceled(), nil
+	case model.NewCampaignRequested:
+		return m.handleNewCampaignRequested(), nil
 	case model.BatchedMsgs:
 		panic("tea.Update: BatchedMsgs reached Update; the runtime unpacks it")
 	}
@@ -1477,16 +1444,14 @@ func (m Model) encounterName(id string) string {
 }
 
 // blockedByEndTurnPrompt reports whether the end-turn y/n prompt holds msg
-// back: the prompt is modal, so player input other than its answer, the
-// pause menu and abandoning waits. Results and cheats pass.
+// back: the prompt is modal, so player input other than its answer waits;
+// Escape cancels it before the menu can open (P3b). Results and cheats pass.
 func blockedByEndTurnPrompt(msg model.Msg) bool {
 	if model.KindOf(msg) != model.KindInput {
 		return false
 	}
 	switch msg.(type) {
-	case model.EndTurnConfirmed, model.EndTurnCanceled,
-		model.PlayerPaused, model.PlayerResumed, model.PauseMenuNavigated, model.SettingValueCycled,
-		model.ExpeditionAbandoned:
+	case model.EndTurnConfirmed, model.EndTurnCanceled:
 		return false
 	default: // every other Input Msg waits for the prompt
 	}
