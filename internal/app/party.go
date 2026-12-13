@@ -62,7 +62,7 @@ func escapeAction(m tea.Model) tea.ActionKey {
 	if m.Phase == model.PhaseInterCombat && m.ItemDrag.Active {
 		return tea.KeyFor[model.ItemDragCancelled](tea.ActionKey{})
 	}
-	return tea.KeyFor[model.RunAbandoned](tea.ActionKey{})
+	return tea.KeyFor[model.ExpeditionAbandoned](tea.ActionKey{})
 }
 
 // wheelRows adds a wheel offset to the accumulator and returns the whole

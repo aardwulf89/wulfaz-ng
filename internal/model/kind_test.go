@@ -8,7 +8,7 @@ func TestKindOf(t *testing.T) {
 		want Kind
 	}{
 		{DieSelected{}, KindInput},
-		{RunStarted{}, KindSetup},
+		{CampaignStarted{}, KindSetup},
 		{RerollRequested{}, KindResult},
 		{BatchedMsgs{}, KindResult},
 	}

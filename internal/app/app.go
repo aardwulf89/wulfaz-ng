@@ -62,7 +62,7 @@ func nextSeed() int64 {
 // combat, so the last run's fight 1 count would silence this run's fight 1.
 func (a *App) startRun() {
 	a.impacts = impactTracker{}
-	if err := a.rt.Send(model.RunStarted{Seed: nextSeed(), Content: a.registry.Snapshot(), Roster: a.buildInitialRoster()}); err != nil {
+	if err := a.rt.Send(model.CampaignStarted{Seed: nextSeed(), Content: a.registry.Snapshot(), Roster: a.buildInitialRoster()}); err != nil {
 		log.Fatalf("start run: %v", err)
 	}
 }
@@ -221,7 +221,7 @@ func (a *App) syncUIState() {
 		a.gameUI.SetHintText(interCombatHint(a.shown()))
 		a.gameUI.SetLogText("")
 
-	case model.PhaseRunEnded:
+	case model.PhaseCampaignWon:
 		a.gameUI.SetRoundText("RUN OVER")
 		a.gameUI.SetKeysText("SPACE=Title  ESC=Quit")
 		a.gameUI.SetHintText("")
@@ -369,7 +369,7 @@ func (a *App) pollInput() {
 			return
 		}
 		// Title and end screens: ESC exits the game.
-		if a.shown().Phase == model.PhaseMenu || a.shown().Phase == model.PhaseRunEnded {
+		if a.shown().Phase == model.PhaseMenu || a.shown().Phase == model.PhaseCampaignWon {
 			a.exit = true
 			return
 		}
@@ -394,7 +394,7 @@ func (a *App) pollInput() {
 		}
 	case model.PhaseInterCombat:
 		a.pollInterCombatInput()
-	case model.PhaseRunEnded:
+	case model.PhaseCampaignWon:
 		if a.screenCardTriggered() {
 			a.do(tea.KeyFor[model.TitleReturned](tea.ActionKey{}))
 		}
@@ -428,9 +428,9 @@ func (a *App) pollPauseMenuInput() {
 		a.do(tea.KeyFor[model.PauseMenuNavigated](tea.ActionKey{Delta: 1}))
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyLeft) || inpututil.IsKeyJustPressed(ebiten.KeyRight) {
-		// Quit row: dispatch RunAbandoned directly
+		// Quit row: dispatch ExpeditionAbandoned directly
 		if a.shown().Combat.PauseMenuCursor == model.PauseRowQuit {
-			a.do(tea.KeyFor[model.RunAbandoned](tea.ActionKey{}))
+			a.do(tea.KeyFor[model.ExpeditionAbandoned](tea.ActionKey{}))
 			return
 		}
 		delta := 1

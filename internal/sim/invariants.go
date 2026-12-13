@@ -105,7 +105,7 @@ func unserializable(t reflect.Type) []string {
 	return out
 }
 
-// stripContent drops the content snapshot, which RunStarted sets once and
+// stripContent drops the content snapshot, which CampaignStarted sets once and
 // nothing changes: the per-step checks skip it (Run checks it once per run),
 // since it is most of the model's bytes.
 func stripContent(m tea.Model) tea.Model {
@@ -172,7 +172,7 @@ func checkMsg(pre tea.Model, msg model.Msg) []Violation {
 
 // checkContent checks the content snapshot once per run: it round-trips
 // (serialize) and no step changed it (mutation; start is its bytes at
-// RunStarted).
+// CampaignStarted).
 func checkContent(start []byte, c template.Content) []Violation {
 	var vs []Violation
 	if detail := roundTrip(c); detail != "" {

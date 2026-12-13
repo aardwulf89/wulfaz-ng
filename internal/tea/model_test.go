@@ -207,13 +207,13 @@ func TestUpdate_EffectsResolved_DispatchesFollowUps(t *testing.T) {
 	}
 }
 
-func TestUpdate_RunAbandoned(t *testing.T) {
+func TestUpdate_ExpeditionAbandoned(t *testing.T) {
 	m := Model{
 		Version: 1,
 		Phase:   model.PhaseCombat,
 	}
 
-	newModel, cmd := m.Update(model.RunAbandoned{})
+	newModel, cmd := m.Update(model.ExpeditionAbandoned{})
 
 	if newModel.Phase != model.PhaseMenu {
 		t.Errorf("expected PhaseMenu, got %d", newModel.Phase)
@@ -313,8 +313,8 @@ func TestUpdate_CombatEnded_PlayerLoses(t *testing.T) {
 
 	newModel, cmd := m.Update(model.CombatEnded{Victor: model.VictorEnemy})
 
-	if newModel.Phase != model.PhaseRunEnded {
-		t.Errorf("expected PhaseRunEnded, got %d", newModel.Phase)
+	if newModel.Phase != model.PhaseCampaignWon {
+		t.Errorf("expected PhaseCampaignWon, got %d", newModel.Phase)
 	}
 	if cmd != nil {
 		t.Error("expected nil command")

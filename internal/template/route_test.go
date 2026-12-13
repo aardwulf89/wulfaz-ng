@@ -365,9 +365,13 @@ func TestValidateContent_RouteTree(t *testing.T) {
 		route Route
 		want  string
 	}{
-		"unknown":  {edit(func(r *Route) { r.Zones[1].Requires = []string{"z"} }), `requires unknown zone "z"`},
-		"self":     {edit(func(r *Route) { r.Zones[1].Requires = []string{"b"} }), "cycle"},
-		"cycle":    {edit(func(r *Route) { r.Zones[0].Requires = []string{"e"}; r.Zones[1].Requires = []string{"c"}; r.Zones[2].Requires = []string{"b"} }), "cycle"},
+		"unknown": {edit(func(r *Route) { r.Zones[1].Requires = []string{"z"} }), `requires unknown zone "z"`},
+		"self":    {edit(func(r *Route) { r.Zones[1].Requires = []string{"b"} }), "cycle"},
+		"cycle": {edit(func(r *Route) {
+			r.Zones[0].Requires = []string{"e"}
+			r.Zones[1].Requires = []string{"c"}
+			r.Zones[2].Requires = []string{"b"}
+		}), "cycle"},
 		"no start": {edit(func(r *Route) { r.Zones[0].Requires = []string{"b"} }), "no start zone"},
 		"final required": {edit(func(r *Route) {
 			r.Zones = append(r.Zones, Zone{ID: "f", Name: "F", Fights: 4, Requires: []string{"e"}})

@@ -62,7 +62,7 @@ var ScoreIgnores = map[string]string{
 // and a lost one loses to everything; else the further fight, then the HP
 // race, then items and role levels.
 func Score(m tea.Model) float64 {
-	if m.Phase == model.PhaseRunEnded {
+	if m.Phase == model.PhaseCampaignWon {
 		if m.Result.Victory {
 			return 1e12
 		}
@@ -301,7 +301,7 @@ type explorer struct {
 // type the exact action it has taken least (ties at random),
 // so rare inputs are covered by construction rather than by luck, and
 // coverage does not shift when the inner bot changes. It never tours into
-// RunAbandoned, which would end the tour; the inner bot's own random rate
+// ExpeditionAbandoned, which would end the tour; the inner bot's own random rate
 // still reaches it. Otherwise inner chooses. Use one explorer per run.
 func NewExplorer(rate float64, inner Policy) Policy {
 	return &explorer{rate: rate, inner: inner, taken: map[string]int{}, keys: map[tea.ActionKey]int{}}
@@ -314,7 +314,7 @@ func (e *explorer) Choose(m tea.Model, acts []tea.Action, rng *rand.Rand) int {
 		lowType, lowKey := 0, 0
 		for j, a := range acts {
 			k := a.Key()
-			if k.Type == "RunAbandoned" {
+			if k.Type == "ExpeditionAbandoned" {
 				continue
 			}
 			nt, nk := e.taken[k.Type], e.keys[k]

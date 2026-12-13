@@ -206,7 +206,7 @@ func candidates(m Model, now int64) []candidate {
 
 	switch m.Phase {
 	case model.PhaseMenu:
-	case model.PhaseRunEnded:
+	case model.PhaseCampaignWon:
 		meta(model.TitleReturned{})
 	case model.PhaseInterCombat:
 		for i := range 3 {
@@ -220,7 +220,7 @@ func candidates(m Model, now int64) []candidate {
 		}
 		play(model.ItemDropped{To: model.ItemLoc{Kind: model.ItemLocNone}})
 		play(model.ItemDragCancelled{})
-		meta(model.RunAbandoned{})
+		meta(model.ExpeditionAbandoned{})
 	case model.PhaseCombat:
 		c := m.Combat
 		switch c.Phase {
@@ -261,7 +261,7 @@ func candidates(m Model, now int64) []candidate {
 			meta(model.PauseMenuNavigated{Delta: 1})
 			meta(model.SettingValueCycled{Delta: -1})
 			meta(model.SettingValueCycled{Delta: 1})
-			meta(model.RunAbandoned{})
+			meta(model.ExpeditionAbandoned{})
 		case model.CombatSetup, model.CombatResolved:
 			// No actions listed: the player can't act in these phases.
 		}

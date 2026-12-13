@@ -16,9 +16,9 @@ func TestMsgKinds_Repo(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]model.Kind{
-		"DieSelected": model.KindInput,
-		"RunStarted":  model.KindSetup,
-		"FightWon":    model.KindCheat,
+		"DieSelected":     model.KindInput,
+		"CampaignStarted": model.KindSetup,
+		"FightWon":        model.KindCheat,
 	} {
 		if kinds[name] != want {
 			t.Errorf("%s = %v, want %v", name, kinds[name], want)

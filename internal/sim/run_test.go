@@ -32,8 +32,8 @@ func labels(log RunLog) []string {
 func TestRun_Terminates(t *testing.T) {
 	cfg := Config{Seed: 1}
 	log := Run(repoContent(t), cfg, NewGreedy(0.1))
-	if log.Final.Phase != model.PhaseRunEnded {
-		t.Fatalf("final phase %d, want PhaseRunEnded; violations %+v", log.Final.Phase, log.Violations)
+	if log.Final.Phase != model.PhaseCampaignWon {
+		t.Fatalf("final phase %d, want PhaseCampaignWon; violations %+v", log.Final.Phase, log.Violations)
 	}
 	if len(log.Fights) < 1 {
 		t.Error("no fights recorded")
@@ -69,7 +69,7 @@ func combatAt(t *testing.T, c template.Content) *tea.Runtime {
 		t.Fatal(err)
 	}
 	r := tea.NewRuntime(tea.Model{Version: 1, Phase: model.PhaseMenu})
-	if err := r.Send(model.RunStarted{Seed: 5, Content: c, Roster: roster}); err != nil {
+	if err := r.Send(model.CampaignStarted{Seed: 5, Content: c, Roster: roster}); err != nil {
 		t.Fatal(err)
 	}
 	for _, k := range []tea.ActionKey{
@@ -93,12 +93,12 @@ func TestRun_Until(t *testing.T) {
 	}
 }
 
-// abandoner takes RunAbandoned whenever it is listed, else the first action.
+// abandoner takes ExpeditionAbandoned whenever it is listed, else the first action.
 type abandoner struct{}
 
 func (abandoner) Choose(_ tea.Model, acts []tea.Action, _ *rand.Rand) int {
 	for i, a := range acts {
-		if a.Key().Type == "RunAbandoned" {
+		if a.Key().Type == "ExpeditionAbandoned" {
 			return i
 		}
 	}

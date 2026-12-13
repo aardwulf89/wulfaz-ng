@@ -155,15 +155,15 @@ var (
 		m.RewardOptions = []model.RewardOption{{Kind: model.KindItem, ItemID: "a_item", Label: "x"}}
 	}), model.ChoiceSelected{Index: 0}}
 
-	acRunStarted  = accepted{titleModel, model.RunStarted{Seed: 1, Content: testContent(), Roster: damagedRoster()}}
-	acAbandoned   = accepted{commandModel, model.RunAbandoned{}}
-	acTitle       = accepted{with(commandModel, func(m *Model) { m.Phase = model.PhaseRunEnded }), model.TitleReturned{}}
-	acCombatEnded = accepted{commandModel, model.CombatEnded{Victor: model.VictorEnemy}}
-	acCombatStart = accepted{fightCardModel, model.CombatStarted{Combat: model.CombatModel{Phase: model.CombatActive}, EncounterID: "z1_a"}}
-	acRoundStart  = accepted{commandModel, model.RoundStarted{Round: 2}}
-	acAITargets   = accepted{commandModel, model.AITargetsComputed{Targets: map[string]string{"e1": "A"}}}
-	onTitle       = func(m *Model) { m.Phase = model.PhaseMenu }
-	runEnded      = func(m *Model) { m.Phase = model.PhaseRunEnded }
+	acCampaignStarted = accepted{titleModel, model.CampaignStarted{Seed: 1, Content: testContent(), Roster: damagedRoster()}}
+	acAbandoned       = accepted{commandModel, model.ExpeditionAbandoned{}}
+	acTitle           = accepted{with(commandModel, func(m *Model) { m.Phase = model.PhaseCampaignWon }), model.TitleReturned{}}
+	acCombatEnded     = accepted{commandModel, model.CombatEnded{Victor: model.VictorEnemy}}
+	acCombatStart     = accepted{fightCardModel, model.CombatStarted{Combat: model.CombatModel{Phase: model.CombatActive}, EncounterID: "z1_a"}}
+	acRoundStart      = accepted{commandModel, model.RoundStarted{Round: 2}}
+	acAITargets       = accepted{commandModel, model.AITargetsComputed{Targets: map[string]string{"e1": "A"}}}
+	onTitle           = func(m *Model) { m.Phase = model.PhaseMenu }
+	campaignWon       = func(m *Model) { m.Phase = model.PhaseCampaignWon }
 
 	acDragStart  = accepted{itemModel, model.ItemDragStarted{From: bagAt(0)}}
 	acDrop       = accepted{dragModel, model.ItemDropped{To: slot("player_2", 0)}}
@@ -306,7 +306,7 @@ var guardCases = []guardCase{
 	{"HealthSet/dead unit", acHealthSet, func(m *Model) { m.Combat.PlayerUnits = withHealth(m.Combat.PlayerUnits, "A", 0) }, nil},
 	{"ItemGranted/unknown item", acItemGranted, noChange, model.ItemGranted{ItemID: "nope"}},
 	{"ItemGranted/on title", acItemGranted, onTitle, nil},
-	{"ItemGranted/run ended", acItemGranted, runEnded, nil},
+	{"ItemGranted/campaign won", acItemGranted, campaignWon, nil},
 	{"ItemGranted/combat unknown item", acItemInCombat, noChange, model.ItemGranted{ItemID: "nope"}},
 
 	{"DieSelected/not player command", acSelected, inPreview, nil},
@@ -379,9 +379,9 @@ var guardCases = []guardCase{
 	{"ChoiceSelected/fight card without next fight", acFightCard, func(m *Model) { m.HasNextFight = false }, nil},
 	{"ChoiceSelected/fight card index 1", acFightCard, noChange, model.ChoiceSelected{Index: 1}},
 
-	{"RunStarted/not on title", acRunStarted, inCombatPhase, nil},
-	{"RunAbandoned/on title", acAbandoned, onTitle, nil},
-	{"RunAbandoned/run ended", acAbandoned, runEnded, nil},
+	{"CampaignStarted/not on title", acCampaignStarted, inCombatPhase, nil},
+	{"ExpeditionAbandoned/on title", acAbandoned, onTitle, nil},
+	{"ExpeditionAbandoned/campaign won", acAbandoned, campaignWon, nil},
 	{"TitleReturned/not run ended", acTitle, inCombatPhase, nil},
 	{"CombatEnded/not in combat", acCombatEnded, notInCombat, nil},
 	{"CombatStarted/on title", acCombatStart, onTitle, nil},

@@ -40,7 +40,7 @@ func TestGreedy_NoChurn(t *testing.T) {
 	c := repoContent(t)
 	for seed := int64(1); seed <= 2; seed++ {
 		log := Run(c, Config{Seed: seed}, NewGreedy(0))
-		if log.Final.Phase != model.PhaseRunEnded {
+		if log.Final.Phase != model.PhaseCampaignWon {
 			t.Fatalf("seed %d: run did not end; violations %+v", seed, log.Violations)
 		}
 		n := map[string]int{}
@@ -86,7 +86,7 @@ func TestGreedy_CancelsMistakenEndTurn(t *testing.T) {
 
 // The chaos explorer tours action types (J1.10): when it explores, it takes a
 // type it has taken least this run, so rare inputs are covered by
-// construction, not by chance; it never explores into RunAbandoned.
+// construction, not by chance; it never explores into ExpeditionAbandoned.
 func TestExplorer_TakesLeastTakenType(t *testing.T) {
 	m := combatAt(t, repoContent(t)).Model()
 	acts := tea.Actions(m, 0)
@@ -105,11 +105,11 @@ func TestExplorer_TakesLeastTakenType(t *testing.T) {
 		if taken[k] {
 			t.Fatalf("explorer took %s twice before every listed type once (%v)", k, taken)
 		}
-		if k == "RunAbandoned" {
-			t.Fatal("explorer explored into RunAbandoned")
+		if k == "ExpeditionAbandoned" {
+			t.Fatal("explorer explored into ExpeditionAbandoned")
 		}
 		taken[k] = true
-		if len(taken) == len(types) || (len(taken) == len(types)-1 && types["RunAbandoned"]) {
+		if len(taken) == len(types) || (len(taken) == len(types)-1 && types["ExpeditionAbandoned"]) {
 			return
 		}
 	}

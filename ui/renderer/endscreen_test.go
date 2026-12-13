@@ -18,7 +18,7 @@ func endModel(r model.RunResult) tea.Model {
 		zones = append(zones, template.Zone{ID: strings.ToLower(z), Name: z, Fights: 4})
 	}
 	return tea.Model{
-		Phase: model.PhaseRunEnded,
+		Phase: model.PhaseCampaignWon,
 		Seed:  99,
 		Content: template.Content{
 			Route: template.Route{ID: "classic", Zones: zones},

@@ -17,7 +17,7 @@ type Model struct {
 	Phase   model.GamePhase
 	Combat  model.CombatModel
 	Seed    int64
-	// Run content (templates snapshot; set by RunStarted)
+	// Run content (templates snapshot; set by CampaignStarted)
 	Content template.Content
 	// Choice phase state
 	ChoiceType    model.ChoiceType
@@ -40,7 +40,7 @@ type Model struct {
 	ItemDrag model.ItemDragState
 	// Settings (resolution, fullscreen, vsync)
 	Settings model.Settings
-	// Result is how the run ended (PhaseRunEnded)
+	// Result is how the run ended (PhaseCampaignWon)
 	Result model.RunResult
 	// Undo (J1.13b, undo.go): the command phase's floor and the Msgs since, if HasUndo
 	UndoBase model.CombatModel
@@ -59,13 +59,13 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m, nil
 	}
 	switch msg := msg.(type) {
-	case model.RunAbandoned:
+	case model.ExpeditionAbandoned:
 		if m.Phase != model.PhaseCombat && m.Phase != model.PhaseInterCombat {
 			return m, nil
 		}
 		return m.fresh(), nil
 	case model.TitleReturned:
-		if m.Phase != model.PhaseRunEnded {
+		if m.Phase != model.PhaseCampaignWon {
 			return m, nil
 		}
 		return m.fresh(), nil
@@ -82,7 +82,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 	case model.ItemDragCancelled:
 		return m.handleItemDragCancelled(msg)
 
-	case model.RunStarted:
+	case model.CampaignStarted:
 		if m.Phase != model.PhaseMenu {
 			return m, nil
 		}
@@ -1338,7 +1338,7 @@ func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
 	m = m.clearUndo() // a fight can end inside the command phase
 	zone, _, _ := m.Content.Route.FightAt(m.FightNumber)
 	if msg.Victor != model.VictorPlayer {
-		m.Phase = model.PhaseRunEnded
+		m.Phase = model.PhaseCampaignWon
 		m.Result = model.RunResult{Fight: m.FightNumber, ZoneName: zone.Name, LostTo: m.encounterName(m.CurrentEncounterID)}
 		return m, nil
 	}
@@ -1346,7 +1346,7 @@ func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
 	m.PlayerRoster, m.DiedLastFight = rosterAfterWin(m.PlayerRoster, m.Combat.PlayerUnits)
 	if m.FightNumber >= m.Content.Route.Length() {
 		// Spec H: winning the route's last fight ends the run, with no reward.
-		m.Phase = model.PhaseRunEnded
+		m.Phase = model.PhaseCampaignWon
 		m.Result = model.RunResult{Victory: true, Fight: m.FightNumber, ZoneName: zone.Name}
 		return m, nil
 	}
@@ -1448,7 +1448,7 @@ func blockedByEndTurnPrompt(msg model.Msg) bool {
 	switch msg.(type) {
 	case model.EndTurnConfirmed, model.EndTurnCanceled,
 		model.PlayerPaused, model.PlayerResumed, model.PauseMenuNavigated, model.SettingValueCycled,
-		model.RunAbandoned:
+		model.ExpeditionAbandoned:
 		return false
 	default: // every other Input Msg waits for the prompt
 	}

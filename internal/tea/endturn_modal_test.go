@@ -13,14 +13,14 @@ func TestEndTurnPrompt_AllowsPauseAndAbandon(t *testing.T) {
 	if !m.Combat.EndTurnConfirmPending {
 		t.Fatal("setup: no prompt")
 	}
-	for _, msg := range []model.Msg{model.PlayerPaused{}, model.RunAbandoned{}, model.EndTurnConfirmed{}, model.EndTurnCanceled{}} {
+	for _, msg := range []model.Msg{model.PlayerPaused{}, model.ExpeditionAbandoned{}, model.EndTurnConfirmed{}, model.EndTurnCanceled{}} {
 		if !Accepts(m, msg) {
 			t.Errorf("%T refused while the end-turn prompt shows", msg)
 		}
 	}
 	for _, a := range Actions(m, 1) {
 		switch a.Msg().(type) {
-		case model.EndTurnConfirmed, model.EndTurnCanceled, model.PlayerPaused, model.RunAbandoned:
+		case model.EndTurnConfirmed, model.EndTurnCanceled, model.PlayerPaused, model.ExpeditionAbandoned:
 		default:
 			t.Errorf("%s listed while the end-turn prompt shows", a.Label())
 		}

@@ -57,13 +57,13 @@ func TestNewCombat_DiedHalvesEffectiveMax(t *testing.T) {
 	}
 }
 
-func TestRunStarted_EquippedForEveryUnit(t *testing.T) {
+func TestCampaignStarted_EquippedForEveryUnit(t *testing.T) {
 	content := realContent(t)
 	roster, err := StartingRoster(content)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, _ := Model{Version: 1, Phase: model.PhaseMenu, Seed: 3}.Update(model.RunStarted{Content: content, Roster: roster})
+	m, _ := Model{Version: 1, Phase: model.PhaseMenu, Seed: 3}.Update(model.CampaignStarted{Content: content, Roster: roster})
 	want := map[string][2]string{}
 	for i := 1; i <= 5; i++ {
 		want["player_"+string(rune('0'+i))] = [2]string{"", ""}

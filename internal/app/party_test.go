@@ -93,8 +93,8 @@ func TestReleaseAction_ButtonUpWithoutJustReleased(t *testing.T) {
 // Review Focus 4: ESC mid-drag cancels and never quits.
 func TestEscapeAction(t *testing.T) {
 	_, m := partyFixture()
-	if got := escapeAction(m); got != tea.KeyOf(model.RunAbandoned{}) {
-		t.Errorf("no drag: %#v, want RunAbandoned", got)
+	if got := escapeAction(m); got != tea.KeyOf(model.ExpeditionAbandoned{}) {
+		t.Errorf("no drag: %#v, want ExpeditionAbandoned", got)
 	}
 	m.ItemDrag = model.ItemDragState{Active: true, From: bagCell(0)}
 	if got := escapeAction(m); got != tea.KeyOf(model.ItemDragCancelled{}) {

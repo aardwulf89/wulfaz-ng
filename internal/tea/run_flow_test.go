@@ -48,11 +48,11 @@ func setHealth(u entity.Unit, hp int) entity.Unit {
 	return withAttribute(u, "health", attr)
 }
 
-func TestRunStarted_DrawsFirstFightCard(t *testing.T) {
+func TestCampaignStarted_DrawsFirstFightCard(t *testing.T) {
 	m := Model{Version: 1, Phase: model.PhaseMenu, Seed: 3}
-	m, cmd := m.Update(model.RunStarted{Content: testContent(), Roster: damagedRoster()})
+	m, cmd := m.Update(model.CampaignStarted{Content: testContent(), Roster: damagedRoster()})
 	if len(m.PlayerRoster) != 2 || len(m.Content.Encounters) != 5 {
-		t.Fatal("RunStarted must store roster and content")
+		t.Fatal("CampaignStarted must store roster and content")
 	}
 	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceFight || m.FightNumber != 0 {
 		t.Fatalf("got phase=%d choice=%d fight=%d, want the fight card before fight 1", m.Phase, m.ChoiceType, m.FightNumber)
@@ -119,8 +119,8 @@ func TestCombatEnded_LastFightNoReward(t *testing.T) {
 	if cmd != nil {
 		t.Errorf("winning the last fight must draw nothing, got %T", cmd())
 	}
-	if m.Phase != model.PhaseRunEnded {
-		t.Errorf("phase = %d, want PhaseRunEnded after the last fight", m.Phase)
+	if m.Phase != model.PhaseCampaignWon {
+		t.Errorf("phase = %d, want PhaseCampaignWon after the last fight", m.Phase)
 	}
 }
 
@@ -264,7 +264,7 @@ func TestRunLoop_RealContent(t *testing.T) {
 	last := content.Route.Length()
 
 	r := NewRuntime(Model{Version: 1, Phase: model.PhaseMenu})
-	r.dispatch(model.RunStarted{Seed: 21, Content: content, Roster: roster})
+	r.dispatch(model.CampaignStarted{Seed: 21, Content: content, Roster: roster})
 	for n := 1; n <= last; n++ {
 		if r.model.Phase != model.PhaseInterCombat || !r.model.HasNextFight {
 			t.Fatalf("fight %d: no fight card (phase %d)", n, r.model.Phase)
@@ -304,9 +304,9 @@ func TestRunLoop_RealContent(t *testing.T) {
 	}
 }
 
-func TestRunStarted_SetsSeedFromMsg(t *testing.T) {
+func TestCampaignStarted_SetsSeedFromMsg(t *testing.T) {
 	m := Model{Version: 1, Phase: model.PhaseMenu, Seed: 1}
-	m, _ = m.Update(model.RunStarted{Seed: 42, Content: testContent(), Roster: damagedRoster()})
+	m, _ = m.Update(model.CampaignStarted{Seed: 42, Content: testContent(), Roster: damagedRoster()})
 	if m.Seed != 42 {
 		t.Errorf("Seed = %d, want 42", m.Seed)
 	}
@@ -317,8 +317,8 @@ func TestCombatEnded_DefeatRecordsResult(t *testing.T) {
 	m.CurrentEncounterID = "z2_a"
 	m, cmd := m.Update(model.CombatEnded{Victor: model.VictorEnemy})
 	want := model.RunResult{Victory: false, Fight: 3, ZoneName: "Zone Two", LostTo: "Orc Pair"}
-	if m.Phase != model.PhaseRunEnded || m.Result != want || cmd != nil {
-		t.Errorf("phase %d result %+v cmd %v, want PhaseRunEnded %+v nil", m.Phase, m.Result, cmd != nil, want)
+	if m.Phase != model.PhaseCampaignWon || m.Result != want || cmd != nil {
+		t.Errorf("phase %d result %+v cmd %v, want PhaseCampaignWon %+v nil", m.Phase, m.Result, cmd != nil, want)
 	}
 }
 
@@ -327,8 +327,8 @@ func TestCombatEnded_VictoryAtRouteEnd(t *testing.T) {
 	m.CurrentEncounterID = "z2_boss"
 	m, cmd := m.Update(model.CombatEnded{Victor: model.VictorPlayer})
 	want := model.RunResult{Victory: true, Fight: 4, ZoneName: "Zone Two"}
-	if m.Phase != model.PhaseRunEnded || m.Result != want || cmd != nil {
-		t.Errorf("phase %d result %+v cmd %v, want PhaseRunEnded %+v nil", m.Phase, m.Result, cmd != nil, want)
+	if m.Phase != model.PhaseCampaignWon || m.Result != want || cmd != nil {
+		t.Errorf("phase %d result %+v cmd %v, want PhaseCampaignWon %+v nil", m.Phase, m.Result, cmd != nil, want)
 	}
 }
 
@@ -336,12 +336,12 @@ var vsync = model.Settings{VSync: true}
 
 func titleModel() Model { return Model{Version: 1, Phase: model.PhaseMenu, Settings: vsync} }
 
-func TestRunAbandoned_ReturnsToFreshTitle(t *testing.T) {
+func TestExpeditionAbandoned_ReturnsToFreshTitle(t *testing.T) {
 	for _, m := range []Model{interModel(model.ChoiceReward), combatModel(2)} {
 		m.Bag = []string{"a_item"}
 		m.Equipped = map[string][2]string{"player_1": {"b_item", ""}}
 		m.Settings = vsync
-		if got, _ := m.Update(model.RunAbandoned{}); !reflect.DeepEqual(got, titleModel()) {
+		if got, _ := m.Update(model.ExpeditionAbandoned{}); !reflect.DeepEqual(got, titleModel()) {
 			t.Errorf("from phase %d: got %+v, want a fresh title model", m.Phase, got)
 		}
 	}
@@ -357,13 +357,13 @@ func TestTitleReturned_ReturnsToFreshTitle(t *testing.T) {
 }
 
 func TestNewRunAfterEnd_NothingCarries(t *testing.T) {
-	start := model.RunStarted{Seed: 7, Content: testContent(), Roster: damagedRoster()}
+	start := model.CampaignStarted{Seed: 7, Content: testContent(), Roster: damagedRoster()}
 	r := &Runtime{model: titleModel()}
 	r.dispatch(start)
 	r.dispatch(model.ChoiceSelected{Index: 0})
 	r.dispatch(model.CombatEnded{Victor: model.VictorEnemy})
-	if r.model.Phase != model.PhaseRunEnded {
-		t.Fatalf("phase %d after defeat, want PhaseRunEnded", r.model.Phase)
+	if r.model.Phase != model.PhaseCampaignWon {
+		t.Fatalf("phase %d after defeat, want PhaseCampaignWon", r.model.Phase)
 	}
 	r.dispatch(model.TitleReturned{})
 	r.dispatch(start)
@@ -376,7 +376,7 @@ func TestNewRunAfterEnd_NothingCarries(t *testing.T) {
 }
 
 func TestStaleCombatMsgsAfterAbandon(t *testing.T) {
-	m, _ := combatModel(2).Update(model.RunAbandoned{})
+	m, _ := combatModel(2).Update(model.ExpeditionAbandoned{})
 	for _, msg := range []model.Msg{
 		model.CombatEnded{Victor: model.VictorPlayer},
 		model.RoundStarted{Round: 2},

@@ -83,7 +83,7 @@ func (m Model) handleHealthSet(msg model.HealthSet) (Model, model.Cmd) {
 			return m.applyCombatEnd()
 		}
 		return m, nil
-	case model.PhaseMenu, model.PhaseInterCombat, model.PhaseRunEnded:
+	case model.PhaseMenu, model.PhaseInterCombat, model.PhaseCampaignWon:
 		// Between fights: refused. Every fight starts its units at full
 		// health, so a roster HP would never be seen.
 	}

@@ -210,7 +210,7 @@ func (a *App) shotWinToItems(act shotAction) {
 			a.do(tea.KeyFor[model.ChoiceSelected](tea.ActionKey{Index: 0}))
 		case model.PhaseCombat:
 			a.cheat("win")
-		case model.PhaseMenu, model.PhaseRunEnded:
+		case model.PhaseMenu, model.PhaseCampaignWon:
 			shotSkip(act, "the run ended before an item screen")
 			return
 		}

@@ -4,13 +4,13 @@
     {
       "id": 0,
       "subject": "N1.1: Route prerequisites, tiers and the campaign route",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Zones declare their prerequisites in the route KDL. `template.Route` answers zone lookup, tier, unlock and hub order, and validation rejects a broken tree. The shipped route becomes `campaign.kdl`.\n\n**Files:**\n- Modify: `internal/template/route.go`\n- Modify: `internal/template/route_test.go`\n- Modify: `internal/template/content_data_test.go` (route id, tiers of the shipped data)\n- Delete: `data/templates/routes/classic.kdl`\n- Create: `data/templates/routes/campaign.kdl`\n\n**Acceptance Criteria:**\n- [ ] `requires=\"a b\"` parses to `Requires: [\"a\",\"b\"], AnyOf: false`. `requires-any=\"a b\"` parses with `AnyOf: true`.\n- [ ] Both properties on 1 zone, or an empty list, is a `ParseError` on field `requires`.\n- [ ] `Tier`: all-of takes 1 + the deepest prerequisite, any-of 1 + the shallowest. An unknown id is -1.\n- [ ] `Unlocked`, `HubOrder`, `Zone` and `FinalZone` behave as in Design.\n- [ ] `validateRoute` reports: an unknown required zone, a cycle (self included), no start zone, and a zone requiring the final zone.\n- [ ] The shipped content loads and validates. Its tiers are marches 0, barrows 1, mire 1, peaks 2, keep 3, and its route id is `campaign`.\n\n**Verify:** `go test ./internal/template/...` → `ok`\n\nFull steps: docs/superpowers/plans/N1.md, Task N1.1.\n\n```json:metadata\n{\"files\": [\"internal/template/route.go\", \"internal/template/route_test.go\", \"internal/template/content_data_test.go\", \"data/templates/routes/campaign.kdl\"], \"verifyCommand\": \"go test ./internal/template/...\", \"modelTier\": \"standard\", \"acceptanceCriteria\": [\"`requires=\\\"a b\\\"` parses to `Requires: [\\\"a\\\",\\\"b\\\"], AnyOf: false`. `requires-any=\\\"a b\\\"` parses with `AnyOf: true`.\", \"Both properties on 1 zone, or an empty list, is a `ParseError` on field `requires`.\", \"`Tier`: all-of takes 1 + the deepest prerequisite, any-of 1 + the shallowest. An unknown id is -1.\", \"`Unlocked`, `HubOrder`, `Zone` and `FinalZone` behave as in Design.\", \"`validateRoute` reports: an unknown required zone, a cycle (self included), no start zone, and a zone requiring the final zone.\", \"The shipped content loads and validates. Its tiers are marches 0, barrows 1, mire 1, peaks 2, keep 3, and its route id is `campaign`.\"]}\n```"
     },
     {
       "id": 1,
       "subject": "N1.2: Rename the run Msgs and the end phase",
-      "status": "pending",
+      "status": "in_progress",
       "description": "**Goal:** A mechanical rename with no change in behavior: `RunStarted`→`CampaignStarted`, `RunAbandoned`→`ExpeditionAbandoned`, `PhaseRunEnded`→`PhaseCampaignWon`.\n\n**Files:**\n- Modify: every file `gopls rename` touches (in `internal/model`, `internal/tea`, `internal/app`, `internal/sim`, `ui/renderer`, and their tests)\n- Modify: string literals `\"RunAbandoned\"` and `\"RunStarted\"` in `internal/sim/policy.go`, `internal/sim/run.go` and tests\n\n**Acceptance Criteria:**\n- [ ] `grep -rn 'RunStarted\\|RunAbandoned\\|PhaseRunEnded' --include=*.go .` prints nothing.\n- [ ] `go build ./...` and `go test ./...` pass, with the same behavior as before.\n\n**Verify:** `go build ./... && go test ./...` → every package `ok`\n\nFull steps: docs/superpowers/plans/N1.md, Task N1.2.\n\n```json:metadata\n{\"files\": [\"internal/model/msg.go\", \"internal/model/run.go\", \"internal/tea/model.go\", \"internal/tea/actions.go\", \"internal/app/app.go\", \"internal/sim/run.go\", \"internal/sim/policy.go\", \"ui/renderer/ebiten.go\"], \"verifyCommand\": \"go build ./... && go test ./...\", \"modelTier\": \"mechanical\", \"acceptanceCriteria\": [\"`grep -rn 'RunStarted\\\\|RunAbandoned\\\\|PhaseRunEnded' --include=*.go .` prints nothing.\", \"`go build ./...` and `go test ./...` pass, with the same behavior as before.\"]}\n```"
     },
     {
@@ -43,5 +43,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-13T10:40:23.145151+00:00"
+  "lastUpdated": "2026-12-13T10:42:47.744868+00:00"
 }

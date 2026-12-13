@@ -65,7 +65,7 @@ type RunLog struct {
 	MsgCounts  map[string]int
 	Violations []Violation
 	Changed    map[string]bool // Model leaf paths any step changed
-	Abandoned  bool            // the run ended by RunAbandoned, back in the menu
+	Abandoned  bool            // the run ended by ExpeditionAbandoned, back in the menu
 	Checked    map[string]int  // "Type@phase.dice" → determinism and mutation checks run
 	Final      tea.Model
 }
@@ -103,14 +103,14 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		log.Final = r.Model()
 		return log
 	}
-	if err = r.Send(model.RunStarted{Seed: cfg.Seed, Content: c, Roster: roster}); err != nil {
+	if err = r.Send(model.CampaignStarted{Seed: cfg.Seed, Content: c, Roster: roster}); err != nil {
 		log.violate(0, "", "setup", err.Error())
 	}
-	log.add(0, "RunStarted", checkModel(r.Model()))
-	log.add(0, "RunStarted", checkSerialize(r.Model()))
+	log.add(0, "CampaignStarted", checkModel(r.Model()))
+	log.add(0, "CampaignStarted", checkSerialize(r.Model()))
 	contentBytes, err := json.Marshal(r.Model().Content)
 	if err != nil {
-		log.violate(0, "RunStarted", "serialize", "content: "+err.Error())
+		log.violate(0, "CampaignStarted", "serialize", "content: "+err.Error())
 	}
 	// Cheats apply in order, each at the first state that accepts it, from
 	// the first fight card on, skipping fights -fight wins by cheat: items
@@ -191,7 +191,7 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 		return log
 	}
 	log.add(step, "", checkContent(contentBytes, log.Final.Content))
-	if log.Final.Phase == model.PhaseRunEnded {
+	if log.Final.Phase == model.PhaseCampaignWon {
 		action = "TitleReturned"
 		if r.DoKey(tea.KeyFor[model.TitleReturned](tea.ActionKey{}), now) {
 			if diff := leaked(r.Model(), fresh); len(diff) > 0 {
@@ -205,9 +205,9 @@ func Run(c template.Content, cfg Config, p Policy) RunLog {
 }
 
 // over: the run has ended (won or lost) or was abandoned to the menu. The
-// loop starts after RunStarted, so the menu only comes back by abandoning.
+// loop starts after CampaignStarted, so the menu only comes back by abandoning.
 func over(p model.GamePhase) bool {
-	return p == model.PhaseRunEnded || p == model.PhaseMenu
+	return p == model.PhaseCampaignWon || p == model.PhaseMenu
 }
 
 // playable drops meta actions unless chaos is on.
@@ -249,7 +249,7 @@ func (l *RunLog) recordFight(before, after tea.Model) {
 		})
 	case was && !in && len(l.Fights) > 0:
 		l.Fights[len(l.Fights)-1].Won = after.Phase == model.PhaseInterCombat ||
-			(after.Phase == model.PhaseRunEnded && after.Result.Victory)
+			(after.Phase == model.PhaseCampaignWon && after.Result.Victory)
 	}
 }
 

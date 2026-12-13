@@ -44,14 +44,14 @@ type FightOption struct {
 	EnemyUnits  []entity.Unit
 }
 
-// RunStarted begins a run with loaded content and the starting roster.
-type RunStarted struct {
+// CampaignStarted begins a run with loaded content and the starting roster.
+type CampaignStarted struct {
 	Seed    int64 // the run's seed; every draw and roll derives from it
 	Content template.Content
 	Roster  []entity.Unit
 }
 
-func (RunStarted) msgKind() Kind { return KindSetup }
+func (CampaignStarted) msgKind() Kind { return KindSetup }
 
 // RewardOptionsDrawn carries the options for one reward screen.
 // An empty Options means nothing was eligible (the screen is skipped).
