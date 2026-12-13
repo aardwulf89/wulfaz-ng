@@ -75,7 +75,7 @@ These would make Q a failure even if it technically worked:
 
 **Content, UI and facts**
 - **D16 Content:** each phase ships a small content pass (a few keyword sides on existing units) and records its sim baseline delta.
-- **D17 UI scope:** computed pips on faces; keyword names and tooltips with text from data; incoming and intent previews recomputed after every action; minimal playback of the event log.
+- **D17 UI scope:** computed pips on faces; keyword names and tooltips with text from data, shown in the hover sidebar rather than on the face (D23); incoming and intent previews recomputed after every action; minimal playback of the event log.
 - **Fact (settled in grilling):** slice order is line order. Dead units keep their slot until round end, which is exactly the line an enemy cleave uses (Ref §13.2).
 
 **Approach and cut (brainstorm)**
@@ -86,6 +86,7 @@ These would make Q a failure even if it technically worked:
 - **D19 Shifter is deferred.** Its pool is the entire keyword list (Ref §20), so a pool limited to the keywords we have would be a silent deviation.
 - **D20 Boned is deferred** until traits exist. Bones' on-death splash is a trait (Ref §20). Summons into a full enemy column are moot until then.
 - **D21 Stasis versus items:** the item fold (`template.EffectiveUnit`) skips item effects on a face carrying stasis. Items never change mid-fight and come first in Ref §4.1's order, so baking them at fight start with this guard is observably identical to layering them.
+- **D23 Keywords appear only off the face.** The combat die boxes are too small for a keyword marker, so a box shows its computed pips and nothing else. The hover sidebar's dice net (`internal/app/stats.go`) lists each face's keywords with their descriptions. An on-face cue (a tint, or larger boxes) is deferred, and would be settled by a throwaway prototype.
 - **D22 When the oracle can't settle a fact** that a shipped keyword needs, the builder rules a best guess, logs it as a ruling in the phase plan, and marks it in Ref §21 as "unknown, ruled X". The phase isn't blocked and the keyword isn't deferred.
 - **D14 has no consumer in Q.** No random keyword ships after D19. The rule stands for when lucky, critical, fumble, fluctuate or shifter arrive. Cantrip targets and monster target picks are ordinary seeded rolls passed into `Resolve`.
 
@@ -208,8 +209,7 @@ The order below is the order of work. Each phase gets its own plan, branch and s
     - Today `pruneDeadTargets` drops such actions. That changes here.
 - **Stasis and items:** the item fold skips item effects on faces carrying stasis (D21).
 - **UI (D17):**
-  - computed pips on faces;
-  - keyword markers;
+  - computed pips on faces, with no keyword marker on the face (D23);
   - hover tooltips from `keywords.kdl`;
   - previews that recompute after every action;
   - minimal playback of the event log (hits and deaths in order).
@@ -221,14 +221,13 @@ The order below is the order of work. Each phase gets its own plan, branch and s
   - net poison in projections is 0 until Q4;
   - ranged and other-source keywords stay deferred.
 - **Decided:**
-  - D8, D10, D11, D12, D15, D17, D18, D21, D22.
+  - D8, D10, D11, D12, D15, D17, D18, D21, D22, D23.
   - The 32-keyword membership and the deletion as Q2's last task (the cut).
   - Deletion runs only after the engine works.
 - **Proposed:**
   - snake_case data ids and the `keywords.kdl` text file;
   - load-time fit errors for authored content;
   - the metadata table in `entity`;
-  - face UI showing the computed pips plus a small keyword marker, with full names and descriptions in the hover sidebar, which already shows the dice net in `internal/app/stats.go`;
   - golden tests in `internal/resolve` for E1, E4, E7, E10, E11, E12, E14 and E17–E21 (E17's random picks with fixed rolls).
 - **Depends on:** Q1
 - **Waits on:** none
