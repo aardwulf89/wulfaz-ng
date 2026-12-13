@@ -43,7 +43,7 @@ type titleState struct {
 }
 
 func (t titleState) view() renderer.TitleView {
-	return renderer.TitleView{Continue: t.canContinue, Confirm: t.confirm, Notice: t.notice}
+	return renderer.TitleView{Continue: t.canContinue, Notice: t.notice}
 }
 
 // loadTitle reads the save at path. No path or no file is a title with no

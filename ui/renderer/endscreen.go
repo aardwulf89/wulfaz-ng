@@ -92,8 +92,8 @@ func drawScreenCard(screen *ebiten.Image, center image.Rectangle, y int, label s
 // TitleView is the title screen's view of the save (spec N, N2): whether it
 // loads, whether New Campaign waits for a confirm, and why a save won't load.
 type TitleView struct {
-	Continue, Confirm bool
-	Notice            string
+	Continue bool
+	Notice   string
 }
 
 // TitleCard is one title-screen card: Index 0 is Continue, 1 New Campaign.
@@ -108,11 +108,7 @@ func TitleCards(v TitleView) []TitleCard {
 	if v.Continue {
 		cards = append(cards, TitleCard{Index: 0, Label: "Continue"})
 	}
-	label := "New Campaign"
-	if v.Confirm {
-		label = "Replace saved campaign?"
-	}
-	return append(cards, TitleCard{Index: 1, Label: label})
+	return append(cards, TitleCard{Index: 1, Label: "New Campaign"})
 }
 
 // titleCardGap is the space between the title's cards.

@@ -177,11 +177,20 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 	vector.FillRect(screen, float32(centerRect.Min.X), float32(centerRect.Min.Y),
 		float32(centerRect.Dx()), float32(centerRect.Dy()), colorBackground, false)
 
+	regions := renderPhase(screen, m, centerRect, diceOut, bump, view, intent, title)
+	if m.Menu.Open || m.Menu.Confirm != model.ConfirmNone {
+		return renderMenu(screen, m)
+	}
+	return regions
+}
+
+// renderPhase draws the screen of m's phase and returns its regions.
+func renderPhase(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut, bump map[string]float32, view PartyView, intent IntentView, title TitleView) []HitRegion {
 	switch m.Phase {
 	case model.PhaseMenu:
 		return renderTitle(screen, centerRect, title)
 	case model.PhaseCombat:
-		return renderCombat(screen, centerRect, m.Combat, m.Settings, m.Menu, diceOut, bump, intent)
+		return renderCombat(screen, centerRect, m.Combat, diceOut, bump, intent)
 	case model.PhaseInterCombat, model.PhaseHub:
 		return renderParty(screen, centerRect, m, view)
 	case model.PhaseExpeditionEnded:
@@ -196,7 +205,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 
 // renderCombat draws the vertical columns (spec E, E3). Dead units are not
 // drawn: they leave the column at once and the survivors close up.
-func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, settings model.Settings, menu model.Menu, diceOut, bump map[string]float32, intent IntentView) []HitRegion {
+func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.CombatModel, diceOut, bump map[string]float32, intent IntentView) []HitRegion {
 	s := VirtualScale(screen.Bounds().Dx(), screen.Bounds().Dy())
 	l := CombatLayout(center, combat.PlayerUnits, combat.EnemyUnits, deathOrder(combat.Schedule)...)
 	ps := placeCombat(l, combat, diceOut, bump)
@@ -231,83 +240,11 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 
 	panelRegions := drawLightPanels(screen, intent.Panels, combat, l, center, s, intent.Now)
 
-	// Paused overlay (covers entire screen including sidebars)
-	if menu.Open {
-		renderPausedOverlay(screen, settings, menu.Cursor)
-	}
-
 	// Light panels first, then the target button, then everything else: the
 	// first region under the pointer wins.
 	regions := append(panelRegions, targetRegions...)
 	regions = append(regions, combatRegions(ps)...)
 	return append(regions, spellRegions...)
-}
-
-func renderPausedOverlay(screen *ebiten.Image, settings model.Settings, cursor int) {
-	w, h := screen.Bounds().Dx(), screen.Bounds().Dy()
-
-	// Semi-transparent overlay
-	vector.FillRect(screen, 0, 0, float32(w), float32(h),
-		color.RGBA{0, 0, 0, pausedOverlayAlpha}, false)
-
-	startY := h/2 - 80
-	for _, line := range pauseMenuLines(settings, cursor) {
-		DrawTextCentered(screen, line.Text, w/2, startY+line.Y)
-	}
-}
-
-// overlayLine is one centered line of text, Y pixels below the overlay's title.
-type overlayLine struct {
-	Text string
-	Y    int
-}
-
-// pauseMenuLines lays out the pause overlay's text: the title, one row per
-// settings row with the cursor's marked, the resume key, and the target
-// button's description while its row is under the cursor (spec M D9).
-func pauseMenuLines(settings model.Settings, cursor int) []overlayLine {
-	const resolutionRow, fullscreenRow, vsyncRow, targetRow, rowCount = 0, 1, 2, 3, 4
-	labels := [rowCount]string{"Resolution", "Fullscreen", "VSync", "Target button"}
-	idx := settings.ResolutionIndex
-	if idx < 0 || idx >= len(model.ResolutionPresets) {
-		idx = 0
-	}
-	values := [rowCount]string{
-		resolutionRow: fmt.Sprintf("%d x %d",
-			model.ResolutionPresets[idx][0],
-			model.ResolutionPresets[idx][1]),
-		fullscreenRow: boolLabel(settings.Fullscreen),
-		vsyncRow:      boolLabel(settings.VSync),
-		targetRow:     boolLabel(settings.TargetButton),
-	}
-
-	lines := []overlayLine{{Text: "=== PAUSED ===", Y: 0}}
-	rowY := 30
-	for i := range rowCount {
-		prefix := "  "
-		if i == cursor {
-			prefix = "> "
-		}
-		text := prefix + labels[i]
-		if values[i] != "" {
-			text = fmt.Sprintf("%s%-14s< %s >", prefix, labels[i], values[i])
-		}
-		lines = append(lines, overlayLine{Text: text, Y: rowY})
-		rowY += 20
-	}
-
-	lines = append(lines, overlayLine{Text: "ESC to resume", Y: rowY + 20})
-	if cursor == targetRow {
-		lines = append(lines, overlayLine{Text: targetButtonHelp, Y: rowY + 40})
-	}
-	return lines
-}
-
-func boolLabel(b bool) string {
-	if b {
-		return "On "
-	}
-	return "Off"
 }
 
 // ===== Wave 7: Floating Text Rendering =====
