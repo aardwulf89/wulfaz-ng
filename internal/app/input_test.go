@@ -467,3 +467,37 @@ func TestPollInput_Escape(t *testing.T) {
 		})
 	}
 }
+
+// A right-click on a living unit with a selection deselects and opens that
+// unit's die panel in one click (spec P, Right-click with a selection).
+func TestPollCombatInput_RightClickWithSelection(t *testing.T) {
+	tests := []struct {
+		name       string
+		setup      func(c *model.CombatModel)
+		pt         image.Point
+		wantPanels []renderer.LightPanel
+	}{
+		{name: "on a monster", pt: ptE1, wantPanels: []renderer.LightPanel{diePanel("e1")}},
+		{name: "on a hero", pt: ptA, wantPanels: []renderer.LightPanel{diePanel("A")}},
+		{name: "on empty board", pt: ptEmpty},
+		{name: "on a dead monster", setup: func(c *model.CombatModel) { c.EnemyUnits[0] = dead("e1") }, pt: ptE1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			combat.SelectedUnitID = "H"
+			if tt.setup != nil {
+				tt.setup(&combat)
+			}
+			a, in := inputApp(combat)
+			a.syncIntent(0) // a frame before: prune has seen this state
+			in.press(ebiten.MouseButtonRight, tt.pt)
+			a.pollCombatInput()
+			a.syncIntent(0)
+			if sel := a.rt.Model().Combat.SelectedUnitID; sel != "" {
+				t.Errorf("selected = %q, want none", sel)
+			}
+			assertPanels(t, &a.panels, tt.wantPanels...)
+		})
+	}
+}

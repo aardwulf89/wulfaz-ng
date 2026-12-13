@@ -715,9 +715,16 @@ func (a *App) pollCombatInput() {
 		// Right-click = cancel selection OR unlock die (depending on state)
 		if rightClick {
 			mx, my := in.CursorPosition()
-			if k, ok := rightClickAction(a.hitRegions, image.Point{mx, my}, combat); ok {
-				if a.do(k) && k == tea.KeyFor[model.DieUnlocked](tea.ActionKey{Unit: k.Unit}) {
+			pt := image.Point{mx, my}
+			if k, ok := rightClickAction(a.hitRegions, pt, combat); ok && a.do(k) {
+				switch k {
+				case tea.KeyFor[model.DieUnlocked](tea.ActionKey{Unit: k.Unit}):
 					a.closePanels() // an unlock acts: it closes the panels (spec P)
+				case tea.KeyFor[model.DieDeselected](tea.ActionKey{}), tea.KeyFor[model.SpellDeselected](tea.ActionKey{}):
+					// Spec P: deselecting on a unit also opens its die panel.
+					if r, hit := regionAt(a.hitRegions, pt); hit && (r.Type == "unit" || r.Type == "die") && living(combat, r.UnitID) {
+						a.panels.apply(panelAction{Kind: actOpenDie, UnitID: r.UnitID}, a.intent, time.Now().UnixNano())
+					}
 				}
 			}
 		}
