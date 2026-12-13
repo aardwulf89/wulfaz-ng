@@ -800,6 +800,31 @@ All [V] unless marked.
 - One trait: when it dies, it deals 1 damage to each adjacent allied monster.
 - It is the same unit whether a hero's boned side or a monster's summon makes it.
 
+**Q2 facts (oracle, 2026-12-13).** The numbers are the ones the Q2 plan cites.
+1. Damage takes hp below 0. There is no floor during an action, and a dead unit keeps its negative hp.
+2. Targeting a living team's line skips dead units: a dead unit has no slot, and neighbours close up around it.
+3. A monster's hit on heroes uses the start-of-round line: heroes who died this round keep their slot, take nothing and block.
+4. era counts completed turns: + (round − 1) for a unit present from the start of the fight.
+5. cleave and descend: descend can't be added to a side that already has cleave. cleave can be added to a side that has descend.
+6. repel hits every living enemy whose queued action hits the repelled target, in line order, with the side's pips. Shields absorb it.
+7. A side whose base side has stasis ignores every change to it for the fight.
+8. A pip change skips blank sides, and pips have no floor.
+9. rescue readies the die when the action leaves alive an ally who was going to die to the queued enemy actions and is not going to any more.
+10. defy adds the user's projected hp loss from the queued enemy actions, after shields, overkill included.
+11. deathwish on a monster reads the same projection: it doubles when the projection has the monster at 0 hp or less [L].
+12. While a mandatory side is unused, the hero turn can't end.
+13. A sticky die stays locked through unlock and unlock-all.
+14. Shields absorb pain, including shields the same side's self shield just gave.
+15. bloodlust adds the number of living opposing units below max hp.
+16. Rampage counts the source's own death as a kill.
+
 ## 21. Unknowns: policy for the port
 
 Spec Q's rule: when a fact matters to a shipped keyword and the oracle can't settle it, the builder rules a best guess, logs it as a ruling in the phase plan, and marks it here as "unknown, ruled X".
+
+Q2's unknowns (rulings in [the Q2 plan](../plans/Q2.md), Design, "Departures and rulings"):
+- **Hit order of a multi-target action** (ruling 2). Unknown, ruled: the chosen target first, then the other targets top to bottom.
+- **Projection inside a projection** (ruling 3). Unknown, ruled: in a nested projection deathwish is false, defy is 0 and rescue never fires.
+- **cleave + descend on one side** (ruling 4). Unknown, ruled: the side hits the union of both shapes.
+- **Stored hp of a unit killed above 0 hp** by death or guilt (ruling 6). Unknown, ruled: its health is set to 0.
+- **Ref §13.3's E19 example** (ruling 10). Example inconsistency, ruled: pass 2 keeps projected-dead heroes as the rule says. The golden test pins Ref's numbers with H4 actually dead, and a second row has H4 only projected dead.

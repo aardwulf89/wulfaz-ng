@@ -9,7 +9,7 @@ unit id="wight" {
     }
     die {
         face "damage" 2
-        face "damage" 3
+        face "damage" 3 keywords="cleave"
         face "damage" 3
         face "heal" 2
         face "heal" 2

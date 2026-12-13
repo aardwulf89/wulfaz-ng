@@ -10,7 +10,7 @@ unit id="goblin_king" {
     die {
         face "damage" 2
         face "damage" 2
-        face "damage" 3
+        face "damage" 3 keywords="bloodlust"
         face "damage" 3
         face "shield" 2
         face "blank"

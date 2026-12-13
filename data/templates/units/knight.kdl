@@ -9,7 +9,7 @@ unit id="knight" role="knight" level=1 {
     die {
         face "shield" 2
         face "shield" 2
-        face "shield" 3
+        face "shield" 3 keywords="steel"
         face "damage" 2
         face "damage" 2
         face "blank"
@@ -27,7 +27,7 @@ unit id="knight_2" role="knight" level=2 {
     die {
         face "shield" 3
         face "shield" 3
-        face "shield" 4
+        face "shield" 4 keywords="steel"
         face "damage" 3
         face "damage" 3
         face "shield" 1
@@ -45,7 +45,7 @@ unit id="knight_3" role="knight" level=3 {
     die {
         face "shield" 4
         face "shield" 4
-        face "shield" 5
+        face "shield" 5 keywords="steel"
         face "damage" 4
         face "damage" 4
         face "shield" 2
