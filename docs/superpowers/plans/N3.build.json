@@ -1,0 +1,13 @@
+{
+  "rulings": [
+    "Task N3.3: the expeditions-to-a-win delta needs base.WinExpeditions > 0, not base.CampaignWins > 0 as the plan said: a pre-N3 baseline has campaign wins but no expedition totals, and the plan's condition would print a bogus +5.00▲ against it (Review Focus 1). Cost if wrong: none; a real baseline with wins always has WinExpeditions >= wins.",
+    "Task N3.3: fixed N3.1's recordExpedition switch (golangci-lint exhaustive) in a fix(N3.1) commit inside N3.3's range. Cost if wrong: none.",
+    "Task N3.4: stopped after tuning cycle 1, by the user's mid-build instruction \"No more balancing after this\". Cost if wrong: Mire stays unmatched.",
+    "Task N3.4: reverted the cycle-1 Mire retune (Drowned Band without its ogre: tier-1 first-pick spread 18.4 to 3.1 at -runs 200, 6.0 at -runs 1000, -random 0.7) and left TestRealContent_DifficultyCurve untouched: the retune broke that test (Mire's mean eD 4.00 under Borderlands' 4.08, even checked by tier), and the user said balancing is unsound in early rapid development and that tuning numbers in tests would leave unsound tests a later reader can't see through. Cost if wrong: Mire stays harder than Barrows (spread 18.4).",
+    "Task N3.4: CLAUDE.md documents the sim's tier line (-random 0.7) with no pass/fail threshold, not the plan's \"matched: <= 5 points\", for the same reason. Cost if wrong: a later tuner re-derives the gate from spec N's Tuning line.",
+    "N3: the final review's minor on the expeditions-to-a-win delta (in expeditions, against a threshold in points) stands: it matches how mana dice per run and burst casts per run already compare. Cost if wrong: a 1-expedition shift goes unmarked at the default threshold 2, though the number still prints."
+  ],
+  "unfinished": [
+    "Task N3.4: Sunken Mire is not retuned to match Barrow Downs (spec N Decided: \"Sunken Mire is retuned down to match Barrow Downs\"; tier-1 first-pick clear spread 18.4 at -runs 200 -random 0.7). Tried: 1 cycle (Drowned Band without its ogre) reached 3.1 at 200 runs and 6.0 at 1000, but broke TestRealContent_DifficultyCurve, and the user stopped all balancing as unsound in early rapid development, so it was reverted. The sim's tier line is ready for when balancing resumes."
+  ]
+}
