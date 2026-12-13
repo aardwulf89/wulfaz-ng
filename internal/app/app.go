@@ -132,7 +132,9 @@ func (a *App) Update() error {
 	// Update ebitenui
 	a.gameUI.Update()
 
-	a.trackClicks() // every frame, so a press made while input holds is still matched
+	// Every frame, so a release during the hold clears its press rather than
+	// clicking once input returns.
+	a.trackClicks()
 	if _, holding := a.presentingNow(); !holding {
 		a.pollInput() // no input while the last fight's ending still plays
 		a.pollDebugKeys()
@@ -541,8 +543,9 @@ func (a *App) pollPartyInput() {
 	party := renderer.PartyLayout(a.gameUI.CenterRect, a.shown().PlayerRoster, renderer.StripCards(a.shown()))
 	a.bagScroll = renderer.ClampBagScroll(a.bagScroll, len(a.shown().Bag), party.BagRows)
 
+	in := a.in()
 	for i, key := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4, ebiten.Key5} {
-		if !inpututil.IsKeyJustPressed(key) {
+		if !in.IsKeyJustPressed(key) {
 			continue
 		}
 		if k, ok := choiceKey(a.shown(), i); ok {
@@ -554,7 +557,6 @@ func (a *App) pollPartyInput() {
 	if a.shots != nil {
 		return // the dev screenshot sequence drives the drag; the real mouse would drop it
 	}
-	in := a.in()
 	mx, my := in.CursorPosition()
 	pt := image.Pt(mx, my)
 	pressed := in.IsMouseButtonPressed(ebiten.MouseButtonLeft)
@@ -725,14 +727,13 @@ func (a *App) pollCombatInput() {
 
 		// Right-click = cancel selection OR unlock die (depending on state)
 		if rightClick {
-			pt := rightPt
-			if k, ok := rightClickAction(a.hitRegions, pt, combat); ok && a.do(k) {
+			if k, ok := rightClickAction(a.hitRegions, rightPt, combat); ok && a.do(k) {
 				switch k.Type {
 				case tea.KeyFor[model.DieUnlocked](tea.ActionKey{}).Type:
 					a.closePanels() // an unlock acts: it closes the panels (spec P)
 				case tea.KeyFor[model.DieDeselected](tea.ActionKey{}).Type, tea.KeyFor[model.SpellDeselected](tea.ActionKey{}).Type:
 					// Spec P: deselecting on a unit also opens its die panel.
-					if r, hit := regionAt(a.hitRegions, pt); hit && (r.Type == "unit" || r.Type == "die") && living(combat, r.UnitID) {
+					if r, hit := regionAt(a.hitRegions, rightPt); hit && (r.Type == "unit" || r.Type == "die") && living(combat, r.UnitID) {
 						a.panels.apply(panelAction{Kind: actOpenDie, UnitID: r.UnitID}, a.intent, time.Now().UnixNano())
 					}
 				}

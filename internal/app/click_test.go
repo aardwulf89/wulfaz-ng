@@ -7,6 +7,7 @@ import (
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
+	"wulfaz/internal/tea"
 	"wulfaz/ui/renderer"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -492,5 +493,23 @@ func TestClickTracker_PanelIndexShift(t *testing.T) {
 	stack := []renderer.LightPanel{diePanel("H"), exp("H")}
 	if targetAt(panelRegions(stack), stack, panelBodyPt(0), true) == targetAt(panelRegions(stack), stack, panelBodyPt(1), true) {
 		t.Error("H's die panel and its explanation are the same target")
+	}
+}
+
+// The App's tracker takes its scope from the shown Model: a press in active
+// combat released after a pause is no click.
+func TestTrackClicks_PauseBetweenPressAndRelease(t *testing.T) {
+	a, in := inputApp(panelCombat())
+	in.press(ebiten.MouseButtonLeft, ptE1)
+	a.trackClicks()
+	a.do(tea.KeyFor[model.PlayerPaused](tea.ActionKey{}))
+	if a.rt.Model().Combat.Phase != model.CombatPaused {
+		t.Fatal("combat did not pause")
+	}
+	in.frame()
+	in.release(ebiten.MouseButtonLeft)
+	a.trackClicks()
+	if _, ok := a.clicks.clicked(ebiten.MouseButtonLeft); ok {
+		t.Error("a press made before the pause clicked after it")
 	}
 }

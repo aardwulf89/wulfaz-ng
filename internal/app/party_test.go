@@ -236,6 +236,9 @@ func TestPollPartyInput_DragOverCardDropsOnly(t *testing.T) {
 	in.cursor = image.Pt(50, 40) // card 0
 	in.release(ebiten.MouseButtonLeft)
 	a.trackClicks()
+	if _, ok := a.clicks.clicked(ebiten.MouseButtonLeft); ok {
+		t.Error("a press on the bag released over the card clicked")
+	}
 	a.pollPartyInput()
 	if len(*msgs) != 2 {
 		t.Fatalf("msgs = %#v, want ItemDragStarted then ItemDropped", *msgs)
@@ -245,5 +248,16 @@ func TestPollPartyInput_DragOverCardDropsOnly(t *testing.T) {
 	}
 	if _, ok := (*msgs)[1].(model.ItemDropped); !ok {
 		t.Errorf("second msg = %#v, want ItemDropped", (*msgs)[1])
+	}
+}
+
+// Keys 1-5 read the app's input like its mouse does.
+func TestPollPartyInput_NumberKey(t *testing.T) {
+	regions, m := hubFixture()
+	a, in, msgs := partyApp(regions, m)
+	in.key(ebiten.Key1)
+	a.pollPartyInput()
+	if want := []model.Msg{model.ZoneSelected{ZoneID: "z1"}}; !reflect.DeepEqual(*msgs, want) {
+		t.Errorf("msgs = %#v, want %#v", *msgs, want)
 	}
 }

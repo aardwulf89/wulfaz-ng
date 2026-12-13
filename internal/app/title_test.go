@@ -277,3 +277,27 @@ func TestPollInput_ResultsCardOnRelease(t *testing.T) {
 		t.Errorf("phase %d after a click, want the hub", a.rt.Model().Phase)
 	}
 }
+
+// The victory card returns to the title on release, not on the press.
+func TestPollInput_VictoryCardOnRelease(t *testing.T) {
+	in := newFakeInput()
+	a := &App{
+		rt:         tea.NewRuntime(tea.Model{Version: 1, Phase: model.PhaseCampaignWon}),
+		gameUI:     &layout.GameUI{CenterRect: image.Rect(0, 0, 1000, 1000)},
+		hitRegions: titleCards[:1],
+		input:      in,
+	}
+	in.press(ebiten.MouseButtonLeft, image.Pt(50, 50))
+	a.trackClicks()
+	a.pollInput()
+	if a.rt.Model().Phase != model.PhaseCampaignWon {
+		t.Fatalf("phase %d after a press alone, want victory", a.rt.Model().Phase)
+	}
+	in.frame()
+	in.release(ebiten.MouseButtonLeft)
+	a.trackClicks()
+	a.pollInput()
+	if a.rt.Model().Phase != model.PhaseMenu {
+		t.Errorf("phase %d after a click, want the title", a.rt.Model().Phase)
+	}
+}
