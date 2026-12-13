@@ -16,7 +16,8 @@ import (
 
 // The title screen (spec N, N2): Continue when a usable save exists, New
 // Campaign always, and a Y/N confirm (the menu's, P3b) before New Campaign
-// replaces any save file.
+// replaces a usable save. An unusable save has nothing to keep: New
+// Campaign replaces it at once.
 // This is view state, read from disk each time the title opens.
 
 // savePath is where the campaign is saved: WULFAZ_SAVE when set, else
@@ -35,8 +36,7 @@ func savePath() (string, error) {
 // titleState is the title screen's view of the save file.
 type titleState struct {
 	data        []byte // the usable save file's bytes, if canContinue
-	canContinue bool   // the save loads: Continue is offered
-	hasFile     bool   // a save file exists, usable or not: New Campaign confirms
+	canContinue bool   // the save loads: Continue is offered, New Campaign confirms
 	notice      string // why the save file can't be loaded
 }
 
@@ -56,11 +56,11 @@ func loadTitle(path string, c template.Content) titleState {
 	}
 	if err == nil {
 		if _, err = tea.DecodeSave(data, c); err == nil {
-			return titleState{data: data, canContinue: true, hasFile: true}
+			return titleState{data: data, canContinue: true}
 		}
 	}
 	log.Printf("saved campaign %s can't be loaded: %v", path, err)
-	return titleState{hasFile: true, notice: "Saved campaign can't be loaded: " + tea.SaveErrorReason(err)}
+	return titleState{notice: "Saved campaign can't be loaded: " + tea.SaveErrorReason(err)}
 }
 
 // titleChoice is a title-screen input.
@@ -69,10 +69,10 @@ type titleChoice int
 const (
 	titleChoiceUnknown titleChoice = iota
 	titleContinue                  // resume the saved campaign
-	titleNew                       // start a new campaign (confirmed over a save file)
+	titleNew                       // start a new campaign (confirmed over a usable save)
 )
 
-// chooseTitle acts on a title-screen input. New Campaign over a save file
+// chooseTitle acts on a title-screen input. New Campaign over a usable save
 // opens its confirm; Y on it starts the campaign (confirmYes).
 func (a *App) chooseTitle(c titleChoice) {
 	switch c {
@@ -81,7 +81,7 @@ func (a *App) chooseTitle(c titleChoice) {
 			a.resumeCampaign()
 		}
 	case titleNew:
-		if a.title.hasFile {
+		if a.title.canContinue {
 			a.do(tea.KeyFor[model.NewCampaignRequested](tea.ActionKey{}))
 			return
 		}

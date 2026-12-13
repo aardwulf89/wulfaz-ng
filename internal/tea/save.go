@@ -1,8 +1,6 @@
 package tea
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,10 +8,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
-	"strings"
-	"sync"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
@@ -24,131 +19,36 @@ import (
 // file by a Cmd, so Update stays pure; a Model with no SavePath (the sim,
 // tests) never saves.
 
-// saveFile is the save file: the Model with the shape of the build that
-// wrote it.
+// SaveVersion is the save file's format. Bump it when a Model change makes
+// an older save unsafe to resume: a field renamed or retyped, an iota enum
+// reordered (TestSaveVersion_EnumsPinned catches that one), or a value's
+// meaning changed. A new field needs no bump when its zero value is right
+// for an older save: the save decodes it as zero, and drops fields the
+// Model no longer has.
+const SaveVersion = 1
+
+// saveFile is the save file: the Model with the format it is written in.
 type saveFile struct {
-	Shape string `json:"shape"`
-	Model Model  `json:"model"`
+	Version int   `json:"version"`
+	Model   Model `json:"model"`
 }
 
-// runningFields are the Model's fields that belong to the running game, not
-// to the campaign: a save leaves them out, and resume takes them from the
-// game it resumes in.
-var runningFields = map[string]bool{"Content": true, "Settings": true, "SavePath": true, "SaveNotice": true}
-
-// SaveShape identifies the saved Model's type: the first 16 hex digits of
-// the sha256 of its shape and of the saved enums' values. A build that
-// changes either refuses an older save with no version to bump.
-func SaveShape() string { return saveShape() }
-
-var saveShape = sync.OnceValue(func() string {
-	return saveShapeOf(reflect.TypeFor[Model](), saveEnums())
-})
-
-// saveShapeOf hashes struct type t's saved fields (all but runningFields)
-// with the enum table enums.
-func saveShapeOf(t reflect.Type, enums string) string {
-	var b strings.Builder
-	for f := range t.Fields() {
-		if runningFields[f.Name] {
-			continue
-		}
-		fmt.Fprintf(&b, "%s %s;", f.Name, shapeOf(f.Type))
-	}
-	b.WriteString(enums)
-	sum := sha256.Sum256([]byte(b.String()))
-	return hex.EncodeToString(sum[:])[:16]
+// SaveVersionError is a save written in a format other than SaveVersion.
+// A save from before formats were numbered reads as format 0.
+type SaveVersionError struct {
+	Got int
 }
 
-// saveEnums is the name=value table of the iota enums the save holds as
-// numbers. The reflected type cannot see a constant added or reordered, so
-// this table carries them into the shape. A new enum in the Model belongs
-// here.
-func saveEnums() string {
-	var b strings.Builder
-	add := func(name string, v int) { fmt.Fprintf(&b, "%s=%d;", name, v) }
-	add("PhaseMenu", int(model.PhaseMenu))
-	add("PhaseCombat", int(model.PhaseCombat))
-	add("PhaseInterCombat", int(model.PhaseInterCombat))
-	add("PhaseCampaignWon", int(model.PhaseCampaignWon))
-	add("PhaseHub", int(model.PhaseHub))
-	add("PhaseExpeditionEnded", int(model.PhaseExpeditionEnded))
-	add("CombatSetup", int(model.CombatSetup))
-	add("CombatActive", int(model.CombatActive))
-	add("CombatResolved", int(model.CombatResolved))
-	add("DicePhaseNone", int(model.DicePhaseNone))
-	add("DicePhasePreview", int(model.DicePhasePreview))
-	add("DicePhasePlayerCommand", int(model.DicePhasePlayerCommand))
-	add("DicePhaseExecution", int(model.DicePhaseExecution))
-	add("DicePhaseRoundEnd", int(model.DicePhaseRoundEnd))
-	add("OutcomeUnknown", int(model.OutcomeUnknown))
-	add("OutcomeCleared", int(model.OutcomeCleared))
-	add("OutcomeDefeated", int(model.OutcomeDefeated))
-	add("OutcomeAbandoned", int(model.OutcomeAbandoned))
-	add("ChoiceReward", int(model.ChoiceReward))
-	add("ChoiceFight", int(model.ChoiceFight))
-	add("MenuRowUnknown", int(model.MenuRowUnknown))
-	add("MenuRowResolution", int(model.MenuRowResolution))
-	add("MenuRowFullscreen", int(model.MenuRowFullscreen))
-	add("MenuRowVSync", int(model.MenuRowVSync))
-	add("MenuRowTargetButton", int(model.MenuRowTargetButton))
-	add("MenuRowQuitToTitle", int(model.MenuRowQuitToTitle))
-	add("MenuRowAbandon", int(model.MenuRowAbandon))
-	add("MenuRowExit", int(model.MenuRowExit))
-	add("ConfirmNone", int(model.ConfirmNone))
-	add("ConfirmAbandon", int(model.ConfirmAbandon))
-	add("ConfirmNewCampaign", int(model.ConfirmNewCampaign))
-	add("ConfirmQuitUnsaved", int(model.ConfirmQuitUnsaved))
-	add("ConfirmExitUnsaved", int(model.ConfirmExitUnsaved))
-	return b.String()
+func (e *SaveVersionError) Error() string {
+	return fmt.Sprintf("save format %d; the game reads format %d", e.Got, SaveVersion)
 }
 
-// shapeOf is a deterministic text of t: its kind and name, and for a
-// struct its fields in order, for a map its key and element, for a slice
-// or array its element (and length). Interfaces are "any". A type met
-// again inside itself is written by name only.
-func shapeOf(t reflect.Type) string {
-	var b strings.Builder
-	writeShape(&b, t, map[reflect.Type]bool{})
-	return b.String()
-}
-
-func writeShape(b *strings.Builder, t reflect.Type, seen map[reflect.Type]bool) {
-	fmt.Fprintf(b, "%s:%s", t.Kind(), t.String())
-	if seen[t] {
-		return
-	}
-	switch t.Kind() {
-	case reflect.Struct:
-		seen[t] = true
-		b.WriteString("{")
-		for f := range t.Fields() {
-			fmt.Fprintf(b, "%s %s ", f.Name, f.Tag.Get("json"))
-			writeShape(b, f.Type, seen)
-			b.WriteString(";")
-		}
-		b.WriteString("}")
-		delete(seen, t)
-	case reflect.Map:
-		b.WriteString("[")
-		writeShape(b, t.Key(), seen)
-		b.WriteString("]")
-		writeShape(b, t.Elem(), seen)
-	case reflect.Array:
-		fmt.Fprintf(b, "[%d]", t.Len())
-		writeShape(b, t.Elem(), seen)
-	case reflect.Slice, reflect.Pointer:
-		b.WriteString("[]")
-		writeShape(b, t.Elem(), seen)
-	case reflect.Interface:
-		b.WriteString("any")
-	}
-}
-
-// EncodeSave is m's save file: compact JSON of m without its running fields.
+// EncodeSave is m's save file: compact JSON of m without its running
+// fields (Content, Settings, SavePath, SaveNotice), which belong to the
+// running game: resume takes them from the game it resumes in.
 func (m Model) EncodeSave() ([]byte, error) {
 	m.Content, m.Settings, m.SavePath, m.SaveNotice = template.Content{}, model.Settings{}, "", ""
-	data, err := json.Marshal(saveFile{Shape: SaveShape(), Model: m})
+	data, err := json.Marshal(saveFile{Version: SaveVersion, Model: m})
 	if err != nil {
 		return nil, fmt.Errorf("encoding save: %w", err)
 	}
@@ -156,23 +56,24 @@ func (m Model) EncodeSave() ([]byte, error) {
 }
 
 // DecodeSave parses a save file into its Model, with Content c. It refuses
-// corrupt JSON, a save of another shape, and a save that names an id c does
-// not have. Its error is one line, for the title screen's notice.
+// malformed JSON, a format other than SaveVersion (a *SaveVersionError), a
+// field whose JSON type no longer fits the Model, and a save that names an
+// id c does not have. Its error is one line, for the title screen's notice.
 func DecodeSave(data []byte, c template.Content) (Model, error) {
-	// The shape is read first: another build's Model may not decode at all.
+	// The version is read first: another format's Model may not decode.
 	var f struct {
-		Shape string          `json:"shape"`
-		Model json.RawMessage `json:"model"`
+		Version int             `json:"version"`
+		Model   json.RawMessage `json:"model"`
 	}
 	if err := json.Unmarshal(data, &f); err != nil {
 		return Model{}, fmt.Errorf("corrupt save: %w", err)
 	}
-	if f.Shape != SaveShape() {
-		return Model{}, errors.New("save from another build")
+	if f.Version != SaveVersion {
+		return Model{}, &SaveVersionError{Got: f.Version}
 	}
 	var m Model
 	if err := json.Unmarshal(f.Model, &m); err != nil {
-		return Model{}, fmt.Errorf("corrupt save: %w", err)
+		return Model{}, fmt.Errorf("unreadable save: %w", err)
 	}
 	if err := checkRefs(m, c); err != nil {
 		return Model{}, err
@@ -277,8 +178,9 @@ func writeSave(path string, data []byte) error {
 }
 
 // SaveErrorReason is err in a few words for a one-line notice: a file
-// error's cause without its paths, "corrupt save" for JSON that won't
-// decode, and any other error (a validation failure) as it is.
+// error's cause without its paths, "corrupt save" for malformed JSON,
+// "unreadable save" for JSON that doesn't fit the Model, and any other
+// error (a format or validation failure) as it is.
 func SaveErrorReason(err error) string {
 	var pathErr *fs.PathError
 	var linkErr *os.LinkError
@@ -289,8 +191,13 @@ func SaveErrorReason(err error) string {
 		return pathErr.Err.Error()
 	case errors.As(err, &linkErr):
 		return linkErr.Err.Error()
-	case errors.As(err, &syntaxErr), errors.As(err, &typeErr):
+	case errors.As(err, &syntaxErr):
 		return "corrupt save"
+	case errors.As(err, &typeErr):
+		if typeErr.Field != "" {
+			return "unreadable save: field " + typeErr.Field
+		}
+		return "unreadable save"
 	}
 	return err.Error()
 }

@@ -270,9 +270,15 @@ Saving (N2)
   format version, every item and template ID present in the content).
   A valid save shows Continue, which sends `CampaignResumed{Save,
   Content, Path}` → `PhaseHub`. An invalid one sets the title notice.
-- New Campaign over an existing save asks to confirm (a second
-  SPACE/click, or a confirm card). An unusable save counts as a save for
-  this: the confirm keeps the file safe from a stray click.
+- New Campaign over a usable save asks to confirm (a second
+  SPACE/click, or a confirm card). An unusable save has nothing to keep:
+  New Campaign replaces it at once (partner ruling, 2026-12-13,
+  replacing "an unusable save counts as a save").
+- Format version (partner ruling, 2026-12-13, replacing P3a's Model-shape
+  hash, which refused the save on every Model change during development):
+  the file is `{"version": N, "model": ...}` with a hand-bumped
+  `tea.SaveVersion`. Fields decode leniently (new fields start at zero,
+  removed ones are dropped); a version mismatch reports both numbers.
 - Winning the campaign deletes the save (a Cmd, then a `SaveDeleted`
   Msg), so the title after a win shows no Continue. The campaign is over
   (Decided: a new campaign starts from a fresh roster); a kept pre-Keep

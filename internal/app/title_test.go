@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"fmt"
 	"image"
 	"os"
 	"path/filepath"
@@ -84,23 +85,23 @@ func TestLoadTitle(t *testing.T) {
 	}
 	writeUsableSave(t, a, 2)
 	file := fileBytes(t, a.savePath)
-	if got := loadTitle(a.savePath, c); !got.canContinue || !got.hasFile || got.notice != "" || !bytes.Equal(got.data, file) {
-		t.Errorf("usable save: canContinue %v hasFile %v notice %q data equal %v", got.canContinue, got.hasFile, got.notice, bytes.Equal(got.data, file))
+	if got := loadTitle(a.savePath, c); !got.canContinue || got.notice != "" || !bytes.Equal(got.data, file) {
+		t.Errorf("usable save: canContinue %v notice %q data equal %v", got.canContinue, got.notice, bytes.Equal(got.data, file))
 	}
 	for name, data := range map[string]string{
-		"another build": `{"shape": "0000000000000000", "model": {}}`,
-		"corrupt":       "{",
-		"wrong types":   `{"shape": "` + tea.SaveShape() + `", "model": 3}`,
+		"older format": `{"shape": "0000000000000000", "model": {}}`,
+		"corrupt":      "{",
+		"wrong types":  fmt.Sprintf(`{"version": %d, "model": 3}`, tea.SaveVersion),
 	} {
 		if err := os.WriteFile(a.savePath, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		got := loadTitle(a.savePath, c)
-		if !got.hasFile || got.canContinue || !strings.HasPrefix(got.notice, "Saved campaign can't be loaded: ") || strings.Contains(got.notice, "json") {
+		if got.canContinue || !strings.HasPrefix(got.notice, "Saved campaign can't be loaded: ") || strings.Contains(got.notice, "json") {
 			t.Errorf("%s: %+v", name, got)
 		}
-		if name == "another build" && got.notice != "Saved campaign can't be loaded: save from another build" {
-			t.Errorf("another build: notice %q", got.notice)
+		if want := fmt.Sprintf("Saved campaign can't be loaded: save format 0; the game reads format %d", tea.SaveVersion); name == "older format" && got.notice != want {
+			t.Errorf("older format: notice %q, want %q", got.notice, want)
 		}
 		if !bytes.Equal(fileBytes(t, a.savePath), []byte(data)) {
 			t.Errorf("%s: loadTitle changed the file", name)
@@ -139,7 +140,9 @@ func TestChooseTitle_NewOverSaveConfirms(t *testing.T) {
 	}
 }
 
-func TestChooseTitle_UnusableSaveConfirms(t *testing.T) {
+// An unusable save has nothing to protect: New Campaign replaces it at
+// once, with no confirm.
+func TestChooseTitle_UnusableSaveStartsAtOnce(t *testing.T) {
 	a := titleApp(t)
 	if err := os.WriteFile(a.savePath, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
@@ -147,13 +150,15 @@ func TestChooseTitle_UnusableSaveConfirms(t *testing.T) {
 	a.titleLoaded = false
 	a.syncTitle()
 	a.chooseTitle(titleContinue) // no Continue on an unusable save
-	a.chooseTitle(titleNew)
-	if a.rt.Model().Phase != model.PhaseMenu || a.rt.Model().Menu.Confirm != model.ConfirmNewCampaign || string(fileBytes(t, a.savePath)) != "{" {
-		t.Fatalf("New Campaign: phase %d menu %+v; the file must be untouched", a.rt.Model().Phase, a.rt.Model().Menu)
+	if a.rt.Model().Phase != model.PhaseMenu {
+		t.Fatalf("Continue: phase %d, want the title", a.rt.Model().Phase)
 	}
-	confirmLater(a)
-	if a.rt.Model().Phase != model.PhaseHub {
-		t.Errorf("Yes: phase %d, want the hub", a.rt.Model().Phase)
+	a.chooseTitle(titleNew)
+	if m := a.rt.Model(); m.Phase != model.PhaseHub || m.Menu.Confirm != model.ConfirmNone {
+		t.Fatalf("New Campaign: phase %d menu %+v, want the hub with no confirm", m.Phase, m.Menu)
+	}
+	if _, err := tea.DecodeSave(fileBytes(t, a.savePath), a.registry.Snapshot()); err != nil {
+		t.Errorf("the unusable file was not replaced by the new campaign's save: %v", err)
 	}
 }
 
@@ -209,8 +214,8 @@ func TestTitleSidebar(t *testing.T) {
 		want sidebarText
 	}{
 		{"no save", titleState{}, sidebarText{Round: "WULFAZ", Keys: "SPACE=New Campaign  ESC=Menu"}},
-		{"usable save", titleState{canContinue: true, hasFile: true}, sidebarText{Round: "WULFAZ", Keys: "SPACE=Continue  N=New Campaign  ESC=Menu"}},
-		{"unusable", titleState{hasFile: true, notice: "Saved campaign can't be loaded: x"}, sidebarText{Round: "WULFAZ", Keys: "SPACE=New Campaign  ESC=Menu", Hint: "Saved campaign can't be loaded: x"}},
+		{"usable save", titleState{canContinue: true}, sidebarText{Round: "WULFAZ", Keys: "SPACE=Continue  N=New Campaign  ESC=Menu"}},
+		{"unusable", titleState{notice: "Saved campaign can't be loaded: x"}, sidebarText{Round: "WULFAZ", Keys: "SPACE=New Campaign  ESC=Menu", Hint: "Saved campaign can't be loaded: x"}},
 	} {
 		if got := titleSidebar(tc.t); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)

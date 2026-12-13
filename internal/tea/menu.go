@@ -145,7 +145,7 @@ func (m Model) handleConfirmCanceled() Model {
 }
 
 // handleNewCampaignRequested opens the New Campaign confirm on the title.
-// The app sends it only over a save file; Y on it is the app's
+// The app sends it only over a usable save; Y on it is the app's
 // CampaignStarted, whose fresh Model clears it.
 func (m Model) handleNewCampaignRequested() Model {
 	if m.Phase == model.PhaseMenu && m.Menu == (model.Menu{}) {

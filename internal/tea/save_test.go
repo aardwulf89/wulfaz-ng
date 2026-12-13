@@ -58,8 +58,8 @@ func TestEncodeSave_LeavesOutTheRunningFields(t *testing.T) {
 	if err := json.Unmarshal(data, &file); err != nil {
 		t.Fatal(err)
 	}
-	if len(file) != 2 || file["shape"] == nil || file["model"] == nil {
-		t.Fatalf("keys %v, want shape and model", slices.Sorted(maps.Keys(file)))
+	if len(file) != 2 || file["version"] == nil || file["model"] == nil {
+		t.Fatalf("keys %v, want version and model", slices.Sorted(maps.Keys(file)))
 	}
 	var m Model
 	if err := json.Unmarshal(file["model"], &m); err != nil {
@@ -91,7 +91,10 @@ func TestDecodeSave(t *testing.T) {
 		return mustEncode(t, m)
 	}
 	valid := enc(func(*Model) {})
-	otherBuild := bytes.Replace(valid, []byte(`"shape":"`+SaveShape()+`"`), []byte(`"shape":"0000000000000000"`), 1)
+	withVersion := func(v int) []byte {
+		return bytes.Replace(valid, fmt.Appendf(nil, `"version":%d`, SaveVersion), fmt.Appendf(nil, `"version":%d`, v), 1)
+	}
+	unknownField := bytes.Replace(valid, []byte(`"model":{`), []byte(`"model":{"NoSuchField":[1,2],`), 1)
 	tests := []struct {
 		name    string
 		data    []byte
@@ -100,8 +103,11 @@ func TestDecodeSave(t *testing.T) {
 		{name: "valid", data: valid},
 		{name: "empty file", data: []byte{}, wantErr: "corrupt"},
 		{name: "truncated", data: valid[:len(valid)/2], wantErr: "corrupt"},
-		{name: "another build", data: otherBuild, wantErr: "another build"},
-		{name: "another build, a field's type changed", data: []byte(`{"shape":"0123456789abcdef","model":{"Seed":"x"}}`), wantErr: "another build"},
+		{name: "a field this build lacks is ignored", data: unknownField},
+		{name: "older format", data: withVersion(SaveVersion - 1), wantErr: fmt.Sprintf("save format %d; the game reads format %d", SaveVersion-1, SaveVersion)},
+		{name: "newer format", data: withVersion(SaveVersion + 1), wantErr: fmt.Sprintf("save format %d; the game reads format %d", SaveVersion+1, SaveVersion)},
+		{name: "unversioned (shape-era) save", data: []byte(`{"shape":"0123456789abcdef","model":{}}`), wantErr: fmt.Sprintf("save format 0; the game reads format %d", SaveVersion)},
+		{name: "a field's type changed", data: fmt.Appendf(nil, `{"version":%d,"model":{"Seed":"x"}}`, SaveVersion), wantErr: "unreadable save"},
 		{name: "unknown zone", data: enc(func(m *Model) { m.Campaign.Cleared = map[string]bool{"zz": true} }), wantErr: `unknown zone "zz"`},
 		{name: "unknown template", data: enc(func(m *Model) { m.PlayerRoster[1].TemplateID = "dragon" }), wantErr: `unknown unit template "dragon"`},
 		{name: "unknown enemy template", data: enc(func(m *Model) { m.Combat.EnemyUnits[0].TemplateID = "dragon" }), wantErr: `unknown unit template "dragon"`},
@@ -133,32 +139,51 @@ func TestDecodeSave(t *testing.T) {
 	}
 }
 
-func TestSaveShape(t *testing.T) {
-	type a struct {
-		X int
-		Y []string
-	}
-	type b struct {
-		X int
-		Y []int
-	}
-	first, again := shapeOf(reflect.TypeFor[a]()), shapeOf(reflect.TypeFor[a]())
-	if first != again {
-		t.Error("shapeOf is not deterministic")
-	}
-	if first == shapeOf(reflect.TypeFor[b]()) {
-		t.Error("shapeOf misses a changed field type")
-	}
-	if saveShapeOf(reflect.TypeFor[a](), "PhaseCombat=1") == saveShapeOf(reflect.TypeFor[a](), "PhaseCombat=2") {
-		t.Error("the shape misses a changed enum value")
-	}
-	for _, want := range []string{"PhaseCombat=1", "CombatResolved=2", "DicePhasePlayerCommand=2", "OutcomeCleared=1", "ChoiceFight=1", "MenuRowQuitToTitle=5", "ConfirmAbandon=1"} {
-		if !strings.Contains(saveEnums(), want) {
-			t.Errorf("saveEnums() lacks %s", want)
+// TestSaveVersion_EnumsPinned pins the iota enums a save holds as numbers.
+// Reordering one, or adding one anywhere but last, changes what an older
+// save's numbers mean: bump SaveVersion, then update this table.
+func TestSaveVersion_EnumsPinned(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		got, want int
+	}{
+		{"PhaseMenu", int(model.PhaseMenu), 0},
+		{"PhaseCombat", int(model.PhaseCombat), 1},
+		{"PhaseInterCombat", int(model.PhaseInterCombat), 2},
+		{"PhaseCampaignWon", int(model.PhaseCampaignWon), 3},
+		{"PhaseHub", int(model.PhaseHub), 4},
+		{"PhaseExpeditionEnded", int(model.PhaseExpeditionEnded), 5},
+		{"CombatSetup", int(model.CombatSetup), 0},
+		{"CombatActive", int(model.CombatActive), 1},
+		{"CombatResolved", int(model.CombatResolved), 2},
+		{"DicePhaseNone", int(model.DicePhaseNone), 0},
+		{"DicePhasePreview", int(model.DicePhasePreview), 1},
+		{"DicePhasePlayerCommand", int(model.DicePhasePlayerCommand), 2},
+		{"DicePhaseExecution", int(model.DicePhaseExecution), 3},
+		{"DicePhaseRoundEnd", int(model.DicePhaseRoundEnd), 4},
+		{"OutcomeUnknown", int(model.OutcomeUnknown), 0},
+		{"OutcomeCleared", int(model.OutcomeCleared), 1},
+		{"OutcomeDefeated", int(model.OutcomeDefeated), 2},
+		{"OutcomeAbandoned", int(model.OutcomeAbandoned), 3},
+		{"ChoiceReward", int(model.ChoiceReward), 0},
+		{"ChoiceFight", int(model.ChoiceFight), 1},
+		{"MenuRowUnknown", int(model.MenuRowUnknown), 0},
+		{"MenuRowResolution", int(model.MenuRowResolution), 1},
+		{"MenuRowFullscreen", int(model.MenuRowFullscreen), 2},
+		{"MenuRowVSync", int(model.MenuRowVSync), 3},
+		{"MenuRowTargetButton", int(model.MenuRowTargetButton), 4},
+		{"MenuRowQuitToTitle", int(model.MenuRowQuitToTitle), 5},
+		{"MenuRowAbandon", int(model.MenuRowAbandon), 6},
+		{"MenuRowExit", int(model.MenuRowExit), 7},
+		{"ConfirmNone", int(model.ConfirmNone), 0},
+		{"ConfirmAbandon", int(model.ConfirmAbandon), 1},
+		{"ConfirmNewCampaign", int(model.ConfirmNewCampaign), 2},
+		{"ConfirmQuitUnsaved", int(model.ConfirmQuitUnsaved), 3},
+		{"ConfirmExitUnsaved", int(model.ConfirmExitUnsaved), 4},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("%s = %d, pinned at %d: bump SaveVersion (%d) and update this table", tc.name, tc.got, tc.want, SaveVersion)
 		}
-	}
-	if len(SaveShape()) != 16 {
-		t.Errorf("SaveShape %q, want 16 hex digits", SaveShape())
 	}
 }
 
@@ -606,7 +631,7 @@ func TestWin_DeletesSaveThroughDo(t *testing.T) {
 
 func TestSaveErrorReason(t *testing.T) {
 	_, jsonErr := DecodeSave([]byte("{"), testContent())
-	_, typeErr := DecodeSave([]byte(`{"shape":"`+SaveShape()+`","model": 3}`), testContent())
+	_, typeErr := DecodeSave(fmt.Appendf(nil, `{"version":%d,"model": 3}`, SaveVersion), testContent())
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -615,7 +640,7 @@ func TestSaveErrorReason(t *testing.T) {
 		{"path error", fmt.Errorf("creating temp save: %w", &fs.PathError{Op: "open", Path: "/a/very/long/path", Err: syscall.EACCES}), "permission denied"},
 		{"link error", fmt.Errorf("replacing save: %w", &os.LinkError{Op: "rename", Old: "/x/.tmp", New: "/x/campaign.json", Err: syscall.EISDIR}), "is a directory"},
 		{"syntax", jsonErr, "corrupt save"},
-		{"type", typeErr, "corrupt save"},
+		{"type", typeErr, "unreadable save"},
 		{"validation", errors.New(`unknown zone "z9"`), `unknown zone "z9"`},
 	} {
 		if got := SaveErrorReason(tc.err); got != tc.want {
