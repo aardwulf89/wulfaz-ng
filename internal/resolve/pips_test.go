@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"wulfaz/internal/entity"
+	"wulfaz/internal/model"
 	"wulfaz/internal/resolve"
 )
 
@@ -54,5 +55,17 @@ func TestFacePips(t *testing.T) {
 				t.Errorf("FacePips = %d, want %d", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestFacePips_Plague(t *testing.T) {
+	c := combatWith(
+		[]entity.Unit{unitWith("p1", 5, 5, 0)},
+		[]entity.Unit{unitWith("e1", 5, 5, 0), unitWith("e2", 0, 5, 0)},
+		map[string]entity.RolledDie{"p1": kwFace(entity.DieDamage, 1, entity.KeywordPlague)},
+	)
+	c.Statuses = map[string]model.UnitStatus{"e1": {Poison: 2}, "p1": {Poison: 1}, "e2": {Poison: 4}}
+	if got := resolve.FacePips(c, "p1", 0); got != 4 {
+		t.Errorf("plague pips = %d, want 4 (1 + poison 2 + 1, the dead enemy's 4 left out)", got)
 	}
 }

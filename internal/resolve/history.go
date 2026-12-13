@@ -41,14 +41,20 @@ func withCopies(combat model.CombatModel, f entity.DieFace) entity.DieFace {
 		if k == entity.KeywordDescend && slices.Contains(ks, entity.KeywordCleave) {
 			continue
 		}
-		i := slices.IndexFunc(ks, func(have entity.Keyword) bool { return have.Priority() > k.Priority() })
-		if i < 0 {
-			i = len(ks)
-		}
-		ks = slices.Insert(ks, i, k)
+		ks = insertByPriority(ks, k)
 	}
 	f.Keywords = ks
 	return f
+}
+
+// insertByPriority returns ks (cloned) with k before ks's first keyword of a
+// higher priority (Ref §4.1, oracle 7).
+func insertByPriority(ks []entity.Keyword, k entity.Keyword) []entity.Keyword {
+	i := slices.IndexFunc(ks, func(have entity.Keyword) bool { return have.Priority() > k.Priority() })
+	if i < 0 {
+		i = len(ks)
+	}
+	return slices.Insert(slices.Clip(ks), i, k)
 }
 
 // sharesKeyword reports whether a and b have a keyword in common.

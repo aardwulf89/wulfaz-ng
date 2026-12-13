@@ -1,6 +1,8 @@
 package resolve
 
 import (
+	"slices"
+
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 )
@@ -100,6 +102,8 @@ func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth i
 			}
 		case entity.KeywordEra:
 			v += max(0, combat.Round-1) // turns completed (oracle item 4)
+		case entity.KeywordPlague:
+			v += livingPoison(combat)
 		case entity.KeywordInvalid, entity.KeywordDamage, entity.KeywordShield, entity.KeywordHeal,
 			entity.KeywordCleave, entity.KeywordDescend, entity.KeywordHeavy, entity.KeywordEliminate,
 			entity.KeywordEngage, entity.KeywordCruel, entity.KeywordPain, entity.KeywordSelfHeal,
@@ -110,12 +114,24 @@ func userPips(combat model.CombatModel, unitID string, f entity.DieFace, depth i
 			entity.KeywordPair, entity.KeywordTrio, entity.KeywordChain, entity.KeywordInspired, entity.KeywordFocus,
 			entity.KeywordEcho, entity.KeywordCopycat, entity.KeywordCantrip, entity.KeywordDoubleUse, entity.KeywordQuadUse,
 			entity.KeywordFierce,
-			entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath, entity.KeywordPlague:
+			entity.KeywordPoison, entity.KeywordRegen, entity.KeywordVulnerable, entity.KeywordWeaken, entity.KeywordBoost, entity.KeywordSmith, entity.KeywordPermaBoost, entity.KeywordPetrify, entity.KeywordVitality, entity.KeywordCleanse, entity.KeywordSelfCleanse, entity.KeywordExert, entity.KeywordDuplicate, entity.KeywordInflictPain, entity.KeywordInflictExert, entity.KeywordInflictSingleUse, entity.KeywordInflictDeath:
 			// not a user-condition keyword
 		}
 		v = clampPips(v)
 	}
 	return v
+}
+
+// livingPoison is the poison on every living unit of both teams, the user
+// included, gross of regen; fled units are gone (oracle 2026-12-13, item 2).
+func livingPoison(combat model.CombatModel) int {
+	n := 0
+	for _, u := range slices.Concat(combat.PlayerUnits, combat.EnemyUnits) {
+		if health(u) > 0 {
+			n += combat.Statuses[u.ID].Poison
+		}
+	}
+	return n
 }
 
 // targetMultiplied is v with f's target-condition keywords (engage, cruel,

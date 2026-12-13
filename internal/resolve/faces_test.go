@@ -59,3 +59,101 @@ func TestEffectiveFaces(t *testing.T) {
 		}
 	})
 }
+
+func TestEffectiveFaces_Statuses(t *testing.T) {
+	ks := func(k ...entity.Keyword) []entity.Keyword { return k }
+	f := func(ty entity.DieType, v int, k ...entity.Keyword) entity.DieFace {
+		return entity.DieFace{Type: ty, Value: v, Keywords: k}
+	}
+	blank := entity.DieFace{Type: entity.DieBlank}
+	heal2s := f(entity.DieHeal, 2, entity.KeywordStasis)
+	die := func() []entity.DieFace {
+		return []entity.DieFace{
+			f(entity.DieDamage, 2), f(entity.DieShield, 2), f(entity.DieHeal, 2, entity.KeywordStasis),
+			blank, f(entity.DieMana, 1), f(entity.DieDamage, 3),
+		}
+	}
+	timed := func(k model.StatusKind, v int) model.TimedStatus { return model.TimedStatus{Kind: k, Value: v} }
+	cleave4 := f(entity.DieDamage, 4, entity.KeywordCleave)
+	dup := model.TimedStatus{Kind: model.StatusDuplicate, Copy: cleave4}
+	for _, tc := range []struct {
+		name  string
+		faces []entity.DieFace
+		st    model.UnitStatus
+		want  []entity.DieFace
+	}{
+		{
+			"weaken skips blank and stasis", die(),
+			model.UnitStatus{Timed: []model.TimedStatus{timed(model.StatusWeaken, 1)}},
+			[]entity.DieFace{f(entity.DieDamage, 1), f(entity.DieShield, 1), heal2s, blank, f(entity.DieMana, 0), f(entity.DieDamage, 2)},
+		},
+		{
+			"boost and perma boost add", die(),
+			model.UnitStatus{PermaBoost: 2, Timed: []model.TimedStatus{timed(model.StatusBoost, 1)}},
+			[]entity.DieFace{f(entity.DieDamage, 5), f(entity.DieShield, 5), heal2s, blank, f(entity.DieMana, 4), f(entity.DieDamage, 6)},
+		},
+		{
+			"smith only damage and shield", die(),
+			model.UnitStatus{Timed: []model.TimedStatus{timed(model.StatusSmith, 2)}},
+			[]entity.DieFace{f(entity.DieDamage, 4), f(entity.DieShield, 4), heal2s, blank, f(entity.DieMana, 1), f(entity.DieDamage, 5)},
+		},
+		{
+			"smith on a damage keyword",
+			[]entity.DieFace{f(entity.DieHeal, 1, entity.KeywordDamage)},
+			model.UnitStatus{Timed: []model.TimedStatus{timed(model.StatusSmith, 2)}},
+			[]entity.DieFace{f(entity.DieHeal, 3, entity.KeywordDamage)},
+		},
+		{
+			"petrify blanks in order", die(),
+			model.UnitStatus{Petrified: []int{0, 2}},
+			[]entity.DieFace{blank, f(entity.DieShield, 2), heal2s, blank, f(entity.DieMana, 1), f(entity.DieDamage, 3)},
+		},
+		{"surplus petrify changes nothing", die(), model.UnitStatus{Petrified: []int{-1}}, die()},
+		{
+			"exert blanks all but stasis", die(),
+			model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusExert}}},
+			[]entity.DieFace{blank, blank, heal2s, blank, blank, blank},
+		},
+		{
+			"duplicate copies all but stasis", die(),
+			model.UnitStatus{Timed: []model.TimedStatus{dup}},
+			[]entity.DieFace{cleave4, cleave4, heal2s, cleave4, cleave4, cleave4},
+		},
+		{
+			"duplicate then petrify", die(),
+			model.UnitStatus{Petrified: []int{0}, Timed: []model.TimedStatus{dup}},
+			[]entity.DieFace{blank, cleave4, heal2s, cleave4, cleave4, cleave4},
+		},
+		{
+			"inflict adds where it fits",
+			[]entity.DieFace{
+				f(entity.DieDamage, 2), f(entity.DieShield, 2, entity.KeywordPain), heal2s, blank, f(entity.DieMana, 1),
+			},
+			model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusInflictPain}}},
+			[]entity.DieFace{
+				f(entity.DieDamage, 2, entity.KeywordPain), f(entity.DieShield, 2, entity.KeywordPain), heal2s, blank,
+				f(entity.DieMana, 1, entity.KeywordPain),
+			},
+		},
+		{
+			"inflict slots by priority",
+			[]entity.DieFace{f(entity.DieDamage, 2, entity.KeywordEngage)},
+			model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusInflictPain}}},
+			[]entity.DieFace{{Type: entity.DieDamage, Value: 2, Keywords: ks(entity.KeywordPain, entity.KeywordEngage)}},
+		},
+		{
+			"inflict death fits a mana face",
+			[]entity.DieFace{f(entity.DieMana, 1)},
+			model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusInflictDeath}}},
+			[]entity.DieFace{f(entity.DieMana, 1, entity.KeywordDeath)},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := combatWith(nil, nil, map[string]entity.RolledDie{"p1": {Faces: tc.faces}})
+			c.Statuses = map[string]model.UnitStatus{"p1": tc.st}
+			if got := resolve.EffectiveFaces(c, "p1"); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("faces =\n%+v\nwant\n%+v", got, tc.want)
+			}
+		})
+	}
+}
