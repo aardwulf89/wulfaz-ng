@@ -734,3 +734,111 @@ func TestRoundStarted_ClearsHistory(t *testing.T) {
 		t.Errorf("History = %+v, want empty", got.Combat.History)
 	}
 }
+
+// multiUseModel is lockedModel with a second enemy, A's face 2-pip damage
+// with keywords ks, and its undo base taken after the edits.
+func multiUseModel(ks ...entity.Keyword) Model {
+	m := lockedModel()
+	m.Combat.EnemyUnits = append(slices.Clone(m.Combat.EnemyUnits), entity.Unit{
+		ID: "e2", Position: 1,
+		Attributes: map[string]core.Attribute{"health": {Name: "health", Base: 10, Min: 0}, "max_health": {Name: "max_health", Base: 10}},
+	})
+	m.Combat.RolledDice = entity.CopyRolledDiceMap(m.Combat.RolledDice)
+	rd := m.Combat.RolledDice["A"]
+	rd.Faces = []entity.DieFace{{Type: entity.DieDamage, Value: 2, Keywords: ks}}
+	m.Combat.RolledDice["A"] = rd
+	return m.startUndo()
+}
+
+// useDie selects src's die, activates it on tgt and folds the result.
+func useDie(t *testing.T, m Model, src, tgt string) Model {
+	t.Helper()
+	m, _ = m.Update(model.DieSelected{UnitID: src})
+	m, cmd := m.Update(model.DiceActivated{SourceUnitID: src, TargetUnitID: tgt, Timestamp: 1})
+	if cmd == nil {
+		t.Fatalf("use %s->%s rejected", src, tgt)
+	}
+	m, _ = m.Update(cmd())
+	return m
+}
+
+func hpOf(m Model, id string) int {
+	if u := findUnitByID(m.Combat, id); u != nil {
+		return u.Attributes["health"].Base
+	}
+	return -1
+}
+
+func TestMultiUse_E15(t *testing.T) {
+	start := multiUseModel(entity.KeywordDoubleUse)
+	once := useDie(t, start, "A", "e1")
+	if rd := once.Combat.RolledDice["A"]; rd.Fired || rd.Uses != 1 || once.Combat.ActivatedDice["A"] {
+		t.Fatalf("after one use: fired %v uses %d activated %v, want unfired, 1, not activated", rd.Fired, rd.Uses, once.Combat.ActivatedDice["A"])
+	}
+	twice := useDie(t, once, "A", "e2")
+	if rd := twice.Combat.RolledDice["A"]; !rd.Fired || rd.Uses != 2 || !twice.Combat.ActivatedDice["A"] {
+		t.Fatalf("after two uses: fired %v uses %d, want fired, 2", rd.Fired, rd.Uses)
+	}
+	if hpOf(twice, "e1") != 8 || hpOf(twice, "e2") != 8 {
+		t.Errorf("hp e1 %d e2 %d, want 8 and 8", hpOf(twice, "e1"), hpOf(twice, "e2"))
+	}
+	undone, _ := twice.Update(model.UndoRequested{})
+	if rd := undone.Combat.RolledDice["A"]; rd.Fired || rd.Uses != 1 || hpOf(undone, "e2") != 10 || len(undone.Combat.History) != 1 {
+		t.Errorf("one undo: fired %v uses %d e2 %d history %d, want unfired, 1, 10, 1", rd.Fired, rd.Uses, hpOf(undone, "e2"), len(undone.Combat.History))
+	}
+	undone, _ = undone.Update(model.UndoRequested{})
+	if rd := undone.Combat.RolledDice["A"]; rd.Uses != 0 || hpOf(undone, "e1") != 10 || len(undone.Combat.History) != 0 {
+		t.Errorf("two undos: uses %d e1 %d history %d, want 0, 10, 0", rd.Uses, hpOf(undone, "e1"), len(undone.Combat.History))
+	}
+}
+
+func TestMultiUse_QuadUse(t *testing.T) {
+	m := multiUseModel(entity.KeywordQuadUse)
+	for i := range 4 {
+		if m.Combat.RolledDice["A"].Fired {
+			t.Fatalf("fired after %d uses", i)
+		}
+		m = useDie(t, m, "A", "e2")
+	}
+	if !m.Combat.RolledDice["A"].Fired {
+		t.Error("not fired after 4 uses")
+	}
+}
+
+func TestMultiUse_RampageResetsUses(t *testing.T) {
+	m := multiUseModel(entity.KeywordDoubleUse, entity.KeywordRampage)
+	m.Combat.EnemyUnits = slices.Clone(m.Combat.EnemyUnits)
+	m.Combat.EnemyUnits[1].Attributes = map[string]core.Attribute{"health": {Name: "health", Base: 2, Min: 0}, "max_health": {Name: "max_health", Base: 10}}
+	m = m.startUndo()
+	m = useDie(t, m, "A", "e1")
+	m = useDie(t, m, "A", "e2") // kills e2 on the final use
+	if rd := m.Combat.RolledDice["A"]; rd.Fired || rd.Uses != 0 {
+		t.Fatalf("after a rampage kill: fired %v uses %d, want ready with 0 uses", rd.Fired, rd.Uses)
+	}
+	m = useDie(t, m, "A", "e1")
+	if m.Combat.RolledDice["A"].Fired {
+		t.Error("fired after one of its 2 fresh uses")
+	}
+}
+
+func TestMultiUse_CopycatGainsUses(t *testing.T) {
+	m := multiUseModel(entity.KeywordCopycat)
+	m.Combat.History = []model.DieUse{{UnitID: "H", Pips: 1, Keywords: []entity.Keyword{entity.KeywordDoubleUse}, TargetUnitID: "e1"}}
+	m = m.startUndo()
+	m = useDie(t, m, "A", "e1")
+	if m.Combat.RolledDice["A"].Fired {
+		t.Fatal("copycat die fired after one use: want the copied double use")
+	}
+	m = useDie(t, m, "A", "e1")
+	if !m.Combat.RolledDice["A"].Fired {
+		t.Error("copycat die not fired after two uses")
+	}
+}
+
+func TestMultiUse_MandatoryAfterOneUse(t *testing.T) {
+	m := multiUseModel(entity.KeywordDoubleUse, entity.KeywordMandatory)
+	m = useDie(t, m, "A", "e1")
+	if MandatoryUnused(m.Combat) != 1 {
+		t.Errorf("MandatoryUnused = %d, want 1: one use left", MandatoryUnused(m.Combat))
+	}
+}

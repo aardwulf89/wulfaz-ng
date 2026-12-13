@@ -685,12 +685,15 @@ func (m Model) handleDiceActivated(msg model.DiceActivated) (Model, model.Cmd) {
 	combat.ActivatedDice = maps.Clone(combat.ActivatedDice)
 	combat.PlayerTargets = maps.Clone(combat.PlayerTargets)
 
-	// Fire the one die: the unit is done for the turn
-	fired := rd
-	fired.Fired = true
-	combat.RolledDice[msg.SourceUnitID] = fired
+	// One use. The die is used once its face's uses are spent: 1, or 2 with
+	// double use, 4 with quad use, read before this use (Ref §10).
+	limit := resolve.UseLimit(combat, msg.SourceUnitID)
+	used := rd
+	used.Uses++
+	used.Fired = used.Uses >= limit
+	combat.RolledDice[msg.SourceUnitID] = used
 	combat.PlayerTargets[msg.SourceUnitID] = msg.TargetUnitID
-	combat.ActivatedDice[msg.SourceUnitID] = true
+	combat.ActivatedDice[msg.SourceUnitID] = used.Fired
 	combat.SelectedUnitID = ""
 
 	m.Combat = combat

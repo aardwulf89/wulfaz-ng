@@ -350,6 +350,12 @@ var guardCases = []guardCase{
 	{"DiceActivated/source has no rolled die", acAttack, func(m *Model) {
 		m.Combat.RolledDice = map[string]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
 	}, nil},
+	{"DiceActivated/uses spent", acAttack, func(m *Model) {
+		setFaceKeywords(m, "A", entity.KeywordDoubleUse)
+		rd := m.Combat.RolledDice["A"]
+		rd.Uses, rd.Fired = 2, true
+		m.Combat.RolledDice["A"] = rd
+	}, nil},
 	{"DiceActivated/unknown target", acAttack, noChange, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "nobody", Timestamp: 1}},
 	{"DiceActivated/enemy target without damage die", acAttack, func(m *Model) { setDieType(m, "A", entity.DieHeal) }, nil},
 	{"DiceActivated/friendly target without heal or shield die", acHeal, func(m *Model) { setDieType(m, "H", entity.DieDamage) }, nil},

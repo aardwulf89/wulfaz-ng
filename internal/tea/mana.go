@@ -45,10 +45,12 @@ func (m Model) handleManaDieUsed(msg model.ManaDieUsed) (Model, model.Cmd) {
 	if combat.ActivatedDice == nil {
 		combat.ActivatedDice = map[string]bool{}
 	}
+	limit := resolve.UseLimit(combat, msg.UnitID)
 	rd := combat.RolledDice[msg.UnitID]
-	rd.Fired = true
+	rd.Uses++
+	rd.Fired = rd.Uses >= limit // multi-use (Ref §10)
 	combat.RolledDice[msg.UnitID] = rd
-	combat.ActivatedDice[msg.UnitID] = true
+	combat.ActivatedDice[msg.UnitID] = rd.Fired
 	if combat.SelectedUnitID == msg.UnitID {
 		combat.SelectedUnitID = ""
 	}
