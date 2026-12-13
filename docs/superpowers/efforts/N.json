@@ -19,8 +19,23 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/N.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/N1.md",
+      "closing": {
+        "rulings": [
+          "Execution Handoff of writing-plans answered by the standing approval of chaining-plans: Native (this session).",
+          "Departure from Proposed Screens: no Party card or party sub-view; the hub is the party view with one zone card per zone in its card strip, so equipping in the hub needs no extra Msgs or view state (entry/exit of the party view was left to the builder).",
+          "Departure from Proposed Msgs: healing and the DiedLastFight reset happen in endExpedition, not in ResultsClosed, so the results screen and hub both show the healed party; ResultsClosed is a pure phase change and also clears Model.Expedition.",
+          "Departure from Proposed Model (reward fallback): on a replay the items reward has no fallback to a level-up (DueItemsOnly), since the fallback would grant level-ups against the Decided 'replays give no level-ups'.",
+          "Departure from Proposed Sim (N1 report): 'mean furthest fight' becomes 'mean zones cleared' (no global fight number remains) and the stalled count is reported in N1, as Decided for -max-expeditions.",
+          "Departure from Proposed Msgs: ExpeditionAbandoned also requires Campaign.HasSnapshot, so an abandon never runs without a snapshot to restore.",
+          "Builder's call: PhaseRunEnded renamed PhaseCampaignWon; Route.Length and Route.FightAt removed; the campaign's final zone is the route's last declared zone, and validation rejects a route where any zone requires it.",
+          "Builder's call: expedition seed step 15_485_863; Campaign holds Cleared, Expeditions, ZoneID, Replay, HasSnapshot, Snapshot; Model.Expedition (ExpeditionResult) replaces Model.Result.",
+          "Builder's call: sim fight rows count only won or lost fights (abandoned and unfinished fights are left out), and a run that reaches the title is a 'left-campaign' violation; RunLog.Abandoned is removed."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "N2",
