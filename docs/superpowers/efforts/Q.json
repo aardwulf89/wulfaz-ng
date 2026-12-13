@@ -190,8 +190,28 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/Q.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/Q3.md",
+      "closing": {
+        "rulings": [
+          "Plan Q3: Execution Handoff answered Native (this session) under chaining-plans' standing approval.",
+          "Plan Q3: Q3 facts came from the snd-oracle, 2026-12-13 (conversation 2dc46921, items 1-24); Q3.8 folds them into Ref §20.",
+          "Plan Q3 (departure from Q2's replan note): the engine records the history as EventDieUsed, which Apply folds; tea's handleActionResolved does not record it. Reason: cantrips folded in the Cmd, projections and undo replay all record it with no second path (D7).",
+          "Plan Q3: the per-die use counter is RolledDie.Uses in CombatModel.RolledDice, kept off entity.Unit.",
+          "Plan Q3: E15's golden test goes in internal/tea (TestMultiUse_E15), because it asserts Fired and per-use undo (Q2's E21 precedent). E2 and E3 go in internal/resolve.",
+          "Plan Q3, unknown, ruled: cantrips within one roll fire top to bottom. Slice & Dice fires them in the order the dice stop moving, which is physical (oracle 14).",
+          "Plan Q3, unknown, ruled: a monster's chain, inspired and focus read the previous history entry, like a hero's (oracle 9 [L] says they may read the last hero die; no monster side carries them).",
+          "Plan Q3: fierce fits damage faces only (FitEnemyTargetedPips). A fled hero would be lost at rosterAfterWin, and no base fierce side targets an ally (oracle 22). Listed in Q-deferred.md.",
+          "Plan Q3: a fled unit leaves its line at its EventFled, not at the action's end (oracle 21). Nothing observable differs: the hit list is fixed at the start, each unit is hit once, and a flee is never a kill.",
+          "Plan Q3, unknown, ruled: a descend cantrip's pool adds the unit directly above a recommended target (oracle 13 says 'neighbours').",
+          "Plan Q3: initial cantrips fire at PreviewDone, after the monsters commit (oracle 15). PreviewDone, RerollClicked and RerollRequested gain a Timestamp for playback.",
+          "Plan Q3: copycat runs one copy pass, not up to 5. Q ships no other copy keyword, and a copied copycat is deduplicated.",
+          "Plan Q3: the native work tasks carry Goal and Verify plus a pointer. Their full Goal/Files/AC/Verify bodies and metadata are in Q3.md.tasks.json (grep counts 8/8/8/8/8).",
+          "Plan Q3: partner item 'hand check of go run ./cmd/wulfaz' (from Q2) stays open, interim default not done. Q3's UI pieces (cantrip playback, the fled panel and its 'flees' text, the keyword texts) join it via the build's Unfinished."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     },
     {
       "id": "Q4",
