@@ -90,7 +90,7 @@
           "N2: Final: Ruling: SaveCampaign now syncs the temp file before the rename, with no test that fails first — no test can observe an fsync without a power loss; the suite shows nothing broke — cost if wrong: none, a sync error only adds to the existing write-failure notice."
         ],
         "unfinished": [
-          "N2: Partner item: the N2 title screen (Continue card, the 'Replace saved campaign?' confirm, the unusable-save notice) and the hub/results/victory save-failure hints have never been seen on screen (build sessions have no display; TestCampaignSmoke_LeaveAndContinue and the TestChooseTitle_* tests drive them through the App instead); raised by N2; work with no phase, since only someone at a display can do it: run `go run ./cmd/wulfaz` with WULFAZ_SAVE=/tmp/x.json, start, leave to the title, Continue, then New Campaign and confirm; or defer it as a debt, or drop it; interim default: not done."
+          "Partner item: the N2 title screen (Continue card, the 'Replace saved campaign?' confirm, the unusable-save notice) and the hub/results/victory save-failure hints have never been seen on screen (build sessions have no display; TestCampaignSmoke_LeaveAndContinue and the TestChooseTitle_* tests drive them through the App instead); raised by N2; work with no phase, since only someone at a display can do it: run `go run ./cmd/wulfaz` with WULFAZ_SAVE=/tmp/x.json, start, leave to the title, Continue, then New Campaign and confirm; or defer it as a debt, or drop it; interim default: not done."
         ],
         "learned": [],
         "replan": []
