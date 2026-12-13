@@ -114,14 +114,16 @@ func (a *App) syncTitle() {
 	}
 }
 
-// resumeCampaign continues the saved campaign where it was saved. Like
-// startCampaign it resets the impact tracker.
+// resumeCampaign continues the saved campaign where it was saved. The
+// impact tracker starts past every action the resumed fight has already
+// scheduled, so Continue plays none of their sounds.
 func (a *App) resumeCampaign() {
-	a.impacts = impactTracker{}
 	a.titleLoaded = false // the next visit to the title reads the save afresh
 	if err := a.rt.Send(model.CampaignResumed{Data: a.title.data, Content: a.registry.Snapshot(), SavePath: a.savePath}); err != nil {
 		log.Fatalf("resume campaign: %v", err)
 	}
+	m := a.rt.Model()
+	a.impacts = impactTracker{fight: fightID(m), lastSeq: m.Combat.NextActionSeq}
 }
 
 // titleSidebar is the title screen's sidebar text.

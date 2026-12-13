@@ -82,9 +82,9 @@ func TestLoadTitle(t *testing.T) {
 		t.Errorf("usable save: canContinue %v hasFile %v notice %q data equal %v", got.canContinue, got.hasFile, got.notice, bytes.Equal(got.data, file))
 	}
 	for name, data := range map[string]string{
+		"another build": `{"shape": "0000000000000000", "model": {}}`,
 		"corrupt":       "{",
 		"wrong types":   `{"model": 3}`,
-		"another build": `{"shape": "x", "model": {}}`,
 	} {
 		if err := os.WriteFile(a.savePath, []byte(data), 0o600); err != nil {
 			t.Fatal(err)
@@ -92,6 +92,12 @@ func TestLoadTitle(t *testing.T) {
 		got := loadTitle(a.savePath, c)
 		if !got.hasFile || got.canContinue || !strings.HasPrefix(got.notice, "Saved campaign can't be loaded: ") || strings.Contains(got.notice, "json") {
 			t.Errorf("%s: %+v", name, got)
+		}
+		if name == "another build" && got.notice != "Saved campaign can't be loaded: save from another build" {
+			t.Errorf("another build: notice %q", got.notice)
+		}
+		if !bytes.Equal(fileBytes(t, a.savePath), []byte(data)) {
+			t.Errorf("%s: loadTitle changed the file", name)
 		}
 	}
 }
@@ -298,5 +304,100 @@ func TestPollInput_VictoryCardOnRelease(t *testing.T) {
 	a.pollInput()
 	if a.rt.Model().Phase != model.PhaseMenu {
 		t.Errorf("phase %d after a click, want the title", a.rt.Model().Phase)
+	}
+}
+
+// intoFight starts a campaign on a and plays into its first fight until
+// the round's schedule holds actions, aiming dice at enemies.
+func intoFight(t *testing.T, a *App) {
+	t.Helper()
+	a.startCampaign()
+	zone := a.registry.Snapshot().Route.HubOrder()[0].ID
+	if !a.do(tea.KeyFor[model.ZoneSelected](tea.ActionKey{Zone: zone})) {
+		t.Fatal("no zone listed")
+	}
+	for i := 0; len(a.rt.Model().Combat.Schedule) == 0; i++ {
+		m := a.rt.Model()
+		if i == 200 {
+			t.Fatalf("no schedule after %d actions (phase %d)", i, m.Phase)
+		}
+		enemy := map[string]bool{}
+		for _, u := range m.Combat.EnemyUnits {
+			enemy[u.ID] = true
+		}
+		var best tea.Action
+		bestRank := -1
+		for _, act := range tea.Actions(m, tick()) {
+			if act.Category() != tea.CategoryPlay {
+				continue
+			}
+			rank := 1
+			if hit, ok := act.Msg().(model.DiceActivated); ok && enemy[hit.TargetUnitID] {
+				rank = 2
+			}
+			if rank > bestRank {
+				best, bestRank = act, rank
+			}
+		}
+		if bestRank < 0 {
+			t.Fatalf("step %d: no play action (phase %d)", i, m.Phase)
+		}
+		a.rt.Do(best)
+	}
+	if a.rt.Model().Phase != model.PhaseCombat {
+		t.Fatalf("phase %d, want a fight", a.rt.Model().Phase)
+	}
+}
+
+// continueApp is a fresh app on a's save path, Continued from the title.
+func continueApp(t *testing.T, a *App) *App {
+	t.Helper()
+	b := titleApp(t)
+	b.savePath = a.savePath
+	b.titleLoaded = false
+	b.syncTitle()
+	if !b.title.canContinue {
+		t.Fatalf("title %+v, want Continue", b.title)
+	}
+	b.chooseTitle(titleContinue, tick())
+	return b
+}
+
+func TestResumeCampaign_PrimesImpacts(t *testing.T) {
+	a := titleApp(t)
+	intoFight(t, a)
+	b := continueApp(t, a)
+	m := b.rt.Model()
+	var far int64
+	for _, e := range m.Combat.Schedule {
+		far = max(far, e.Impact()+1)
+	}
+	if n := b.impacts.Due(fightID(m), m.Combat.Schedule, far); n != 0 {
+		t.Errorf("%d stale impacts due after Continue, want 0", n)
+	}
+}
+
+// Closing the game mid-fight keeps the fight: Continue opens it paused,
+// otherwise as it was.
+func TestCampaignSmoke_CloseMidFightAndContinue(t *testing.T) {
+	a := titleApp(t)
+	intoFight(t, a)
+	b := continueApp(t, a)
+	m := b.rt.Model()
+	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatPaused {
+		t.Fatalf("phase %d combat phase %d, want the fight paused", m.Phase, m.Combat.Phase)
+	}
+	orig := a.rt.Model()
+	orig.Combat.Phase, orig.Combat.PauseMenuCursor = model.CombatPaused, 0
+	want, err := orig.EncodeSave()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := m.EncodeSave()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Error("the continued fight differs from the one closed")
 	}
 }
