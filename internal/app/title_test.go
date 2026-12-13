@@ -8,10 +8,20 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 )
+
+// clock is the tests' time: each tick is a second after the last, past the
+// confirm's double-press guard.
+var clock int64
+
+func tick() int64 {
+	clock += int64(time.Second)
+	return clock
+}
 
 // titleApp is an App on the title screen whose saves go to a fresh temp file.
 func titleApp(t *testing.T) *App {
@@ -83,7 +93,7 @@ func TestLoadTitle(t *testing.T) {
 
 func TestChooseTitle_NoSaveStartsAtOnce(t *testing.T) {
 	a := titleApp(t)
-	a.chooseTitle(titleNew)
+	a.chooseTitle(titleNew, tick())
 	if a.rt.Model().Phase != model.PhaseHub {
 		t.Fatalf("phase %d, want the hub", a.rt.Model().Phase)
 	}
@@ -98,11 +108,11 @@ func TestChooseTitle_NewOverSaveConfirms(t *testing.T) {
 	a.titleLoaded = false
 	a.syncTitle()
 	old := fileBytes(t, a.savePath)
-	a.chooseTitle(titleNew)
+	a.chooseTitle(titleNew, tick())
 	if a.rt.Model().Phase != model.PhaseMenu || !a.title.confirm || !bytes.Equal(fileBytes(t, a.savePath), old) {
 		t.Fatalf("first press: phase %d confirm %v; the save must be untouched", a.rt.Model().Phase, a.title.confirm)
 	}
-	a.chooseTitle(titleNew)
+	a.chooseTitle(titleNew, tick())
 	if a.rt.Model().Phase != model.PhaseHub {
 		t.Fatalf("second press: phase %d, want the hub", a.rt.Model().Phase)
 	}
@@ -119,12 +129,12 @@ func TestChooseTitle_UnusableSaveConfirms(t *testing.T) {
 	}
 	a.titleLoaded = false
 	a.syncTitle()
-	a.chooseTitle(titleContinue) // no Continue on an unusable save
-	a.chooseTitle(titleNew)
+	a.chooseTitle(titleContinue, tick()) // no Continue on an unusable save
+	a.chooseTitle(titleNew, tick())
 	if a.rt.Model().Phase != model.PhaseMenu || !a.title.confirm || string(fileBytes(t, a.savePath)) != "{" {
 		t.Fatalf("first press: phase %d confirm %v; the file must be untouched", a.rt.Model().Phase, a.title.confirm)
 	}
-	a.chooseTitle(titleNew)
+	a.chooseTitle(titleNew, tick())
 	if a.rt.Model().Phase != model.PhaseHub {
 		t.Errorf("second press: phase %d, want the hub", a.rt.Model().Phase)
 	}
@@ -135,8 +145,8 @@ func TestChooseTitle_CancelClearsConfirm(t *testing.T) {
 	writeUsableSave(t, a, 1)
 	a.titleLoaded = false
 	a.syncTitle()
-	a.chooseTitle(titleNew)
-	a.chooseTitle(titleCancel)
+	a.chooseTitle(titleNew, tick())
+	a.chooseTitle(titleCancel, tick())
 	if a.title.confirm || a.rt.Model().Phase != model.PhaseMenu {
 		t.Errorf("confirm %v phase %d, want the plain title", a.title.confirm, a.rt.Model().Phase)
 	}
@@ -147,7 +157,7 @@ func TestChooseTitle_ContinueResumes(t *testing.T) {
 	s := writeUsableSave(t, a, 4)
 	a.titleLoaded = false
 	a.syncTitle()
-	a.chooseTitle(titleContinue)
+	a.chooseTitle(titleContinue, tick())
 	m := a.rt.Model()
 	if m.Phase != model.PhaseHub || m.Campaign.Expeditions != 4 || m.Seed != s.Seed || m.SavePath != a.savePath {
 		t.Errorf("phase %d expeditions %d seed %d path %q, want the saved campaign in the hub", m.Phase, m.Campaign.Expeditions, m.Seed, m.SavePath)
@@ -168,7 +178,7 @@ func TestCampaignSmoke_LeaveAndContinue(t *testing.T) {
 	if !a.title.canContinue {
 		t.Fatalf("title %+v after leaving the hub, want Continue", a.title)
 	}
-	a.chooseTitle(titleContinue)
+	a.chooseTitle(titleContinue, tick())
 	if m := a.rt.Model(); m.Phase != model.PhaseHub || !reflect.DeepEqual(m.PlayerRoster, party) {
 		t.Errorf("phase %d; party restored %v", m.Phase, reflect.DeepEqual(m.PlayerRoster, party))
 	}
@@ -188,5 +198,25 @@ func TestTitleSidebar(t *testing.T) {
 		if got := titleSidebar(tc.t); got != tc.want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// Final review Important 1: a double-click on New Campaign must not get past
+// the confirm it arms.
+func TestChooseTitle_DoublePressKeepsSave(t *testing.T) {
+	a := titleApp(t)
+	writeUsableSave(t, a, 3)
+	a.titleLoaded = false
+	a.syncTitle()
+	old := fileBytes(t, a.savePath)
+	t0 := tick()
+	a.chooseTitle(titleNew, t0)
+	a.chooseTitle(titleNew, t0+int64(100*time.Millisecond))
+	if a.rt.Model().Phase != model.PhaseMenu || !a.title.confirm || !bytes.Equal(fileBytes(t, a.savePath), old) {
+		t.Fatalf("double press: phase %d confirm %v; the save must be untouched", a.rt.Model().Phase, a.title.confirm)
+	}
+	a.chooseTitle(titleNew, t0+int64(time.Second))
+	if a.rt.Model().Phase != model.PhaseHub {
+		t.Errorf("a deliberate second press: phase %d, want the hub", a.rt.Model().Phase)
 	}
 }

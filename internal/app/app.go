@@ -400,7 +400,7 @@ func (a *App) pollInput() {
 		// Title, results and victory screens: ESC exits the game (on the
 		// title it first backs out of a New Campaign confirm).
 		if a.shown().Phase == model.PhaseMenu && a.title.confirm {
-			a.chooseTitle(titleCancel)
+			a.chooseTitle(titleCancel, time.Now().UnixNano())
 			return
 		}
 		switch a.shown().Phase {
@@ -469,21 +469,22 @@ func (a *App) clickedCard() (int, bool) {
 // continue when a save loads (else, or while confirming, New Campaign); N
 // is New Campaign; card 0 is Continue, card 1 New Campaign.
 func (a *App) pollTitleInput() {
+	now := time.Now().UnixNano()
 	switch {
 	case inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter):
 		if a.title.canContinue && !a.title.confirm {
-			a.chooseTitle(titleContinue)
+			a.chooseTitle(titleContinue, now)
 		} else {
-			a.chooseTitle(titleNew)
+			a.chooseTitle(titleNew, now)
 		}
 	case inpututil.IsKeyJustPressed(ebiten.KeyN):
-		a.chooseTitle(titleNew)
+		a.chooseTitle(titleNew, now)
 	default:
 		if i, ok := a.clickedCard(); ok {
 			if i == 0 {
-				a.chooseTitle(titleContinue)
+				a.chooseTitle(titleContinue, now)
 			} else {
-				a.chooseTitle(titleNew)
+				a.chooseTitle(titleNew, now)
 			}
 		}
 	}
@@ -1076,7 +1077,7 @@ func screenSidebar(m tea.Model) sidebarText {
 		}
 		return sidebarText{Round: "HUB", Keys: "1-5=Zone  ESC=Title", Hint: hint}
 	case model.PhaseExpeditionEnded:
-		return sidebarText{Round: "EXPEDITION OVER", Keys: "SPACE=Hub  ESC=Quit"}
+		return sidebarText{Round: "EXPEDITION OVER", Keys: "SPACE=Hub  ESC=Quit", Hint: m.SaveNotice}
 	case model.PhaseCampaignWon:
 		return sidebarText{Round: "CAMPAIGN WON", Keys: "SPACE=Title  ESC=Quit", Hint: m.SaveNotice}
 	case model.PhaseMenu, model.PhaseCombat, model.PhaseInterCombat:

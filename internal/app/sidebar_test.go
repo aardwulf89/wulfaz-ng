@@ -109,7 +109,7 @@ func TestScreenSidebar(t *testing.T) {
 }
 
 func TestScreenSidebar_HubShowsSaveNotice(t *testing.T) {
-	for _, phase := range []model.GamePhase{model.PhaseHub, model.PhaseCampaignWon} {
+	for _, phase := range []model.GamePhase{model.PhaseHub, model.PhaseExpeditionEnded, model.PhaseCampaignWon} {
 		m := tea.Model{Phase: phase, SaveNotice: "Could not save the campaign: disk full"}
 		if got := screenSidebar(m).Hint; got != m.SaveNotice {
 			t.Errorf("phase %d hint %q, want the save notice", phase, got)

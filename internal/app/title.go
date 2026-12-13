@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"time"
 
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
@@ -37,6 +38,7 @@ type titleState struct {
 	canContinue bool               // the save loads: Continue is offered
 	hasFile     bool               // a save file exists, usable or not: New Campaign confirms
 	confirm     bool               // New Campaign was pressed once over a save file
+	armedAt     int64              // when confirm was set (unix ns), for confirmGuard
 	notice      string             // why the save file can't be loaded
 }
 
@@ -73,8 +75,12 @@ const (
 	titleCancel                    // back out of the confirm
 )
 
-// chooseTitle acts on a title-screen input.
-func (a *App) chooseTitle(c titleChoice) {
+// confirmGuard is how long after arming the confirm a second New Campaign
+// press is ignored, so a double-click can't replace the save unseen.
+const confirmGuard = int64(400 * time.Millisecond)
+
+// chooseTitle acts on a title-screen input made at now (unix ns).
+func (a *App) chooseTitle(c titleChoice, now int64) {
 	switch c {
 	case titleContinue:
 		if a.title.canContinue {
@@ -82,7 +88,10 @@ func (a *App) chooseTitle(c titleChoice) {
 		}
 	case titleNew:
 		if a.title.hasFile && !a.title.confirm {
-			a.title.confirm = true
+			a.title.confirm, a.title.armedAt = true, now
+			return
+		}
+		if a.title.confirm && now-a.title.armedAt < confirmGuard {
 			return
 		}
 		a.startCampaign()
