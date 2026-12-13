@@ -77,10 +77,34 @@
           "Departure from Proposed Saving (autosave points): save at CampaignStarted, ZoneSelected, every expedition end (endExpedition) and every hub ItemDropped, instead of on entering PhaseHub; ResultsClosed and CampaignResumed write nothing. Saving at the expedition end fixes N1's parked 'ESC on the results screen loses the unsaved campaign' without changing ESC; hub item moves change the committed party, so CampaignLeft needs no save of its own.",
           "Departure from Proposed Saving (roster): the save holds unit refs {ID, TemplateID, Position}, rebuilt from content at full HP on resume, not whole units; a round-trip test on the real content pins equality.",
           "Departure from Proposed Saving: CampaignResumed re-validates the save against its content in Update and rejects an invalid one (guard row).",
-          "Builder's call: the title's Continue/New/confirm state is app view state (renderer.TitleView), re-read from disk each time the model enters PhaseMenu; WULFAZ_SAVE overrides the save path; a failed delete after a win sets SaveNotice, shown on the victory hint."
+          "Builder's call: the title's Continue/New/confirm state is app view state (renderer.TitleView), re-read from disk each time the model enters PhaseMenu; WULFAZ_SAVE overrides the save path; a failed delete after a win sets SaveNotice, shown on the victory hint.",
+          "Task N2.1: Ruling: ValidateSave rejects a unit with an empty id as \"a unit has no id\" (the plan folded it into the duplicate-id check) — a clearer notice — cost if wrong: none.",
+          "Task N2.2: Ruling: the guard fixture is acCampaignResumed (acResumed already names PlayerResumed's fixture) — naming only — cost if wrong: none.",
+          "Task N2.2: Ruling: TestAutosave_Points runs the autosave points as one campaign sequence (start, select, abandon, clear, hub drop, defeat) instead of a table of separate fixtures — each point checks the file against CampaignSave() of the live model — cost if wrong: none; every point the plan names is checked.",
+          "Task N2.2: Ruling: withSave is the plan's withAutosave taking the save Cmd as an argument, because startExpedition must take the save before drawNextFight changes the phase — cost if wrong: none.",
+          "Task N2.3: Ruling: TestRenderTitle_Cards became TestTitleCards on a pure TitleCards(v) helper that renderTitle draws from — no renderer test can draw (headless, no ebiten image outside the game loop) — cost if wrong: the card geometry itself is untested, as it was before N2.",
+          "Task N2.3: Ruling: startCampaign and resumeCampaign also reset titleLoaded, so the title re-reads the save on the next visit even if no frame ran outside the title in between (found by TestCampaignSmoke_LeaveAndContinue) — cost if wrong: none.",
+          "Task N2.3: Ruling: screenSidebar keeps its old PhaseMenu text as a fallback; syncUIState uses titleSidebar on the title — cost if wrong: none, the fallback is no longer shown.",
+          "N2: Final: Ruling: the results screen's missing save notice is re-graded Minor→Important — a player quits from that screen (Focus 5) believing the clear is kept — cost if wrong: one extra sidebar hint.",
+          "N2: Final: Ruling: quitting on a non-final zone's boss reward screen loses the clear — the spec Decided quitting mid-expedition counts as an abandon, and the reward screen is mid-expedition — cost if wrong: a player loses one zone clear; the spec would change.",
+          "N2: Final: Ruling: ValidateSave does not check Position range/uniqueness or an item both bagged and equipped — only a hand-edited file produces these and nothing indexes by Position — cost if wrong: odd party layout from a hand-edited save.",
+          "N2: Final: Ruling: stray .campaign-*.tmp files after a crash mid-write stand — cosmetic, never read — cost if wrong: a few small files in the config dir.",
+          "N2: Final: Ruling: the debug ItemGranted cheat does not autosave — cheat path; the next save point picks it up — cost if wrong: none for players.",
+          "N2: Final: Ruling: Continue shows no campaign summary — the spec asks only for a Continue card — cost if wrong: a less informative title.",
+          "N2: Final: Ruling: a hub save-failure notice stays until the next save point — the spec requires a notice and continued play, both hold — cost if wrong: a stale notice after a transient failure.",
+          "N2: Final: Ruling: a failed delete after a win leaves a save that Continue re-enters — the plan's Design item 6 chose a notice — cost if wrong: a won campaign can be replayed from its final zone.",
+          "N2: Final: Ruling: settings.kdl stays in the working directory — predates N2, outside its scope — cost if wrong: none new.",
+          "N2: Final: Ruling: two game instances on one save slot are not coordinated — one slot, spec silent on concurrency — cost if wrong: last writer wins.",
+          "N2: Final: Ruling: WULFAZ_SEED is ignored on Continue — the saved seed is what makes the campaign replay — cost if wrong: none.",
+          "N2: Final: Ruling: SaveCampaign now syncs the temp file before the rename, with no test that fails first — no test can observe an fsync without a power loss; the suite shows nothing broke — cost if wrong: none, a sync error only adds to the existing write-failure notice."
         ],
-        "unfinished": [],
-        "learned": null,
+        "unfinished": [
+          "N2: Partner item: the N2 title screen (Continue card, the 'Replace saved campaign?' confirm, the unusable-save notice) and the hub/results/victory save-failure hints have never been seen on screen (build sessions have no display; TestCampaignSmoke_LeaveAndContinue and the TestChooseTitle_* tests drive them through the App instead); raised by N2; work with no phase, since only someone at a display can do it: run `go run ./cmd/wulfaz` with WULFAZ_SAVE=/tmp/x.json, start, leave to the title, Continue, then New Campaign and confirm; or defer it as a debt, or drop it; interim default: not done."
+        ],
+        "learned": [
+          "For N3: saving is off when Model.SavePath is \"\": Model.autosave (internal/tea/save.go) returns nil and withSave passes the other Cmd through unchanged, and the sim never sets CampaignStarted.SavePath, so sim runs write no files and produce the same Cmds as before N2. The sim backstop allowlists in internal/sim/backstop_test.go list CampaignResumed, CampaignSaved, SaveDeleted and the Model fields SavePath and SaveNotice for that reason.",
+          "For N3: N2's tea tests replay real content: TestResume_RoundTrip and TestResume_ReplaysLikeTheOriginal (internal/tea/save_test.go) clear the marches zone and draw barrows' first fight, so retuning Sunken Mire leaves them alone, but a change to marches or barrows encounters or reward draws can move their fixtures."
+        ],
         "replan": null
       }
     },
