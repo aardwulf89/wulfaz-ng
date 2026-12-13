@@ -1,0 +1,128 @@
+package app
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"log"
+	"os"
+	"path/filepath"
+
+	"wulfaz/internal/model"
+	"wulfaz/internal/tea"
+	"wulfaz/internal/template"
+	"wulfaz/ui/renderer"
+)
+
+// The title screen (spec N, N2): Continue when a usable save exists, New
+// Campaign always, and a confirm before New Campaign replaces any save file.
+// This is view state, read from disk each time the title opens.
+
+// savePath is where the campaign is saved: WULFAZ_SAVE when set, else
+// wulfaz/campaign.json in the user's config directory.
+func savePath() (string, error) {
+	if p := os.Getenv("WULFAZ_SAVE"); p != "" {
+		return p, nil
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("locating the config dir: %w", err)
+	}
+	return filepath.Join(dir, "wulfaz", "campaign.json"), nil
+}
+
+// titleState is the title screen's view of the save file.
+type titleState struct {
+	save        model.CampaignSave // the usable save, if canContinue
+	canContinue bool               // the save loads: Continue is offered
+	hasFile     bool               // a save file exists, usable or not: New Campaign confirms
+	confirm     bool               // New Campaign was pressed once over a save file
+	notice      string             // why the save file can't be loaded
+}
+
+func (t titleState) view() renderer.TitleView {
+	return renderer.TitleView{Continue: t.canContinue, Confirm: t.confirm, Notice: t.notice}
+}
+
+// loadTitle reads the save at path. No path or no file is a title with no
+// save; a file that won't load hides Continue and says why.
+func loadTitle(path string, c template.Content) titleState {
+	if path == "" {
+		return titleState{}
+	}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return titleState{}
+	}
+	if err == nil {
+		var s model.CampaignSave
+		if s, err = tea.DecodeSave(data, c); err == nil {
+			return titleState{save: s, canContinue: true, hasFile: true}
+		}
+	}
+	return titleState{hasFile: true, notice: "Saved campaign can't be loaded: " + err.Error()}
+}
+
+// titleChoice is a title-screen input.
+type titleChoice int
+
+const (
+	titleChoiceUnknown titleChoice = iota
+	titleContinue                  // resume the saved campaign
+	titleNew                       // start a new campaign (confirmed over a save file)
+	titleCancel                    // back out of the confirm
+)
+
+// chooseTitle acts on a title-screen input.
+func (a *App) chooseTitle(c titleChoice) {
+	switch c {
+	case titleContinue:
+		if a.title.canContinue {
+			a.resumeCampaign()
+		}
+	case titleNew:
+		if a.title.hasFile && !a.title.confirm {
+			a.title.confirm = true
+			return
+		}
+		a.startCampaign()
+	case titleCancel:
+		a.title.confirm = false
+	case titleChoiceUnknown:
+	}
+}
+
+// syncTitle reloads the title's view of the save each time the model enters
+// the title: at startup, after leaving the hub, and after a win.
+func (a *App) syncTitle() {
+	if a.rt.Model().Phase != model.PhaseMenu {
+		a.titleLoaded = false
+		return
+	}
+	if !a.titleLoaded {
+		a.title = loadTitle(a.savePath, a.registry.Snapshot())
+		a.titleLoaded = true
+	}
+}
+
+// resumeCampaign continues the saved campaign in the hub. Like
+// startCampaign it resets the impact tracker.
+func (a *App) resumeCampaign() {
+	a.impacts = impactTracker{}
+	a.titleLoaded = false // the next visit to the title reads the save afresh
+	if err := a.rt.Send(model.CampaignResumed{Save: a.title.save, Content: a.registry.Snapshot(), SavePath: a.savePath}); err != nil {
+		log.Fatalf("resume campaign: %v", err)
+	}
+}
+
+// titleSidebar is the title screen's sidebar text.
+func titleSidebar(t titleState) sidebarText {
+	keys := "SPACE=New Campaign  ESC=Quit"
+	switch {
+	case t.confirm:
+		keys = "SPACE=Replace save  ESC=Cancel"
+	case t.canContinue:
+		keys = "SPACE=Continue  N=New Campaign  ESC=Quit"
+	}
+	return sidebarText{Round: "WULFAZ", Keys: keys, Hint: t.notice}
+}

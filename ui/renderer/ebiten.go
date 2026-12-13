@@ -166,7 +166,8 @@ func panelTextInset(unit entity.Unit, player bool) int {
 // diceOut is per-player-unit dice lock tween position from DiceTweener.Frame.
 // bump is per-unit action bump magnitude from BumpOffsets. view is the
 // party view's app-local state (bag scroll).
-func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut, bump map[string]float32, view PartyView, intent IntentView) []HitRegion {
+// title is the title screen's view of the save (app view state).
+func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle, diceOut, bump map[string]float32, view PartyView, intent IntentView, title TitleView) []HitRegion {
 	// Skip rendering if center rect not yet laid out (first frame)
 	if centerRect.Dx() == 0 || centerRect.Dy() == 0 {
 		return nil
@@ -178,7 +179,7 @@ func RenderEbiten(screen *ebiten.Image, m tea.Model, centerRect image.Rectangle,
 
 	switch m.Phase {
 	case model.PhaseMenu:
-		return renderTitle(screen, centerRect)
+		return renderTitle(screen, centerRect, title)
 	case model.PhaseCombat:
 		return renderCombat(screen, centerRect, m.Combat, m.Settings, diceOut, bump, intent)
 	case model.PhaseInterCombat, model.PhaseHub:

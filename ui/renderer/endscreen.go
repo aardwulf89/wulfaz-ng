@@ -79,22 +79,61 @@ func CampaignWonLines(m tea.Model) []string {
 const screenCardW, screenCardH = 240, 48
 
 // drawScreenCard draws a centered card with label, top at y, in the party
-// view's card style, and returns its hit region.
-func drawScreenCard(screen *ebiten.Image, center image.Rectangle, y int, label string) []HitRegion {
+// view's card style, and returns its hit region with index.
+func drawScreenCard(screen *ebiten.Image, center image.Rectangle, y int, label string, index int) []HitRegion {
 	cx := center.Min.X + center.Dx()/2
 	r := image.Rect(cx-screenCardW/2, y, cx+screenCardW/2, y+screenCardH)
 	fillRect(screen, r, colorCard)
 	strokeRect(screen, r, FrameStroke, color.White)
 	DrawTextCentered(screen, label, cx, y+(screenCardH-partyLineH)/2)
-	return []HitRegion{{Rect: r, Type: "card", Index: 0, DieIndex: -1}}
+	return []HitRegion{{Rect: r, Type: "card", Index: index, DieIndex: -1}}
 }
 
-// renderTitle draws the title screen: the name and a New Campaign card.
-func renderTitle(screen *ebiten.Image, center image.Rectangle) []HitRegion {
+// TitleView is the title screen's view of the save (spec N, N2): whether it
+// loads, whether New Campaign waits for a confirm, and why a save won't load.
+type TitleView struct {
+	Continue, Confirm bool
+	Notice            string
+}
+
+// TitleCard is one title-screen card: Index 0 is Continue, 1 New Campaign.
+type TitleCard struct {
+	Index int
+	Label string
+}
+
+// TitleCards lists the title's cards, top to bottom.
+func TitleCards(v TitleView) []TitleCard {
+	var cards []TitleCard
+	if v.Continue {
+		cards = append(cards, TitleCard{Index: 0, Label: "Continue"})
+	}
+	label := "New Campaign"
+	if v.Confirm {
+		label = "Replace saved campaign?"
+	}
+	return append(cards, TitleCard{Index: 1, Label: label})
+}
+
+// titleCardGap is the space between the title's cards.
+const titleCardGap = 16
+
+// renderTitle draws the title screen: the name, its cards, and the notice of
+// a save that won't load.
+func renderTitle(screen *ebiten.Image, center image.Rectangle, v TitleView) []HitRegion {
 	cx := center.Min.X + center.Dx()/2
 	cy := center.Min.Y + center.Dy()/2
 	DrawTextCentered(screen, "WULFAZ", cx, cy-60)
-	return drawScreenCard(screen, center, cy-10, "New Campaign")
+	var regions []HitRegion
+	y := cy - 10
+	for _, c := range TitleCards(v) {
+		regions = append(regions, drawScreenCard(screen, center, y, c.Label, c.Index)...)
+		y += screenCardH + titleCardGap
+	}
+	if v.Notice != "" {
+		DrawTextCentered(screen, v.Notice, cx, y)
+	}
+	return regions
 }
 
 // renderExpeditionEnded draws the results screen: ExpeditionResultLines,
@@ -118,5 +157,5 @@ func renderLinesScreen(screen *ebiten.Image, center image.Rectangle, lines []str
 		DrawTextCentered(screen, l, cx, y)
 		y += partyLineH
 	}
-	return drawScreenCard(screen, center, y+partyLineH, card)
+	return drawScreenCard(screen, center, y+partyLineH, card, 0)
 }

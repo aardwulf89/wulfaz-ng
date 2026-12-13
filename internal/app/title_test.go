@@ -1,0 +1,192 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"wulfaz/internal/model"
+	"wulfaz/internal/tea"
+)
+
+// titleApp is an App on the title screen whose saves go to a fresh temp file.
+func titleApp(t *testing.T) *App {
+	t.Helper()
+	a := &App{
+		rt:       tea.NewRuntime(tea.Model{Version: 1, Phase: model.PhaseMenu}),
+		registry: testRegistry(t),
+		savePath: filepath.Join(t.TempDir(), "campaign.json"),
+	}
+	a.syncTitle()
+	return a
+}
+
+// writeUsableSave writes a save of a fresh campaign with expeditions taken.
+func writeUsableSave(t *testing.T, a *App, expeditions int) model.CampaignSave {
+	t.Helper()
+	roster, err := tea.StartingRoster(a.registry.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ := tea.Model{Version: 1, Phase: model.PhaseMenu}.Update(model.CampaignStarted{Seed: 77, Content: a.registry.Snapshot(), Roster: roster})
+	s := m.CampaignSave()
+	s.Expeditions = expeditions
+	data, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(a.savePath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func fileBytes(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func TestLoadTitle(t *testing.T) {
+	a := titleApp(t)
+	c := a.registry.Snapshot()
+	if got := loadTitle("", c); !reflect.DeepEqual(got, titleState{}) {
+		t.Errorf("no path: %+v, want zero", got)
+	}
+	if got := loadTitle(a.savePath, c); !reflect.DeepEqual(got, titleState{}) {
+		t.Errorf("no file: %+v, want zero", got)
+	}
+	want := writeUsableSave(t, a, 2)
+	if got := loadTitle(a.savePath, c); !got.canContinue || !got.hasFile || got.notice != "" || !reflect.DeepEqual(got.save, want) {
+		t.Errorf("usable save: %+v", got)
+	}
+	for name, data := range map[string]string{
+		"corrupt":      "{",
+		"other format": `{"format": 99}`,
+	} {
+		if err := os.WriteFile(a.savePath, []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := loadTitle(a.savePath, c)
+		if !got.hasFile || got.canContinue || !strings.HasPrefix(got.notice, "Saved campaign can't be loaded: ") {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+}
+
+func TestChooseTitle_NoSaveStartsAtOnce(t *testing.T) {
+	a := titleApp(t)
+	a.chooseTitle(titleNew)
+	if a.rt.Model().Phase != model.PhaseHub {
+		t.Fatalf("phase %d, want the hub", a.rt.Model().Phase)
+	}
+	if _, err := os.Stat(a.savePath); err != nil {
+		t.Errorf("no autosave after New Campaign: %v", err)
+	}
+}
+
+func TestChooseTitle_NewOverSaveConfirms(t *testing.T) {
+	a := titleApp(t)
+	writeUsableSave(t, a, 3)
+	a.titleLoaded = false
+	a.syncTitle()
+	old := fileBytes(t, a.savePath)
+	a.chooseTitle(titleNew)
+	if a.rt.Model().Phase != model.PhaseMenu || !a.title.confirm || !bytes.Equal(fileBytes(t, a.savePath), old) {
+		t.Fatalf("first press: phase %d confirm %v; the save must be untouched", a.rt.Model().Phase, a.title.confirm)
+	}
+	a.chooseTitle(titleNew)
+	if a.rt.Model().Phase != model.PhaseHub {
+		t.Fatalf("second press: phase %d, want the hub", a.rt.Model().Phase)
+	}
+	s, err := tea.DecodeSave(fileBytes(t, a.savePath), a.registry.Snapshot())
+	if err != nil || s.Expeditions != 0 {
+		t.Errorf("save after replace: %+v (%v), want a new campaign", s, err)
+	}
+}
+
+func TestChooseTitle_UnusableSaveConfirms(t *testing.T) {
+	a := titleApp(t)
+	if err := os.WriteFile(a.savePath, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a.titleLoaded = false
+	a.syncTitle()
+	a.chooseTitle(titleContinue) // no Continue on an unusable save
+	a.chooseTitle(titleNew)
+	if a.rt.Model().Phase != model.PhaseMenu || !a.title.confirm || string(fileBytes(t, a.savePath)) != "{" {
+		t.Fatalf("first press: phase %d confirm %v; the file must be untouched", a.rt.Model().Phase, a.title.confirm)
+	}
+	a.chooseTitle(titleNew)
+	if a.rt.Model().Phase != model.PhaseHub {
+		t.Errorf("second press: phase %d, want the hub", a.rt.Model().Phase)
+	}
+}
+
+func TestChooseTitle_CancelClearsConfirm(t *testing.T) {
+	a := titleApp(t)
+	writeUsableSave(t, a, 1)
+	a.titleLoaded = false
+	a.syncTitle()
+	a.chooseTitle(titleNew)
+	a.chooseTitle(titleCancel)
+	if a.title.confirm || a.rt.Model().Phase != model.PhaseMenu {
+		t.Errorf("confirm %v phase %d, want the plain title", a.title.confirm, a.rt.Model().Phase)
+	}
+}
+
+func TestChooseTitle_ContinueResumes(t *testing.T) {
+	a := titleApp(t)
+	s := writeUsableSave(t, a, 4)
+	a.titleLoaded = false
+	a.syncTitle()
+	a.chooseTitle(titleContinue)
+	m := a.rt.Model()
+	if m.Phase != model.PhaseHub || m.Campaign.Expeditions != 4 || m.Seed != s.Seed || m.SavePath != a.savePath {
+		t.Errorf("phase %d expeditions %d seed %d path %q, want the saved campaign in the hub", m.Phase, m.Campaign.Expeditions, m.Seed, m.SavePath)
+	}
+}
+
+// Leaving the hub keeps the campaign: the title offers Continue, which
+// brings back the same party.
+func TestCampaignSmoke_LeaveAndContinue(t *testing.T) {
+	a := titleApp(t)
+	a.startCampaign()
+	party := a.rt.Model().PlayerRoster
+	a.do(escapeAction(a.rt.Model())) // CampaignLeft
+	if a.rt.Model().Phase != model.PhaseMenu {
+		t.Fatalf("phase %d after ESC in the hub, want the title", a.rt.Model().Phase)
+	}
+	a.syncTitle()
+	if !a.title.canContinue {
+		t.Fatalf("title %+v after leaving the hub, want Continue", a.title)
+	}
+	a.chooseTitle(titleContinue)
+	if m := a.rt.Model(); m.Phase != model.PhaseHub || !reflect.DeepEqual(m.PlayerRoster, party) {
+		t.Errorf("phase %d; party restored %v", m.Phase, reflect.DeepEqual(m.PlayerRoster, party))
+	}
+}
+
+func TestTitleSidebar(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		t    titleState
+		want sidebarText
+	}{
+		{"no save", titleState{}, sidebarText{Round: "WULFAZ", Keys: "SPACE=New Campaign  ESC=Quit"}},
+		{"usable save", titleState{canContinue: true, hasFile: true}, sidebarText{Round: "WULFAZ", Keys: "SPACE=Continue  N=New Campaign  ESC=Quit"}},
+		{"confirm", titleState{canContinue: true, hasFile: true, confirm: true}, sidebarText{Round: "WULFAZ", Keys: "SPACE=Replace save  ESC=Cancel"}},
+		{"unusable", titleState{hasFile: true, notice: "Saved campaign can't be loaded: x"}, sidebarText{Round: "WULFAZ", Keys: "SPACE=New Campaign  ESC=Quit", Hint: "Saved campaign can't be loaded: x"}},
+	} {
+		if got := titleSidebar(tc.t); got != tc.want {
+			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}

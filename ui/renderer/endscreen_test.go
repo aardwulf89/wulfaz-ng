@@ -116,3 +116,20 @@ func TestStripCards(t *testing.T) {
 		t.Errorf("between fights StripCards = %d, want 3", got)
 	}
 }
+
+func TestTitleCards(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		v    TitleView
+		want []TitleCard
+	}{
+		{"no save", TitleView{}, []TitleCard{{Index: 1, Label: "New Campaign"}}},
+		{"save", TitleView{Continue: true}, []TitleCard{{Index: 0, Label: "Continue"}, {Index: 1, Label: "New Campaign"}}},
+		{"confirm", TitleView{Continue: true, Confirm: true}, []TitleCard{{Index: 0, Label: "Continue"}, {Index: 1, Label: "Replace saved campaign?"}}},
+		{"confirm unusable", TitleView{Confirm: true}, []TitleCard{{Index: 1, Label: "Replace saved campaign?"}}},
+	} {
+		if got := TitleCards(tc.v); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}

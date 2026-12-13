@@ -46,6 +46,9 @@ type App struct {
 	panels          lightPanels           // Open explanation and die panels (spec M G5: view state, not Model)
 	buttonPressed   bool                  // The left button went down on the target button and is down still
 	input           inputSource           // Keyboard and mouse for combat; nil reads Ebitengine (see in)
+	savePath        string                // Where the campaign is saved; "" = saving is off (title.go)
+	title           titleState            // The title screen's view of the save (view state, not Model)
+	titleLoaded     bool                  // title was read for the current visit to the title
 }
 
 // nextSeed is a new run's seed: WULFAZ_SEED when it parses as an int64,
@@ -63,7 +66,8 @@ func nextSeed() int64 {
 // would silence this one's fight 1.
 func (a *App) startCampaign() {
 	a.impacts = impactTracker{}
-	if err := a.rt.Send(model.CampaignStarted{Seed: nextSeed(), Content: a.registry.Snapshot(), Roster: a.buildInitialRoster()}); err != nil {
+	a.titleLoaded = false // the next visit to the title reads the save afresh
+	if err := a.rt.Send(model.CampaignStarted{Seed: nextSeed(), Content: a.registry.Snapshot(), Roster: a.buildInitialRoster(), SavePath: a.savePath}); err != nil {
 		log.Fatalf("start campaign: %v", err)
 	}
 }
@@ -97,6 +101,11 @@ func New() *App {
 		debug:           newDebug(),
 		intent:          newIntentState(),
 	}
+	if path, err := savePath(); err != nil {
+		log.Printf("saving is off: %v", err)
+	} else {
+		a.savePath = path
+	}
 	// Keep the fight as it ended: the rules leave combat at once, the view
 	// plays its last actions from this copy.
 	a.rt.SetObserver(func(msg model.Msg) {
@@ -113,6 +122,7 @@ func (a *App) Update() error {
 	a.updateHoveredUnit()
 
 	// Sync UI state from model
+	a.syncTitle()
 	a.syncUIState()
 
 	// Update stats display based on hover
@@ -166,7 +176,7 @@ func (a *App) Draw(screen *ebiten.Image) {
 		Strength:    a.intent.strengths(now),
 		Panels:      a.panels.stack,
 		ButtonShown: renderer.TargetButtonShown(m.Combat, m.Settings),
-	})
+	}, a.title.view())
 	a.drawDebugOverlay(screen)
 	if a.shots != nil {
 		a.shots.take(screen)
@@ -238,6 +248,9 @@ func (a *App) syncUIState() {
 
 	case model.PhaseMenu, model.PhaseHub, model.PhaseExpeditionEnded, model.PhaseCampaignWon:
 		s := screenSidebar(a.shown())
+		if a.shown().Phase == model.PhaseMenu {
+			s = titleSidebar(a.title)
+		}
 		a.gameUI.SetRoundText(s.Round)
 		a.gameUI.SetKeysText(s.Keys)
 		a.gameUI.SetHintText(s.Hint)
@@ -384,7 +397,12 @@ func (a *App) pollInput() {
 			}
 			return
 		}
-		// Title, results and victory screens: ESC exits the game.
+		// Title, results and victory screens: ESC exits the game (on the
+		// title it first backs out of a New Campaign confirm).
+		if a.shown().Phase == model.PhaseMenu && a.title.confirm {
+			a.chooseTitle(titleCancel)
+			return
+		}
 		switch a.shown().Phase {
 		case model.PhaseMenu, model.PhaseExpeditionEnded, model.PhaseCampaignWon:
 			a.exit = true
@@ -399,9 +417,7 @@ func (a *App) pollInput() {
 
 	switch a.shown().Phase {
 	case model.PhaseMenu:
-		if a.screenCardTriggered() {
-			a.startCampaign()
-		}
+		a.pollTitleInput()
 	case model.PhaseCombat:
 		switch a.shown().Combat.Phase {
 		case model.CombatActive:
@@ -424,22 +440,53 @@ func (a *App) pollInput() {
 	}
 }
 
-// screenCardTriggered reports SPACE, Enter, or a click on the title or end
-// screen's one card.
+// screenCardTriggered reports SPACE, Enter, or a click on the end screen's
+// one card.
 func (a *App) screenCardTriggered() bool {
 	if inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
 		return true
 	}
+	_, ok := a.clickedCard()
+	return ok
+}
+
+// clickedCard reports the index of the screen card the left button was just
+// pressed on.
+func (a *App) clickedCard() (int, bool) {
 	if !inpututil.IsMouseButtonJustPressed(ebiten.MouseButtonLeft) {
-		return false
+		return 0, false
 	}
 	pt := image.Pt(ebiten.CursorPosition())
 	for _, r := range a.hitRegions {
 		if r.Type == "card" && pt.In(r.Rect) {
-			return true
+			return r.Index, true
 		}
 	}
-	return false
+	return 0, false
+}
+
+// pollTitleInput maps the title's keys and cards to choices: SPACE/Enter
+// continue when a save loads (else, or while confirming, New Campaign); N
+// is New Campaign; card 0 is Continue, card 1 New Campaign.
+func (a *App) pollTitleInput() {
+	switch {
+	case inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter):
+		if a.title.canContinue && !a.title.confirm {
+			a.chooseTitle(titleContinue)
+		} else {
+			a.chooseTitle(titleNew)
+		}
+	case inpututil.IsKeyJustPressed(ebiten.KeyN):
+		a.chooseTitle(titleNew)
+	default:
+		if i, ok := a.clickedCard(); ok {
+			if i == 0 {
+				a.chooseTitle(titleContinue)
+			} else {
+				a.chooseTitle(titleNew)
+			}
+		}
+	}
 }
 
 // pollPauseMenuInput handles arrow-key navigation of the pause settings menu.
@@ -1023,11 +1070,15 @@ type sidebarText struct{ Round, Keys, Hint string }
 func screenSidebar(m tea.Model) sidebarText {
 	switch m.Phase {
 	case model.PhaseHub:
-		return sidebarText{Round: "HUB", Keys: "1-5=Zone  ESC=Title", Hint: "Pick a zone. Drag items between slots and bag"}
+		hint := "Pick a zone. Drag items between slots and bag"
+		if m.SaveNotice != "" {
+			hint = m.SaveNotice
+		}
+		return sidebarText{Round: "HUB", Keys: "1-5=Zone  ESC=Title", Hint: hint}
 	case model.PhaseExpeditionEnded:
 		return sidebarText{Round: "EXPEDITION OVER", Keys: "SPACE=Hub  ESC=Quit"}
 	case model.PhaseCampaignWon:
-		return sidebarText{Round: "CAMPAIGN WON", Keys: "SPACE=Title  ESC=Quit"}
+		return sidebarText{Round: "CAMPAIGN WON", Keys: "SPACE=Title  ESC=Quit", Hint: m.SaveNotice}
 	case model.PhaseMenu, model.PhaseCombat, model.PhaseInterCombat:
 	}
 	return sidebarText{Round: "WULFAZ", Keys: "SPACE=Start  ESC=Quit"}
