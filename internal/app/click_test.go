@@ -372,13 +372,13 @@ func TestTargetAt(t *testing.T) {
 	regions := append([]renderer.HitRegion{
 		{Rect: image.Rect(10, 150, 30, 170), Type: "die", UnitID: "H", DieIndex: 0},
 	}, panelRegions(nil)...)
-	if got, want := targetAt(regions, die, true), targetAt(regions, ptH, true); got != want {
+	if got, want := targetAt(regions, nil, die, true), targetAt(regions, nil, ptH, true); got != want {
 		t.Errorf("die target = %+v, want H's unit target %+v", got, want)
 	}
-	if targetAt(regions, ptE1, true) == targetAt(regions, ptH, true) {
+	if targetAt(regions, nil, ptE1, true) == targetAt(regions, nil, ptH, true) {
 		t.Error("e1 and H are the same target")
 	}
-	if got := targetAt(regions, ptEmpty, true); got != (clickTarget{inArea: true}) {
+	if got := targetAt(regions, nil, ptEmpty, true); got != (clickTarget{inArea: true}) {
 		t.Errorf("empty board = %+v, want empty in area", got)
 	}
 }
@@ -422,7 +422,7 @@ func TestClickTracker(t *testing.T) {
 			if !tt.noPress {
 				in.press(button, tt.press)
 				if !tt.sameFrame {
-					c.update(in, regions, inArea, active)
+					c.update(in, regions, nil, inArea, active)
 					in.frame()
 				}
 			}
@@ -432,7 +432,7 @@ func TestClickTracker(t *testing.T) {
 			if tt.releaseScope != (clickScope{}) {
 				scope = tt.releaseScope
 			}
-			c.update(in, regions, inArea, scope)
+			c.update(in, regions, nil, inArea, scope)
 			pt, ok := c.clicked(button)
 			if ok != tt.want || ok && pt != tt.release {
 				t.Errorf("clicked = %v, %v; want %v, %v", pt, ok, tt.release, tt.want)
@@ -445,7 +445,7 @@ func TestClickTracker(t *testing.T) {
 				t.Error("the other button clicked too")
 			}
 			in.frame()
-			c.update(in, regions, inArea, scope)
+			c.update(in, regions, nil, inArea, scope)
 			if _, ok := c.clicked(button); ok {
 				t.Error("click still fired a frame later")
 			}
@@ -464,5 +464,33 @@ func TestTrackClicks(t *testing.T) {
 	clickAt(a, in, ebiten.MouseButtonLeft, ptEmpty)
 	if _, ok := a.clicks.clicked(ebiten.MouseButtonLeft); ok {
 		t.Error("a click on empty space outside the game area fired")
+	}
+}
+
+// A panel whose stack index shifts between press and release (a closing
+// panel below it is pruned) is still the same target: panels match by unit
+// and kind, not by stack index.
+func TestClickTracker_PanelIndexShift(t *testing.T) {
+	closing := diePanel("H")
+	closing.ClosingAt = 1
+	before := []renderer.LightPanel{closing, exp("e1")}
+	after := []renderer.LightPanel{exp("e1")}
+	in := newFakeInput()
+	inArea := func(int, int) bool { return true }
+	scope := clickScope{Phase: model.PhaseCombat, Combat: model.CombatActive}
+	var c clickTracker
+	in.press(ebiten.MouseButtonLeft, panelBodyPt(1))
+	c.update(in, panelRegions(before), before, inArea, scope)
+	in.frame()
+	in.cursor = panelBodyPt(0)
+	in.release(ebiten.MouseButtonLeft)
+	c.update(in, panelRegions(after), after, inArea, scope)
+	if _, ok := c.clicked(ebiten.MouseButtonLeft); !ok {
+		t.Error("no click on the explanation after the panel below it was pruned")
+	}
+	// A die panel and its unit's explanation are different targets.
+	stack := []renderer.LightPanel{diePanel("H"), exp("H")}
+	if targetAt(panelRegions(stack), stack, panelBodyPt(0), true) == targetAt(panelRegions(stack), stack, panelBodyPt(1), true) {
+		t.Error("H's die panel and its explanation are the same target")
 	}
 }

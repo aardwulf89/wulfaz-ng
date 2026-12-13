@@ -28,15 +28,22 @@ type clickTarget struct {
 // targetAt is the target at pt: the first region containing it, as the
 // renderer orders them. A unit's die regions are the unit's own target, so a
 // die that moves within its hero's box between press and release still
-// matches. With no region, the target is empty board, inside the game area
-// or not.
-func targetAt(regions []renderer.HitRegion, pt image.Point, inArea bool) clickTarget {
+// matches. A light panel is its unit and kind, not its index in stack, which
+// shifts when a closing panel below it is pruned. With no region, the target
+// is empty board, inside the game area or not.
+func targetAt(regions []renderer.HitRegion, stack []renderer.LightPanel, pt image.Point, inArea bool) clickTarget {
 	r, ok := regionAt(regions, pt)
 	switch {
 	case !ok:
 		return clickTarget{inArea: inArea}
 	case r.Type == "die" || r.Type == "unit":
 		return clickTarget{Type: "unit", UnitID: r.UnitID, DieIndex: -1}
+	case r.Type == "lightpanel":
+		kind := -1
+		if r.Index >= 0 && r.Index < len(stack) {
+			kind = int(stack[r.Index].Kind)
+		}
+		return clickTarget{Type: r.Type, UnitID: r.UnitID, DieIndex: -1, Index: kind}
 	default:
 		return clickTarget{Type: r.Type, UnitID: r.UnitID, DieIndex: r.DieIndex, Index: r.Index, Loc: r.Loc}
 	}
@@ -93,10 +100,10 @@ type clickTracker struct {
 }
 
 // update steps the tracker once per frame, before any input handling.
-// regions are last frame's hit regions; inArea tells the game area apart
-// from the sidebar.
-func (c *clickTracker) update(in inputSource, regions []renderer.HitRegion, inArea func(x, y int) bool, scope clickScope) {
-	at := func(pt image.Point) clickTarget { return targetAt(regions, pt, inArea(pt.X, pt.Y)) }
+// regions are last frame's hit regions and stack the light panels they were
+// drawn from; inArea tells the game area apart from the sidebar.
+func (c *clickTracker) update(in inputSource, regions []renderer.HitRegion, stack []renderer.LightPanel, inArea func(x, y int) bool, scope clickScope) {
+	at := func(pt image.Point) clickTarget { return targetAt(regions, stack, pt, inArea(pt.X, pt.Y)) }
 	c.left.step(in, ebiten.MouseButtonLeft, at, scope)
 	c.right.step(in, ebiten.MouseButtonRight, at, scope)
 }
@@ -115,5 +122,5 @@ func (c *clickTracker) clicked(b ebiten.MouseButton) (image.Point, bool) {
 
 // trackClicks steps the app's click tracker over this frame's input.
 func (a *App) trackClicks() {
-	a.clicks.update(a.in(), a.hitRegions, a.gameUI.IsMouseInGameArea, scopeOf(a.shown()))
+	a.clicks.update(a.in(), a.hitRegions, a.panels.stack, a.gameUI.IsMouseInGameArea, scopeOf(a.shown()))
 }
