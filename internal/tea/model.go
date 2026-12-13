@@ -756,7 +756,7 @@ func (m Model) handleDieSelected(msg model.DieSelected) (Model, model.Cmd) {
 		return m, nil
 	}
 	// A mana face has no target: it is used by ManaDieUsed (spec K)
-	if manaReady(m.Combat.RolledDice[msg.UnitID]) {
+	if ManaReady(m.Combat.RolledDice[msg.UnitID]) {
 		return m, nil
 	}
 

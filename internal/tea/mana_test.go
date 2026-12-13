@@ -225,8 +225,8 @@ func TestManaReady(t *testing.T) {
 		{"none", entity.RolledDie{}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := manaReady(tc.rd); got != tc.want {
-				t.Errorf("manaReady = %v, want %v", got, tc.want)
+			if got := ManaReady(tc.rd); got != tc.want {
+				t.Errorf("ManaReady = %v, want %v", got, tc.want)
 			}
 		})
 	}

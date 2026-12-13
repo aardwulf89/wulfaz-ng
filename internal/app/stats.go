@@ -189,7 +189,7 @@ func formatShields(unit entity.Unit) string {
 }
 
 // getDiceFaces returns the unit's die faces for display.
-// Returns nil if unit has no dice or first die has < 6 faces.
+// Returns nil if the die has fewer than 6 faces.
 func getDiceFaces(unit entity.Unit) []entity.DieFace {
 	if len(unit.Die.Faces) < 6 {
 		return nil

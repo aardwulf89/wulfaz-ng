@@ -14,9 +14,12 @@ import (
 
 // Resolve returns the events action has on combat. It does no validation:
 // Update checks the action before it asks for a resolve. The face is the
-// source's rolled die as it shows, fired or not. A blank face, a mana face
-// or an unknown spell resolves to no events.
+// source's rolled die as it shows, fired or not. A blank face, a mana face,
+// an unknown spell or an action with no target resolves to no events.
 func Resolve(combat model.CombatModel, action model.Action) []model.Event {
+	if action.TargetUnitID == "" {
+		return nil // an enemy whose target map has no entry for its face
+	}
 	f, ok := actionFace(combat, action)
 	if !ok {
 		return nil

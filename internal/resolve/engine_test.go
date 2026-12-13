@@ -148,6 +148,11 @@ func TestResolve(t *testing.T) {
 			want:   []model.Event{{Kind: model.EventShielded, TargetUnitID: "p1", Value: model.BurstValue}},
 		},
 		{
+			name:   "enemy action with no target",
+			combat: combatWith(heroes(), foes(0), die("e1", entity.DieShield, 2)),
+			action: model.Action{SourceUnitID: "e1"},
+		},
+		{
 			name:   "unknown spell",
 			combat: combatWith(heroes(), foes(0), nil),
 			action: model.Action{Spell: "x", TargetUnitID: "e1"},
@@ -208,6 +213,12 @@ func TestApply(t *testing.T) {
 			target: unitWith("p1", 5, 10, -1),
 			events: []model.Event{{Kind: model.EventShielded, TargetUnitID: "p1", Value: 2}},
 			want:   []want{{"shields", 2, true}},
+		},
+		{
+			name:   "damage on a unit without shields attr absorbs nothing",
+			target: unitWith("p1", 10, 10, -1),
+			events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "p1", Value: 3}},
+			want:   []want{{"health", 7, true}, {"shields", 0, false}},
 		},
 		{
 			name:   "events apply in order",

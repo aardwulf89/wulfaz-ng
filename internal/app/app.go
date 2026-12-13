@@ -896,8 +896,7 @@ func spellKeyAction(combat model.CombatModel) (tea.ActionKey, bool) {
 // manaUsable reports whether player unit id's die shows an unused mana
 // face: using it pools the mana, with no target (spec K).
 func manaUsable(combat model.CombatModel, id string) bool {
-	rd := combat.RolledDice[id]
-	return !combat.ActivatedDice[id] && !rd.Fired && rd.Type() == entity.DieMana
+	return !combat.ActivatedDice[id] && tea.ManaReady(combat.RolledDice[id])
 }
 
 // emptySpaceClick deselects once the selected unit's die is spent.

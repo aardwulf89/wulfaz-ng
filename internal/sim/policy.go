@@ -308,7 +308,7 @@ func pickZone(m tea.Model, acts []tea.Action, rng *rand.Rand) int {
 	return low[rng.Intn(len(low))]
 }
 
-// keepable: no die of the unit shows a blank face.
+// keepable: the unit has a rolled die that is unlocked and not blank.
 func keepable(rolled map[string]entity.RolledDie, id string) bool {
 	rd, ok := rolled[id]
 	return ok && !rd.Locked && rd.Type() != entity.DieBlank

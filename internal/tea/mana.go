@@ -17,9 +17,9 @@ func turnSpent(c model.CombatModel) bool {
 	return allPlayerDiceActivated(c) && c.Mana < model.BurstCost
 }
 
-// manaReady reports whether rd shows an unused mana face: using it is a
+// ManaReady reports whether rd shows an unused mana face: using it is a
 // ManaDieUsed, not a selection (spec K).
-func manaReady(rd entity.RolledDie) bool {
+func ManaReady(rd entity.RolledDie) bool {
 	return !rd.Fired && rd.Type() == entity.DieMana
 }
 
@@ -27,7 +27,7 @@ func (m Model) handleManaDieUsed(msg model.ManaDieUsed) (Model, model.Cmd) {
 	if !m.isValidDiceInteraction(msg.UnitID, model.DicePhasePlayerCommand) || !AllPlayerDiceLocked(m.Combat) {
 		return m, nil
 	}
-	if m.Combat.ActivatedDice[msg.UnitID] || !manaReady(m.Combat.RolledDice[msg.UnitID]) {
+	if m.Combat.ActivatedDice[msg.UnitID] || !ManaReady(m.Combat.RolledDice[msg.UnitID]) {
 		return m, nil
 	}
 	if u := findUnitByID(m.Combat, msg.UnitID); u == nil || !u.IsAlive() {

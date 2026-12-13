@@ -151,7 +151,7 @@ func (c columns) pack(units []entity.Unit, player bool) map[string]image.Rectang
 	return out
 }
 
-// anchor returns the dice anchor for n dice on panel r.
+// anchor returns the anchor of the unit's die on panel r.
 func (c columns) anchor(r image.Rectangle, player bool) DiceAnchor {
 	span := DieBoxSize
 	if !player {
