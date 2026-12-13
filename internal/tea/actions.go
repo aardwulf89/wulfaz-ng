@@ -27,6 +27,7 @@ type ActionKey struct {
 	Index, Delta int           // ChoiceSelected.Index; PauseMenuNavigated/SettingValueCycled.Delta
 	Loc          model.ItemLoc // ItemDragStarted.From / ItemDropped.To
 	Spell        string        // SpellSelected.Spell / SpellCast.Spell
+	Zone         string        // ZoneSelected.ZoneID
 }
 
 // KeyFor returns k with Type set to T's type name.
@@ -68,6 +69,8 @@ func (a Action) Label() string {
 		parts = append(parts, k.Unit+">"+k.Target)
 	case k.Unit != "":
 		parts = append(parts, k.Unit)
+	case k.Zone != "":
+		parts = append(parts, k.Zone)
 	}
 	switch k.Type {
 	case "ChoiceSelected":
@@ -118,6 +121,8 @@ func KeyOf(msg model.Msg) ActionKey {
 		k.Loc = m.From
 	case model.ItemDropped:
 		k.Loc = m.To
+	case model.ZoneSelected:
+		k.Zone = m.ZoneID
 	default: // the type name alone keys the action
 	}
 	return k
@@ -208,18 +213,19 @@ func candidates(m Model, now int64) []candidate {
 	case model.PhaseMenu:
 	case model.PhaseCampaignWon:
 		meta(model.TitleReturned{})
+	case model.PhaseExpeditionEnded:
+		play(model.ResultsClosed{})
+	case model.PhaseHub:
+		for _, z := range m.Content.Route.HubOrder() {
+			play(model.ZoneSelected{ZoneID: z.ID})
+		}
+		out = append(out, itemCandidates(m)...)
+		meta(model.CampaignLeft{})
 	case model.PhaseInterCombat:
 		for i := range 3 {
 			play(model.ChoiceSelected{Index: i})
 		}
-		for _, loc := range itemLocs(m, len(m.Bag)) {
-			play(model.ItemDragStarted{From: loc})
-		}
-		for _, loc := range itemLocs(m, len(m.Bag)+1) {
-			play(model.ItemDropped{To: loc})
-		}
-		play(model.ItemDropped{To: model.ItemLoc{Kind: model.ItemLocNone}})
-		play(model.ItemDragCancelled{})
+		out = append(out, itemCandidates(m)...)
 		meta(model.ExpeditionAbandoned{})
 	case model.PhaseCombat:
 		c := m.Combat
@@ -266,6 +272,21 @@ func candidates(m Model, now int64) []candidate {
 			// No actions listed: the player can't act in these phases.
 		}
 	}
+	return out
+}
+
+// itemCandidates lists the item-drag inputs: starts, drops and the cancel.
+func itemCandidates(m Model) []candidate {
+	var out []candidate
+	play := func(msg model.Msg) { out = append(out, candidate{msg, CategoryPlay}) }
+	for _, loc := range itemLocs(m, len(m.Bag)) {
+		play(model.ItemDragStarted{From: loc})
+	}
+	for _, loc := range itemLocs(m, len(m.Bag)+1) {
+		play(model.ItemDropped{To: loc})
+	}
+	play(model.ItemDropped{To: model.ItemLoc{Kind: model.ItemLocNone}})
+	play(model.ItemDragCancelled{})
 	return out
 }
 

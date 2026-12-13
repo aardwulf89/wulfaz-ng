@@ -3,15 +3,14 @@ package tea
 import (
 	"encoding/json"
 	"reflect"
-	"strings"
 	"testing"
 
 	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 )
 
-// interModel is a between-fights model after fight 1 of testContent's
-// 4-fight route.
+// interModel is a between-fights model after fight 1 of an expedition into
+// testContent's 2-fight zone z1.
 func interModel(choice model.ChoiceType) Model {
 	return Model{
 		Version:      1,
@@ -21,6 +20,13 @@ func interModel(choice model.ChoiceType) Model {
 		Content:      testContent(),
 		PlayerRoster: damagedRoster(),
 		ChoiceType:   choice,
+		Campaign: model.Campaign{
+			Cleared:     map[string]bool{},
+			Expeditions: 1,
+			ZoneID:      "z1",
+			HasSnapshot: true,
+			Snapshot:    model.PartySnapshot{Roster: damagedRoster(), Equipped: map[string][2]string{}},
+		},
 	}
 }
 
@@ -28,11 +34,11 @@ func interModel(choice model.ChoiceType) Model {
 func fightCardModel() Model {
 	m := interModel(model.ChoiceFight)
 	m.CurrentEncounterID = "z1_a"
-	m, _ = m.Update(DrawNextFight(m.Content, m.Seed, 2, 1, "z1_a")())
+	m, _ = m.Update(DrawNextFight(m.Content, m.ExpeditionSeed(), "z1", 2, 1, "z1_a")())
 	return m
 }
 
-// combatModel is a model fighting fight n of testContent.
+// combatModel is a model fighting fight n of interModel's expedition.
 func combatModel(n int) Model {
 	m := interModel(model.ChoiceFight)
 	m.Phase = model.PhaseCombat
@@ -46,21 +52,6 @@ func setHealth(u entity.Unit, hp int) entity.Unit {
 	attr := u.Attributes["health"]
 	attr.Base = hp
 	return withAttribute(u, "health", attr)
-}
-
-func TestCampaignStarted_DrawsFirstFightCard(t *testing.T) {
-	m := Model{Version: 1, Phase: model.PhaseMenu, Seed: 3}
-	m, cmd := m.Update(model.CampaignStarted{Content: testContent(), Roster: damagedRoster()})
-	if len(m.PlayerRoster) != 2 || len(m.Content.Encounters) != 5 {
-		t.Fatal("CampaignStarted must store roster and content")
-	}
-	if m.Phase != model.PhaseInterCombat || m.ChoiceType != model.ChoiceFight || m.FightNumber != 0 {
-		t.Fatalf("got phase=%d choice=%d fight=%d, want the fight card before fight 1", m.Phase, m.ChoiceType, m.FightNumber)
-	}
-	f := nextFight(t, cmd)
-	if f.Fight != 1 || f.Boss || (f.EncounterID != "z1_a" && f.EncounterID != "z1_b") {
-		t.Errorf("first card = %+v, want a normal Zone One fight 1", f)
-	}
 }
 
 func TestNextFightDrawn_ThenChoiceStartsCombat(t *testing.T) {
@@ -110,17 +101,6 @@ func TestCombatEnded_RewardParity(t *testing.T) {
 		if kinds := optionKinds(cmd()); len(kinds) == 0 || kinds[0] != want {
 			t.Errorf("fight %d: reward kinds %v, want %s", fight, kinds, want)
 		}
-	}
-}
-
-func TestCombatEnded_LastFightNoReward(t *testing.T) {
-	m := combatModel(4) // testContent's route has 4 fights
-	m, cmd := m.Update(model.CombatEnded{Victor: model.VictorPlayer})
-	if cmd != nil {
-		t.Errorf("winning the last fight must draw nothing, got %T", cmd())
-	}
-	if m.Phase != model.PhaseCampaignWon {
-		t.Errorf("phase = %d, want PhaseCampaignWon after the last fight", m.Phase)
 	}
 }
 
@@ -212,7 +192,7 @@ func TestChoiceSelected_IndexOutOfRange(t *testing.T) {
 
 func TestModel_JSONMarshal(t *testing.T) {
 	m := fightCardModel()
-	m.RewardOptions = DrawRewardOptions(m.Content, 1, m.PlayerRoster, false, 1, 2)().(model.RewardOptionsDrawn).Options
+	m.RewardOptions = DrawRewardOptions(m.Content, 1, m.PlayerRoster, DueItems, 1, 2)().(model.RewardOptionsDrawn).Options
 	if _, err := json.Marshal(m); err != nil {
 		t.Errorf("json.Marshal(model): %v", err)
 	}
@@ -251,59 +231,6 @@ func TestCombatEnded_Win_ClearsShields(t *testing.T) {
 	}
 }
 
-// TestRunLoop_RealContent drives the shipped templates through the Runtime
-// the way the app does, winning every fight of the route: each card is the
-// right fight and zone, bosses close each zone, rewards alternate level-up /
-// item, and the party is fully leveled before the final boss.
-func TestRunLoop_RealContent(t *testing.T) {
-	content := realContent(t)
-	roster, err := StartingRoster(content)
-	if err != nil {
-		t.Fatal(err)
-	}
-	last := content.Route.Length()
-
-	r := NewRuntime(Model{Version: 1, Phase: model.PhaseMenu})
-	r.dispatch(model.CampaignStarted{Seed: 21, Content: content, Roster: roster})
-	for n := 1; n <= last; n++ {
-		if r.model.Phase != model.PhaseInterCombat || !r.model.HasNextFight {
-			t.Fatalf("fight %d: no fight card (phase %d)", n, r.model.Phase)
-		}
-		card := r.model.NextFight
-		zone, boss, _ := content.Route.FightAt(n)
-		if card.Fight != n || card.Boss != boss || card.ZoneName != zone.Name {
-			t.Fatalf("fight %d card = %+v, want zone %s boss %v", n, card, zone.Name, boss)
-		}
-		r.dispatch(model.ChoiceSelected{Index: 0})
-		if r.model.Phase != model.PhaseCombat || r.model.FightNumber != n {
-			t.Fatalf("fight %d: phase=%d fight=%d", n, r.model.Phase, r.model.FightNumber)
-		}
-		r.dispatch(model.CombatEnded{Victor: model.VictorPlayer})
-		if n == last {
-			break
-		}
-		if r.model.ChoiceType != model.ChoiceReward || len(r.model.RewardOptions) == 0 {
-			t.Fatalf("after fight %d: choice=%d options=%d, want a reward screen", n, r.model.ChoiceType, len(r.model.RewardOptions))
-		}
-		want := model.KindItem
-		if n%2 == 1 {
-			want = model.KindLevelUp
-		}
-		if got := r.model.RewardOptions[0].Kind; got != want {
-			t.Fatalf("after fight %d: reward kind %s, want %s", n, got, want)
-		}
-		r.dispatch(model.ChoiceSelected{Index: 0})
-	}
-	if r.model.HasNextFight || r.model.ChoiceType == model.ChoiceReward && r.model.Phase == model.PhaseInterCombat {
-		t.Error("the run must not continue past the last fight")
-	}
-	for _, u := range r.model.PlayerRoster {
-		if !strings.HasSuffix(u.TemplateID, "_3") {
-			t.Errorf("%s ends the run as %s, want level 3", u.ID, u.TemplateID)
-		}
-	}
-}
-
 func TestCampaignStarted_SetsSeedFromMsg(t *testing.T) {
 	m := Model{Version: 1, Phase: model.PhaseMenu, Seed: 1}
 	m, _ = m.Update(model.CampaignStarted{Seed: 42, Content: testContent(), Roster: damagedRoster()})
@@ -312,60 +239,22 @@ func TestCampaignStarted_SetsSeedFromMsg(t *testing.T) {
 	}
 }
 
-func TestCombatEnded_DefeatRecordsResult(t *testing.T) {
-	m := combatModel(3)
-	m.CurrentEncounterID = "z2_a"
-	m, cmd := m.Update(model.CombatEnded{Victor: model.VictorEnemy})
-	want := model.RunResult{Victory: false, Fight: 3, ZoneName: "Zone Two", LostTo: "Orc Pair"}
-	if m.Phase != model.PhaseCampaignWon || m.Result != want || cmd != nil {
-		t.Errorf("phase %d result %+v cmd %v, want PhaseCampaignWon %+v nil", m.Phase, m.Result, cmd != nil, want)
-	}
-}
-
-func TestCombatEnded_VictoryAtRouteEnd(t *testing.T) {
-	m := combatModel(4)
-	m.CurrentEncounterID = "z2_boss"
-	m, cmd := m.Update(model.CombatEnded{Victor: model.VictorPlayer})
-	want := model.RunResult{Victory: true, Fight: 4, ZoneName: "Zone Two"}
-	if m.Phase != model.PhaseCampaignWon || m.Result != want || cmd != nil {
-		t.Errorf("phase %d result %+v cmd %v, want PhaseCampaignWon %+v nil", m.Phase, m.Result, cmd != nil, want)
-	}
-}
-
 var vsync = model.Settings{VSync: true}
 
 func titleModel() Model { return Model{Version: 1, Phase: model.PhaseMenu, Settings: vsync} }
 
-func TestExpeditionAbandoned_ReturnsToFreshTitle(t *testing.T) {
-	for _, m := range []Model{interModel(model.ChoiceReward), combatModel(2)} {
-		m.Bag = []string{"a_item"}
-		m.Equipped = map[string][2]string{"player_1": {"b_item", ""}}
-		m.Settings = vsync
-		if got, _ := m.Update(model.ExpeditionAbandoned{}); !reflect.DeepEqual(got, titleModel()) {
-			t.Errorf("from phase %d: got %+v, want a fresh title model", m.Phase, got)
-		}
-	}
-}
-
-func TestTitleReturned_ReturnsToFreshTitle(t *testing.T) {
-	m := combatModel(3)
-	m.Settings = vsync
-	m, _ = m.Update(model.CombatEnded{Victor: model.VictorEnemy})
-	if got, _ := m.Update(model.TitleReturned{}); !reflect.DeepEqual(got, titleModel()) {
-		t.Errorf("got %+v, want a fresh title model", got)
-	}
-}
-
-func TestNewRunAfterEnd_NothingCarries(t *testing.T) {
+func TestNewCampaignAfterLeaving_NothingCarries(t *testing.T) {
 	start := model.CampaignStarted{Seed: 7, Content: testContent(), Roster: damagedRoster()}
 	r := &Runtime{model: titleModel()}
 	r.dispatch(start)
+	r.dispatch(model.ZoneSelected{ZoneID: "z1"})
 	r.dispatch(model.ChoiceSelected{Index: 0})
 	r.dispatch(model.CombatEnded{Victor: model.VictorEnemy})
-	if r.model.Phase != model.PhaseCampaignWon {
-		t.Fatalf("phase %d after defeat, want PhaseCampaignWon", r.model.Phase)
+	r.dispatch(model.ResultsClosed{})
+	if r.model.Phase != model.PhaseHub || r.model.Campaign.Expeditions != 1 {
+		t.Fatalf("phase %d expeditions %d after a defeat, want the hub after 1", r.model.Phase, r.model.Campaign.Expeditions)
 	}
-	r.dispatch(model.TitleReturned{})
+	r.dispatch(model.CampaignLeft{})
 	r.dispatch(start)
 
 	fresh := &Runtime{model: titleModel()}
@@ -381,16 +270,9 @@ func TestStaleCombatMsgsAfterAbandon(t *testing.T) {
 		model.CombatEnded{Victor: model.VictorPlayer},
 		model.RoundStarted{Round: 2},
 	} {
-		if got, _ := m.Update(msg); got.Phase != model.PhaseMenu || got.FightNumber != 0 {
-			t.Errorf("%T after abandon: phase %d fight %d, want title, fight 0", msg, got.Phase, got.FightNumber)
+		if got, cmd := m.Update(msg); !reflect.DeepEqual(got, m) || cmd != nil {
+			t.Errorf("%T after abandon changed the results screen", msg)
 		}
-	}
-}
-
-func TestRunEndedModel_Marshals(t *testing.T) {
-	m, _ := combatModel(3).Update(model.CombatEnded{Victor: model.VictorEnemy})
-	if _, err := json.Marshal(m); err != nil {
-		t.Errorf("json.Marshal(model): %v", err)
 	}
 }
 

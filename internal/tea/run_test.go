@@ -52,7 +52,7 @@ func testContent() template.Content {
 		},
 		Route: template.Route{ID: "t", Zones: []template.Zone{
 			{ID: "z1", Name: "Zone One", Fights: 2},
-			{ID: "z2", Name: "Zone Two", Fights: 2},
+			{ID: "z2", Name: "Zone Two", Fights: 2, Requires: []string{"z1"}},
 		}},
 		Encounters: []template.EncounterTemplate{
 			{ID: "z1_a", Name: "Goblin Pair", Zone: "z1", Units: []string{"goblin", "goblin"}},
@@ -92,14 +92,14 @@ func encounterByID(c template.Content, id string) template.EncounterTemplate {
 func TestDrawRewardOptions_Deterministic(t *testing.T) {
 	c := testContent()
 	roster := damagedRoster()
-	a := DrawRewardOptions(c, 42, roster, false, 1, 3)()
-	b := DrawRewardOptions(c, 42, roster, false, 1, 3)()
+	a := DrawRewardOptions(c, 42, roster, DueItems, 1, 3)()
+	b := DrawRewardOptions(c, 42, roster, DueItems, 1, 3)()
 	if !reflect.DeepEqual(a, b) {
 		t.Fatal("same inputs produced different options")
 	}
 	differs := false
 	for draw := 4; draw < 9; draw++ {
-		if !reflect.DeepEqual(a, DrawRewardOptions(c, 42, roster, false, 1, draw)()) {
+		if !reflect.DeepEqual(a, DrawRewardOptions(c, 42, roster, DueItems, 1, draw)()) {
 			differs = true
 		}
 	}
@@ -108,7 +108,7 @@ func TestDrawRewardOptions_Deterministic(t *testing.T) {
 	}
 	lc := lineContent()
 	lr := lineRoster(lc, "alpha", "alpha", "beta")
-	if !reflect.DeepEqual(DrawRewardOptions(lc, 42, lr, true, 1, 3)(), DrawRewardOptions(lc, 42, lr, true, 1, 3)()) {
+	if !reflect.DeepEqual(DrawRewardOptions(lc, 42, lr, DueLevelUp, 1, 3)(), DrawRewardOptions(lc, 42, lr, DueLevelUp, 1, 3)()) {
 		t.Error("same inputs produced different level-up options")
 	}
 }
@@ -180,7 +180,7 @@ func nextFight(t *testing.T, cmd model.Cmd) model.FightOption {
 }
 
 func TestDrawNextFight_NormalFight(t *testing.T) {
-	f := nextFight(t, DrawNextFight(testContent(), 9, 1, 1, ""))
+	f := nextFight(t, DrawNextFight(testContent(), 9, "z1", 1, 1, ""))
 	if f.Fight != 1 || f.Boss || f.ZoneName != "Zone One" || (f.EncounterID != "z1_a" && f.EncounterID != "z1_b") {
 		t.Errorf("fight 1 = %+v, want a normal Zone One encounter", f)
 	}
@@ -212,7 +212,7 @@ func TestInstantiateEncounter_BoardUnitsOnly(t *testing.T) {
 }
 
 func TestDrawNextFight_BossFight(t *testing.T) {
-	f := nextFight(t, DrawNextFight(testContent(), 9, 2, 1, "z1_a"))
+	f := nextFight(t, DrawNextFight(testContent(), 9, "z1", 2, 1, "z1_a"))
 	if f.EncounterID != "z1_boss" || !f.Boss || f.ZoneName != "Zone One" || f.Name != "Ogre Chief" || f.Fight != 2 {
 		t.Errorf("fight 2 = %+v, want the Zone One boss", f)
 	}
@@ -220,47 +220,23 @@ func TestDrawNextFight_BossFight(t *testing.T) {
 
 func TestDrawNextFight_AvoidsPrevious(t *testing.T) {
 	for seed := int64(1); seed <= 50; seed++ {
-		if f := nextFight(t, DrawNextFight(testContent(), seed, 1, 1, "z1_a")); f.EncounterID != "z1_b" {
+		if f := nextFight(t, DrawNextFight(testContent(), seed, "z1", 1, 1, "z1_a")); f.EncounterID != "z1_b" {
 			t.Fatalf("seed %d: got %s, want z1_b (z1_a was the previous fight)", seed, f.EncounterID)
 		}
 	}
 }
 
 func TestDrawNextFight_SingleEncounterPoolRepeats(t *testing.T) {
-	if f := nextFight(t, DrawNextFight(testContent(), 3, 3, 1, "z2_a")); f.EncounterID != "z2_a" {
+	if f := nextFight(t, DrawNextFight(testContent(), 3, "z2", 1, 1, "z2_a")); f.EncounterID != "z2_a" {
 		t.Errorf("got %s, want z2_a: a one-encounter pool repeats", f.EncounterID)
 	}
 }
 
 func TestDrawNextFight_Deterministic(t *testing.T) {
-	a := nextFight(t, DrawNextFight(testContent(), 7, 1, 4, ""))
-	b := nextFight(t, DrawNextFight(testContent(), 7, 1, 4, ""))
+	a := nextFight(t, DrawNextFight(testContent(), 7, "z1", 1, 4, ""))
+	b := nextFight(t, DrawNextFight(testContent(), 7, "z1", 1, 4, ""))
 	if !reflect.DeepEqual(a, b) {
 		t.Error("same seed, fight and draw must draw the same fight")
-	}
-}
-
-func TestRewardIsLevelUp(t *testing.T) {
-	for fight, want := range map[int]bool{1: true, 2: false, 3: true, 18: false, 19: true} {
-		if got := RewardIsLevelUp(fight); got != want {
-			t.Errorf("RewardIsLevelUp(%d) = %v, want %v", fight, got, want)
-		}
-	}
-}
-
-func TestFightLabel(t *testing.T) {
-	c := testContent()
-	if got := FightLabel(c, 3); got != "Fight 3/4 — Zone Two" {
-		t.Errorf("FightLabel(3) = %q", got)
-	}
-	if got := FightLabel(c, 5); got != "" {
-		t.Errorf("FightLabel(5) = %q, want empty past the route", got)
-	}
-}
-
-func TestFightLabel_RealRoute(t *testing.T) {
-	if got := FightLabel(realContent(t), 3); got != "Fight 3/20 — Borderlands" {
-		t.Errorf("got %q", got)
 	}
 }
 
@@ -453,7 +429,7 @@ func levelUpOption(c template.Content, unitID, tid string) model.RewardOption {
 
 func TestRewardDraw_LevelUpDueFallsBackToItem(t *testing.T) {
 	c := lineContent()
-	got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha_3", "beta_2"), true, 1, 1)())
+	got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha_3", "beta_2"), DueLevelUp, 1, 1)())
 	if want := []string{model.KindItem, model.KindItem, model.KindItem}; !reflect.DeepEqual(got, want) {
 		t.Errorf("kinds = %v, want %v", got, want)
 	}
@@ -462,7 +438,7 @@ func TestRewardDraw_LevelUpDueFallsBackToItem(t *testing.T) {
 func TestRewardDraw_ItemDueFallsBackToLevelUp(t *testing.T) {
 	c := lineContent()
 	c.Items = nil
-	got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha", "beta"), false, 1, 1)())
+	got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha", "beta"), DueItems, 1, 1)())
 	if want := []string{model.KindLevelUp, model.KindLevelUp}; !reflect.DeepEqual(got, want) {
 		t.Errorf("kinds = %v, want %v", got, want)
 	}
@@ -471,9 +447,9 @@ func TestRewardDraw_ItemDueFallsBackToLevelUp(t *testing.T) {
 func TestRewardDraw_NeitherEligible(t *testing.T) {
 	c := lineContent()
 	c.Items = nil
-	for _, due := range []bool{true, false} {
+	for _, due := range []RewardDue{DueLevelUp, DueItems} {
 		if got := optionKinds(DrawRewardOptions(c, 1, lineRoster(c, "alpha_3", "beta_2"), due, 1, 1)()); len(got) != 0 {
-			t.Errorf("levelUpDue=%v: kinds = %v, want none", due, got)
+			t.Errorf("due=%d: kinds = %v, want none", due, got)
 		}
 	}
 }

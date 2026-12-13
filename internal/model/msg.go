@@ -51,8 +51,10 @@ type GamePhase int
 const (
 	PhaseMenu GamePhase = iota
 	PhaseCombat
-	PhaseInterCombat // Board visible, rewards/fight as overlays, repositioning enabled
-	PhaseCampaignWon // the run is over; Model.Result says how (spec H)
+	PhaseInterCombat     // Board visible, rewards/fight as overlays, repositioning enabled
+	PhaseCampaignWon     // the final zone's boss is beaten (spec N)
+	PhaseHub             // between expeditions: pick a zone, arrange items
+	PhaseExpeditionEnded // the results screen after an expedition
 )
 
 type ChoiceType int
@@ -111,7 +113,8 @@ type PlayerResumed struct{}
 
 func (PlayerResumed) msgKind() Kind { return KindInput }
 
-// ExpeditionAbandoned signals the player left the run for the title screen.
+// ExpeditionAbandoned signals the player gave up the expedition: its
+// party is restored and the results screen follows.
 type ExpeditionAbandoned struct{}
 
 func (ExpeditionAbandoned) msgKind() Kind { return KindInput }

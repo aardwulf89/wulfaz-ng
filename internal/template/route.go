@@ -103,31 +103,6 @@ func (r Route) FinalZone() (Zone, bool) {
 	return r.Zones[len(r.Zones)-1], true
 }
 
-// Length is the number of fights in a run: the sum of the zones' fights.
-func (r Route) Length() int {
-	n := 0
-	for _, z := range r.Zones {
-		n += z.Fights
-	}
-	return n
-}
-
-// FightAt returns the zone of fight n (1-based) and whether n is that zone's
-// boss fight (its last). ok is false when n is outside 1..Length.
-func (r Route) FightAt(n int) (zone Zone, boss, ok bool) {
-	if n < 1 {
-		return Zone{}, false, false
-	}
-	end := 0
-	for _, z := range r.Zones {
-		end += z.Fights
-		if n <= end {
-			return z, n == end, true
-		}
-	}
-	return Zone{}, false, false
-}
-
 func parseRoute(node *document.Node, filename string) (Route, error) {
 	perr := func(field, msg string) error {
 		return &ParseError{File: filename, Node: "route", Field: field, Message: msg}

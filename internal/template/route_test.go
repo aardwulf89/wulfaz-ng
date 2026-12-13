@@ -14,32 +14,6 @@ func twoZoneRoute() Route {
 	return Route{ID: "classic", Zones: []Zone{{ID: "a", Name: "A", Fights: 4}, {ID: "b", Name: "B", Fights: 1}}}
 }
 
-func TestRoute_FightAt(t *testing.T) {
-	r := twoZoneRoute()
-	if got := r.Length(); got != 5 {
-		t.Fatalf("Length = %d, want 5", got)
-	}
-	cases := []struct {
-		n      int
-		zone   string
-		boss   bool
-		wantOK bool
-	}{
-		{1, "a", false, true},
-		{3, "a", false, true},
-		{4, "a", true, true},
-		{5, "b", true, true}, // a 1-fight zone is all boss
-		{0, "", false, false},
-		{6, "", false, false},
-	}
-	for _, c := range cases {
-		zone, boss, ok := r.FightAt(c.n)
-		if ok != c.wantOK || zone.ID != c.zone || boss != c.boss {
-			t.Errorf("FightAt(%d) = (%q, %v, %v), want (%q, %v, %v)", c.n, zone.ID, boss, ok, c.zone, c.boss, c.wantOK)
-		}
-	}
-}
-
 func TestParseRoute(t *testing.T) {
 	node := parseFirstNode(t, `route id="classic" {
 		zone id="a" name="A" fights=4

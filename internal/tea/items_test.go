@@ -111,7 +111,7 @@ func TestItemDrag_JSONMarshal(t *testing.T) {
 func TestCombatStarted_ClearsItemDrag(t *testing.T) {
 	m := dragModel()
 	m.ChoiceType = model.ChoiceFight
-	f := DrawNextFight(m.Content, 1, 2, 1, "")().(model.NextFightDrawn).Fight
+	f := DrawNextFight(m.Content, 1, "z1", 2, 1, "")().(model.NextFightDrawn).Fight
 	m.NextFight, m.HasNextFight = f, true
 	started := model.CombatStarted{Combat: newCombat(m.PlayerRoster, f.EnemyUnits, nil, nil, nil), EncounterID: f.EncounterID}
 	m, _ = m.Update(started)

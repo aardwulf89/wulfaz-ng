@@ -9,7 +9,9 @@ import (
 // The end-turn prompt blocks play input, not the pause menu or abandoning:
 // a player can still step away from the prompt.
 func TestEndTurnPrompt_AllowsPauseAndAbandon(t *testing.T) {
-	m, _ := lockedModel().Update(model.EndTurnRequested{UsableDiceCount: 1})
+	locked := lockedModel()
+	locked.Campaign = model.Campaign{ZoneID: "z1", HasSnapshot: true}
+	m, _ := locked.Update(model.EndTurnRequested{UsableDiceCount: 1})
 	if !m.Combat.EndTurnConfirmPending {
 		t.Fatal("setup: no prompt")
 	}

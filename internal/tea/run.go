@@ -12,22 +12,48 @@ import (
 	"wulfaz/internal/template"
 )
 
-// Run structure (spec H): a fixed route of zones; one reward screen after
-// each win but the last, then the next fight's card. Everything random
-// happens in the Draw* Cmds; applying a drawn option is pure.
+// Expedition structure (specs H, N): a zone's fights, the last its boss;
+// the reward screen RewardDueAfter names after each win, then the next
+// fight's card. Everything random happens in the Draw* Cmds; applying a
+// drawn option is pure.
 
-// RewardIsLevelUp reports whether the reward screen after winning fight is a
-// level-up (odd fights) rather than items (even fights), as in Slice & Dice.
-func RewardIsLevelUp(fight int) bool { return fight%2 == 1 }
+// RewardDue is the reward screen an expedition fight earns (spec N).
+type RewardDue int
 
-// FightLabel is fight n's place in the route, "Fight 3/20 — Borderlands", or
-// "" when n is outside the route.
-func FightLabel(c template.Content, n int) string {
-	zone, _, ok := c.Route.FightAt(n)
-	if !ok {
+// Reward screens. DueNone is the zero value: no screen.
+const (
+	DueNone      RewardDue = iota
+	DueLevelUp             // level-ups, else items
+	DueItems               // items, else level-ups
+	DueItemsOnly           // items, never level-ups (a replay)
+)
+
+// RewardDueAfter is the reward for winning fight of a zone of fights fights:
+// counting from the expedition's start, a level-up after an odd fight and
+// items after an even one or the boss. A replay of a cleared zone skips the
+// level-ups and never falls back to one (spec N).
+func RewardDueAfter(fight, fights int, replay bool) RewardDue {
+	levelUp := fight%2 == 1 && fight < fights
+	switch {
+	case levelUp && replay:
+		return DueNone
+	case levelUp:
+		return DueLevelUp
+	case replay:
+		return DueItemsOnly
+	default:
+		return DueItems
+	}
+}
+
+// FightLabel is fight n's place in its expedition, "Fight 2/4 — Borderlands",
+// or "" when the zone is unknown or n is outside it.
+func FightLabel(c template.Content, zoneID string, n int) string {
+	zone, ok := c.Route.Zone(zoneID)
+	if !ok || n < 1 || n > zone.Fights {
 		return ""
 	}
-	return fmt.Sprintf("Fight %d/%d — %s", n, c.Route.Length(), zone.Name)
+	return fmt.Sprintf("Fight %d/%d — %s", n, zone.Fights, zone.Name)
 }
 
 func drawSeed(seed int64, fight, draw int) int64 {
@@ -236,31 +262,39 @@ func drawItemOptions(c template.Content, _ []entity.Unit, rng *rand.Rand) []mode
 // options when levelUpDue, else items; if the due type yields no option, the
 // other type, from the same RNG. Empty Options means neither was eligible
 // (D10 skip).
-func DrawRewardOptions(c template.Content, seed int64, roster []entity.Unit, levelUpDue bool, fight, draw int) model.Cmd {
+func DrawRewardOptions(c template.Content, seed int64, roster []entity.Unit, due RewardDue, fight, draw int) model.Cmd {
 	return func() model.Msg {
 		rng := newRand(drawSeed(seed, fight, draw))
 		first, second := drawItemOptions, drawLevelUpOptions
-		if levelUpDue {
+		switch due {
+		case DueLevelUp:
 			first, second = drawLevelUpOptions, drawItemOptions
+		case DueItemsOnly:
+			second = nil
+		case DueNone:
+			return model.RewardOptionsDrawn{}
+		case DueItems:
 		}
 		opts := first(c, roster, rng)
-		if len(opts) == 0 {
+		if len(opts) == 0 && second != nil {
 			opts = second(c, roster, rng)
 		}
 		return model.RewardOptionsDrawn{Options: opts}
 	}
 }
 
-// DrawNextFight draws fight of the route (spec H): an encounter from its
-// zone's normal pool, or the boss pool for the zone's last fight. A pool of
-// more than one leaves out prevEncounterID, so a fight never repeats the one
-// before it when it can. RNG order: one Intn over the pool.
-func DrawNextFight(c template.Content, seed int64, fight, draw int, prevEncounterID string) model.Cmd {
+// DrawNextFight draws fight of an expedition into zoneID (specs H, N): an
+// encounter from the zone's normal pool, or the boss pool for its last
+// fight. A pool of more than one leaves out prevEncounterID, so a fight
+// never repeats the one before it when it can. RNG order: one Intn over the
+// pool. It returns nil for an unknown zone or a fight outside it.
+func DrawNextFight(c template.Content, seed int64, zoneID string, fight, draw int, prevEncounterID string) model.Cmd {
 	return func() model.Msg {
-		zone, boss, ok := c.Route.FightAt(fight)
-		if !ok {
+		zone, ok := c.Route.Zone(zoneID)
+		if !ok || fight < 1 || fight > zone.Fights {
 			return nil
 		}
+		boss := fight == zone.Fights
 		pool := encounterPool(c, zone.ID, boss)
 		if len(pool) > 1 {
 			pool = slices.DeleteFunc(slices.Clone(pool), func(e template.EncounterTemplate) bool { return e.ID == prevEncounterID })
@@ -274,6 +308,7 @@ func DrawNextFight(c template.Content, seed int64, fight, draw int, prevEncounte
 			Name:        enc.Name,
 			ZoneName:    zone.Name,
 			Fight:       fight,
+			Fights:      zone.Fights,
 			Boss:        boss,
 			EnemyUnits:  instantiateEncounter(enc, c),
 		}}

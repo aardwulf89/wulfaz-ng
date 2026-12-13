@@ -9,6 +9,9 @@ func TestKindOf(t *testing.T) {
 	}{
 		{DieSelected{}, KindInput},
 		{CampaignStarted{}, KindSetup},
+		{ZoneSelected{}, KindInput},
+		{ResultsClosed{}, KindInput},
+		{CampaignLeft{}, KindInput},
 		{RerollRequested{}, KindResult},
 		{BatchedMsgs{}, KindResult},
 	}

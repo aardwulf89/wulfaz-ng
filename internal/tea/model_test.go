@@ -207,23 +207,6 @@ func TestUpdate_EffectsResolved_DispatchesFollowUps(t *testing.T) {
 	}
 }
 
-func TestUpdate_ExpeditionAbandoned(t *testing.T) {
-	m := Model{
-		Version: 1,
-		Phase:   model.PhaseCombat,
-	}
-
-	newModel, cmd := m.Update(model.ExpeditionAbandoned{})
-
-	if newModel.Phase != model.PhaseMenu {
-		t.Errorf("expected PhaseMenu, got %d", newModel.Phase)
-	}
-
-	if cmd != nil {
-		t.Error("expected nil command")
-	}
-}
-
 func TestUpdate_TriggersCollected_ReEvaluatesSourceConditions(t *testing.T) {
 	// Test that source conditions are re-evaluated at execution time
 	// A unit that dies mid-batch should not execute its trigger
@@ -309,12 +292,12 @@ func TestUpdate_TriggersCollected_ReEvaluatesSourceConditions(t *testing.T) {
 }
 
 func TestUpdate_CombatEnded_PlayerLoses(t *testing.T) {
-	m := combatModel(1) // mid-route: a fall-through would open a reward screen
+	m := combatModel(1) // mid-expedition: a fall-through would open a reward screen
 
 	newModel, cmd := m.Update(model.CombatEnded{Victor: model.VictorEnemy})
 
-	if newModel.Phase != model.PhaseCampaignWon {
-		t.Errorf("expected PhaseCampaignWon, got %d", newModel.Phase)
+	if newModel.Phase != model.PhaseExpeditionEnded || newModel.Expedition.Outcome != model.OutcomeDefeated {
+		t.Errorf("expected a defeated expedition, got phase %d outcome %d", newModel.Phase, newModel.Expedition.Outcome)
 	}
 	if cmd != nil {
 		t.Error("expected nil command")

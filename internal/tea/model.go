@@ -17,15 +17,15 @@ type Model struct {
 	Phase   model.GamePhase
 	Combat  model.CombatModel
 	Seed    int64
-	// Run content (templates snapshot; set by CampaignStarted)
+	// Campaign content (templates snapshot; set by CampaignStarted)
 	Content template.Content
 	// Choice phase state
 	ChoiceType    model.ChoiceType
 	RewardOptions []model.RewardOption // active reward screen (ChoiceReward)
 	NextFight     model.FightOption    // the fight card (ChoiceFight), if HasNextFight
 	HasNextFight  bool
-	// Run progression
-	FightNumber        int    // the current/last fight's place in the route (1-based)
+	// Expedition progression
+	FightNumber        int    // the current/last fight's place in the expedition (1-based)
 	CurrentEncounterID string // the current/last fight's encounter
 	DrawCounter        int    // increments per draw Cmd (seeds draws deterministically)
 	// F-155/F-156: Persistent player roster (survives between fights)
@@ -40,8 +40,10 @@ type Model struct {
 	ItemDrag model.ItemDragState
 	// Settings (resolution, fullscreen, vsync)
 	Settings model.Settings
-	// Result is how the run ended (PhaseCampaignWon)
-	Result model.RunResult
+	// Campaign is the campaign's progress and the expedition's snapshot (spec N)
+	Campaign model.Campaign
+	// Expedition is the results screen's data (PhaseExpeditionEnded)
+	Expedition model.ExpeditionResult
 	// Undo (J1.13b, undo.go): the command phase's floor and the Msgs since, if HasUndo
 	UndoBase model.CombatModel
 	UndoLog  []UndoEntry
@@ -49,7 +51,7 @@ type Model struct {
 }
 
 // fresh is the title-screen model: everything but the version and the
-// settings is reset, so nothing from one run reaches the next.
+// settings is reset, so nothing from one campaign reaches the next.
 func (m Model) fresh() Model {
 	return Model{Version: m.Version, Settings: m.Settings}
 }
@@ -60,12 +62,26 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 	}
 	switch msg := msg.(type) {
 	case model.ExpeditionAbandoned:
-		if m.Phase != model.PhaseCombat && m.Phase != model.PhaseInterCombat {
+		if !m.canAbandon() {
+			return m, nil
+		}
+		return m.endExpedition(model.OutcomeAbandoned, ""), nil
+	case model.TitleReturned:
+		if m.Phase != model.PhaseCampaignWon {
 			return m, nil
 		}
 		return m.fresh(), nil
-	case model.TitleReturned:
-		if m.Phase != model.PhaseCampaignWon {
+	case model.ZoneSelected:
+		return m.startExpedition(msg.ZoneID)
+	case model.ResultsClosed:
+		if m.Phase != model.PhaseExpeditionEnded {
+			return m, nil
+		}
+		m.Phase = model.PhaseHub
+		m.Expedition = model.ExpeditionResult{}
+		return m, nil
+	case model.CampaignLeft:
+		if m.Phase != model.PhaseHub {
 			return m, nil
 		}
 		return m.fresh(), nil
@@ -94,8 +110,9 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		for _, u := range m.PlayerRoster {
 			m.Equipped[u.ID] = [2]string{}
 		}
-		m.Phase = model.PhaseInterCombat
-		return m.drawNextFight()
+		m.Campaign = model.Campaign{Cleared: map[string]bool{}}
+		m.Phase = model.PhaseHub
+		return m, nil
 	case model.RewardOptionsDrawn:
 		return m.handleRewardOptionsDrawn(msg)
 	case model.NextFightDrawn:
@@ -1336,39 +1353,39 @@ func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
 		return m, nil
 	}
 	m = m.clearUndo() // a fight can end inside the command phase
-	zone, _, _ := m.Content.Route.FightAt(m.FightNumber)
 	if msg.Victor != model.VictorPlayer {
-		m.Phase = model.PhaseCampaignWon
-		m.Result = model.RunResult{Fight: m.FightNumber, ZoneName: zone.Name, LostTo: m.encounterName(m.CurrentEncounterID)}
-		return m, nil
+		return m.endExpedition(model.OutcomeDefeated, m.encounterName(m.CurrentEncounterID)), nil
 	}
 	// Spec E Q2: every unit returns; HP resets, half for units that died.
 	m.PlayerRoster, m.DiedLastFight = rosterAfterWin(m.PlayerRoster, m.Combat.PlayerUnits)
-	if m.FightNumber >= m.Content.Route.Length() {
-		// Spec H: winning the route's last fight ends the run, with no reward.
-		m.Phase = model.PhaseCampaignWon
-		m.Result = model.RunResult{Victory: true, Fight: m.FightNumber, ZoneName: zone.Name}
-		return m, nil
+	final, _ := m.Content.Route.FinalZone()
+	if m.FightNumber >= m.zone().Fights && m.Campaign.ZoneID == final.ID {
+		// Spec N: beating the final zone's boss wins the campaign, with no reward.
+		return m.winCampaign(), nil
 	}
 	m.Phase = model.PhaseInterCombat
 	return m.drawReward()
 }
 
-// drawReward requests the one reward screen after the fight just won: a
-// level-up after an odd fight, items after an even one (spec H).
+// drawReward requests the reward screen the fight just won earns
+// (RewardDueAfter), or skips it when none is due.
 func (m Model) drawReward() (Model, model.Cmd) {
+	due := RewardDueAfter(m.FightNumber, m.zone().Fights, m.Campaign.Replay)
+	if due == DueNone {
+		return m.afterReward()
+	}
 	m.DrawCounter++
 	m.ChoiceType = model.ChoiceReward
 	m.RewardOptions = nil
-	return m, DrawRewardOptions(m.Content, m.Seed, m.PlayerRoster, RewardIsLevelUp(m.FightNumber), m.FightNumber, m.DrawCounter)
+	return m, DrawRewardOptions(m.Content, m.ExpeditionSeed(), m.PlayerRoster, due, m.FightNumber, m.DrawCounter)
 }
 
-// drawNextFight requests the card for the route's next fight.
+// drawNextFight requests the card for the expedition's next fight.
 func (m Model) drawNextFight() (Model, model.Cmd) {
 	m.DrawCounter++
 	m.ChoiceType = model.ChoiceFight
 	m.NextFight, m.HasNextFight = model.FightOption{}, false
-	return m, DrawNextFight(m.Content, m.Seed, m.FightNumber+1, m.DrawCounter, m.CurrentEncounterID)
+	return m, DrawNextFight(m.Content, m.ExpeditionSeed(), m.Campaign.ZoneID, m.FightNumber+1, m.DrawCounter, m.CurrentEncounterID)
 }
 
 func (m Model) handleRewardOptionsDrawn(msg model.RewardOptionsDrawn) (Model, model.Cmd) {
@@ -1377,7 +1394,7 @@ func (m Model) handleRewardOptionsDrawn(msg model.RewardOptionsDrawn) (Model, mo
 	}
 	if len(msg.Options) == 0 {
 		// D10: nothing eligible — skip the screen.
-		return m.drawNextFight()
+		return m.afterReward()
 	}
 	m.RewardOptions = slices.Clone(msg.Options)
 	return m, nil
@@ -1409,7 +1426,7 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 		}
 		m.PlayerRoster, m.Bag = applyRewardOption(m.PlayerRoster, m.Bag, m.DiedLastFight, m.RewardOptions[msg.Index])
 		m.RewardOptions = nil
-		return m.drawNextFight()
+		return m.afterReward()
 	case model.ChoiceFight:
 		if !m.HasNextFight || msg.Index != 0 {
 			return m, nil
@@ -1423,9 +1440,9 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 }
 
 // FightSeed is the base seed for the current fight's dice and AI, so each
-// fight rolls differently while staying deterministic.
+// fight of each expedition rolls differently while staying deterministic.
 func (m Model) FightSeed() int64 {
-	return m.Seed + int64(m.FightNumber)*1_000_003
+	return m.ExpeditionSeed() + int64(m.FightNumber)*1_000_003
 }
 
 // encounterName is the name of the encounter with id, or "" if none.

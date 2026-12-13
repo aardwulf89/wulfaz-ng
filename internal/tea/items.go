@@ -97,7 +97,7 @@ func validDropTarget(m Model, loc model.ItemLoc) bool {
 }
 
 func (m Model) handleItemDragStarted(msg model.ItemDragStarted) (Model, model.Cmd) {
-	if m.Phase != model.PhaseInterCombat {
+	if !m.itemsEditable() {
 		return m, nil
 	}
 	if m.ItemDrag.Active {
@@ -111,7 +111,7 @@ func (m Model) handleItemDragStarted(msg model.ItemDragStarted) (Model, model.Cm
 }
 
 func (m Model) handleItemDropped(msg model.ItemDropped) (Model, model.Cmd) {
-	if m.Phase != model.PhaseInterCombat {
+	if !m.itemsEditable() {
 		return m, nil
 	}
 	if !m.ItemDrag.Active {
@@ -126,7 +126,7 @@ func (m Model) handleItemDropped(msg model.ItemDropped) (Model, model.Cmd) {
 }
 
 func (m Model) handleItemDragCancelled(model.ItemDragCancelled) (Model, model.Cmd) {
-	if m.Phase != model.PhaseInterCombat {
+	if !m.itemsEditable() {
 		return m, nil
 	}
 	if !m.ItemDrag.Active {
@@ -134,4 +134,10 @@ func (m Model) handleItemDragCancelled(model.ItemDragCancelled) (Model, model.Cm
 	}
 	m.ItemDrag = model.ItemDragState{}
 	return m, nil
+}
+
+// itemsEditable reports whether the party's items can be moved: between
+// fights and in the hub (specs G, N).
+func (m Model) itemsEditable() bool {
+	return m.Phase == model.PhaseInterCombat || m.Phase == model.PhaseHub
 }

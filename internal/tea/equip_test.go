@@ -125,7 +125,7 @@ func TestCombatEnded_RosterHoldsNoItemEffects(t *testing.T) {
 	m := interModel(model.ChoiceFight)
 	m.Content.Items = equipItems()
 	m.Equipped = map[string][2]string{"player_2": {"shield4", "vest"}}
-	m, started := startPickedFight(t, m, DrawNextFight(m.Content, m.Seed, m.FightNumber+1, 1, ""))
+	m, started := startPickedFight(t, m, DrawNextFight(m.Content, m.ExpeditionSeed(), m.Campaign.ZoneID, m.FightNumber+1, 1, ""))
 	if maxHealth(unitByID(started.Combat.PlayerUnits, "player_2")) != 5 {
 		t.Fatal("the fight did not fold the equipped items")
 	}
