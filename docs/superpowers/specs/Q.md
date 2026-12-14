@@ -253,6 +253,8 @@ The order below is the order of work. Each phase gets its own plan, branch and s
   - Membership per the cut, minus boned and shifter (D19, D20).
   - Flee is not a kill (quirk Q6).
   - D22.
+  - End round: the hand check of Q3's UI pieces → yes, Phase Q5, with Q3 (multi-use die's uses left), Q4 (hand check of Q4's UI pieces), Q4 (status marker on the unit panel).
+  - End round: show a multi-use die's uses left → yes, Phase Q5, with the same items; the marker doesn't need to fit inside the die box (D23).
 - **Proposed:**
   - history stored on `CombatModel`;
   - a die-use counter per unit for double and quad use;
@@ -282,6 +284,8 @@ The order below is the order of work. Each phase gets its own plan, branch and s
 - **Decided:**
   - D10's quirks for these keywords.
   - Membership per the cut.
+  - End round: the hand check of Q4's UI pieces → yes, Phase Q5, with Q3 (hand check of Q3's UI pieces), Q3 (multi-use die's uses left), Q4 (status marker on the unit panel).
+  - End round: a status marker on the unit panel → yes, outside the die boxes so D23 holds, Phase Q5, with the same items.
 - **Proposed:**
   - statuses stored on `CombatModel` keyed by unit id;
   - each turn-scoped layer and debuff records whether its first tick is skipped;
