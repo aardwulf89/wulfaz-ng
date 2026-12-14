@@ -878,8 +878,14 @@ func eventLogLine(source string, ev model.Event) string {
 		return ev.TargetUnitID + "'s die is ready again"
 	case model.EventFled:
 		return ev.TargetUnitID + " flees"
+	case model.EventStatusGained:
+		return ev.TargetUnitID + " gains " + ev.Status.Label(ev.Value)
+	case model.EventCleansed:
+		return fmt.Sprintf("%s cleansed %d", ev.TargetUnitID, ev.Value)
+	case model.EventMaxHealthGained:
+		return fmt.Sprintf("%s +%d max hp", ev.TargetUnitID, ev.Value)
 	case model.EventDamaged, model.EventShielded, model.EventHealed, model.EventDieUsed, model.EventInvalid,
-		model.EventStatusGained, model.EventCleansed, model.EventMaxHealthGained, model.EventUpkeepTicked:
+		model.EventUpkeepTicked:
 	}
 	return fmt.Sprintf("%s -> %s: %s %d", source, ev.TargetUnitID, ev.Kind, ev.Value)
 }

@@ -3,6 +3,7 @@ package model
 import (
 	"maps"
 	"slices"
+	"strconv"
 
 	"wulfaz/internal/entity"
 )
@@ -53,6 +54,41 @@ func (k StatusKind) String() string {
 		return w
 	}
 	return "invalid"
+}
+
+// HasValue reports whether a status of kind k carries an amount: exert,
+// duplicate and the inflicts don't.
+func (k StatusKind) HasValue() bool {
+	switch k {
+	case StatusExert, StatusDuplicate, StatusInflictPain, StatusInflictExert, StatusInflictSingleUse,
+		StatusInflictDeath, StatusInvalid:
+		return false
+	case StatusPoison, StatusRegen, StatusWeaken, StatusBoost, StatusSmith, StatusVulnerable, StatusPermaBoost,
+		StatusPetrify:
+		return true
+	}
+	return false
+}
+
+// IsDebuff reports whether a status of kind k hurts its holder.
+func (k StatusKind) IsDebuff() bool {
+	switch k {
+	case StatusPoison, StatusWeaken, StatusVulnerable, StatusPetrify, StatusExert, StatusInflictPain,
+		StatusInflictExert, StatusInflictSingleUse, StatusInflictDeath:
+		return true
+	case StatusInvalid, StatusRegen, StatusBoost, StatusSmith, StatusPermaBoost, StatusDuplicate:
+		return false
+	}
+	return false
+}
+
+// Label is a status's display text: its word, with value when it has one
+// ("poison 2", "exert").
+func (k StatusKind) Label(value int) string {
+	if !k.HasValue() {
+		return k.String()
+	}
+	return k.String() + " " + strconv.Itoa(value)
 }
 
 // PetrifyOrder is the face order petrify fills: the 1st, 3rd, 5th, 4th, 6th

@@ -125,7 +125,11 @@ func (a *App) syncStatsDisplay(now int64) {
 	a.gameUI.SetNameText(renderer.DisplayName(unit.TemplateID))
 	a.gameUI.SetHPText(formatHPBar(*unit))
 	a.gameUI.SetShieldText(formatShields(*unit))
-	a.gameUI.SetDescText(keywordLines(faces, m.Content.Keywords))
+	desc := keywordLines(faces, m.Content.Keywords)
+	if line := statusLine(m.Combat.Statuses[unit.ID]); inFight && line != "" {
+		desc = strings.TrimSuffix(line+"\n"+desc, "\n")
+	}
+	a.gameUI.SetDescText(desc)
 	a.gameUI.SetDiceFaces(getDiceFaces(faces))
 }
 
@@ -141,6 +145,52 @@ func shownDiceFaces(combat model.CombatModel, inFight bool, unit entity.Unit) []
 		faces[i].Value = resolve.FacePips(combat, unit.ID, i)
 	}
 	return faces
+}
+
+// statusLine lists a unit's statuses for the sidebar (phase Q4, ruling 7):
+// "Statuses: poison 2, regen 1, weaken 3 (next turn), …". Poison and regen
+// come first, then the timed statuses with a value (oldest first), perma
+// boost, the petrified count, then the timed statuses without one. "(next
+// turn)" marks a status whose next upkeep tick passes it by. It is empty
+// for a unit with no status.
+func statusLine(st model.UnitStatus) string {
+	var parts []string
+	add := func(cond bool, s string) {
+		if cond {
+			parts = append(parts, s)
+		}
+	}
+	timed := func(valued bool) {
+		for _, t := range st.Timed {
+			if t.Kind.HasValue() != valued {
+				continue
+			}
+			s := t.Kind.Label(t.Value)
+			if t.Kind == model.StatusExert {
+				s = "exerted"
+			}
+			if t.SkipTick {
+				s += " (next turn)"
+			}
+			parts = append(parts, s)
+		}
+	}
+	add(st.Poison > 0, fmt.Sprintf("poison %d", st.Poison))
+	add(st.Regen > 0, fmt.Sprintf("regen %d", st.Regen))
+	timed(true)
+	add(st.PermaBoost > 0, fmt.Sprintf("perma boost %d", st.PermaBoost))
+	stones := 0
+	for _, f := range st.Petrified {
+		if f >= 0 {
+			stones++
+		}
+	}
+	add(stones > 0, fmt.Sprintf("petrified %d", stones))
+	timed(false)
+	if len(parts) == 0 {
+		return ""
+	}
+	return "Statuses: " + strings.Join(parts, ", ")
 }
 
 // keywordLines describes faces' keywords, one line per face that has any:

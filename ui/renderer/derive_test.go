@@ -58,3 +58,29 @@ func TestFloatingTexts(t *testing.T) {
 		t.Errorf("FloatingTexts =\n%+v\nwant\n%+v", got, want)
 	}
 }
+
+func TestFloatingTexts_Statuses(t *testing.T) {
+	gain := func(id string, k model.StatusKind, v int) model.Event {
+		return model.Event{Kind: model.EventStatusGained, TargetUnitID: id, Status: k, Value: v}
+	}
+	e := model.ScheduledAction{Seq: 1, SourceUnitID: "A", PlayAt: 1e9, Events: []model.Event{
+		gain("e1", model.StatusPoison, 2),
+		gain("A", model.StatusRegen, 1),
+		gain("A", model.StatusExert, 0),
+		{Kind: model.EventCleansed, TargetUnitID: "H", Value: 2},
+		{Kind: model.EventMaxHealthGained, TargetUnitID: "Z", Value: 3},
+		{Kind: model.EventUpkeepTicked, TargetUnitID: "Z"},
+	}}
+	got := FloatingTexts([]model.ScheduledAction{e})
+	s := model.EventStagger
+	want := []model.FloatingText{
+		{UnitID: "e1", Text: "poison 2", ColorRGBA: model.ColorTextDamage, StartedAt: e.Impact()},
+		{UnitID: "A", Text: "regen 1", ColorRGBA: model.ColorTextHeal, StartedAt: e.Impact() + s},
+		{UnitID: "A", Text: "exert", ColorRGBA: model.ColorTextDamage, StartedAt: e.Impact() + 2*s, YOffset: 1},
+		{UnitID: "H", Text: "cleanse 2", ColorRGBA: model.ColorTextHeal, StartedAt: e.Impact() + 3*s},
+		{UnitID: "Z", Text: "+3 max hp", ColorRGBA: model.ColorTextHeal, StartedAt: e.Impact() + 4*s},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("FloatingTexts =\n%+v\nwant\n%+v", got, want)
+	}
+}

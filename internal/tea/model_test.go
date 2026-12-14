@@ -238,6 +238,10 @@ func TestEventLogLine(t *testing.T) {
 		{"blanked", model.Event{Kind: model.EventSideBlanked, TargetUnitID: "A", Face: 0}, "A side 1 blanked"},
 		{"died", model.Event{Kind: model.EventDied, TargetUnitID: "e1"}, "e1 dies"},
 		{"readied", model.Event{Kind: model.EventDieReadied, TargetUnitID: "A"}, "A's die is ready again"},
+		{"status", model.Event{Kind: model.EventStatusGained, TargetUnitID: "e1", Status: model.StatusPoison, Value: 2}, "e1 gains poison 2"},
+		{"status without a value", model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusExert}, "h1 gains exert"},
+		{"cleansed", model.Event{Kind: model.EventCleansed, TargetUnitID: "h1", Value: 2}, "h1 cleansed 2"},
+		{"max hp", model.Event{Kind: model.EventMaxHealthGained, TargetUnitID: "h1", Value: 3}, "h1 +3 max hp"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
