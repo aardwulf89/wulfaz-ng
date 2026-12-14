@@ -189,6 +189,24 @@ func TestCantrip_GrowthFires(t *testing.T) {
 	}
 }
 
+// A cantrip on a side that can't be used, such as one of 0 pips, does not
+// fire (oracle 2026-12-13).
+func TestCantrip_ZeroPipsDoesNotFire(t *testing.T) {
+	m := cantripModel(10, entity.KeywordCantrip)
+	rd := m.Combat.RolledDice["A"]
+	rd.Faces = []entity.DieFace{{Type: entity.DieDamage, Value: 0, Keywords: []entity.Keyword{entity.KeywordCantrip}}}
+	m.Combat.RolledDice["A"] = rd
+	got, fired := landInitial(t, m, 1)
+	for _, f := range fired {
+		if len(f.Results) != 0 {
+			t.Errorf("CantripsFired = %+v, want no result", fired)
+		}
+	}
+	if len(got.Combat.Schedule) != 0 || len(got.Combat.History) != 0 {
+		t.Errorf("schedule %d history %d, want nothing played or recorded", len(got.Combat.Schedule), len(got.Combat.History))
+	}
+}
+
 func TestFireCantrips_NoTarget(t *testing.T) {
 	m := cantripModel(0, entity.KeywordCantrip)
 	msg := FireCantrips(m.Combat, []string{"A"}, 1, 1, true)().(model.CantripsFired)
