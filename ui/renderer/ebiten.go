@@ -158,13 +158,22 @@ func drawPanel(screen *ebiten.Image, unit entity.Unit, c color.RGBA, r image.Rec
 	textX := r.Min.X + textInset + textPadding
 	DrawText(screen, unit.ID, textX, r.Min.Y+textPadding)
 
-	if _, hasHP := unit.Attributes["health"]; hasHP {
-		statText := fmt.Sprintf("HP:%d", getAttr(unit, "health"))
-		if shields := getAttr(unit, "shields"); shields > 0 {
-			statText += fmt.Sprintf(" SH:%d", shields)
-		}
+	if statText := hpText(unit); statText != "" {
 		DrawText(screen, statText, textX, r.Max.Y-unitStatTextYOffset)
 	}
+}
+
+// hpText is the panel's bottom-row stat text ("HP:5 SH:2"), or "" for a
+// unit without health.
+func hpText(unit entity.Unit) string {
+	if _, hasHP := unit.Attributes["health"]; !hasHP {
+		return ""
+	}
+	statText := fmt.Sprintf("HP:%d", getAttr(unit, "health"))
+	if shields := getAttr(unit, "shields"); shields > 0 {
+		statText += fmt.Sprintf(" SH:%d", shields)
+	}
+	return statText
 }
 
 // panelTextInset is how far a panel's text moves right: past the dice strip
@@ -231,7 +240,11 @@ func renderCombat(screen *ebiten.Image, center image.Rectangle, combat model.Com
 		if p.Player {
 			c = colorPlayer
 		}
-		drawPanel(screen, p.Unit, c, p.Panel, panelTextInset(p.Unit, p.Player))
+		inset := panelTextInset(p.Unit, p.Player)
+		drawPanel(screen, p.Unit, c, p.Panel, inset)
+		if marks := StatusMarks(combat.Statuses[p.Unit.ID]); len(marks) > 0 {
+			drawStatusMarks(screen, statusMarkRow(p.Panel, inset, MeasureTextWidth(hpText(p.Unit))), marks)
+		}
 		if n := incoming[p.Unit.ID]; n > 0 {
 			drawIncomingBadge(screen, p.Panel, n)
 		}
