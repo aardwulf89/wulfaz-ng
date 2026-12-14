@@ -13,6 +13,8 @@ precise hit on the die.
 - Left-click anywhere on a player unit's box selects, targets, switches or
   deselects, by the rules below.
 - Right-click anywhere on a player unit's box unlocks its die.
+  *Amended 2026-12-13 (spec R): right-click never unlocks; it cancels a
+  selection, else opens the unit's die panel. `DieUnlocked` is gone.*
 - Hints name the unit, not the die.
 
 ## Non-goals
@@ -56,6 +58,9 @@ left, a right-click anywhere on a non-activated player unit's box sends
 `DieUnlocked`.
 *Locked (Q4).* Rejected: die rect only. Why: same small-target fix; right-click
 with a selection cancels first, so it can't clash with targeting.
+*Amended 2026-12-13 (spec R): the unlock is gone, as in Slice & Dice, where
+nothing unlocks one die once dice use begins; right-click only cancels a
+selection, and with none it opens the unit's die panel (spec M D3).*
 
 ## Open
 
@@ -70,3 +75,4 @@ None.
 - *My call:* hint wording — rolling: "LClick unit or 1-5/\` to lock/unlock";
   dice use: "LClick unit or 1-5/\` to select", "LClick unit or 1-5 to target",
   "RClick unit to unlock".
+  *Amended 2026-12-13 (spec R): the unlock line is gone.*

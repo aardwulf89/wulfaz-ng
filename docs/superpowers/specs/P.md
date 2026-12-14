@@ -57,12 +57,17 @@ Kept as they are today:
 - Right-click keeps spec F's meanings: deselect with a selection; unlock
   a hero in dice use with rerolls left (spec M D3). It gains opening the
   unit's die panel when it deselects (see Decided).
+  *Amended 2026-12-13 (spec R): right-click no longer unlocks; with no
+  selection it opens the unit's die panel.*
 - With a die selected, clicking a friendly hero still switches the
   selection, aids, or deselects (spec M D4).
 - An empty-board click still keeps a selection whose dice are not all
   fired (spec F).
 - The end-turn confirm keeps blocking input as it does today. Only Y
   and N gain closing panels.
+  *Amended 2026-12-13 (spec R): the confirm's keys are Enter (or numpad
+  Enter) for yes and Backspace for no; Y and N do nothing. Z also acts
+  under it: undo, else back to rolling, else close the confirm.*
 
 Out of scope:
 
@@ -149,6 +154,10 @@ The user picked A.
   every light popup too), and Backspace and Z once all dice are locked
   (the reference's undo works only in targeting and closes nothing while
   rolling). Right-click unlock closes panels when it unlocks.
+  *Amended 2026-12-13 (spec R): Enter/numpad Enter and Backspace on the
+  confirm replace Y and N, and Z under it closes panels too; Backspace
+  outside a prompt does nothing and closes nothing; right-click no longer
+  unlocks.*
 - R (reroll) does not close panels; the reference's R key closes nothing
   while rolling.
 - A phase change on its own closes nothing (preview to rolling, the
@@ -185,6 +194,8 @@ The user picked A.
 ### Undo key
 
 - Z is a second undo key with exactly Backspace's behaviour.
+  *Amended 2026-12-13 (spec R): Z is the only undo key (undo, else back to
+  rolling, else cancel the selection); Backspace only answers prompts.*
 
 ### Click on release
 
@@ -208,6 +219,9 @@ The user picked A.
   opened by the right-click-with-selection rule therefore unlocks it and
   closes the panel in one click, which matches "right-click on its own
   panel closes it" with no extra rule.
+  *Amended 2026-12-13 (spec R): Backspace no longer undoes, Y and N are
+  replaced by Enter and Backspace on the confirm, and `DieUnlocked` is
+  gone: a right-click with no selection opens the die panel.*
 - Keys act through an open panel; a hero click in the lock phase does
   not. This matches the reference (buttons and keys act, a tap on a unit
   dismisses) and must not be "fixed".
@@ -258,6 +272,8 @@ In player command, `KeyZ` does exactly what `KeyBackspace` does
 (`backspaceAction`, `internal/app/keys.go:114`), including closing panels
 when it acts. The keys text lines that say `BKSP - …` (`app.go:709-713`)
 say `BKSP/Z - …`. Z is bound nowhere else today.
+*Amended 2026-12-13 (spec R): the order is now undo, back to rolling,
+cancel (`undoKeyAction`), Z alone, and the lines say `Z - …`.*
 
 ### Hero click in preview (P1)
 
@@ -298,12 +314,15 @@ The rule applies only outside the end-turn confirm. During the confirm,
 right-click routing stays exactly as today: where spec F's right-click
 would act (a selection, or a hero with rerolls left), `panelClick` passes
 the click on and the confirm branch drops it, so nothing happens.
+*Amended 2026-12-13 (spec R): with no unlock, the only right-click that
+acts is a deselect.*
 
 ### Sidebar hints (P1)
 
 The keys and hint text match the new behaviour: Escape closes or
 deselects before pausing, BKSP/Z both undo, and a hero click in preview
 locks. Wording is the builder's call. (G4)
+*Amended 2026-12-13 (spec R): Z alone undoes; the hints say `Z - …`.*
 
 ### The click tracker (P2)
 
@@ -365,6 +384,9 @@ locks. Wording is the builder's call. (G4)
     nothing to undo), and when a right-click unlocks; Enter, Y and N
     close panels on press whatever their result; R and Backspace while
     rolling leave them;
+    *Amended 2026-12-13 (spec R): Backspace in dice use outside a prompt
+    leaves them; Enter and Backspace on the confirm replace Y and N; no
+    right-click unlocks.*
   - a panel open at round end is gone when the next round starts;
   - a unit dying closes only its own panels (regression test; passes
     today);
@@ -395,6 +417,7 @@ works; the layer rules; UI calls checked against the module cache
 source). No Model, Msg or Update changes. Spec F's right-click unlock
 and selection behaviour, spec M's D4 to D6 and the blocking end-turn
 confirm stay as they are.
+*Amended 2026-12-13 (spec R): spec F's right-click unlock is gone.*
 
 ### P1: Lock fix and panel lifecycle
 
@@ -480,6 +503,8 @@ abandons the expedition).
     today's CombatPaused and the end-turn confirm. Panels and hover stay
     app view state.
   - The end-turn confirm keeps blocking everything but Y, N and Escape.
+    *Amended 2026-12-13 (spec R): its keys are Enter/numpad Enter, Backspace,
+    Z and Escape.*
   - No new settings, no sound, no on-screen menu button.
 - **Decided:**
   - Escape during the end-turn confirm cancels the confirm (P1 item 2).
@@ -501,6 +526,8 @@ abandons the expedition).
   - Every confirm takes the end-turn confirm's form: Y confirms, N or
     Escape backs out. The title's New Campaign confirm moves to it,
     replacing click-twice with a 400 ms guard.
+    *Amended 2026-12-13 (spec R): Enter or numpad Enter confirms (after
+    the 400 ms guard), Backspace or Escape cancels; Y and N do nothing.*
   - Save and exit game is on every screen. Save and quit to title is on
     every screen of a campaign in progress (hub, between fights, combat,
     results), not on the title or victory.
@@ -508,6 +535,8 @@ abandons the expedition).
   - In the menu, Enter activates the action rows; Left/Right cycle only
     the settings rows. Rows and the confirm's Y/N are clickable on
     release, through P2's click tracker.
+    *Amended 2026-12-13 (spec R): the confirm's Yes/No buttons stay
+    clickable; its keys are Enter and Backspace.*
   - End round 2: an on-screen notice when saving is off (no config
     directory) is not built: Drop, on request. Saving off stays
     reported in the log only.
