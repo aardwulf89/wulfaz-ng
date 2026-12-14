@@ -116,10 +116,10 @@ func TestDecodeSave_RoundTripHistoryAndFled(t *testing.T) {
 	if !reflect.DeepEqual(got.Combat.History, m.Combat.History) || !reflect.DeepEqual(got.Combat.Fled, m.Combat.Fled) {
 		t.Errorf("history %+v fled %+v, want %+v %+v", got.Combat.History, got.Combat.Fled, m.Combat.History, m.Combat.Fled)
 	}
-	// 6: a save in the preview has fired its first-roll cantrips (Q5), so
-	// an older preview save must not resume.
-	if SaveVersion != 6 {
-		t.Errorf("SaveVersion = %d, want 6", SaveVersion)
+	// 7: DieUnlocked left the undo log (R1.2), so an older save, whose log
+	// may hold one, must not resume.
+	if SaveVersion != 7 {
+		t.Errorf("SaveVersion = %d, want 7", SaveVersion)
 	}
 }
 

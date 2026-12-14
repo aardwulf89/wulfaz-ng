@@ -71,6 +71,7 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"Content.Route.Zones":   "set once per campaign by CampaignStarted, before the first step",
 		"Content.Units":         "set once per campaign by CampaignStarted, before the first step",
 		"Content.Keywords":      "set once per campaign by CampaignStarted, before the first step",
+		"Settings.VSync":        "its row is the third: two MenuNavigated in one menu visit, which the explorer strings together only by chance (the R1.2 candidate change lost it); tea tests cycle every settings row",
 		"Settings.TargetButton": "its row is the fourth: three MenuNavigated in one menu visit, which neither the bot (it closes the menu) nor the explorer (one tour step at a time) strings together; tea tests cycle every settings row",
 		"SavePath":              "the sim never saves (spec N: SavePath is empty)",
 		// No shipped side carries growth, decay, groooooowth or single use

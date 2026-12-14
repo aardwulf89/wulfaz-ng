@@ -366,14 +366,7 @@ func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
 		{name: "n on the confirm", setup: confirm, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyN) }},
 		{name: "r while rolling", setup: rolling, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyR) }, wantOpen: true},
 		{name: "backspace while rolling", setup: rolling, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyBackspace) }, wantOpen: true},
-		{
-			name:  "right-click unlock",
-			setup: func(c *model.CombatModel) { c.RerollsRemaining = 1 },
-			act:   func(a *App, in *fakeInput) { clickAt(a, in, ebiten.MouseButtonRight, ptH) },
-		},
 	}
-	// The right-click unlock must have been accepted, not just closed panels.
-	unlockCase := len(tests) - 1
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			combat := panelCombat()
@@ -387,11 +380,23 @@ func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
 			if open := len(openPanels(&a.panels)) > 0; open != tt.wantOpen {
 				t.Errorf("panel open = %v, want %v", open, tt.wantOpen)
 			}
-			if tt.name == tests[unlockCase].name && a.rt.Model().Combat.RolledDice["H"].Locked {
-				t.Error("H still locked, want the right-click to unlock it")
-			}
 		})
 	}
+}
+
+// A right-click on an unused locked hero in dice use, with rerolls left and
+// nothing selected, opens its die panel and leaves the die locked: right-click
+// never unlocks (spec R, as in Slice & Dice).
+func TestPollCombatInput_RightClickNeverUnlocks(t *testing.T) {
+	combat := panelCombat()
+	combat.RerollsRemaining = 1
+	a, in := inputApp(combat)
+	clickAt(a, in, ebiten.MouseButtonRight, ptH)
+	a.pollCombatInput()
+	if !a.rt.Model().Combat.RolledDice["H"].Locked {
+		t.Error("H unlocked by a right-click")
+	}
+	assertPanels(t, &a.panels, diePanel("H"))
 }
 
 // Backspace and Z pressed in one frame act once: acting twice would
