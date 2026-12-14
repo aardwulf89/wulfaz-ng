@@ -310,8 +310,21 @@
       "waits_on": [],
       "partner_questions": [],
       "spec": "docs/superpowers/specs/Q.md",
-      "plan": null,
-      "closing": null
+      "plan": "docs/superpowers/plans/Q5.md",
+      "closing": {
+        "rulings": [
+          "Plan Q5: the Execution Handoff is answered by chaining-plans' standing approval: Native (this session).",
+          "Plan Q5: 'the token' in the partner's spec at Q5's start was first read as a uses-left token; the partner corrected it to a keyword marker and dropped the uses-left count, so the Purpose's 'Uses left' bullet is not built.",
+          "Plan Q5: a keyword marker is a 7x7 coloured square inset 3 in a die box corner, at most 4, order BL, TL, TR, BR, one per distinct keyword in authored order (shape from the snd-oracle); with no icon art, its colour is the keyword's stage group (targeting orange, pips/rewrite/copy gold, hit magenta, self sky, other light gray). A blank face draws none.",
+          "Plan Q5: DieBoxSize goes from 24 to 36; markers and the centered pips label are y-disjoint at that size, and every die at rest clears the panel text rows, the incoming badge, other panels and the spell bar at both test windows.",
+          "Plan Q5: an intent line aimed at a hero ended at the panel's right edge and so crossed the unlocked die; it now ends at max(dst.Max.X, anchor.Out.X+DieBoxSize+DieGap).",
+          "Plan Q5: floating texts still start over a hero's centered die (a moving overlay drawn last on purpose); the sidebar's dice net and the party net get no markers.",
+          "Plan Q5: the status marker is a row of short coded chips (Psn2, Rgn1, ...) in the panel's bottom text row after the HP text, red for a debuff and green for a buff, with a gray +n chip for what doesn't fit; the order comes from the new model.UnitStatus.Entries, which statusLine now uses too."
+        ],
+        "unfinished": [],
+        "learned": null,
+        "replan": null
+      }
     }
   ]
 }
