@@ -1211,6 +1211,7 @@ func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (M
 	}
 
 	// Clear selection and confirmation state (returning to lock phase)
+	combat.EndTurnConfirmPending = false // spec R: going back closes the prompt
 	combat.SelectedUnitID = ""
 	combat.SelectedSpell = ""
 	combat.EndTurnConfirmPending = false
@@ -1395,9 +1396,10 @@ func (m Model) encounterName(id string) string {
 	return ""
 }
 
-// blockedByEndTurnPrompt reports whether the end-turn y/n prompt holds msg
-// back: the prompt is modal, so player input other than its answer waits;
-// Escape cancels it before the menu can open (P3b). Results and cheats pass.
+// blockedByEndTurnPrompt reports whether the end-turn prompt holds msg
+// back: the prompt is modal, so player input other than its answers, undo
+// and going back to rolling (spec R: both close it) waits; Escape cancels
+// it before the menu can open (P3b). Results and cheats pass.
 func blockedByEndTurnPrompt(msg model.Msg) bool {
 	if model.KindOf(msg) != model.KindInput {
 		return false
@@ -1405,6 +1407,8 @@ func blockedByEndTurnPrompt(msg model.Msg) bool {
 	switch msg.(type) {
 	case model.EndTurnConfirmed, model.EndTurnCanceled:
 		return false
+	case model.UndoRequested, model.UnlockAllDiceRequested:
+		return false // spec R: undo acts under the prompt, which it closes
 	default: // every other Input Msg waits for the prompt
 	}
 	return true

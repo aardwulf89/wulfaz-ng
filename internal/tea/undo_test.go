@@ -312,3 +312,32 @@ func TestUndo_ReplayKeepsScheduleSeq(t *testing.T) {
 		t.Errorf("schedule after undo = %+v, want %+v", m.Combat.Schedule, want)
 	}
 }
+
+// TestUndo_UnderEndTurnPrompt: undo acts under the end-turn prompt (Slice &
+// Dice), takes back the last use, and leaves the prompt closed; the turn
+// then goes on and can ask to end again.
+func TestUndo_UnderEndTurnPrompt(t *testing.T) {
+	start := lockedModel().startUndo()
+	m := settle(start, model.DieSelected{UnitID: "A"})
+	m = settle(m, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
+	m, _ = m.Update(model.EndTurnRequested{UsableDiceCount: 1})
+	if !m.Combat.EndTurnConfirmPending {
+		t.Fatal("fixture: the end-turn prompt is not up")
+	}
+	if !Accepts(m, model.UndoRequested{}) {
+		t.Fatal("UndoRequested refused under the end-turn prompt")
+	}
+	got, _ := m.Update(model.UndoRequested{})
+	if got.Combat.EndTurnConfirmPending {
+		t.Error("the prompt is still up after undo")
+	}
+	if UndoDepth(got) != 0 {
+		t.Errorf("undo depth %d, want 0", UndoDepth(got))
+	}
+	if !reflect.DeepEqual(got.Combat.EnemyUnits, start.Combat.EnemyUnits) {
+		t.Error("undo did not take the hit back")
+	}
+	if !Accepts(got, model.EndTurnRequested{UsableDiceCount: 2}) {
+		t.Error("EndTurnRequested refused after the undo")
+	}
+}

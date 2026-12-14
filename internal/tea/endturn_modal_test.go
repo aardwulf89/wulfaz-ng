@@ -23,6 +23,7 @@ func TestEndTurnPrompt_BlocksMenuAndAbandon(t *testing.T) {
 	for _, a := range Actions(m, 1) {
 		switch a.Msg().(type) {
 		case model.EndTurnConfirmed, model.EndTurnCanceled:
+		case model.UndoRequested, model.UnlockAllDiceRequested: // spec R: undo acts under the prompt
 		default:
 			t.Errorf("%s listed while the end-turn prompt shows", a.Label())
 		}

@@ -313,17 +313,16 @@ var guardCases = []guardCase{
 	{"RerollClicked/no rerolls", acRerollClick, noRerolls, nil},
 	{"RerollClicked/all locked", acRerollClick, func(m *Model) { setLocked(m, "A", true); setLocked(m, "H", true) }, nil},
 	{"RerollClicked/end turn pending", acRerollClick, func(m *Model) { m.Combat.EndTurnConfirmPending = true }, nil},
-	// The end-turn y/n prompt is modal: only Y/N, pause and abandon get through.
+	// The end-turn prompt is modal: only its answers, undo, back-to-rolling,
+	// pause and abandon get through.
 	{"DieLockToggled/end turn pending", acLockToggled, endTurnPending, nil},
 	{"DieSelected/end turn pending", acSelected, endTurnPending, nil},
 	{"DieDeselected/end turn pending", acDeselected, endTurnPending, nil},
 	{"DiceActivated attack/end turn pending", acAttack, endTurnPending, nil},
 	{"DiceActivated heal/end turn pending", acHeal, endTurnPending, nil},
-	{"UndoRequested/end turn pending", acUndo, endTurnPending, nil},
 	{"DieUnlocked/end turn pending", acUnlocked, endTurnPending, nil},
 	{"DieUnlocked/partly used", acUnlocked, usedOnce, nil},
 	{"DieLockToggled/unlock a partly used die", acLockOff, usedOnce, nil},
-	{"UnlockAllDiceRequested/end turn pending", acUnlockAll, endTurnPending, nil},
 	{"AllDiceLocked/end turn pending", acAllLocked, endTurnPending, nil},
 
 	{"FightWon/not in combat", acFightWon, notInCombat, nil},

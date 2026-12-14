@@ -864,3 +864,22 @@ func TestUnlockAll_KeepsPartlyUsedDieLocked(t *testing.T) {
 		t.Error("partly used A unlocked: it could be rerolled into a fresh face")
 	}
 }
+
+// TestUnlockAll_UnderEndTurnPrompt: with nothing to undo, going back to
+// rolling acts under the end-turn prompt and closes it.
+func TestUnlockAll_UnderEndTurnPrompt(t *testing.T) {
+	m := lockedModel()
+	m.Combat.EndTurnConfirmPending = true
+	if m.Combat.RerollsRemaining <= 0 {
+		t.Fatal("fixture: no rerolls")
+	}
+	got, _ := m.Update(model.UnlockAllDiceRequested{})
+	if got.Combat.EndTurnConfirmPending {
+		t.Error("the prompt is still up after going back to rolling")
+	}
+	for _, id := range []string{"A", "H"} {
+		if got.Combat.RolledDice[id].Locked {
+			t.Errorf("%s's die still locked", id)
+		}
+	}
+}
