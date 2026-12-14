@@ -1,0 +1,17 @@
+{
+  "rulings": [
+    "Task Q5.2: Ruling: the out-die-vs-spell-bar criterion is already pinned by TestSpellBarLayout_ClearOfBoard (out and in dice at four centers), so no duplicate assert was added \u2014 costs nothing if wrong beyond a missing duplicate.",
+    "Task Q5.5: Ruling: added TestStatusMarkCodes (codes the fixture doesn't reach) and two extra fitStatusMarks cases (an inverted row, no statuses) beyond the brief \u2014 cheap pins on the Design table and edge inputs \u2014 costs nothing if wrong.",
+    "Task Q5.6: Ruling: first-roll cantrips fire on AITargetsComputed (in the preview), not PreviewDone \u2014 supersedes Plan Q3's \"initial cantrips fire at PreviewDone\"; the monsters still commit first (oracle 15) \u2014 cost if wrong: none for outcomes (same seed, same state), only when the cantrip plays.",
+    "Task Q5.6: Ruling: the play time is threaded as a Timestamp from the two inputs that start a round (ChoiceSelected, RoundEndClicked) through CombatStarted/ExecutionComplete, RoundEnded, RoundStarted and AITargetsComputed \u2014 Q3's reroll pattern; no clock in tea \u2014 cost if wrong: 7 Msgs gain a field.",
+    "Task Q5.6: Ruling: the \"--- Round N ---\" log header moves from PreviewDone to RoundStarted, so it precedes the first-roll cantrips' lines \u2014 cost if wrong: none.",
+    "Task Q5.6: Ruling: the sim's mana-bounds invariant counts the preview as the player's turn (mana may pass MaxStoredMana there) \u2014 first-roll mana cantrips land in it; spec K cuts mana at the turn's end \u2014 cost if wrong: an over-cap preview from another cause goes unflagged.",
+    "Task Q5.6: Ruling: oracle edge rules checked \u2014 a 0-pip side's cantrip doesn't fire (already true, pinned by TestCantrip_ZeroPipsDoesNotFire; no reroll side type exists, so its exception has no case); \"dice that start the phase locked don't roll\" has no case here: every die rolls at RoundStarted and sticky/exert lock after landing, which the oracle says fires the cantrip first \u2014 cost if wrong: none found.",
+    "Task Q5.6: Ruling: still differs from Slice & Dice, by design \u2014 the preview step stays, and a roll's cantrips fire together top to bottom rather than in landing order (Q3 ruling) \u2014 cost if wrong: the partner wants the preview gone.",
+    "Q5: Final: Ruling: Q5.6 changes internal/tea and seven Msg shapes despite the Global Constraint \"internal/tea and saves are untouched\" \u2014 the partner approved the cantrip fix as part of Q5 after the oracle's answer; saves keep their shape (fields only added) \u2014 cost if wrong: a later phase expected tea untouched by Q5.",
+    "Q5: Final: Ruling: declined-to-judge items \u2014 cantrip bump vs. dice roll-out timing (partner's hand check passed it: \"Works\"), locked hero's line ending in the empty out slot (Design accepts), stage-group colors (Design decision), keeping the preview (partner chose), floating texts over the die (Design's Not changed) \u2014 all stand \u2014 cost if wrong: cosmetic.",
+    "Q5: parked \u2014 intent line end uses the layout's Out.X, so a hero's die slides under it during its bump \u2014 Ruling: transient (bump only); the Global Constraint is about the die at rest \u2014 cost if wrong: a 10px overlap for ~200ms.",
+    "Q5: parked \u2014 RoundEnded(msg)/ExecutionComplete(msg) conversions depend on identical layouts \u2014 Ruling: staticcheck S1016 asks for them, and a diverging field breaks the build loudly rather than dropping the timestamp \u2014 cost if wrong: one compile error to fix."
+  ],
+  "unfinished": []
+}
