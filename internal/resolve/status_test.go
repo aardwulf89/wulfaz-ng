@@ -249,3 +249,75 @@ func TestEnemyAction_BlankKeepsCommitment(t *testing.T) {
 		t.Errorf("target = %q, want h1", got.TargetUnitID)
 	}
 }
+
+// A status event says how much of it the target's cleanse budget withholds,
+// and a no-value status that changes nothing says so (Q4 final review 1).
+func TestResolve_StatusBlocked(t *testing.T) {
+	vs := func(side entity.RolledDie, st model.UnitStatus) model.CombatModel {
+		c := combatWith([]entity.Unit{unitWith("h1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 10, 10, 0)},
+			map[string]entity.RolledDie{"e1": side})
+		c.Statuses = map[string]model.UnitStatus{"h1": st}
+		return c
+	}
+	for _, tc := range []struct {
+		name string
+		side entity.RolledDie
+		st   model.UnitStatus
+		want model.Event
+	}{
+		{
+			"poison all blocked", kwFace(entity.DieDamage, 2, entity.KeywordPoison),
+			model.UnitStatus{Cleanse: model.CleanseBudget{Poison: 5}},
+			model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusPoison, Value: 2, Blocked: 2},
+		},
+		{
+			"poison partly blocked", kwFace(entity.DieDamage, 3, entity.KeywordPoison),
+			model.UnitStatus{Cleanse: model.CleanseBudget{Poison: 2}},
+			model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusPoison, Value: 3, Blocked: 2},
+		},
+		{
+			"inflict blocked", kwFace(entity.DieDamage, 2, entity.KeywordInflictPain),
+			model.UnitStatus{Cleanse: model.CleanseBudget{Inflict: 1}},
+			model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusInflictPain, SkipTick: true, Blocked: 1},
+		},
+		{
+			"inflict repeated", kwFace(entity.DieDamage, 2, entity.KeywordInflictPain),
+			model.UnitStatus{Timed: []model.TimedStatus{{Kind: model.StatusInflictPain}}},
+			model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusInflictPain, SkipTick: true, Blocked: 1},
+		},
+		{
+			"weaken lands", kwFace(entity.DieDamage, 2, entity.KeywordWeaken),
+			model.UnitStatus{},
+			model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusWeaken, Value: 2, SkipTick: true},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := statusesOf(resolve.Resolve(vs(tc.side, tc.st), model.Action{SourceUnitID: "e1", TargetUnitID: "h1"}))
+			if len(got) != 1 || !reflect.DeepEqual(got[0], tc.want) {
+				t.Errorf("statuses = %+v, want [%+v]", got, tc.want)
+			}
+		})
+	}
+}
+
+// Duplicate's copy leaves out the user's own turn-scoped deltas and
+// inflicts: each holder applies its own once (Q4 fact 13, final review 2).
+func TestResolve_DuplicateCopyWithoutStatuses(t *testing.T) {
+	side := kwFace(entity.DieDamage, 2, entity.KeywordDuplicate)
+	c := combatWith([]entity.Unit{unitWith("h1", 5, 5, 0), unitWith("h2", 5, 5, 0)}, []entity.Unit{unitWith("e1", 10, 10, 0)},
+		map[string]entity.RolledDie{"h1": side, "h2": side})
+	c.Statuses = map[string]model.UnitStatus{"h1": {Timed: []model.TimedStatus{
+		{Kind: model.StatusBoost, Value: 2}, {Kind: model.StatusInflictPain},
+	}}}
+	after := resolve.Apply(c, resolve.Resolve(c, model.Action{SourceUnitID: "h1", TargetUnitID: "e1"}))
+	k := func(ks ...entity.Keyword) []entity.Keyword { return ks }
+	for id, want := range map[string]entity.DieFace{
+		"h1": {Type: entity.DieDamage, Value: 4, Keywords: k(entity.KeywordDuplicate, entity.KeywordPain)},
+		"h2": {Type: entity.DieDamage, Value: 2, Keywords: k(entity.KeywordDuplicate)},
+	} {
+		got := resolve.EffectiveFaces(after, id)[0]
+		if got.Type != want.Type || got.Value != want.Value || !slices.Equal(got.Keywords, want.Keywords) {
+			t.Errorf("%s side = %+v, want %+v", id, got, want)
+		}
+	}
+}

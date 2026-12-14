@@ -19,6 +19,29 @@ func EffectiveFaces(combat model.CombatModel, unitID string) []entity.DieFace {
 	if !ok {
 		return nil
 	}
+	return statusFaces(layerFaces(combat, unitID, rd), rd.Faces, combat.Statuses[unitID])
+}
+
+// duplicateCopy is the side a duplicate on unitID's current face hands its
+// team (Q4 fact 13, final review 2): the face with its fight layers, any
+// duplicate it already holds and copycat's copies, but without the user's
+// own pip deltas, smith and inflicts. Each holder applies its own statuses
+// to the copy, so they count once and don't spread.
+func duplicateCopy(combat model.CombatModel, unitID string) entity.DieFace {
+	rd := combat.RolledDice[unitID]
+	if rd.FaceIndex < 0 || rd.FaceIndex >= len(rd.Faces) {
+		return entity.DieFace{Type: entity.DieBlank}
+	}
+	st := combat.Statuses[unitID]
+	keep := model.UnitStatus{Timed: slices.DeleteFunc(slices.Clone(st.Timed), func(t model.TimedStatus) bool {
+		return t.Kind != model.StatusDuplicate
+	})}
+	faces := statusFaces(layerFaces(combat, unitID, rd), rd.Faces, keep)
+	return withCopies(combat, faces[rd.FaceIndex])
+}
+
+// layerFaces is a deep copy of rd's faces with unitID's side layers applied.
+func layerFaces(combat model.CombatModel, unitID string, rd entity.RolledDie) []entity.DieFace {
 	faces := entity.CopyFaces(rd.Faces)
 	for _, l := range combat.SideLayers[unitID] {
 		for i := range faces {
@@ -33,7 +56,7 @@ func EffectiveFaces(combat model.CombatModel, unitID string) []entity.DieFace {
 			}
 		}
 	}
-	return statusFaces(faces, rd.Faces, combat.Statuses[unitID])
+	return faces
 }
 
 // statusFaces applies st's turn-scoped side changes to faces, in order

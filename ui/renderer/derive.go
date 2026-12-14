@@ -44,11 +44,19 @@ func FloatingTexts(schedule []model.ScheduledAction) []model.FloatingText {
 			case model.EventFled:
 				add("flees", model.ColorTextDied)
 			case model.EventStatusGained:
+				net := ev.Value - ev.Blocked
 				color := uint32(model.ColorTextHeal)
 				if ev.Status.IsDebuff() {
 					color = model.ColorTextDamage
 				}
-				add(ev.Status.Label(ev.Value), color)
+				switch {
+				case !ev.Status.HasValue() && ev.Blocked > 0:
+					// changes nothing: no text
+				case ev.Status.HasValue() && ev.Blocked > 0 && net <= 0:
+					add("cleansed", model.ColorTextHeal)
+				default:
+					add(ev.Status.Label(net), color)
+				}
 			case model.EventCleansed:
 				add(fmt.Sprintf("cleanse %d", ev.Value), model.ColorTextHeal)
 			case model.EventMaxHealthGained:

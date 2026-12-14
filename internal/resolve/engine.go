@@ -161,8 +161,8 @@ func (r *actionRun) recordUse() {
 }
 
 // duplicate makes every living unit of the source's team, the source
-// included, copy the used side for a turn (Ref §9, oracle 13; Q4 ruling 3:
-// the copy is the effective face, copies included).
+// included, copy the used side for a turn (Ref §9, oracle 13; Q4 ruling 3
+// as amended by the final review: duplicateCopy).
 func (r *actionRun) duplicate() {
 	if r.source == "" || !r.face.Has(entity.KeywordDuplicate) {
 		return
@@ -171,11 +171,12 @@ func (r *actionRun) duplicate() {
 	if r.start.IsEnemyUnit(r.source) {
 		team = r.start.EnemyUnits
 	}
+	cp := duplicateCopy(r.start, r.source)
 	for _, u := range team {
 		if !u.IsAlive() {
 			continue
 		}
-		f := r.face
+		f := cp
 		f.Keywords = slices.Clone(f.Keywords)
 		r.emit(model.Event{Kind: model.EventStatusGained, TargetUnitID: u.ID, Status: model.StatusDuplicate, CopyFace: f})
 	}
@@ -298,6 +299,7 @@ func (r *actionRun) placeStatus(k entity.Keyword, id string, value int) {
 	case model.StatusInvalid, model.StatusPoison, model.StatusRegen, model.StatusVulnerable, model.StatusPermaBoost,
 		model.StatusPetrify, model.StatusExert, model.StatusDuplicate:
 	}
+	ev.Blocked = withheld(r.work.Statuses[id], ev)
 	r.emit(ev)
 }
 

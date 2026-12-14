@@ -242,6 +242,9 @@ func TestEventLogLine(t *testing.T) {
 		{"status without a value", model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusExert}, "h1 gains exert"},
 		{"cleansed", model.Event{Kind: model.EventCleansed, TargetUnitID: "h1", Value: 2}, "h1 cleansed 2"},
 		{"max hp", model.Event{Kind: model.EventMaxHealthGained, TargetUnitID: "h1", Value: 3}, "h1 +3 max hp"},
+		{"status all blocked", model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusPoison, Value: 2, Blocked: 2}, "h1's cleanse stops poison 2"},
+		{"status partly blocked", model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusPoison, Value: 3, Blocked: 2}, "h1 gains poison 1"},
+		{"no-value status changes nothing", model.Event{Kind: model.EventStatusGained, TargetUnitID: "h1", Status: model.StatusInflictPain, Blocked: 1}, "h1: inflict pain has no effect"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

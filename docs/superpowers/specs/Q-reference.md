@@ -883,6 +883,6 @@ Q3's unknowns (rulings in [the Q3 plan](../plans/Q3.md), Design, "Departures and
 
 Q4's unknowns (rulings in [the Q4 plan](../plans/Q4.md), Design, "Departures and rulings"):
 - **Order of side changes** (ruling 2). Unknown, ruled: fight layers, duplicate, petrify, exert, pip deltas, then inflicted keywords. A petrified or exerted side stays blank under a duplicate.
-- **Duplicate's copy** (ruling 3). Unknown, ruled: the used side's effective face (type, value and keywords, copies included); the new owner adds its own user bonuses. Q4 fact 13 [L] says "frozen pips minus static bonuses".
+- **Duplicate's copy** (ruling 3, amended by the Q4 final review). Unknown, ruled: the used side with its fight layers, any duplicate it held and copycat's copies, but without the user's own turn-scoped pip deltas, smith and inflicted keywords; every holder, the user included, then applies its own statuses and user bonuses once. Q4 fact 13 [L] says "frozen pips minus static bonuses". A single use or growth on the used side changes the user's own side under the copy, which the copy hides until it ends (fact 13 [L] says it shows at once; follows ruling 2's order).
 - **A second duplicate in one turn** (ruling 4). Unknown, ruled: it replaces the first.
 - **A second exert with the same tick status** (ruling 9). Unknown, ruled: it does nothing.

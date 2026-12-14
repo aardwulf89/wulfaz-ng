@@ -32,6 +32,32 @@ func applyStatus(s model.UnitStatus, ev model.Event) model.UnitStatus {
 	return s
 }
 
+// withheld is how much of status event ev the holder of s doesn't get:
+// what the cleanse budget blocks, or, for a status with no value, 1 when
+// the event changes nothing. It mirrors gainStatus.
+func withheld(s model.UnitStatus, ev model.Event) int {
+	has := slices.ContainsFunc(s.Timed, func(t model.TimedStatus) bool { return t.Kind == ev.Status })
+	switch ev.Status {
+	case model.StatusPoison:
+		return min(ev.Value, s.Cleanse.Poison)
+	case model.StatusWeaken:
+		return min(ev.Value, s.Cleanse.Weaken)
+	case model.StatusPetrify:
+		return min(ev.Value, s.Cleanse.Petrify)
+	case model.StatusExert:
+		if slices.ContainsFunc(s.Timed, func(t model.TimedStatus) bool { return t.Kind == ev.Status && t.SkipTick == ev.SkipTick }) {
+			return 1
+		}
+	case model.StatusInflictPain, model.StatusInflictExert, model.StatusInflictSingleUse, model.StatusInflictDeath:
+		if has || s.Cleanse.Inflict >= 1 {
+			return 1
+		}
+	case model.StatusInvalid, model.StatusRegen, model.StatusVulnerable, model.StatusBoost, model.StatusSmith,
+		model.StatusPermaBoost, model.StatusDuplicate:
+	}
+	return 0
+}
+
 // block spends up to n of budget on a new debuff and returns what gets
 // through.
 func block(n int, budget *int) int {

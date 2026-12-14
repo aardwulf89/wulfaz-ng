@@ -113,6 +113,11 @@ type Event struct {
 	Status   StatusKind
 	SkipTick bool
 	CopyFace entity.DieFace
+	// EventStatusGained, for presentation only (the fold re-derives it):
+	// how much of Value the target's cleanse budget withholds, or, for a
+	// status with no value, 1 when the event changes nothing (blocked,
+	// or already held). Q4 final review 1.
+	Blocked int
 }
 
 // Action is what resolves: a unit's rolled die on a target, or a spell

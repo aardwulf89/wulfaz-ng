@@ -879,7 +879,14 @@ func eventLogLine(source string, ev model.Event) string {
 	case model.EventFled:
 		return ev.TargetUnitID + " flees"
 	case model.EventStatusGained:
-		return ev.TargetUnitID + " gains " + ev.Status.Label(ev.Value)
+		net := ev.Value - ev.Blocked
+		switch {
+		case !ev.Status.HasValue() && ev.Blocked > 0:
+			return ev.TargetUnitID + ": " + ev.Status.String() + " has no effect"
+		case ev.Status.HasValue() && ev.Blocked > 0 && net <= 0:
+			return ev.TargetUnitID + "'s cleanse stops " + ev.Status.Label(ev.Value)
+		}
+		return ev.TargetUnitID + " gains " + ev.Status.Label(net)
 	case model.EventCleansed:
 		return fmt.Sprintf("%s cleansed %d", ev.TargetUnitID, ev.Value)
 	case model.EventMaxHealthGained:
