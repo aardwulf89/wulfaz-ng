@@ -308,6 +308,7 @@ From the end round: Q2 (hand check of Q2's UI pieces), Q3 (hand check of Q3's UI
   - Show a multi-use die's uses left: yes (end round, raised by Q3).
   - A status marker on the unit panel, outside the die boxes: yes (end round, raised by Q4).
   - The hand check of Q2's, Q3's and Q4's UI pieces: yes, in this phase (end round).
+  - Make the combat die boxes bigger, so that the uses-left token fits inside the box; place the boxes so that they overlap nothing (partner, at Q5's start). This overrides the Limits' "no marker inside a die box" for the uses-left token, and D23's deferral of larger boxes. Keywords stay off the face (D23).
 - **Depends on:** none
 - **Waits on:** none
 - **Issues:** none
