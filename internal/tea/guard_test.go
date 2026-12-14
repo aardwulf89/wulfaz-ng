@@ -136,7 +136,9 @@ var (
 	acHeal         = accepted{func() Model { return selectedModel("H") }, model.DiceActivated{SourceUnitID: "H", TargetUnitID: "A", Timestamp: 1}}
 	acCommandDone  = accepted{lockedModel, model.PlayerCommandDone{}}
 	acCantrips     = accepted{lockedModel, model.CantripsFired{Results: []model.CantripResult{{SourceUnitID: "A", Events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 1}}}}, Timestamp: 1}}
-	acUndo         = accepted{func() Model {
+	// The first roll's cantrips land in the preview (Q5).
+	acInitialCantrips = accepted{func() Model { m := lockedModel(); inPreview(&m); return m }, model.CantripsFired{Results: []model.CantripResult{{SourceUnitID: "A", Events: []model.Event{{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 1}}}}, Initial: true, Timestamp: 1}}
+	acUndo            = accepted{func() Model {
 		m, _ := selectedModel("A").Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
 		return m
 	}, model.UndoRequested{}}
@@ -351,6 +353,7 @@ var guardCases = []guardCase{
 
 	{"CantripsFired/not player command", acCantrips, inPreview, nil},
 	{"CantripsFired/not in combat", acCantrips, notInCombat, nil},
+	{"CantripsFired/initial not in the preview", acInitialCantrips, inCommand, nil},
 	{"DiceActivated/not player command", acAttack, inPreview, nil},
 	{"DiceActivated/source not selected", acAttack, func(m *Model) { m.Combat.SelectedUnitID = "H" }, nil},
 	{"DiceActivated/source has no rolled die", acAttack, func(m *Model) {

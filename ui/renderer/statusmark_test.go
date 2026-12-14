@@ -3,8 +3,10 @@ package renderer
 import (
 	"image"
 	"slices"
+	"strconv"
 	"testing"
 
+	"wulfaz/internal/core"
 	"wulfaz/internal/model"
 )
 
@@ -104,6 +106,46 @@ func TestStatusMarkRow_ClearsDie(t *testing.T) {
 			}
 			if d := dieRect(l.Dice[id].At(0, 0)); d.Overlaps(row) {
 				t.Errorf("%v %s: row %v overlaps the die %v", center, id, row, d)
+			}
+		}
+	}
+}
+
+// Real chip widths on a width-1 enemy panel with a wide HP text (Review
+// Focus 3): every chip stays inside the panel and a +n chip counts the rest.
+func TestStatusMarks_ManyOnNarrowPanel(t *testing.T) {
+	st := model.UnitStatus{
+		Poison: 12, Regen: 9, PermaBoost: 3, Petrified: []int{0, 1, 2},
+		Timed: []model.TimedStatus{
+			{Kind: model.StatusWeaken, Value: 3},
+			{Kind: model.StatusExert},
+			{Kind: model.StatusInflictPain},
+			{Kind: model.StatusVulnerable, Value: 2},
+		},
+	}
+	marks := StatusMarks(st)
+	widths := make([]int, len(marks))
+	for i, m := range marks {
+		widths[i] = MeasureTextWidth(m.Text)
+	}
+	plusW := func(n int) int { return MeasureTextWidth("+" + strconv.Itoa(n)) }
+	for _, center := range []image.Rectangle{minCenter, bigCenter} {
+		enemies := fullEnemies()
+		e := enemies[3] // e4, one slot wide
+		e.Attributes["health"] = core.Attribute{Name: "health", Base: 120, Min: 0}
+		e.Attributes["shields"] = core.Attribute{Name: "shields", Base: 15}
+		enemies[3] = e
+		l := CombatLayout(center, fivePlayers(), enemies)
+		p := l.Panels["e4"]
+		row := statusMarkRow(p, panelTextInset(e, false), MeasureTextWidth(hpText(e)))
+		rects, hidden := fitStatusMarks(row, widths, plusW)
+		if hidden == 0 {
+			t.Errorf("%v: all %d chips fit, want some counted by +n", center, len(marks))
+		}
+		inner := p.Inset(FrameStroke)
+		for i, r := range rects {
+			if !r.In(inner) {
+				t.Errorf("%v: chip %d %v outside the panel %v", center, i, r, inner)
 			}
 		}
 	}
