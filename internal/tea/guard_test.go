@@ -161,7 +161,7 @@ var (
 		with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseExecution }),
 		model.ExecutionAdvanceClicked{Timestamp: 1},
 	}
-	acExecComplete  = accepted{with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseExecution }), model.ExecutionComplete{}}
+	acExecComplete  = accepted{roundEndModel, model.ExecutionComplete{}}
 	roundEndModel   = with(lockedModel, func(m *Model) { m.Combat.DicePhase = model.DicePhaseRoundEnd })
 	acRoundEndClick = accepted{roundEndModel, model.RoundEndClicked{}}
 	acRoundEnded    = accepted{roundEndModel, model.RoundEnded{}}
@@ -388,7 +388,8 @@ var guardCases = []guardCase{
 	{"EndTurnConfirmed/no prompt", acEndConfirmed, noConfirmPending, nil},
 	{"EndTurnCanceled/no prompt", acEndCanceled, noConfirmPending, nil},
 
-	{"ExecutionComplete/not execution or round end", acExecComplete, inCommand, nil},
+	{"ExecutionComplete/not round end", acExecComplete, inCommand, nil},
+	{"ExecutionComplete/execution, before the upkeep", acExecComplete, inExecution, nil},
 	{"RoundEnded/not round end", acRoundEnded, inExecution, nil},
 	{"UpkeepResolved/not execution", acUpkeep, inCommand, nil},
 	{"UpkeepResolved/combat resolved", acUpkeep, func(m *Model) { m.Combat.Phase = model.CombatResolved }, nil},

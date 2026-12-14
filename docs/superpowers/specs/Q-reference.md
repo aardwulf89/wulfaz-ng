@@ -309,8 +309,8 @@ A target that dodges, or whose hit is redirected, skips the whole per-target ste
 - **perma boost:** like boost, but for the whole fight.
 - **petrify:**
   - Turns N sides to stone (blank) for the fight.
-  - The fill order is 1st, 3rd, 5th, 4th, 6th, 2nd, in the die's own order. Points beyond six are wasted.
-  - Cleansable, probably one side per point. [L]
+  - The fill order is 1st, 3rd, 5th, 4th, 6th, 2nd, in the die's own order. Points beyond six add empty entries: the list has no cap (Q4 fact 10).
+  - Cleansable, one point per cleanse point, newest first (Q4 facts 5, 11).
 - **hypnotise:** sets the target's damage sides to 0 for the turn.
 - **dispel:** removes all the target's innate traits for the fight. It resolves *before* the base effect, so the damage lands on a unit already stripped. On a unit with no traits it does nothing.
 
@@ -731,7 +731,7 @@ A target that dodges, or whose hit is redirected, skips the whole per-target ste
 - How the interface shows negative mana.
 - Whether patient applies to monster sides.
 - Negative keyword pips (fault) on poison.
-- The petrify cleanse detail, probably one side per point.
+- The petrify cleanse detail: settled by Q4 facts 5 and 11 (one point per cleanse point).
 - Whether a monster summoned mid-hero-turn ever gets a die early (the resolved answer is no for bones [V]; other summon paths are unchecked).
 - How hidden or fled monsters interact with the queue. How line order is defined for units added mid-round.
 - Luck, bank and invest spell timings.
@@ -886,3 +886,4 @@ Q4's unknowns (rulings in [the Q4 plan](../plans/Q4.md), Design, "Departures and
 - **Duplicate's copy** (ruling 3, amended by the Q4 final review). Unknown, ruled: the used side with its fight layers, any duplicate it held and copycat's copies, but without the user's own turn-scoped pip deltas, smith and inflicted keywords; every holder, the user included, then applies its own statuses and user bonuses once. Q4 fact 13 [L] says "frozen pips minus static bonuses". A single use or growth on the used side changes the user's own side under the copy, which the copy hides until it ends (fact 13 [L] says it shows at once; follows ruling 2's order).
 - **A second duplicate in one turn** (ruling 4). Unknown, ruled: it replaces the first.
 - **A second exert with the same tick status** (ruling 9). Unknown, ruled: it does nothing.
+- **Repel against a committed side gone blank or to 0 pips** (Q4 final review). Unknown, ruled: no repel damage, since that side does nothing when it acts (Q4 fact 8) and so would hit nobody.

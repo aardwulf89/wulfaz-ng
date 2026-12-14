@@ -1,6 +1,7 @@
 package tea
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -205,8 +206,29 @@ func TestUndo_RestoresStatuses(t *testing.T) {
 		t.Fatalf("weaken = %+v, want 3 merged", m.Combat.Statuses)
 	}
 	m = settle(m, model.UndoRequested{})
+	if got := m.Combat.Statuses; got["e1"].Total(model.StatusWeaken) != 3 || got["A"].Cleanse != (model.CleanseBudget{}) {
+		t.Errorf("after one undo statuses = %+v, want e1's merged weaken 3 and no cleanse on A", got)
+	}
 	m = settle(m, model.UndoRequested{})
-	if len(m.Combat.Statuses) != len(want) || m.Combat.Statuses["e1"].Total(model.StatusWeaken) != 1 || m.Combat.Statuses["A"].Cleanse != (model.CleanseBudget{}) {
+	if !reflect.DeepEqual(m.Combat.Statuses, want) {
 		t.Errorf("after undo statuses = %+v, want %+v", m.Combat.Statuses, want)
+	}
+}
+
+// A monster whose side does nothing plays no beat: no schedule entry, so no
+// lunge or impact sound with nothing to show (Q4 final review 3).
+func TestEnemyExecution_RecordOnlyPlaysNoBeat(t *testing.T) {
+	m := execModel(map[string]string{"e1": "A", "e2": "H"})
+	m.Combat.Statuses = map[string]model.UnitStatus{"e1": {Timed: []model.TimedStatus{{Kind: model.StatusWeaken, Value: 3}}}}
+	got, acts := runExecution(m)
+	if len(acts) != 2 {
+		t.Fatalf("actions = %d, want 2 (e1 still acts, record-only)", len(acts))
+	}
+	var srcs []string
+	for _, e := range got.Combat.Schedule {
+		srcs = append(srcs, e.SourceUnitID)
+	}
+	if !slices.Equal(srcs, []string{"e2"}) {
+		t.Errorf("schedule sources = %v, want [e2]", srcs)
 	}
 }

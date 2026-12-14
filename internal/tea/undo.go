@@ -105,8 +105,8 @@ func (m Model) logUndo(msg model.Msg) Model {
 		return m
 	}
 	e := undoEntryOf(msg)
-	if ar, ok := msg.(model.ActionResolved); ok && ar.Timestamp > 0 {
-		e.Seq = m.Combat.NextActionSeq // a timed action was just scheduled
+	if ar, ok := msg.(model.ActionResolved); ok && ar.Timestamp > 0 && len(presentedEvents(ar.Events)) > 0 {
+		e.Seq = m.Combat.NextActionSeq // a timed action was just scheduled (foldAction)
 	}
 	m.UndoLog = append(slices.Clip(m.UndoLog), e)
 	return m

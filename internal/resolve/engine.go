@@ -16,8 +16,9 @@ import (
 // Resolve returns the events action has on combat, in the order of Ref §8.1.
 // It does no validation: Update checks the action before it asks for a
 // resolve. The face is the source's current effective face, fired or not.
-// A dead source, a blank face, a face of 0 or fewer pips, an unknown spell
-// or an action with no target resolves to no events.
+// A dead source, an unknown spell or an action with no target resolves to
+// no events. A blank face or one of 0 or fewer pips is record-only: its
+// one EventDieUsed (oracle 2026-12-13 item 8).
 func Resolve(combat model.CombatModel, action model.Action) []model.Event {
 	return resolveAction(combat, action, 0)
 }
@@ -69,7 +70,8 @@ type actionRun struct {
 }
 
 // newActionRun freezes the action's face, pips, hits and self amount. It
-// reports false for an action that does nothing.
+// reports false for an inert action (no events at all); a record-only one
+// runs with recordOnly set.
 func newActionRun(combat model.CombatModel, action model.Action, depth int) (*actionRun, bool) {
 	r := &actionRun{start: combat, work: combat, action: action, source: action.SourceUnitID, depth: depth, history: combat.History}
 	switch action.Spell {
@@ -333,6 +335,12 @@ func (r *actionRun) repel(id string, value int) {
 		if !e.IsAlive() || r.work.RolledDice[e.ID].Fired {
 			continue
 		}
+		// Only an attack that would hit: a committed side gone blank or to
+		// 0 pips does nothing (oracle 2026-12-13 item 8), so it is repelled
+		// by nothing (Q4 final review).
+		if f, pips := currentPips(r.work, e.ID, r.depth); (f.Type != entity.DieDamage && !f.Has(entity.KeywordDamage)) || pips <= 0 {
+			continue
+		}
 		if slices.Contains(hitTargets(r.work, EnemyAction(r.work, e.ID)), id) {
 			r.damage(e.ID, value, true)
 		}
@@ -367,7 +375,9 @@ func (r *actionRun) damage(id string, value int, vulnerable bool) {
 	}
 	// armour-style modifiers: reserved (needs armour traits).
 	if vulnerable && value > absorbed {
-		value += r.work.Statuses[id].Total(model.StatusVulnerable)
+		// The target's vulnerable as the action began: what this side
+		// places doesn't count for its own hits (Ref §8.2).
+		value += r.start.Statuses[id].Total(model.StatusVulnerable)
 	}
 	// death prevention: reserved (needs undying and similar traits).
 	r.emit(model.Event{Kind: model.EventDamaged, TargetUnitID: id, Value: value, ShieldAbsorbed: absorbed})
@@ -503,8 +513,9 @@ func findUnit(combat model.CombatModel, id string) (entity.Unit, bool) {
 }
 
 // Apply returns combat with events applied in order. It is the only code
-// that changes a unit's health and shields, the party's mana, side layers
-// and readied dice for an action, and it never writes into its input: it
+// that changes a unit's health and shields, the party's mana, side layers,
+// statuses (Q4: an emptied entry is deleted) and readied dice for an
+// action, and it never writes into its input: it
 // clones every slice and map it writes. An unknown target or an
 // EventInvalid changes nothing.
 func Apply(combat model.CombatModel, events []model.Event) model.CombatModel {

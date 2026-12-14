@@ -459,10 +459,10 @@ func statusesOf(st map[string]model.UnitStatus, units []entity.Unit) map[string]
 	return out
 }
 
-// lockSticky locks every hero die whose current face is sticky, and every
+// lockAutoDice locks every hero die whose current face is sticky, and every
 // exerted hero die that landed blank (oracle 2026-12-13, item 12: unlocking
 // it stays allowed). The caller owns combat.RolledDice.
-func lockSticky(combat model.CombatModel) {
+func lockAutoDice(combat model.CombatModel) {
 	for _, u := range combat.PlayerUnits {
 		exerted := combat.Statuses[u.ID].Has(model.StatusExert)
 		if rd, ok := combat.RolledDice[u.ID]; ok && (stickyLocked(combat, u.ID) || exerted && blankNow(combat, u.ID)) {
@@ -515,7 +515,7 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 		}
 		combat.ActivatedDice[unit.ID] = false
 	}
-	lockSticky(combat)
+	lockAutoDice(combat)
 
 	m.Combat = combat
 
@@ -637,7 +637,7 @@ func (m Model) handleRerollRequested(msg model.RerollRequested) (Model, model.Cm
 		}
 	}
 
-	lockSticky(combat)
+	lockAutoDice(combat)
 
 	// Auto-lock all player dice if no rerolls remaining
 	if combat.RerollsRemaining == 0 {
@@ -794,7 +794,9 @@ func (m Model) foldAction(source, logSource string, events []model.Event, timest
 	// EventDieUsed feeds the history only: it is neither played nor logged.
 	shown := presentedEvents(events)
 	var textStartedAt int64
-	if timestamp > 0 {
+	// An action with nothing to show (a record-only side, an upkeep of bare
+	// ticks) plays no beat (Q4 final review 3).
+	if timestamp > 0 && len(shown) > 0 {
 		entry := model.ScheduledAction{
 			SourceUnitID: source,
 			Targets:      actionTargetsBefore(combat, shown),
@@ -1097,13 +1099,11 @@ func (m Model) handleAITargetsComputed(msg model.AITargetsComputed) (Model, mode
 }
 
 func (m Model) handleExecutionComplete(_ model.ExecutionComplete) (Model, model.Cmd) {
-	// Allow from Execution (normal) or RoundEnd (timer fired after phase already set by click)
-	if m.Combat.DicePhase != model.DicePhaseExecution && m.Combat.DicePhase != model.DicePhaseRoundEnd {
+	// Only from RoundEnd: the enemy phase reaches it through the upkeep
+	// (Q4), so accepting it in Execution would skip the upkeep.
+	if m.Combat.DicePhase != model.DicePhaseRoundEnd {
 		return m, nil
 	}
-	combat := m.Combat
-	combat.DicePhase = model.DicePhaseRoundEnd
-	m.Combat = combat
 	return m, func() model.Msg { return model.RoundEnded{} }
 }
 
@@ -1224,7 +1224,8 @@ func (m Model) handleExecutionAdvanceClicked(msg model.ExecutionAdvanceClicked) 
 // that is alive and has a committed target, marking its die fired. A dead
 // enemy is inert; a committed target that has died still takes the action,
 // which reaches its slot's neighbors (Ref §20). Commitments are never
-// pruned. When every enemy is done, the phase moves to DicePhaseRoundEnd.
+// pruned. When every enemy is done, it asks for the upkeep (ResolveUpkeep);
+// handleUpkeepResolved then moves the phase to DicePhaseRoundEnd.
 func (m Model) advanceEnemyExecution(afterUnitID string, timestamp int64) (Model, model.Cmd) {
 	combat := m.Combat
 	found := afterUnitID == ""
@@ -1259,11 +1260,7 @@ func (m Model) handleUpkeepResolved(msg model.UpkeepResolved) (Model, model.Cmd)
 	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatActive || m.Combat.DicePhase != model.DicePhaseExecution {
 		return m, nil
 	}
-	ts := msg.Timestamp
-	if len(presentedEvents(msg.Events)) == 0 {
-		ts = 0 // nothing to play: no schedule entry
-	}
-	m = m.foldAction("", "Upkeep", msg.Events, ts)
+	m = m.foldAction("", "Upkeep", msg.Events, msg.Timestamp)
 	if victor := m.checkCombatEnd(); victor != model.VictorNone {
 		return m.applyCombatEnd()
 	}

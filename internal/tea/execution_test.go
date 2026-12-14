@@ -248,7 +248,7 @@ func TestExecutionComplete_TransitionsToRoundEnd(t *testing.T) {
 		Seed:    42,
 		Combat: model.CombatModel{
 			Phase:     model.CombatActive,
-			DicePhase: model.DicePhaseExecution,
+			DicePhase: model.DicePhaseRoundEnd, // since Q4 only round end sends it
 			Round:     1,
 			PlayerUnits: []entity.Unit{
 				{ID: "player1", Position: 0, Attributes: map[string]core.Attribute{"health": {Base: 50}}},
@@ -259,7 +259,7 @@ func TestExecutionComplete_TransitionsToRoundEnd(t *testing.T) {
 		},
 	}
 
-	// ExecutionComplete should transition to RoundEnd
+	// ExecutionComplete stays at RoundEnd and asks for RoundEnded
 	m1, cmd1 := m.Update(model.ExecutionComplete{})
 	if m1.Combat.DicePhase != model.DicePhaseRoundEnd {
 		t.Errorf("after ExecutionComplete: DicePhase = %v, want DicePhaseRoundEnd", m1.Combat.DicePhase)

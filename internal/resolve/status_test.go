@@ -196,6 +196,28 @@ func TestResolve_Vulnerable(t *testing.T) {
 			t.Errorf("events on e1 = %+v, want %+v", evs, want)
 		}
 	})
+	t.Run("not on the placing side's own damage hit", func(t *testing.T) {
+		c := combatWith([]entity.Unit{unitWith("h1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 10, 10, 0)},
+			map[string]entity.RolledDie{"h1": kwFace(entity.DieDamage, 2, entity.KeywordVulnerable, entity.KeywordDamage)})
+		evs := eventsOn(effects(resolve.Resolve(c, model.Action{SourceUnitID: "h1", TargetUnitID: "e1"})), "e1")
+		want := []model.Event{
+			{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 2},
+			status("e1", model.StatusVulnerable, 2, false),
+			{Kind: model.EventDamaged, TargetUnitID: "e1", Value: 2},
+		}
+		if !reflect.DeepEqual(evs, want) {
+			t.Errorf("events on e1 = %+v, want %+v", evs, want)
+		}
+	})
+	t.Run("repel skips a blanked attacker", func(t *testing.T) {
+		c := combatWith([]entity.Unit{unitWith("h1", 5, 5, 0), unitWith("h2", 5, 5, 0)}, []entity.Unit{unitWith("e1", 10, 10, 0)},
+			map[string]entity.RolledDie{"h1": kwFace(entity.DieShield, 1, entity.KeywordRepel), "e1": kwFace(entity.DieDamage, 2)})
+		c.EnemyTargets = map[string]string{"e1": "h2"}
+		c.Statuses = map[string]model.UnitStatus{"e1": {Petrified: []int{0}}}
+		if evs := eventsOn(effects(resolve.Resolve(c, model.Action{SourceUnitID: "h1", TargetUnitID: "h2"})), "e1"); len(evs) != 0 {
+			t.Errorf("events on e1 = %+v, want none: its side is blank", evs)
+		}
+	})
 	t.Run("pain doesn't", func(t *testing.T) {
 		c := combatWith([]entity.Unit{unitWith("h1", 5, 5, 0)}, []entity.Unit{unitWith("e1", 10, 10, 0)},
 			map[string]entity.RolledDie{"h1": kwFace(entity.DieDamage, 2, entity.KeywordPain)})
