@@ -233,8 +233,8 @@
           "Q3: Close: Ruling: replan is [] — Q3 changes no phase's intent or order; Q4's design notes travel as Q3 learned lines that name Q4 — cost if wrong: none."
         ],
         "unfinished": [
-          "Partner item: the hand check of `go run ./cmd/wulfaz` also covers Q3's UI pieces, none checked by eye: cantrip playback; the fled unit's panel, its \"flees\" text and its exit at the action's end; the new keyword texts; copycat's copied keywords, which the light panel doesn't draw (Task Q3.3 ruling). Raised by Q3. Work with no phase: do it, defer it as a debt, or drop it. Interim default: not done. [approved]",
-          "Partner item: nothing on screen shows a multi-use die's uses left: after one use a double-use die looks unused (the panel keys only on RolledDie.Fired). It needs a UI design choice. Raised by Q3. Work with no phase: do it, defer it as a debt, or drop it. Interim default: not done. [approved]"
+          "Partner item: the hand check of `go run ./cmd/wulfaz` also covers Q3's UI pieces, none checked by eye: cantrip playback; the fled unit's panel, its \"flees\" text and its exit at the action's end; the new keyword texts; copycat's copied keywords, which the light panel doesn't draw (Task Q3.3 ruling). Raised by Q3. Work with no phase: do it, defer it as a debt, or drop it. Interim default: not done. [adopted by Q5]",
+          "Partner item: nothing on screen shows a multi-use die's uses left: after one use a double-use die looks unused (the panel keys only on RolledDie.Fired). It needs a UI design choice. Raised by Q3. Work with no phase: do it, defer it as a debt, or drop it. Interim default: not done. [adopted by Q5]"
         ],
         "learned": [
           "Q3: every die use is recorded by the engine, not by tea: actionRun.recordUse (internal/resolve/engine.go) emits model.EventDieUsed before the self effects, and resolve.Apply appends a model.DieUse to CombatModel.History (cleared in handleRoundStarted). EventKind.Presented (internal/model/event.go) is false only for EventDieUsed, so tea's foldAction builds the schedule and log from the presented events. A new EventKind must decide Presented, and tests that count an action's events filter EventDieUsed (resolve tests: effects(); tea tests: presentedEvents()).",
@@ -290,8 +290,8 @@
           "Q4: parked — entity.Keyword.Inflicted() unused in production — Ruling: it is the plan's Q4.1 entity API with its own test, mapping keyword→inflicted keyword; resolve's tables map status↔keyword, a different direction; removing it is churn for no behaviour."
         ],
         "unfinished": [
-          "Partner item: the hand check of `go run ./cmd/wulfaz` also covers Q4's UI pieces, none checked by eye: status floating texts (\"poison 2\", \"cleansed\", \"+3 max hp\"), the status log lines, the sidebar \"Statuses:\" line, the upkeep beat at round end, exert's auto-locked blank die, petrified and duplicated faces in the dice net, and the sidebar and intents showing a new status before its action's impact plays. Raised by Q4. Work with no phase: do it, defer it as a debt, or drop it. Interim default: not done. [approved]",
-          "Partner item: statuses have no per-unit marker on the combat panel (plan Q4 ruling 7, D23's off-face rule), while Slice & Dice shows them on the unit (Q-reference §20, Q4 fact 18); a poisoned hero can die at upkeep with no on-board warning. It needs a UI design choice. Raised by Q4. Work with no phase: do it, defer it as a debt, or drop it. Interim default: not done (statuses show in the hover sidebar and as floating texts only). [approved]"
+          "Partner item: the hand check of `go run ./cmd/wulfaz` also covers Q4's UI pieces, none checked by eye: status floating texts (\"poison 2\", \"cleansed\", \"+3 max hp\"), the status log lines, the sidebar \"Statuses:\" line, the upkeep beat at round end, exert's auto-locked blank die, petrified and duplicated faces in the dice net, and the sidebar and intents showing a new status before its action's impact plays. Raised by Q4. Work with no phase: do it, defer it as a debt, or drop it. Interim default: not done. [adopted by Q5]",
+          "Partner item: statuses have no per-unit marker on the combat panel (plan Q4 ruling 7, D23's off-face rule), while Slice & Dice shows them on the unit (Q-reference §20, Q4 fact 18); a poisoned hero can die at upkeep with no on-board warning. It needs a UI design choice. Raised by Q4. Work with no phase: do it, defer it as a debt, or drop it. Interim default: not done (statuses show in the hover sidebar and as floating texts only). [adopted by Q5]"
         ],
         "learned": [
           "Statuses: model.UnitStatus per unit in CombatModel.Statuses (internal/model/status.go, combat.go); only resolve.Apply writes it, through applyStatus (internal/resolve/status.go), and deletes an entry that empties. EffectiveFaces applies them on every read (statusFaces, internal/resolve/faces.go), after the fight's SideLayers; duplicate's copy comes from duplicateCopy (faces.go), without the user's own deltas and inflicts.",
@@ -301,6 +301,17 @@
         ],
         "replan": []
       }
+    },
+    {
+      "id": "Q5",
+      "title": "Board legibility",
+      "status": "known",
+      "depends_on": [],
+      "waits_on": [],
+      "partner_questions": [],
+      "spec": "docs/superpowers/specs/Q.md",
+      "plan": null,
+      "closing": null
     }
   ]
 }

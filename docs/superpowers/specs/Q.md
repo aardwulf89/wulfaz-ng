@@ -294,4 +294,21 @@ The order below is the order of work. Each phase gets its own plan, branch and s
 - **Waits on:** none
 - **Issues:** none
 
+### Q5: Board legibility
+
+From the end round: Q3 (hand check of Q3's UI pieces), Q3 (a multi-use die's uses left), Q4 (hand check of Q4's UI pieces), Q4 (a status marker on the unit panel).
+
+- **Purpose:**
+  - **Uses left:** show on the board how many uses a multi-use die has left. Today a double-use die looks unused after its first use: the panel keys only on `RolledDie.Fired`.
+  - **Status marker:** show each unit's statuses on its combat panel, so that a poisoned hero's coming upkeep death is visible on the board. Today statuses show only in the hover sidebar and as floating texts.
+  - **Hand check:** a hand check of `go run ./cmd/wulfaz`, run by the partner, of Q3's and Q4's UI pieces and of the two markers. Q3's pieces: cantrip playback; the fled unit's panel, its "flees" text and its exit at the action's end; the new keyword texts; copycat's copied keywords. Q4's pieces: status floating texts, the status log lines, the sidebar "Statuses:" line, the upkeep beat, exert's auto-locked blank die, petrified and duplicated faces in the dice net, and the sidebar and intents showing a new status before its action's impact plays. Fix what it finds.
+- **Limits:** no game rules change. D23 holds: no marker inside a die box.
+- **Decided:**
+  - Show a multi-use die's uses left: yes (end round, raised by Q3).
+  - A status marker on the unit panel, outside the die boxes: yes (end round, raised by Q4).
+  - The hand check of Q3's and Q4's UI pieces: yes, in this phase (end round).
+- **Depends on:** none
+- **Waits on:** none
+- **Issues:** none
+
 **Carried:** none
