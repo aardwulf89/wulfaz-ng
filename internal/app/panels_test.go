@@ -135,7 +135,7 @@ func TestPanelClick(t *testing.T) {
 		{name: "right on own die panel unit", stack: []renderer.LightPanel{diePanel("e1")}, pt: ptE1, right: true, want: closeAll, wantConsumed: true},
 		{name: "right on enemy with its explanation open", stack: []renderer.LightPanel{exp("e1")}, pt: ptE1, right: true, want: panelAction{Kind: actOpenDie, UnitID: "e1"}, wantConsumed: true},
 		{name: "right with selection", setup: func(c *model.CombatModel) { c.SelectedUnitID = "H" }, pt: ptE1, right: true, want: none},
-		{name: "right unlock applies", setup: func(c *model.CombatModel) { c.RerollsRemaining = 1 }, pt: ptH, right: true, want: none},
+		{name: "right on unused locked hero, rerolls left", setup: func(c *model.CombatModel) { c.RerollsRemaining = 1 }, pt: ptH, right: true, want: panelAction{Kind: actOpenDie, UnitID: "H"}, wantConsumed: true},
 		{name: "right on activated hero", setup: func(c *model.CombatModel) { c.RerollsRemaining = 1 }, pt: ptA, right: true, want: panelAction{Kind: actOpenDie, UnitID: "A"}, wantConsumed: true},
 		{name: "right on hero in preview", setup: func(c *model.CombatModel) { c.DicePhase = model.DicePhasePreview }, pt: ptH, right: true, want: panelAction{Kind: actOpenDie, UnitID: "H"}, wantConsumed: true},
 	}

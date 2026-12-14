@@ -31,7 +31,8 @@ import (
 // 4: Q3, dice-use history, fled units, die use counts, new event kinds.
 // 5: Q4, statuses.
 // 6: Q5, a save in the preview has already fired its first-roll cantrips.
-const SaveVersion = 6
+// 7: R1, DieUnlocked gone from the undo log.
+const SaveVersion = 7
 
 // saveFile is the save file: the Model with the format it is written in.
 type saveFile struct {

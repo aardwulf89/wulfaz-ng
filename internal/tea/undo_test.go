@@ -148,7 +148,6 @@ func diffFields(a, b Model) []string {
 func TestUndoEntry_RoundTrips(t *testing.T) {
 	for _, msg := range []model.Msg{
 		model.DieLockToggled{},
-		model.DieUnlocked{},
 		model.UnlockAllDiceRequested{},
 		model.AllDiceLocked{},
 		model.DieSelected{},

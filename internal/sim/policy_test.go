@@ -48,7 +48,7 @@ func TestGreedy_NoChurn(t *testing.T) {
 		for _, s := range log.Steps {
 			n[s.Type]++
 		}
-		for _, typ := range []string{"DieUnlocked", "UnlockAllDiceRequested", "DieDeselected", "UndoRequested", "EndTurnCanceled"} {
+		for _, typ := range []string{"UnlockAllDiceRequested", "DieDeselected", "UndoRequested", "EndTurnCanceled"} {
 			if n[typ] > 0 {
 				t.Errorf("seed %d: %d %s steps", seed, n[typ], typ)
 			}

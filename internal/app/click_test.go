@@ -76,13 +76,15 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 	}
 }
 
-func TestActivationHintRerollsShowUnlock(t *testing.T) {
+// Right-click never unlocks (spec R): the hint offers info, not an unlock.
+func TestActivationHint_RightClickIsInfo(t *testing.T) {
 	combat := model.CombatModel{
 		RerollsRemaining: 1,
 		InitialRerolls:   2,
 	}
-	if got := activationHint(combat, 0); !strings.Contains(got, "RClick unit to unlock") {
-		t.Fatalf("got\n%s\nwant an RClick unit to unlock line", got)
+	got := activationHint(combat, 0)
+	if strings.Contains(got, "RClick unit to unlock") || !strings.Contains(got, "RClick unit - Info") {
+		t.Fatalf("got\n%s\nwant RClick unit - Info and no unlock line", got)
 	}
 }
 
@@ -310,54 +312,37 @@ func unlockFixture() ([]renderer.HitRegion, model.CombatModel) {
 	return regions, combat
 }
 
+// TestRightClickAction_NeverUnlocks: with nothing selected, right-click
+// sends nothing in any state (spec R); the click falls through to the
+// die-panel toggle.
+func TestRightClickAction_NeverUnlocks(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(c *model.CombatModel)
+	}{
+		{name: "dice use, rerolls left", setup: func(*model.CombatModel) {}},
+		{name: "used die", setup: func(c *model.CombatModel) { c.ActivatedDice["a"] = true }},
+		{name: "no rerolls", setup: func(c *model.CombatModel) { c.RerollsRemaining = 0 }},
+		{name: "rolling", setup: func(c *model.CombatModel) { *c = keyCombat(true); c.RerollsRemaining = 1 }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, combat := unlockFixture()
+			tt.setup(&combat)
+			msg, ok := rightClickAction(combat)
+			assertNoMsg(t, msg, ok)
+		})
+	}
+}
+
 func TestRightClickAction_SelectionCancelsFirst(t *testing.T) {
-	regions, combat := unlockFixture()
+	_, combat := unlockFixture()
 	combat.SelectedUnitID = "b"
-	msg, ok := rightClickAction(regions, panelPt(1), combat)
+	msg, ok := rightClickAction(combat)
 	assertMsg(t, msg, ok, model.DieDeselected{})
 }
 
 // Q4: the whole box unlocks, not just the die.
-func TestRightClickAction_PanelUnlocks(t *testing.T) {
-	regions, combat := unlockFixture()
-	msg, ok := rightClickAction(regions, panelPt(1), combat)
-	assertMsg(t, msg, ok, model.DieUnlocked{UnitID: "a"})
-}
-
-func TestRightClickAction_DieUnlocks(t *testing.T) {
-	regions, combat := unlockFixture()
-	msg, ok := rightClickAction(regions, diePt(1), combat)
-	assertMsg(t, msg, ok, model.DieUnlocked{UnitID: "a"})
-}
-
-func TestRightClickAction_NoRerollsNoUnlock(t *testing.T) {
-	regions, combat := unlockFixture()
-	combat.RerollsRemaining = 0
-	msg, ok := rightClickAction(regions, panelPt(1), combat)
-	assertNoMsg(t, msg, ok)
-}
-
-func TestRightClickAction_ActivatedNoUnlock(t *testing.T) {
-	regions, combat := unlockFixture()
-	combat.ActivatedDice["a"] = true
-	msg, ok := rightClickAction(regions, panelPt(1), combat)
-	assertNoMsg(t, msg, ok)
-}
-
-func TestRightClickAction_EnemyNoUnlock(t *testing.T) {
-	regions, combat := unlockFixture()
-	msg, ok := rightClickAction(regions, enemyPt(1), combat)
-	assertNoMsg(t, msg, ok)
-}
-
-func TestRightClickAction_RollingNoUnlock(t *testing.T) {
-	regions, _ := unlockFixture()
-	combat := keyCombat(true)
-	combat.RerollsRemaining = 1
-	msg, ok := rightClickAction(regions, panelPt(1), combat)
-	assertNoMsg(t, msg, ok)
-}
-
 // The preview hint says a hero click locks (spec P).
 func TestCombatHint_Preview(t *testing.T) {
 	combat := model.CombatModel{Phase: model.CombatActive, DicePhase: model.DicePhasePreview}

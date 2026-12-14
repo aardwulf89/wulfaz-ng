@@ -74,9 +74,9 @@ func TestActivationClick_BurstTargetsHero(t *testing.T) {
 }
 
 func TestRightClick_DeselectsSpell(t *testing.T) {
-	regions, combat := spellFixture()
+	_, combat := spellFixture()
 	combat.SelectedSpell = model.SpellBurst
-	k, ok := rightClickAction(regions, image.Pt(500, 500), combat)
+	k, ok := rightClickAction(combat)
 	assertMsg(t, k, ok, model.SpellDeselected{})
 }
 

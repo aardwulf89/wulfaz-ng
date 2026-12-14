@@ -32,8 +32,6 @@ func undoEntryOf(msg model.Msg) UndoEntry {
 	switch msg := msg.(type) {
 	case model.DieLockToggled:
 		return UndoEntry{Type: "DieLockToggled", UnitID: msg.UnitID}
-	case model.DieUnlocked:
-		return UndoEntry{Type: "DieUnlocked", UnitID: msg.UnitID}
 	case model.UnlockAllDiceRequested:
 		return UndoEntry{Type: "UnlockAllDiceRequested"}
 	case model.AllDiceLocked:
@@ -68,8 +66,6 @@ func (e UndoEntry) Msg() model.Msg {
 	switch e.Type {
 	case "DieLockToggled":
 		return model.DieLockToggled{UnitID: e.UnitID}
-	case "DieUnlocked":
-		return model.DieUnlocked{UnitID: e.UnitID}
 	case "UnlockAllDiceRequested":
 		return model.UnlockAllDiceRequested{}
 	case "AllDiceLocked":

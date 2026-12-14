@@ -99,8 +99,6 @@ func KeyOf(msg model.Msg) ActionKey {
 	switch m := msg.(type) {
 	case model.DieLockToggled:
 		k.Unit = m.UnitID
-	case model.DieUnlocked:
-		k.Unit = m.UnitID
 	case model.DieSelected:
 		k.Unit = m.UnitID
 	case model.ManaDieUsed:
@@ -267,7 +265,6 @@ func candidates(m Model, now int64) []candidate {
 			play(model.DieDeselected{})
 			for _, u := range c.PlayerUnits {
 				play(model.DieLockToggled{UnitID: u.ID})
-				play(model.DieUnlocked{UnitID: u.ID})
 				play(model.DieSelected{UnitID: u.ID})
 				play(model.ManaDieUsed{UnitID: u.ID, Timestamp: now})
 			}

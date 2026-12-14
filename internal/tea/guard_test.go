@@ -142,7 +142,6 @@ var (
 		m, _ := selectedModel("A").Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
 		return m
 	}, model.UndoRequested{}}
-	acUnlocked     = accepted{lockedModel, model.DieUnlocked{UnitID: "A"}}
 	acLockOff      = accepted{lockedModel, model.DieLockToggled{UnitID: "A"}}
 	eliminateModel = with(func() Model { return selectedModel("A") }, func(m *Model) {
 		m.Combat.EnemyUnits = append(slices.Clone(m.Combat.EnemyUnits), setHealth(m.Combat.EnemyUnits[0], 5))
@@ -320,8 +319,6 @@ var guardCases = []guardCase{
 	{"DieDeselected/end turn pending", acDeselected, endTurnPending, nil},
 	{"DiceActivated attack/end turn pending", acAttack, endTurnPending, nil},
 	{"DiceActivated heal/end turn pending", acHeal, endTurnPending, nil},
-	{"DieUnlocked/end turn pending", acUnlocked, endTurnPending, nil},
-	{"DieUnlocked/partly used", acUnlocked, usedOnce, nil},
 	{"DieLockToggled/unlock a partly used die", acLockOff, usedOnce, nil},
 	{"AllDiceLocked/end turn pending", acAllLocked, endTurnPending, nil},
 
@@ -371,7 +368,6 @@ var guardCases = []guardCase{
 	{"DiceActivated/dead source", acAttack, func(m *Model) { m.Combat.PlayerUnits[0] = setHealth(m.Combat.PlayerUnits[0], 0) }, nil},
 	{"DiceActivated/zero pips", acAttack, func(m *Model) { setFaceValue(m, "A", 0) }, nil},
 	{"DieLockToggled/sticky die", acLockOff, func(m *Model) { setFaceKeywords(m, "A", entity.KeywordSticky) }, nil},
-	{"DieUnlocked/sticky die", acUnlocked, func(m *Model) { setFaceKeywords(m, "A", entity.KeywordSticky) }, nil},
 	{"EndTurnRequested/mandatory unused", acEndTurn, func(m *Model) { setFaceKeywords(m, "A", entity.KeywordMandatory) }, nil},
 	{"EndTurnConfirmed/mandatory unused", acEndConfirmed, func(m *Model) { setFaceKeywords(m, "A", entity.KeywordMandatory) }, nil},
 	{"DiceActivated/dead friendly target", acHeal, func(m *Model) { m.Combat.PlayerUnits[0] = setHealth(m.Combat.PlayerUnits[0], 0) }, nil},
@@ -401,14 +397,6 @@ var guardCases = []guardCase{
 	{"UndoRequested/paused", acUndo, paused, nil},
 	{"UndoRequested/not player command", acUndo, inPreview, nil},
 	{"UndoRequested/nothing to undo", acUndo, func(m *Model) { m.UndoLog = nil }, nil},
-
-	{"DieUnlocked/not player command", acUnlocked, inPreview, nil},
-	{"DieUnlocked/no rerolls", acUnlocked, noRerolls, nil},
-	{"DieUnlocked/no rolled die", acUnlocked, func(m *Model) {
-		m.Combat.RolledDice = map[string]entity.RolledDie{"H": m.Combat.RolledDice["H"]}
-	}, nil},
-	{"DieUnlocked/not locked", acUnlocked, unlockA, nil},
-	{"DieUnlocked/already activated", acUnlocked, activatedA, nil},
 
 	{"UnlockAllDiceRequested/not in combat", acUnlockAll, notInCombat, nil},
 	{"UnlockAllDiceRequested/paused", acUnlockAll, paused, nil},

@@ -200,8 +200,6 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		return m.handleRoundEnded(msg)
 	case model.UndoRequested:
 		return m.handleUndoRequested(msg)
-	case model.DieUnlocked:
-		return m.handleDieUnlocked(msg)
 	case model.UnlockAllDiceRequested:
 		return m.handleUnlockAllDiceRequested(msg)
 	case model.AllDiceLocked:
@@ -1158,28 +1156,6 @@ func (m Model) handleRoundEnded(msg model.RoundEnded) (Model, model.Cmd) {
 	combat.Round++
 	m.Combat = combat
 	return m, StartNextRound(m.FightSeed(), combat.Round, getAllUnits(m.Combat), msg.Timestamp)
-}
-
-func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
-	if !m.isValidDiceInteraction(msg.UnitID, model.DicePhasePlayerCommand) {
-		return m, nil
-	}
-	if m.Combat.RerollsRemaining <= 0 {
-		return m, nil
-	}
-
-	combat := m.Combat
-	rd, exists := combat.RolledDice[msg.UnitID]
-	if !exists || !rd.Locked || rd.Uses > 0 || combat.ActivatedDice[msg.UnitID] || stickyLocked(combat, msg.UnitID) {
-		return m, nil
-	}
-
-	combat.RolledDice = entity.CopyRolledDiceMap(combat.RolledDice)
-	rd.Locked = false
-	combat.RolledDice[msg.UnitID] = rd
-	combat.SelectedSpell = "" // dice use ends: spells need every die locked
-	m.Combat = combat
-	return m.logUndo(msg), nil
 }
 
 func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (Model, model.Cmd) {

@@ -753,3 +753,13 @@ func TestSaveCampaign_FailureMessageIsShort(t *testing.T) {
 		t.Errorf("got %+v, want Code 1 and a message without the path", got)
 	}
 }
+
+// TestDecodeSave_RefusesVersion6: a format-6 save may hold a DieUnlocked
+// undo entry, which no longer replays; it is refused, never replayed.
+func TestDecodeSave_RefusesVersion6(t *testing.T) {
+	_, err := DecodeSave([]byte(`{"version":6,"model":{}}`), testContent())
+	var verr *SaveVersionError
+	if !errors.As(err, &verr) || verr.Got != 6 {
+		t.Fatalf("err = %v, want a *SaveVersionError with Got 6", err)
+	}
+}

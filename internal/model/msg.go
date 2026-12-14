@@ -294,13 +294,6 @@ type UndoRequested struct{}
 
 func (UndoRequested) msgKind() Kind { return KindInput }
 
-// DieUnlocked signals a specific die was unlocked via right-click.
-type DieUnlocked struct {
-	UnitID string
-}
-
-func (DieUnlocked) msgKind() Kind { return KindInput }
-
 // UnlockAllDiceRequested signals player wants to unlock all dice to return to lock phase.
 type UnlockAllDiceRequested struct{}
 

@@ -679,17 +679,13 @@ func (a *App) pollCombatInput() {
 			a.handleLeftClick(leftPt.X, leftPt.Y)
 		}
 
-		// Right-click = cancel selection OR unlock die (depending on state)
+		// Right-click = cancel a selection; it never unlocks (spec R). With
+		// nothing selected, panelClick has already toggled the die panel.
 		if rightClick {
-			if k, ok := rightClickAction(a.hitRegions, rightPt, combat); ok && a.do(k) {
-				switch k.Type {
-				case tea.KeyFor[model.DieUnlocked](tea.ActionKey{}).Type:
-					a.closePanels() // an unlock acts: it closes the panels (spec P)
-				case tea.KeyFor[model.DieDeselected](tea.ActionKey{}).Type, tea.KeyFor[model.SpellDeselected](tea.ActionKey{}).Type:
-					// Spec P: deselecting on a unit also opens its die panel.
-					if r, hit := regionAt(a.hitRegions, rightPt); hit && (r.Type == "unit" || r.Type == "die") && living(combat, r.UnitID) {
-						a.panels.apply(panelAction{Kind: actOpenDie, UnitID: r.UnitID}, a.intent, time.Now().UnixNano())
-					}
+			if k, ok := rightClickAction(combat); ok && a.do(k) {
+				// Spec P: deselecting on a unit also opens its die panel.
+				if r, hit := regionAt(a.hitRegions, rightPt); hit && (r.Type == "unit" || r.Type == "die") && living(combat, r.UnitID) {
+					a.panels.apply(panelAction{Kind: actOpenDie, UnitID: r.UnitID}, a.intent, time.Now().UnixNano())
 				}
 			}
 		}
@@ -735,9 +731,6 @@ func activationHint(combat model.CombatModel, undoDepth int) string {
 	if tea.BurstShown(combat) {
 		lines = append(lines, fmt.Sprintf("Q - Burst (%d mana)", model.BurstCost))
 	}
-	if combat.RerollsRemaining > 0 {
-		lines = append(lines, "RClick unit to unlock")
-	}
 	switch {
 	case combat.SelectedUnitID != "" || combat.SelectedSpell != "":
 		lines = append(lines, "BKSP/Z - Cancel")
@@ -768,21 +761,16 @@ func lockToggleTarget(regions []renderer.HitRegion, pt image.Point, combat model
 	return "", false
 }
 
-// rightClickAction returns the Msg a right-click at pt sends in the
-// player-command phase: cancel a selection first, else unlock the player
-// unit whose box contains pt (spec F Q4).
-func rightClickAction(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (tea.ActionKey, bool) {
+// rightClickAction returns the Msg a right-click sends in the
+// player-command phase: it cancels a selection, and nothing else. It never
+// unlocks a die (spec R, as in Slice & Dice); with nothing selected the
+// click falls through to the die-panel toggle.
+func rightClickAction(combat model.CombatModel) (tea.ActionKey, bool) {
 	if combat.SelectedSpell != "" {
 		return tea.KeyFor[model.SpellDeselected](tea.ActionKey{}), true
 	}
 	if combat.SelectedUnitID != "" {
 		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
-	}
-	if !tea.AllPlayerDiceLocked(combat) || combat.RerollsRemaining <= 0 {
-		return tea.ActionKey{}, false
-	}
-	if id, ok := lockToggleTarget(regions, pt, combat); ok {
-		return tea.KeyFor[model.DieUnlocked](tea.ActionKey{Unit: id}), true
 	}
 	return tea.ActionKey{}, false
 }
