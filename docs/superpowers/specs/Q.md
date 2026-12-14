@@ -224,6 +224,7 @@ The order below is the order of work. Each phase gets its own plan, branch and s
   - D8, D10, D11, D12, D15, D17, D18, D21, D22, D23.
   - The 32-keyword membership and the deletion as Q2's last task (the cut).
   - Deletion runs only after the engine works.
+  - End round: the hand check of Q2's UI pieces → yes, Phase Q5, with Q3 (hand check of Q3's UI pieces), Q3 (multi-use die's uses left), Q4 (hand check of Q4's UI pieces), Q4 (status marker on the unit panel).
 - **Proposed:**
   - snake_case data ids and the `keywords.kdl` text file;
   - load-time fit errors for authored content;
