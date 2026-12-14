@@ -148,7 +148,7 @@ func (m Model) Update(msg model.Msg) (Model, model.Cmd) {
 		m.Combat = msg.Combat
 		m.ItemDrag = model.ItemDragState{} // a drag never carries into a fight (Q12)
 		// Trigger first round (Wave 3)
-		return m, StartNextRound(m.FightSeed(), 1, getAllUnits(m.Combat))
+		return m, StartNextRound(m.FightSeed(), 1, getAllUnits(m.Combat), msg.Timestamp)
 
 	case model.RoundStarted:
 		return m.handleRoundStarted(msg)
@@ -517,10 +517,13 @@ func (m Model) handleRoundStarted(msg model.RoundStarted) (Model, model.Cmd) {
 	}
 	lockAutoDice(combat)
 
+	// Announce new round in combat log
+	combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("--- Round %d ---", combat.Round), logShowAt(combat))
+
 	m.Combat = combat
 
 	// Compute AI targets for enemy units
-	return m, ComputeAITargets(m.Combat, m.FightSeed()+int64(msg.Round)*7919)
+	return m, ComputeAITargets(m.Combat, m.FightSeed()+int64(msg.Round)*7919, msg.Timestamp)
 }
 
 func (m Model) handlePreviewDone(msg model.PreviewDone) (Model, model.Cmd) {
@@ -536,20 +539,9 @@ func (m Model) handlePreviewDone(msg model.PreviewDone) (Model, model.Cmd) {
 	}
 	combat := m.Combat
 	combat.DicePhase = model.DicePhasePlayerCommand
-
-	// Announce new round in combat log
-	combat.Log = appendLogEntryAt(combat.Log, fmt.Sprintf("--- Round %d ---", combat.Round), logShowAt(combat))
-
 	combat.InitialRerolls = combat.RerollsRemaining
 	m.Combat = combat
 	m = m.startUndo()
-
-	// The hero dice land face up now, after the monsters committed: their
-	// cantrips fire (Ref §10, oracle 15). The result auto-advances.
-	if landed := landedCantrips(m.Combat, playerIDs(m.Combat)); len(landed) > 0 {
-		seed := m.FightSeed() + int64(combat.Round)*7_919 + 1
-		return m, FireCantrips(m.Combat, landed, seed, msg.Timestamp, true)
-	}
 
 	// Auto-advance if player has no actionable dice (all blank) and can't cast
 	if turnSpent(m.Combat) {
@@ -822,7 +814,12 @@ func (m Model) foldAction(source, logSource string, events []model.Event, timest
 // it, and starts undo over: a cantrip is not undoable (Ref §1.1). Then it
 // auto-advances as the roll or reroll that landed the dice would have.
 func (m Model) handleCantripsFired(msg model.CantripsFired) (Model, model.Cmd) {
-	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatActive || m.Combat.DicePhase != model.DicePhasePlayerCommand {
+	// The first roll's land in the preview, a reroll's in player command.
+	want := model.DicePhasePlayerCommand
+	if msg.Initial {
+		want = model.DicePhasePreview
+	}
+	if m.Phase != model.PhaseCombat || m.Combat.Phase != model.CombatActive || m.Combat.DicePhase != want {
 		return m, nil
 	}
 	for _, r := range msg.Results {
@@ -832,11 +829,10 @@ func (m Model) handleCantripsFired(msg model.CantripsFired) (Model, model.Cmd) {
 		return m.applyCombatEnd()
 	}
 	m = m.startUndo()
-	spent := turnSpent(m.Combat)
-	if !msg.Initial {
-		spent = spent && m.Combat.RerollsRemaining == 0
+	if msg.Initial {
+		return m, nil // the preview's end auto-advances (handlePreviewDone)
 	}
-	if spent {
+	if turnSpent(m.Combat) && m.Combat.RerollsRemaining == 0 {
 		return m, func() model.Msg { return model.PlayerCommandDone{} }
 	}
 	return m, nil
@@ -1095,19 +1091,29 @@ func (m Model) handleAITargetsComputed(msg model.AITargetsComputed) (Model, mode
 	combat.EnemyDefenseTargets = maps.Clone(msg.DefenseTargets)
 
 	m.Combat = combat
+	// The monsters have committed, so the hero dice land face up now and
+	// their cantrips fire, with no input (Ref §10, oracle 15; oracle
+	// 2026-12-13: Slice & Dice waits for none).
+	if m.Combat.DicePhase != model.DicePhasePreview {
+		return m, nil
+	}
+	if landed := landedCantrips(m.Combat, playerIDs(m.Combat)); len(landed) > 0 {
+		seed := m.FightSeed() + int64(combat.Round)*7_919 + 1
+		return m, FireCantrips(m.Combat, landed, seed, msg.Timestamp, true)
+	}
 	return m, nil
 }
 
-func (m Model) handleExecutionComplete(_ model.ExecutionComplete) (Model, model.Cmd) {
+func (m Model) handleExecutionComplete(msg model.ExecutionComplete) (Model, model.Cmd) {
 	// Only from RoundEnd: the enemy phase reaches it through the upkeep
 	// (Q4), so accepting it in Execution would skip the upkeep.
 	if m.Combat.DicePhase != model.DicePhaseRoundEnd {
 		return m, nil
 	}
-	return m, func() model.Msg { return model.RoundEnded{} }
+	return m, func() model.Msg { return model.RoundEnded(msg) }
 }
 
-func (m Model) handleRoundEnded(_ model.RoundEnded) (Model, model.Cmd) {
+func (m Model) handleRoundEnded(msg model.RoundEnded) (Model, model.Cmd) {
 	// Guard: only process once per round (prevents double increment from multiple timers)
 	if m.Combat.DicePhase != model.DicePhaseRoundEnd {
 		return m, nil
@@ -1151,7 +1157,7 @@ func (m Model) handleRoundEnded(_ model.RoundEnded) (Model, model.Cmd) {
 	// Increment round and start next round immediately
 	combat.Round++
 	m.Combat = combat
-	return m, StartNextRound(m.FightSeed(), combat.Round, getAllUnits(m.Combat))
+	return m, StartNextRound(m.FightSeed(), combat.Round, getAllUnits(m.Combat), msg.Timestamp)
 }
 
 func (m Model) handleDieUnlocked(msg model.DieUnlocked) (Model, model.Cmd) {
@@ -1269,7 +1275,7 @@ func (m Model) handleUpkeepResolved(msg model.UpkeepResolved) (Model, model.Cmd)
 }
 
 // handleRoundEndClicked advances past round end when player clicks.
-func (m Model) handleRoundEndClicked(_ model.RoundEndClicked) (Model, model.Cmd) {
+func (m Model) handleRoundEndClicked(msg model.RoundEndClicked) (Model, model.Cmd) {
 	if m.Combat.DicePhase != model.DicePhaseRoundEnd {
 		return m, nil
 	}
@@ -1277,7 +1283,7 @@ func (m Model) handleRoundEndClicked(_ model.RoundEndClicked) (Model, model.Cmd)
 	if victor := m.checkCombatEnd(); victor != model.VictorNone {
 		return m.applyCombatEnd()
 	}
-	return m, func() model.Msg { return model.ExecutionComplete{} }
+	return m, func() model.Msg { return model.ExecutionComplete(msg) }
 }
 
 func (m Model) handleCombatEnded(msg model.CombatEnded) (Model, model.Cmd) {
@@ -1366,7 +1372,9 @@ func (m Model) handleChoiceSelected(msg model.ChoiceSelected) (Model, model.Cmd)
 		opt := m.NextFight
 		m.NextFight, m.HasNextFight = model.FightOption{}, false
 		combat := newCombat(m.PlayerRoster, opt.EnemyUnits, m.Equipped, m.Content.Items, m.DiedLastFight)
-		return m, func() model.Msg { return model.CombatStarted{Combat: combat, EncounterID: opt.EncounterID} }
+		return m, func() model.Msg {
+			return model.CombatStarted{Combat: combat, EncounterID: opt.EncounterID, Timestamp: msg.Timestamp}
+		}
 	}
 	return m, nil
 }

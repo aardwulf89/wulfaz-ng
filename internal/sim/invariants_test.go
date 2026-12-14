@@ -111,6 +111,7 @@ func TestCheckModel_ManaBounds(t *testing.T) {
 	}{
 		{"over max after the turn", model.DicePhaseExecution, 4, "mana-bounds"},
 		{"over max in the turn", model.DicePhasePlayerCommand, 4, ""},
+		{"over max in the preview", model.DicePhasePreview, 4, ""}, // first-roll cantrips land there (Q5)
 		{"negative", model.DicePhasePlayerCommand, -1, "mana-bounds"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

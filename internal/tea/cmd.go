@@ -9,9 +9,10 @@ import (
 	"wulfaz/internal/resolve"
 )
 
-// RollAllDice creates a Cmd that rolls each unit's die.
-// RNG happens here (in Cmd), results passed via Msg (TEA compliance).
-func RollAllDice(seed int64, round int, allUnits []entity.Unit) model.Cmd {
+// RollAllDice creates a Cmd that rolls each unit's die for the round that
+// starts at timestamp. RNG happens here (in Cmd), results passed via Msg (TEA
+// compliance).
+func RollAllDice(seed int64, round int, allUnits []entity.Unit, timestamp int64) model.Cmd {
 	return func() model.Msg {
 		rng := rand.New(rand.NewSource(seed))
 		rolls := make(map[string]int)
@@ -23,7 +24,7 @@ func RollAllDice(seed int64, round int, allUnits []entity.Unit) model.Cmd {
 			rolls[unit.ID] = rng.Intn(len(unit.Die.Faces))
 		}
 
-		return model.RoundStarted{Round: round, UnitRolls: rolls}
+		return model.RoundStarted{Round: round, UnitRolls: rolls, Timestamp: timestamp}
 	}
 }
 
@@ -66,8 +67,8 @@ func AdvanceDicePhase(next model.DicePhase) model.Cmd {
 // on a working combat that already holds the picks before it, so later
 // monsters see earlier commitments in the projection. A shield or heal face
 // picks the lowest-hp ally (D11). Dead enemies, diceless ones and blank faces
-// pick nothing.
-func ComputeAITargets(combat model.CombatModel, seed int64) model.Cmd {
+// pick nothing. timestamp, the round's start, rides on the result.
+func ComputeAITargets(combat model.CombatModel, seed, timestamp int64) model.Cmd {
 	return func() model.Msg {
 		rng := rand.New(rand.NewSource(seed))
 		work := combat
@@ -93,14 +94,14 @@ func ComputeAITargets(combat model.CombatModel, seed int64) model.Cmd {
 			case entity.DieBlank, entity.DieMana:
 			}
 		}
-		return model.AITargetsComputed{Targets: work.EnemyTargets, DefenseTargets: work.EnemyDefenseTargets}
+		return model.AITargetsComputed{Targets: work.EnemyTargets, DefenseTargets: work.EnemyDefenseTargets, Timestamp: timestamp}
 	}
 }
 
 // StartNextRound wraps RollAllDice with round-based seed variation.
-func StartNextRound(baseSeed int64, round int, units []entity.Unit) model.Cmd {
+func StartNextRound(baseSeed int64, round int, units []entity.Unit, timestamp int64) model.Cmd {
 	roundSeed := baseSeed + int64(round)*7919 // Prime offset per round
-	return RollAllDice(roundSeed, round, units)
+	return RollAllDice(roundSeed, round, units, timestamp)
 }
 
 // ResolveAction creates a Cmd that resolves action on combat (resolve.Resolve)

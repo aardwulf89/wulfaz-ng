@@ -367,7 +367,7 @@ func TestComputeAITargets_DamageAndDefenseTargets(t *testing.T) {
 		},
 	}
 	for seed := range int64(20) {
-		msg := ComputeAITargets(combat, seed)().(model.AITargetsComputed)
+		msg := ComputeAITargets(combat, seed, 0)().(model.AITargetsComputed)
 		for _, src := range []string{"e1", "e2"} {
 			if dst := msg.Targets[src]; dst != "p1" && dst != "p2" {
 				t.Errorf("seed %d: %s targets %q, want a living player unit", seed, src, dst)

@@ -57,9 +57,19 @@ func settleCmd(t *testing.T, m Model, cmd model.Cmd) (Model, []model.CantripsFir
 	return m, fired
 }
 
+// landInitial folds the monsters' commitment into m, in the preview, at ts,
+// and the first-roll cantrips that follow it.
+func landInitial(t *testing.T, m Model, ts int64) (Model, []model.CantripsFired) {
+	t.Helper()
+	m, cmd := m.Update(model.AITargetsComputed{Targets: map[string]string{"e1": "A"}, DefenseTargets: map[string]string{}, Timestamp: ts})
+	return settleCmd(t, m, cmd)
+}
+
+// First-roll cantrips fire when the monsters have committed, with no input:
+// Slice & Dice waits for none (Q5 hand check, oracle 2026-12-13).
 func TestCantrip_InitialRoll(t *testing.T) {
-	m, cmd := cantripModel(10, entity.KeywordCantrip).Update(model.PreviewDone{Timestamp: 1e9})
-	got, fired := settleCmd(t, m, cmd)
+	m := cantripModel(10, entity.KeywordCantrip)
+	got, fired := landInitial(t, m, 1e9)
 	if len(fired) != 1 || !fired[0].Initial || len(fired[0].Results) != 1 {
 		t.Fatalf("CantripsFired = %+v, want one initial result", fired)
 	}
@@ -70,19 +80,64 @@ func TestCantrip_InitialRoll(t *testing.T) {
 		t.Error("cantrip used the die")
 	}
 	if len(got.Combat.History) != 1 || len(got.Combat.Schedule) != 1 {
-		t.Errorf("history %d schedule %d, want 1 and 1", len(got.Combat.History), len(got.Combat.Schedule))
+		t.Fatalf("history %d schedule %d, want 1 and 1", len(got.Combat.History), len(got.Combat.Schedule))
 	}
-	_, again := settleCmd(t, m, cmd)
+	if got.Combat.DicePhase != model.DicePhasePreview {
+		t.Errorf("DicePhase = %v, want the preview still", got.Combat.DicePhase)
+	}
+	if at := got.Combat.Schedule[0].PlayAt; at != 1e9 {
+		t.Errorf("cantrip plays at %d, want 1e9 (the round's start)", at)
+	}
+	_, again := landInitial(t, m, 1e9)
 	if !reflect.DeepEqual(again, fired) {
 		t.Errorf("same seed, different cantrip: %+v vs %+v", again, fired)
 	}
+	t.Run("the preview's click fires nothing more", func(t *testing.T) {
+		next, cmd := got.Update(model.PreviewDone{Timestamp: 2e9})
+		if _, more := settleCmd(t, next, cmd); len(more) != 0 {
+			t.Errorf("CantripsFired = %+v, want none", more)
+		}
+		if hpOf(next, "e1") != 9 {
+			t.Errorf("e1 hp = %d, want 9", hpOf(next, "e1"))
+		}
+	})
 }
 
-func TestCantrip_NoneOnAPlainRoll(t *testing.T) {
-	m, cmd := cantripModel(10).Update(model.PreviewDone{Timestamp: 1})
-	if _, fired := settleCmd(t, m, cmd); len(fired) != 0 {
-		t.Errorf("CantripsFired = %+v, want none", fired)
+// The round's start time reaches the monsters' commitment, so a first-roll
+// cantrip plays as the round begins (Q5 hand check).
+func TestRoundStart_CarriesTimestamp(t *testing.T) {
+	const ts int64 = 7e9
+	committed := func(t *testing.T, m Model, msg model.Msg) model.AITargetsComputed {
+		t.Helper()
+		r := NewRuntime(m)
+		var got model.AITargetsComputed
+		seen := false
+		r.SetObserver(func(msg model.Msg) {
+			if a, ok := msg.(model.AITargetsComputed); ok {
+				got, seen = a, true
+			}
+		})
+		r.dispatch(msg)
+		if !seen {
+			t.Fatal("no AITargetsComputed")
+		}
+		return got
 	}
+	t.Run("round end click", func(t *testing.T) {
+		m := commandModel()
+		m.Combat.DicePhase = model.DicePhaseRoundEnd
+		if got := committed(t, m, model.RoundEndClicked{Timestamp: ts}); got.Timestamp != ts {
+			t.Errorf("Timestamp = %d, want %d", got.Timestamp, ts)
+		}
+	})
+	t.Run("fight card", func(t *testing.T) {
+		m := itemModel()
+		m.ChoiceType = model.ChoiceFight
+		m.NextFight, m.HasNextFight = DrawNextFight(m.Content, 1, "z1", 2, 1, "")().(model.NextFightDrawn).Fight, true
+		if got := committed(t, m, model.ChoiceSelected{Index: 0, Timestamp: ts}); got.Timestamp != ts {
+			t.Errorf("Timestamp = %d, want %d", got.Timestamp, ts)
+		}
+	})
 }
 
 func TestCantrip_Reroll(t *testing.T) {
@@ -111,8 +166,7 @@ func TestCantrip_Order(t *testing.T) {
 	rd := m.Combat.RolledDice["H"]
 	rd.Faces = []entity.DieFace{{Type: entity.DieDamage, Value: 1, Keywords: []entity.Keyword{entity.KeywordCantrip, entity.KeywordPair}}}
 	m.Combat.RolledDice["H"] = rd
-	got, cmd := m.Update(model.PreviewDone{Timestamp: 1})
-	got, fired := settleCmd(t, got, cmd)
+	got, fired := landInitial(t, m, 1)
 	if len(fired) != 1 || len(fired[0].Results) != 2 || fired[0].Results[0].SourceUnitID != "A" {
 		t.Fatalf("CantripsFired = %+v, want A then H", fired)
 	}
@@ -122,16 +176,14 @@ func TestCantrip_Order(t *testing.T) {
 }
 
 func TestCantrip_SingleUseBlanks(t *testing.T) {
-	m, cmd := cantripModel(10, entity.KeywordCantrip, entity.KeywordSingleUse).Update(model.PreviewDone{Timestamp: 1})
-	got, _ := settleCmd(t, m, cmd)
+	got, _ := landInitial(t, cantripModel(10, entity.KeywordCantrip, entity.KeywordSingleUse), 1)
 	if f, _ := resolve.CurrentPips(got.Combat, "A"); f.Type != entity.DieBlank {
 		t.Errorf("A's face = %+v, want blank", f)
 	}
 }
 
 func TestCantrip_GrowthFires(t *testing.T) {
-	m, cmd := cantripModel(10, entity.KeywordCantrip, entity.KeywordGrowth).Update(model.PreviewDone{Timestamp: 1})
-	got, _ := settleCmd(t, m, cmd)
+	got, _ := landInitial(t, cantripModel(10, entity.KeywordCantrip, entity.KeywordGrowth), 1)
 	if _, pips := resolve.CurrentPips(got.Combat, "A"); pips != 2 {
 		t.Errorf("A's pips = %d, want 2", pips)
 	}
@@ -146,8 +198,8 @@ func TestFireCantrips_NoTarget(t *testing.T) {
 }
 
 func TestCantrip_NotUndoable(t *testing.T) {
-	m, cmd := cantripModel(10, entity.KeywordCantrip).Update(model.PreviewDone{Timestamp: 1})
-	afterCantrip, _ := settleCmd(t, m, cmd)
+	afterCantrip, _ := landInitial(t, cantripModel(10, entity.KeywordCantrip), 1)
+	afterCantrip, _ = afterCantrip.Update(model.PreviewDone{Timestamp: 2})
 	used := useDie(t, afterCantrip, "H", "A")
 	undone, _ := used.Update(model.UndoRequested{})
 	if hpOf(undone, "e1") != 9 || len(undone.Combat.History) != 1 || undone.Combat.RolledDice["H"].Fired {
@@ -160,7 +212,10 @@ func TestCantrip_NotUndoable(t *testing.T) {
 }
 
 func TestCantrip_WinsFight(t *testing.T) {
-	m, cmd := cantripModel(1, entity.KeywordCantrip).Update(model.PreviewDone{Timestamp: 1})
+	m, cmd := cantripModel(1, entity.KeywordCantrip).Update(model.AITargetsComputed{Timestamp: 1})
+	if cmd == nil {
+		t.Fatal("no Cmd after the monsters commit")
+	}
 	cf, ok := cmd().(model.CantripsFired)
 	if !ok {
 		t.Fatal("no CantripsFired")

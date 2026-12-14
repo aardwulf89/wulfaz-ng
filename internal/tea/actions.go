@@ -246,7 +246,7 @@ func candidates(m Model, now int64) []candidate {
 		meta(model.MenuOpened{})
 	case model.PhaseInterCombat:
 		for i := range 3 {
-			play(model.ChoiceSelected{Index: i})
+			play(model.ChoiceSelected{Index: i, Timestamp: now})
 		}
 		out = append(out, itemCandidates(m)...)
 		meta(model.MenuOpened{})
@@ -256,7 +256,7 @@ func candidates(m Model, now int64) []candidate {
 		case model.CombatActive:
 			play(model.PreviewDone{Timestamp: now})
 			play(model.ExecutionAdvanceClicked{Timestamp: now})
-			play(model.RoundEndClicked{})
+			play(model.RoundEndClicked{Timestamp: now})
 			play(model.EndTurnConfirmed{})
 			play(model.EndTurnCanceled{})
 			play(model.AllDiceLocked{})

@@ -41,7 +41,10 @@ func checkModel(m tea.Model) []Violation {
 		}
 	}
 	c := m.Combat
-	if c.Mana < 0 || (c.Mana > model.MaxStoredMana && c.DicePhase != model.DicePhasePlayerCommand) {
+	// The player's turn, where mana may pass the stored cap, starts at the
+	// preview: the first roll's cantrips land there (Q5).
+	inTurn := c.DicePhase == model.DicePhasePreview || c.DicePhase == model.DicePhasePlayerCommand
+	if c.Mana < 0 || (c.Mana > model.MaxStoredMana && !inTurn) {
 		vs = append(vs, Violation{Rule: "mana-bounds", Detail: fmt.Sprintf("mana %d in dice phase %d", c.Mana, c.DicePhase)})
 	}
 	if c.SelectedSpell != "" && c.SelectedUnitID != "" {

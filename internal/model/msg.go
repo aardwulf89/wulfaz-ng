@@ -93,12 +93,16 @@ func (CombatEnded) msgKind() Kind { return KindResult }
 type CombatStarted struct {
 	Combat      CombatModel
 	EncounterID string // the encounter being fought (spec H: avoids an immediate repeat)
+	Timestamp   int64  // when the fight card was picked: the first round starts then
 }
 
 func (CombatStarted) msgKind() Kind { return KindResult }
 
 // ChoiceSelected signals the player selected a choice option
-type ChoiceSelected struct{ Index int }
+type ChoiceSelected struct {
+	Index     int
+	Timestamp int64 // a fight card's starts the fight's first round (Q5)
+}
 
 func (ChoiceSelected) msgKind() Kind { return KindInput }
 
@@ -125,6 +129,7 @@ func (BatchedMsgs) msgKind() Kind { return KindResult }
 type RoundStarted struct {
 	Round     int
 	UnitRolls map[string]int // UnitID -> faceIndex
+	Timestamp int64          // when the round began: its first-roll cantrips play then (Q5)
 }
 
 func (RoundStarted) msgKind() Kind { return KindResult }
@@ -265,17 +270,22 @@ func (DicePhaseAdvanced) msgKind() Kind { return KindResult }
 type AITargetsComputed struct {
 	Targets        map[string]string // EnemyUnitID -> PlayerTargetID (damage)
 	DefenseTargets map[string]string // EnemyUnitID -> AllyTargetID (shield/heal)
+	Timestamp      int64             // the round's start, carried to its first-roll cantrips
 }
 
 func (AITargetsComputed) msgKind() Kind { return KindResult }
 
 // ExecutionComplete signals all positions resolved.
-type ExecutionComplete struct{}
+type ExecutionComplete struct {
+	Timestamp int64 // the round end click's, carried to the next round
+}
 
 func (ExecutionComplete) msgKind() Kind { return KindResult }
 
 // RoundEnded signals round cleanup complete.
-type RoundEnded struct{}
+type RoundEnded struct {
+	Timestamp int64 // carried to the next round's start
+}
 
 func (RoundEnded) msgKind() Kind { return KindResult }
 
@@ -329,7 +339,9 @@ type ExecutionAdvanceClicked struct {
 func (ExecutionAdvanceClicked) msgKind() Kind { return KindInput }
 
 // RoundEndClicked signals player clicked to advance past round end.
-type RoundEndClicked struct{}
+type RoundEndClicked struct {
+	Timestamp int64 // the next round starts now
+}
 
 func (RoundEndClicked) msgKind() Kind { return KindInput }
 
