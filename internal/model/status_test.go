@@ -73,10 +73,14 @@ func TestUnitStatus_Entries(t *testing.T) {
 		},
 	}
 	want := []StatusEntry{
-		{Kind: StatusPoison, Value: 2}, {Kind: StatusRegen, Value: 1},
-		{Kind: StatusWeaken, Value: 3, SkipTick: true}, {Kind: StatusBoost, Value: 1},
-		{Kind: StatusPermaBoost, Value: 1}, {Kind: StatusPetrify, Value: 2},
-		{Kind: StatusExert, SkipTick: true}, {Kind: StatusInflictPain},
+		{Kind: StatusPoison, Value: 2},
+		{Kind: StatusRegen, Value: 1},
+		{Kind: StatusWeaken, Value: 3, SkipTick: true},
+		{Kind: StatusBoost, Value: 1},
+		{Kind: StatusPermaBoost, Value: 1},
+		{Kind: StatusPetrify, Value: 2},
+		{Kind: StatusExert, SkipTick: true},
+		{Kind: StatusInflictPain},
 	}
 	if got := st.Entries(); !slices.Equal(got, want) {
 		t.Errorf("Entries() =\n%v\nwant\n%v", got, want)

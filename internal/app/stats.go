@@ -160,14 +160,12 @@ func statusLine(st model.UnitStatus) string {
 	}
 	parts := make([]string, 0, len(entries))
 	for _, e := range entries {
-		var s string
-		switch e.Kind {
-		case model.StatusExert:
+		s := e.Kind.Label(e.Value)
+		if e.Kind == model.StatusExert {
 			s = "exerted"
-		case model.StatusPetrify:
+		}
+		if e.Kind == model.StatusPetrify {
 			s = fmt.Sprintf("petrified %d", e.Value)
-		default:
-			s = e.Kind.Label(e.Value)
 		}
 		if e.SkipTick {
 			s += " (next turn)"
