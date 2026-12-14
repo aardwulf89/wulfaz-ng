@@ -204,6 +204,54 @@ func TestCombatLayout_DiceAnchors(t *testing.T) {
 	}
 }
 
+// rowBand is a full-width band FontSize tall starting at y: one line of
+// panel text, for y-disjointness checks.
+func rowBand(y int) image.Rectangle {
+	return image.Rect(-1<<20, y, 1<<20, y+FontSize)
+}
+
+func TestCombatLayout_DieClearsPanelText(t *testing.T) {
+	for _, center := range []image.Rectangle{minCenter, bigCenter} {
+		l := CombatLayout(center, fivePlayers(), fullEnemies())
+		for _, id := range []string{"p1", "p2", "p3", "p4", "p5"} {
+			p := l.Panels[id]
+			in := dieRect(l.Dice[id].At(0, 0))
+			if !in.In(p.Inset(FrameStroke)) {
+				t.Errorf("%v %s: in-die %v not inside framed panel %v", center, id, in, p)
+			}
+			for name, band := range map[string]image.Rectangle{
+				"name":  rowBand(p.Min.Y + textPadding),
+				"hp":    rowBand(p.Max.Y - unitStatTextYOffset),
+				"badge": rowBand(p.Min.Y + 2),
+			} {
+				if in.Overlaps(band) {
+					t.Errorf("%v %s: in-die %v overlaps the %s row %v", center, id, in, name, band)
+				}
+			}
+		}
+	}
+}
+
+func TestCombatLayout_EnemyDieFits(t *testing.T) {
+	if DieBoxSize != 36 {
+		t.Fatalf("DieBoxSize = %d, want 36 (spec Q, Q5: room for keyword markers)", DieBoxSize)
+	}
+	enemies := []entity.Unit{unit("e1", 1, 1, true), unit("e2", 2, 2, true), unit("e3", 3, 3, true)}
+	for _, center := range []image.Rectangle{minCenter, bigCenter} {
+		l := CombatLayout(center, fivePlayers(), enemies)
+		for _, e := range enemies {
+			p := l.Panels[e.ID]
+			d := dieRect(l.Dice[e.ID].At(0, 0))
+			if !d.In(p.Inset(FrameStroke)) {
+				t.Errorf("%v %s: die %v not inside framed panel %v", center, e.ID, d, p)
+			}
+			if textX := p.Min.X + panelTextInset(e, false) + textPadding; d.Max.X > textX {
+				t.Errorf("%v %s: die right %d past the panel text at %d", center, e.ID, d.Max.X, textX)
+			}
+		}
+	}
+}
+
 func TestCombatLayout_FitsWindows(t *testing.T) {
 	for _, center := range []image.Rectangle{minCenter, bigCenter} {
 		players := fivePlayers()

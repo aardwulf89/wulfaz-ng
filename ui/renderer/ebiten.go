@@ -19,7 +19,7 @@ const (
 	FrameStroke = 2
 
 	// Dice box rendering
-	DieBoxSize = 24
+	DieBoxSize = 36
 
 	// Die detail rendering
 	dieContentPadding = 4 // Used in drawRedX for X positioning

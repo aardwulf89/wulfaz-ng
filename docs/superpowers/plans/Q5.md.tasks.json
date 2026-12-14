@@ -4,7 +4,7 @@
     {
       "id": 0,
       "subject": "Q5.1: Ordered status entries",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** `UnitStatus.Entries` lists a unit's statuses in the hover line's order, and `statusLine` is built from it with byte-identical output.\n\n**Files:**\n- Modify: `internal/model/status.go`\n- Modify: `internal/app/stats.go` (`statusLine`)\n- Test: `internal/model/status_test.go`, `internal/app/stats_test.go` (existing `TestStatusLine` must pass unchanged)\n\n**Acceptance Criteria:**\n- [ ] `Entries` returns poison, regen, valued timed statuses (in `Timed` order), perma boost, petrify (stone count, entries \u2265 0), then unvalued timed statuses; zero amounts are left out.\n- [ ] `TestStatusLine` passes with its expected string unchanged.\n\n**Verify:** `go test ./internal/model ./internal/app -run 'TestUnitStatus_Entries|TestStatusLine'` \u2192 ok\n\n```json:metadata\n{\"files\": [\"internal/model/status.go\", \"internal/app/stats.go\", \"internal/model/status_test.go\", \"internal/app/stats_test.go\"], \"verifyCommand\": \"go test ./internal/model ./internal/app -run 'TestUnitStatus_Entries|TestStatusLine'\", \"acceptanceCriteria\": [\"`Entries` returns poison, regen, valued timed statuses (in `Timed` order), perma boost, petrify (stone count, entries \\u2265 0), then unvalued timed statuses; zero amounts are left out.\", \"`TestStatusLine` passes with its expected string unchanged.\"], \"modelTier\": \"mechanical\"}\n```"
     },
     {
@@ -55,5 +55,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-13T00:00:00Z"
+  "lastUpdated": "2026-12-14T00:50:01.132093+00:00"
 }
