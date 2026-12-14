@@ -662,14 +662,14 @@ func (a *App) pollCombatInput() {
 			a.do(tea.KeyFor[model.RerollClicked](tea.ActionKey{}))
 		}
 
-		// Backspace or Z = Cancel selection, else Undo or Unlock All (only when
-		// all dice locked). Once all dice are locked they close the panels
-		// first (spec P); both in one frame act once.
-		if in.IsKeyJustPressed(ebiten.KeyBackspace) || in.IsKeyJustPressed(ebiten.KeyZ) {
+		// Z = Undo, else back to rolling, else cancel the selection (only
+		// when all dice are locked; spec R). It closes the panels first
+		// (spec P). Backspace only answers prompts.
+		if in.IsKeyJustPressed(ebiten.KeyZ) {
 			if tea.AllPlayerDiceLocked(combat) {
 				a.closePanels()
 			}
-			if k, ok := backspaceAction(combat, tea.UndoDepth(a.shown())); ok {
+			if k, ok := undoKeyAction(combat, tea.UndoDepth(a.shown())); ok {
 				a.do(k)
 			}
 		}
@@ -731,13 +731,13 @@ func activationHint(combat model.CombatModel, undoDepth int) string {
 	if tea.BurstShown(combat) {
 		lines = append(lines, fmt.Sprintf("Q - Burst (%d mana)", model.BurstCost))
 	}
-	switch {
-	case combat.SelectedUnitID != "" || combat.SelectedSpell != "":
-		lines = append(lines, "BKSP/Z - Cancel")
+	switch { // the same order as undoKeyAction
 	case undoDepth > 0:
-		lines = append(lines, fmt.Sprintf("BKSP/Z - Undo (%d/%d rolls)", combat.RerollsRemaining, combat.InitialRerolls))
+		lines = append(lines, fmt.Sprintf("Z - Undo (%d/%d rolls)", combat.RerollsRemaining, combat.InitialRerolls))
 	case combat.RerollsRemaining > 0:
-		lines = append(lines, "BKSP/Z - Unlock all")
+		lines = append(lines, "Z - Unlock all")
+	case combat.SelectedUnitID != "" || combat.SelectedSpell != "":
+		lines = append(lines, "Z - Cancel")
 	}
 	lines = append(lines, "ENTER - End turn", "RClick unit - Info")
 	return strings.Join(lines, "\n")

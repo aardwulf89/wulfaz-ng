@@ -125,23 +125,21 @@ func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.
 	return tea.KeyFor[model.DiceActivated](tea.ActionKey{Unit: sel, Target: target}), true
 }
 
-// backspaceAction returns the Msg Backspace produces in the player-command
-// phase: cancel a selection first (Q5), else undo, else unlock all.
-func backspaceAction(combat model.CombatModel, undoDepth int) (tea.ActionKey, bool) {
-	if combat.SelectedSpell != "" {
-		return tea.KeyFor[model.SpellDeselected](tea.ActionKey{}), true
-	}
-	if combat.SelectedUnitID != "" {
-		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
-	}
-	if !tea.AllPlayerDiceLocked(combat) {
+// undoKeyAction returns the Msg Z produces once every die is locked: undo
+// first (it also drops the selection), else back to rolling, else cancel
+// the selection (spec R, as in Slice & Dice). While rolling it does nothing.
+func undoKeyAction(combat model.CombatModel, undoDepth int) (tea.ActionKey, bool) {
+	switch {
+	case !tea.AllPlayerDiceLocked(combat):
 		return tea.ActionKey{}, false
-	}
-	if undoDepth > 0 {
+	case undoDepth > 0:
 		return tea.KeyFor[model.UndoRequested](tea.ActionKey{}), true
-	}
-	if combat.RerollsRemaining > 0 {
+	case combat.RerollsRemaining > 0:
 		return tea.KeyFor[model.UnlockAllDiceRequested](tea.ActionKey{}), true
+	case combat.SelectedSpell != "":
+		return tea.KeyFor[model.SpellDeselected](tea.ActionKey{}), true
+	case combat.SelectedUnitID != "":
+		return tea.KeyFor[model.DieDeselected](tea.ActionKey{}), true
 	}
 	return tea.ActionKey{}, false
 }

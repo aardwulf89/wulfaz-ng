@@ -359,7 +359,7 @@ func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
 		act      func(a *App, in *fakeInput)
 		wantOpen bool
 	}{
-		{name: "backspace in dice use with nothing to undo", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyBackspace) }},
+		{name: "backspace in dice use does nothing", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyBackspace) }, wantOpen: true},
 		{name: "z in dice use with nothing to undo", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyZ) }},
 		{name: "enter in dice use", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyEnter) }},
 		{name: "y on the confirm", setup: confirm, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyY) }},
@@ -399,22 +399,29 @@ func TestPollCombatInput_RightClickNeverUnlocks(t *testing.T) {
 	assertPanels(t, &a.panels, diePanel("H"))
 }
 
-// Backspace and Z pressed in one frame act once: acting twice would
-// deselect, then unlock all.
-func TestPollCombatInput_BackspaceAndZActOnce(t *testing.T) {
+// Z alone is undo (spec R): Backspace in dice use, outside a prompt, does
+// nothing and leaves the selection and panels as they were; Z acts.
+func TestPollCombatInput_ZUndoesBackspaceDoesNot(t *testing.T) {
 	combat := panelCombat()
 	combat.SelectedUnitID = "H"
 	combat.RerollsRemaining = 1
 	a, in := inputApp(combat)
+	a.panels.apply(panelAction{Kind: actOpenDie, UnitID: "A"}, a.intent, 0)
 	in.key(ebiten.KeyBackspace)
+	a.pollCombatInput()
+	if got := a.rt.Model().Combat; got.SelectedUnitID != "H" || !got.RolledDice["H"].Locked {
+		t.Errorf("backspace acted: selected %q, H locked %v", got.SelectedUnitID, got.RolledDice["H"].Locked)
+	}
+	if len(openPanels(&a.panels)) == 0 {
+		t.Error("backspace closed the panels")
+	}
+
+	in.frame()
 	in.key(ebiten.KeyZ)
 	a.pollCombatInput()
 	got := a.rt.Model().Combat
-	if got.SelectedUnitID != "" {
-		t.Errorf("selected = %q, want none", got.SelectedUnitID)
-	}
-	if !got.RolledDice["H"].Locked {
-		t.Error("H unlocked, want still locked (one action only)")
+	if got.RolledDice["H"].Locked || got.SelectedUnitID != "" {
+		t.Errorf("z: H locked %v, selected %q, want back to rolling with nothing selected", got.RolledDice["H"].Locked, got.SelectedUnitID)
 	}
 }
 

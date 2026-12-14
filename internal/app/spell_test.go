@@ -112,10 +112,11 @@ func TestSlotAction_BurstDefaultsToEnemies(t *testing.T) {
 	assertMsg(t, k, ok, model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "a"})
 }
 
-func TestBackspace_DeselectsSpell(t *testing.T) {
+func TestUndoKey_DeselectsSpell(t *testing.T) {
 	_, combat := spellFixture()
 	combat.SelectedSpell = model.SpellBurst
-	k, ok := backspaceAction(combat, 3)
+	combat.RerollsRemaining = 0
+	k, ok := undoKeyAction(combat, 0)
 	assertMsg(t, k, ok, model.SpellDeselected{})
 }
 

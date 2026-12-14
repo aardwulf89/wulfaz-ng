@@ -188,31 +188,49 @@ func TestSlotAction_IgnoredWhileEndTurnConfirmPending(t *testing.T) {
 	assertNoMsg(t, msg, ok)
 }
 
-func TestBackspaceAction_DeselectsBeforeUndo(t *testing.T) {
+// Z undoes before it deselects: one press takes the use back and the undo
+// drops the selection (spec R, as in Slice & Dice).
+func TestUndoKeyAction_UndoBeforeDeselect(t *testing.T) {
 	c := keyCombat(false)
 	c.SelectedUnitID = "a"
-	msg, ok := backspaceAction(c, 2)
+	msg, ok := undoKeyAction(c, 2)
+	assertMsg(t, msg, ok, model.UndoRequested{})
+}
+
+func TestUndoKeyAction_UnlockBeforeDeselect(t *testing.T) {
+	c := keyCombat(false)
+	c.SelectedUnitID = "a"
+	c.RerollsRemaining = 1
+	msg, ok := undoKeyAction(c, 0)
+	assertMsg(t, msg, ok, model.UnlockAllDiceRequested{})
+}
+
+func TestUndoKeyAction_DeselectLast(t *testing.T) {
+	c := keyCombat(false)
+	c.SelectedUnitID = "a"
+	c.RerollsRemaining = 0
+	msg, ok := undoKeyAction(c, 0)
 	assertMsg(t, msg, ok, model.DieDeselected{})
 }
 
-func TestBackspaceAction_UndoAndUnlock(t *testing.T) {
+func TestUndoKeyAction_UndoAndUnlock(t *testing.T) {
 	c := keyCombat(false)
-	msg, ok := backspaceAction(c, 1)
+	msg, ok := undoKeyAction(c, 1)
 	assertMsg(t, msg, ok, model.UndoRequested{})
 
 	c.RerollsRemaining = 1
-	msg, ok = backspaceAction(c, 0)
+	msg, ok = undoKeyAction(c, 0)
 	assertMsg(t, msg, ok, model.UnlockAllDiceRequested{})
 
 	c.RerollsRemaining = 0
-	msg, ok = backspaceAction(c, 0)
+	msg, ok = undoKeyAction(c, 0)
 	assertNoMsg(t, msg, ok)
 }
 
-func TestBackspaceAction_RollingDoesNothing(t *testing.T) {
+func TestUndoKeyAction_RollingDoesNothing(t *testing.T) {
 	c := keyCombat(true)
 	c.RerollsRemaining = 1
-	msg, ok := backspaceAction(c, 1)
+	msg, ok := undoKeyAction(c, 1)
 	assertNoMsg(t, msg, ok)
 }
 

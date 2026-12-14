@@ -70,7 +70,7 @@ func TestActivationHintUndoShowsRollCounter(t *testing.T) {
 		InitialRerolls:   2,
 	}
 	got := activationHint(combat, 3)
-	want := "LClick unit or 1-5 to select\nLClick unit or 1-5 to target\nBKSP/Z - Undo (0/2 rolls)\nENTER - End turn\nRClick unit - Info"
+	want := "LClick unit or 1-5 to select\nLClick unit or 1-5 to target\nZ - Undo (0/2 rolls)\nENTER - End turn\nRClick unit - Info"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
 	}
@@ -93,9 +93,13 @@ func TestActivationHintSelectedShowsCancel(t *testing.T) {
 		InitialRerolls: 2,
 		SelectedUnitID: "a",
 	}
-	got := activationHint(combat, 2)
-	if !strings.Contains(got, "BKSP/Z - Cancel") || strings.Contains(got, "Undo") {
-		t.Fatalf("got\n%s\nwant a BKSP/Z - Cancel line and no Undo line", got)
+	// Z undoes first, so with a selection the hint still offers the undo.
+	if got := activationHint(combat, 2); !strings.Contains(got, "Z - Undo (0/2 rolls)") || strings.Contains(got, "Cancel") {
+		t.Fatalf("got\n%s\nwant a Z - Undo line and no Cancel line", got)
+	}
+	got := activationHint(combat, 0)
+	if !strings.Contains(got, "Z - Cancel") || strings.Contains(got, "BKSP") {
+		t.Fatalf("got\n%s\nwant a Z - Cancel line and no BKSP", got)
 	}
 	if !strings.Contains(got, "LShift - Target other side") {
 		t.Fatalf("got\n%s\nwant an LShift line while a die is selected", got)
