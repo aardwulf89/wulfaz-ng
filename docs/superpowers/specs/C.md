@@ -209,7 +209,9 @@ derives everything from (model, now):
 1. Snapshots also capture `EnemyUnits`, and undo restores them. An undone
    attack restores enemy HP and shields, including a kill.
 2. Undo restores exactly the state from before the **last** action: one undo
-   reverses one action.
+   reverses one action. Amended 2026-12-13: nothing is selected after an
+   undo, neither the undone unit or spell nor one selected since (Slice &
+   Dice clears the selection on undo).
 
 **Then:** undo snapshots also capture the schedule (and the log timestamps),
 as `FloatingTexts` are captured today. Undoing an action that has not played

@@ -182,5 +182,14 @@ func (m Model) handleUndoRequested(_ model.UndoRequested) (Model, model.Cmd) {
 	}
 	// Seq stays unique across undo.
 	r.Combat.NextActionSeq = m.Combat.NextActionSeq
+	// Undo leaves nothing selected (Slice & Dice): the replay reselects the
+	// unit or spell whose use it undid. The deselects go through Update so
+	// they are logged and a later undo's replay reaches this same state.
+	if r.Combat.SelectedUnitID != "" {
+		r, _ = r.Update(model.DieDeselected{})
+	}
+	if r.Combat.SelectedSpell != "" {
+		r, _ = r.Update(model.SpellDeselected{})
+	}
 	return r, nil
 }

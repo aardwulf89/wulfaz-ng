@@ -13,8 +13,9 @@ import (
 
 // TestUndo_RestoresPreActivationModel plays random command-phase actions
 // through Actions. At every undo the Model must equal the one recorded just
-// before the activation it undoes. NextActionSeq is the one exception: it
-// stays where it is so every scheduled action keeps a unique Seq.
+// before the activation it undoes, with nothing selected. NextActionSeq is
+// the one exception: it stays where it is so every scheduled action keeps a
+// unique Seq.
 func TestUndo_RestoresPreActivationModel(t *testing.T) {
 	fixtures := map[string]func() Model{"command": commandModel, "undo": undoTestModel}
 	undos := 0
@@ -46,7 +47,7 @@ func TestUndo_RestoresPreActivationModel(t *testing.T) {
 				case model.UndoRequested:
 					r.Do(a)
 					undos++
-					want := before[len(before)-1]
+					want := deselectAll(t, before[len(before)-1])
 					before = before[:len(before)-1]
 					got := r.Model()
 					want.Combat.NextActionSeq = got.Combat.NextActionSeq
@@ -62,6 +63,67 @@ func TestUndo_RestoresPreActivationModel(t *testing.T) {
 	}
 	if undos < 50 {
 		t.Fatalf("only %d undos exercised, want at least 50", undos)
+	}
+}
+
+// deselectAll is m with its die and spell selections dropped the way a
+// player drops them, so the drops are in its UndoLog too.
+func deselectAll(t *testing.T, m Model) Model {
+	t.Helper()
+	if m.Combat.SelectedUnitID != "" {
+		m, _ = m.Update(model.DieDeselected{})
+	}
+	if m.Combat.SelectedSpell != "" {
+		m, _ = m.Update(model.SpellDeselected{})
+	}
+	if m.Combat.SelectedUnitID != "" || m.Combat.SelectedSpell != "" {
+		t.Fatalf("deselect refused: unit %q spell %q", m.Combat.SelectedUnitID, m.Combat.SelectedSpell)
+	}
+	return m
+}
+
+// TestUndo_ClearsSelection: undo leaves nothing selected (Slice & Dice), not
+// the unit or spell whose use it undid, nor one selected since; the next
+// undo still steps back one use.
+func TestUndo_ClearsSelection(t *testing.T) {
+	spend := func(m Model) Model {
+		m = settle(m, model.DieSelected{UnitID: "A"})
+		return settle(m, model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1", Timestamp: 1})
+	}
+	cast := func(m Model) Model {
+		m = settle(m, model.SpellSelected{Spell: model.SpellBurst})
+		return settle(m, model.SpellCast{Spell: model.SpellBurst, TargetUnitID: "H", Timestamp: 1})
+	}
+	tests := []struct {
+		name string
+		play func(Model) Model
+	}{
+		{name: "undone die", play: spend},
+		{name: "other unit selected since", play: func(m Model) Model {
+			return settle(spend(m), model.DieSelected{UnitID: "H"})
+		}},
+		{name: "undone spell", play: cast},
+		{name: "spell selected since", play: func(m Model) Model {
+			return settle(spend(m), model.SpellSelected{Spell: model.SpellBurst})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			start := lockedModel()
+			start.Combat.Mana = model.BurstCost // in the undo base, so the replay can afford Burst
+			start = start.startUndo()
+			played := tt.play(start)
+			if UndoDepth(played) != 1 {
+				t.Fatalf("fixture: undo depth %d, want 1", UndoDepth(played))
+			}
+			got, _ := played.Update(model.UndoRequested{})
+			if got.Combat.SelectedUnitID != "" || got.Combat.SelectedSpell != "" {
+				t.Errorf("after undo: unit %q spell %q selected, want none", got.Combat.SelectedUnitID, got.Combat.SelectedSpell)
+			}
+			if !reflect.DeepEqual(got.Combat.PlayerUnits, start.Combat.PlayerUnits) || !reflect.DeepEqual(got.Combat.EnemyUnits, start.Combat.EnemyUnits) {
+				t.Error("undo did not take the use back")
+			}
+		})
 	}
 }
 

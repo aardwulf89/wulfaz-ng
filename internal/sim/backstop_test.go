@@ -75,8 +75,7 @@ func TestBackstop_FieldCoverage(t *testing.T) {
 		"SavePath":              "the sim never saves (spec N: SavePath is empty)",
 		// No shipped side carries growth, decay, groooooowth or single use
 		// (Q2 content pass); resolve's TestEffectiveFaces and TestApply cover them.
-		"SaveNotice":     "the sim never saves (spec N: SavePath is empty)",
-		"Settings.VSync": "its row is the third: two MenuNavigated in one menu visit, which the explorer (least-taken type first) strings together only by chance, and the seeded chance moved with Q4's content; tea tests cycle every settings row",
+		"SaveNotice": "the sim never saves (spec N: SavePath is empty)",
 	}
 	changed := map[string]bool{}
 	for _, l := range logs {
