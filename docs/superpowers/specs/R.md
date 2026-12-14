@@ -18,8 +18,10 @@ the ruling.
   nothing to undo it drops the selection and, with rerolls left, goes
   back to rolling in the same press; with none left it does nothing
   (an error sound, not in scope here).
-- Undo works under the "end turn?" prompt: the action is undone, then
-  the prompt closes.
+- Undo works under the "end turn?" prompt. Every undo press closes the
+  prompt itself, without answering it: after undoing an action, before
+  going back to rolling, and even when there is nothing to undo and no
+  reroll left (then it plays the error sound and stays in dice use).
 - Right-click (or tap-and-hold) only shows info: it opens or closes the
   unit's info panel, dropping any selection first. It never locks,
   unlocks or uses a die.
@@ -35,7 +37,8 @@ the ruling.
    they go back to rolling (`UnlockAllDiceRequested`, which already
    drops any selection). With neither, they only drop the selection.
 2. **Undo under the end-turn prompt.** Backspace and Z act under the
-   prompt exactly as above, and the prompt closes.
+   prompt exactly as above, and the prompt always closes, even when the
+   press does nothing else (nothing to undo, no reroll left).
 3. **Back to rolling matches.** It needs no change of its own once item 4
    lands: with nothing to undo, no die has been used this turn.
 4. **Right-click never unlocks.** The single-die unlock in dice use goes,
@@ -68,8 +71,10 @@ the ruling.
   `handleUnlockAllDiceRequested` clears `EndTurnConfirmPending`. Undo
   needs no change: `EndTurnRequested` is logged after the last undoable
   action, so the replay stops before it.
-- `internal/app/app.go` prompt branch (Y/N today): Backspace and Z run
-  the same `backspaceAction` there, after closing panels.
+- `internal/app/app.go` prompt branch (Y/N today): Backspace and Z close
+  the panels and run the same `backspaceAction`; when it has nothing to
+  send, they send `EndTurnCanceled`, so one press is one action and the
+  prompt still closes.
 - `internal/app/app.go` `rightClickAction`: drop the unlock branch; it
   returns only the deselects. Drop the `DieUnlocked` case in
   `pollCombatInput`.
@@ -82,9 +87,6 @@ the ruling.
 
 ## Builder's calls
 
-- With nothing to undo under the prompt, Backspace/Z go back to rolling
-  and close the prompt (the oracle's "undo first, then the prompt
-  closes", applied to the fallback).
 - `handleUnlockAllDiceRequested`'s skip of activated and partly used
   dice stays: no longer reachable in play, but harmless and covered.
 
@@ -96,7 +98,8 @@ the ruling.
   rolling with every non-sticky die unlocked and nothing selected.
 - The end-turn prompt up after a die use: one press undoes the use and
   the prompt is gone; with no die used, one press returns to rolling and
-  the prompt is gone. Y and N still answer it.
+  the prompt is gone; with no die used and no reroll left, one press
+  closes the prompt and the turn goes on. Y and N still answer it.
 - Right-click on a locked, unused hero die in dice use, nothing
   selected, opens or closes its die panel and unlocks nothing.
 - `DieUnlocked` no longer exists (`grep -rn DieUnlocked` over `*.go`
