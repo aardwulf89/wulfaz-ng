@@ -71,7 +71,7 @@ func TestMenuLines(t *testing.T) {
 			[]overlayLine{
 				{Text: "Abandon the expedition?", Y: 0},
 				{Text: "Its items, level-ups and progress are lost.", Y: 20},
-				{Text: "Y = Yes    N / ESC = No", Y: 50},
+				{Text: "ENTER = Yes    BKSP / ESC = No", Y: 50},
 				{Text: "Yes", Y: 80, Type: "confirm", Index: 0},
 				{Text: "No", Y: 100, Type: "confirm", Index: 1},
 			},
@@ -81,7 +81,7 @@ func TestMenuLines(t *testing.T) {
 			[]overlayLine{
 				{Text: "Start a new campaign?", Y: 0},
 				{Text: "Your saved campaign is lost.", Y: 20},
-				{Text: "Y = Yes    N / ESC = No", Y: 50},
+				{Text: "ENTER = Yes    BKSP / ESC = No", Y: 50},
 				{Text: "Yes", Y: 80, Type: "confirm", Index: 0},
 				{Text: "No", Y: 100, Type: "confirm", Index: 1},
 			},

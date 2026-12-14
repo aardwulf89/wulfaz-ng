@@ -201,9 +201,21 @@ func TestMenu_Keys(t *testing.T) {
 		}
 		press(a, in, ebiten.KeyEnter, ms(20))
 		menuIs(t, a, model.Menu{Open: true, Cursor: 5, Confirm: model.ConfirmAbandon})
-		press(a, in, ebiten.KeyY, ms(520))
+		press(a, in, ebiten.KeyEnter, ms(520))
 		if a.rt.Model().Phase != model.PhaseExpeditionEnded {
-			t.Errorf("phase %d after Y, want the results", a.rt.Model().Phase)
+			t.Errorf("phase %d after Enter, want the results", a.rt.Model().Phase)
+		}
+	})
+	t.Run("abandon confirms on numpad enter", func(t *testing.T) {
+		a, in := abandonableCombat()
+		press(a, in, ebiten.KeyEscape, ms(0))
+		for i := range 5 {
+			press(a, in, ebiten.KeyDown, ms(10+i))
+		}
+		press(a, in, ebiten.KeyEnter, ms(20))
+		press(a, in, ebiten.KeyNumpadEnter, ms(520))
+		if a.rt.Model().Phase != model.PhaseExpeditionEnded {
+			t.Errorf("phase %d after numpad Enter, want the results", a.rt.Model().Phase)
 		}
 	})
 	t.Run("exit", func(t *testing.T) {
@@ -236,14 +248,27 @@ func TestMenu_ConfirmGuard(t *testing.T) {
 		press(a, in, ebiten.KeyDown, ms(1+i))
 	}
 	press(a, in, ebiten.KeyEnter, ms(10))
-	press(a, in, ebiten.KeyY, ms(110))
+	press(a, in, ebiten.KeyEnter, ms(110))
 	if a.rt.Model().Menu.Confirm != model.ConfirmAbandon {
-		t.Fatalf("Y at +100 ms answered the confirm: %+v", a.rt.Model().Menu)
+		t.Fatalf("Enter at +100 ms answered the confirm: %+v", a.rt.Model().Menu)
 	}
-	press(a, in, ebiten.KeyY, ms(460))
+	press(a, in, ebiten.KeyEnter, ms(460))
 	if a.rt.Model().Phase != model.PhaseExpeditionEnded {
-		t.Errorf("phase %d after Y at +450 ms, want the results", a.rt.Model().Phase)
+		t.Errorf("phase %d after Enter at +450 ms, want the results", a.rt.Model().Phase)
 	}
+}
+
+// Y and N no longer answer a confirm (spec R): Enter and Backspace do.
+func TestMenu_ConfirmIgnoresYN(t *testing.T) {
+	a, in := abandonableCombat()
+	press(a, in, ebiten.KeyEscape, ms(0))
+	for i := range 5 {
+		press(a, in, ebiten.KeyDown, ms(1+i))
+	}
+	press(a, in, ebiten.KeyEnter, ms(10))
+	press(a, in, ebiten.KeyY, ms(500))
+	press(a, in, ebiten.KeyN, ms(520))
+	menuIs(t, a, model.Menu{Open: true, Cursor: 5, Confirm: model.ConfirmAbandon})
 }
 
 // Review Focus 4: a click on a menu row over a zone card acts only as the row.
@@ -325,9 +350,9 @@ func TestTitle_NewCampaignConfirmGuard(t *testing.T) {
 		if a.rt.Model().Phase != model.PhaseMenu || !bytes.Equal(fileBytes(t, a.savePath), old) {
 			t.Fatalf("Yes at +100 ms: phase %d; the save must be untouched", a.rt.Model().Phase)
 		}
-		press(a, in, ebiten.KeyY, ms(450))
+		press(a, in, ebiten.KeyEnter, ms(450))
 		if a.rt.Model().Phase != model.PhaseHub {
-			t.Errorf("Y at +450 ms: phase %d, want a new campaign in the hub", a.rt.Model().Phase)
+			t.Errorf("Enter at +450 ms: phase %d, want a new campaign in the hub", a.rt.Model().Phase)
 		}
 	})
 	t.Run("no keeps the save", func(t *testing.T) {
@@ -342,10 +367,10 @@ func TestTitle_NewCampaignConfirmGuard(t *testing.T) {
 			t.Errorf("phase %d continue %v, want the title with its save", a.rt.Model().Phase, a.title.canContinue)
 		}
 	})
-	t.Run("n keeps the save", func(t *testing.T) {
+	t.Run("backspace keeps the save", func(t *testing.T) {
 		a, in := setup(t, true)
 		clickCard(a, in)
-		press(a, in, ebiten.KeyN, ms(500))
+		press(a, in, ebiten.KeyBackspace, ms(500))
 		menuIs(t, a, model.Menu{})
 		if a.rt.Model().Phase != model.PhaseMenu || !a.title.canContinue {
 			t.Errorf("phase %d continue %v, want the title with its save", a.rt.Model().Phase, a.title.canContinue)
@@ -368,8 +393,8 @@ func TestMenuKeysText(t *testing.T) {
 	}{
 		{model.Menu{}, "", false},
 		{model.Menu{Open: true}, "ESC=Close  UP/DN  L/R  ENTER", true},
-		{model.Menu{Open: true, Confirm: model.ConfirmAbandon}, "Y=Yes  N/ESC=No", true},
-		{model.Menu{Confirm: model.ConfirmNewCampaign}, "Y=Yes  N/ESC=No", true},
+		{model.Menu{Open: true, Confirm: model.ConfirmAbandon}, "ENTER=Yes  BKSP/ESC=No", true},
+		{model.Menu{Confirm: model.ConfirmNewCampaign}, "ENTER=Yes  BKSP/ESC=No", true},
 	} {
 		if got, ok := menuKeysText(tc.menu); got != tc.want || ok != tc.wantOK {
 			t.Errorf("menuKeysText(%+v) = %q %v, want %q %v", tc.menu, got, ok, tc.want, tc.wantOK)
@@ -389,7 +414,7 @@ func TestMenu_ExitUnsavedConfirms(t *testing.T) {
 	if a.exit || a.rt.Model().Menu.Confirm != model.ConfirmExitUnsaved {
 		t.Fatalf("exit %v confirm %v, want the unsaved-exit confirm", a.exit, a.rt.Model().Menu.Confirm)
 	}
-	press(a, in, ebiten.KeyY, ms(520))
+	press(a, in, ebiten.KeyEnter, ms(520))
 	if !a.exit {
 		t.Error("Y on the unsaved-exit confirm did not exit")
 	}
@@ -438,7 +463,7 @@ func TestMenu_LeavingQuietsTheNextScreen(t *testing.T) {
 		press(a, in, ebiten.KeyDown, ms(1+i))
 	}
 	press(a, in, ebiten.KeyEnter, ms(10))
-	press(a, in, ebiten.KeyY, ms(500))
+	press(a, in, ebiten.KeyEnter, ms(500))
 	if a.rt.Model().Phase != model.PhaseExpeditionEnded {
 		t.Fatalf("phase %d, want the results", a.rt.Model().Phase)
 	}

@@ -98,7 +98,7 @@ func confirmLines(question, loss string) []overlayLine {
 	return []overlayLine{
 		{Text: question, Y: 0},
 		{Text: loss, Y: 20},
-		{Text: "Y = Yes    N / ESC = No", Y: 50},
+		{Text: "ENTER = Yes    BKSP / ESC = No", Y: 50},
 		{Text: "Yes", Y: 80, Type: "confirm", Index: 0},
 		{Text: "No", Y: 100, Type: "confirm", Index: 1},
 	}

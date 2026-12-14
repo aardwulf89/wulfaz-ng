@@ -78,16 +78,16 @@ func (a *App) escapeCombat() bool {
 }
 
 // pollMenuInput drives the open menu or a confirm at now: Up/Down move,
-// Left/Right cycle a setting, Enter activates an action row; Y and N answer
-// a confirm. A left click on a row moves the cursor there and acts as Right
+// Left/Right cycle a setting, Enter activates an action row; Enter (or
+// numpad Enter) and Backspace answer a confirm (spec R). A left click on a row moves the cursor there and acts as Right
 // on a setting or Enter on an action row; a click on Yes or No answers.
 func (a *App) pollMenuInput(now int64) {
 	in := a.in()
 	if a.shown().Menu.Confirm != model.ConfirmNone {
 		switch {
-		case in.IsKeyJustPressed(ebiten.KeyY):
+		case in.IsKeyJustPressed(ebiten.KeyEnter) || in.IsKeyJustPressed(ebiten.KeyNumpadEnter):
 			a.confirmYes(now)
-		case in.IsKeyJustPressed(ebiten.KeyN):
+		case in.IsKeyJustPressed(ebiten.KeyBackspace):
 			a.do(tea.KeyFor[model.ConfirmCanceled](tea.ActionKey{}))
 		default:
 			if i, ok := a.clickedRegion("confirm"); ok && i == 0 {
@@ -209,7 +209,7 @@ func (a *App) clickedRegion(typ string) (int, bool) {
 func menuKeysText(menu model.Menu) (string, bool) {
 	switch {
 	case menu.Confirm != model.ConfirmNone:
-		return "Y=Yes  N/ESC=No", true
+		return "ENTER=Yes  BKSP/ESC=No", true
 	case menu.Open:
 		return "ESC=Close  UP/DN  L/R  ENTER", true
 	}
