@@ -844,6 +844,27 @@ All [V] unless marked.
 23. When a monster flees, its queued action is skipped and the incoming-damage preview updates at once.
 24. Base hero sides (a static scan of side slots [L]): pair and trio on mana sides; copycat on 1-pip damage and shield sides; cantrip on 1-pip damage and mana sides, among others; double use on 2-pip damage and heal sides; quad use on 1-pip damage; fierce on one 2-pip damage single-use side.
 
+**Q4 facts (oracle, 2026-12-13).** The numbers are the ones the Q4 plan cites.
+1. Fits: poison, regen, vulnerable, weaken, boost, smith, perma boost, petrify, vitality and cleanse need pips and a target; self cleanse needs pips and no target; exert and duplicate fit any non-blank side; the four inflicts need a target and no pips; plague needs pips. None restricts the target's team: the side picks it. Base sides [L]: poison and weaken on low hero damage and many monster damage sides, petrify and inflict death on monsters only, regen, boost, smith, vitality and cleanse on hero heal and shield sides, exert on big damage of both teams.
+2. N is each target's own value after its target multipliers (engage poison on a full-hp enemy: damage 4, poison 4). Self keywords use the frozen self amount, applied with the self effects before the hits. Plague adds the poison stacks (not net of regen) on every living unit of both teams, the user included, fled units excluded, frozen at action start.
+3. Status keywords land even when shields absorb the whole hit, on a target already at 0 hp or less in the same action, and on a heal or shield side that healed or shielded nothing. They don't land on a dodged hit or a target value of 0 or less.
+4. Upkeep, per unit: net poison and regen, then end-of-turn effects, then that unit's timers tick. Monsters first, then heroes, each in line order [L]. Deaths are decided once, after the whole upkeep. If the last monster and the last hero die together, it is a win. Poison placed at that round's enemy phase counts at that upkeep.
+5. Buffs merge only with the same duration and the same first-tick skip: same-status weakens sum into one entry with one timer, and vulnerable merges the same way. Boost and smith never merge. Only poison, petrify, weaken and inflicts are cleansable.
+6. Only a monster die placing a finite buff on a hero skips that buff's first tick. A hero's buff on another hero expires at that round's upkeep. A hero cantrip acts as any hero die.
+7. Weaken, boost and perma boost skip blank and stasis sides, and change the pips that keywords read (a boosted 1-pip poison side poisons 2). Smith matches sides of damage or shield type, or carrying the damage or shield keyword.
+8. A committed side at 0 pips or less does nothing at all (no use, self effects or after-use) but still enters the history. A side turned blank has no pips, so it runs: the die is used and after-use fires, and nothing else happens.
+9. Vulnerable adds to each damage instance the unit itself takes after shields, repel and monster attacks included. Two vulnerable 2 merge to +4. Cleave neighbours use their own vulnerable.
+10. Petrify adds exactly its amount to the list, surplus as empty entries; the list can grow past 6. A natively blank or stasis side still takes an entry; on stasis the stone never shows.
+11. The cleanse budget resets at the unit's turn start and lasts until that round's upkeep, so leftover budget blocks debuffs a monster places in the same round's enemy phase. Two cleanses add. Weaken drops by N; one inflict costs 1, newest first. Cleanse can't remove exert blanks. Self cleanse is cleanse on the user, before the hits.
+12. An exerted hero's die locks itself when it lands blank, and can still be unlocked by hand. A monster that exerts itself is blank through its next round [L]. Stasis sides are immune [L]. Exert mid multi-use ends the uses.
+13. Duplicate changes every side of every living hero, the user included, until that round's upkeep. The copy carries the used side's frozen pips and keywords, minus static bonuses, and keeps duplicate [L]. Used dice stay used; dead heroes and stasis sides are unaffected. Single use or growth after the use change the user's own side at that position [L].
+14. An inflict that doesn't fit a side, or meets a stasis side, is dropped. A second inflict of the same kind does nothing and doesn't refresh. A hero's inflict on a monster works that round: inflict pain hurts it by its side's pips when it acts, inflict single use blanks that side for the fight. Inflict death kills the hero when it uses a die, as a kill by the action.
+15. Vitality applies after the side's own heal, so the heal caps at the old max. The extra max hp lasts the fight. It has no dead check [L].
+16. Plague: see 2.
+17. The projection covers the queued monster actions plus the upkeep, so poison a queued action places counts. Deathwish, rescue and pass 1 use it; eliminate and heavy use hp after net poison. Defy and the incoming-damage number exclude poison [L for other displays].
+18. Slice & Dice shows vulnerable, weaken, regen, petrified, inflicted, exerted, boost and smith as per-unit entries with numbers; poison isn't a panel buff [L].
+19. Surprises restated: only poison, petrify, weaken and inflict cleanse; weaken and boost change keyword reads; buffs with different first-tick skip never merge; a 0-pip side acts as nothing but enters the history; the petrify list grows past 6; duplicate overwrites every side of every living hero; victory beats loss.
+
 ## 21. Unknowns: policy for the port
 
 Spec Q's rule: when a fact matters to a shipped keyword and the oracle can't settle it, the builder rules a best guess, logs it as a ruling in the phase plan, and marks it here as "unknown, ruled X".
@@ -859,3 +880,9 @@ Q3's unknowns (rulings in [the Q3 plan](../plans/Q3.md), Design, "Departures and
 - **Cantrip order within one roll** (ruling 1). Slice & Dice fires cantrips in the order the dice stop moving (Q3 fact 14), which is physical. Unknown, ruled: heroes top to bottom.
 - **Monster history reads** (ruling 2). Unknown, ruled: a monster's chain, inspired and focus read the previous entry of the history, like a hero's (Q3 fact 9's [L] says they may read the last hero die). No monster side has them.
 - **Cantrip with descend** (ruling 5). Unknown, ruled: the unit directly above a recommended target joins the pool, since its descend reaches the target (Q3 fact 13 says "neighbours").
+
+Q4's unknowns (rulings in [the Q4 plan](../plans/Q4.md), Design, "Departures and rulings"):
+- **Order of side changes** (ruling 2). Unknown, ruled: fight layers, duplicate, petrify, exert, pip deltas, then inflicted keywords. A petrified or exerted side stays blank under a duplicate.
+- **Duplicate's copy** (ruling 3). Unknown, ruled: the used side's effective face (type, value and keywords, copies included); the new owner adds its own user bonuses. Q4 fact 13 [L] says "frozen pips minus static bonuses".
+- **A second duplicate in one turn** (ruling 4). Unknown, ruled: it replaces the first.
+- **A second exert with the same tick status** (ruling 9). Unknown, ruled: it does nothing.

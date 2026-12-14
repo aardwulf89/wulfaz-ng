@@ -7,7 +7,7 @@ unit id="archer" role="archer" level=1 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 2
+        face "damage" 2 keywords="poison"
         face "damage" 3
         face "damage" 4
         face "mana" 1 keywords="cantrip"
@@ -25,7 +25,7 @@ unit id="archer_2" role="archer" level=2 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 3
+        face "damage" 3 keywords="poison"
         face "damage" 4
         face "damage" 5
         face "mana" 2 keywords="cantrip"
@@ -43,7 +43,7 @@ unit id="archer_3" role="archer" level=3 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 4
+        face "damage" 4 keywords="poison"
         face "damage" 5
         face "damage" 6
         face "mana" 3 keywords="cantrip"

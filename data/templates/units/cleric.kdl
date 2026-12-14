@@ -7,8 +7,8 @@ unit id="cleric" role="cleric" level=1 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "heal" 2
-        face "heal" 2
+        face "heal" 2 keywords="cleanse"
+        face "heal" 2 keywords="regen"
         face "heal" 3 keywords="rescue"
         face "damage" 2
         face "damage" 2
@@ -25,8 +25,8 @@ unit id="cleric_2" role="cleric" level=2 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "heal" 3
-        face "heal" 3
+        face "heal" 3 keywords="cleanse"
+        face "heal" 3 keywords="regen"
         face "heal" 4 keywords="rescue"
         face "damage" 3
         face "damage" 3
@@ -43,8 +43,8 @@ unit id="cleric_3" role="cleric" level=3 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "heal" 4
-        face "heal" 4
+        face "heal" 4 keywords="cleanse"
+        face "heal" 4 keywords="regen"
         face "heal" 5 keywords="rescue"
         face "damage" 4
         face "damage" 4

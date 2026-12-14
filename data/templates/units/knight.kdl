@@ -7,7 +7,7 @@ unit id="knight" role="knight" level=1 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "shield" 2
+        face "shield" 2 keywords="smith"
         face "shield" 2
         face "shield" 3 keywords="steel"
         face "damage" 2
@@ -25,7 +25,7 @@ unit id="knight_2" role="knight" level=2 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "shield" 3
+        face "shield" 3 keywords="smith"
         face "shield" 3
         face "shield" 4 keywords="steel"
         face "damage" 3
@@ -43,7 +43,7 @@ unit id="knight_3" role="knight" level=3 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "shield" 4
+        face "shield" 4 keywords="smith"
         face "shield" 4
         face "shield" 5 keywords="steel"
         face "damage" 4

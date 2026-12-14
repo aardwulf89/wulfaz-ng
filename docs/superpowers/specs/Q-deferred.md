@@ -6,6 +6,8 @@ Q2 shipped the 32 keywords on base die sides that need no missing host system: d
 
 Q3 shipped 11 more: pair, trio, chain, inspired, focus, echo, copycat, cantrip, double use, quad use and fierce. Monster history reads (Q-reference §20, Q3 fact 9's [L] quirk) are unknown, ruled: a monster reads the previous entry like a hero (Q-reference §21).
 
+Q4 shipped 18 more, with the statuses and the end-of-round upkeep they need: poison, regen, vulnerable, weaken, boost, smith, perma boost, petrify, vitality, cleanse, self cleanse, exert, duplicate, inflict pain, inflict exert, inflict single use, inflict death and plague. Self poison, self vulnerable, wither and the other inflicts stay on the no-base-side list below.
+
 ## On base die sides, deferred
 
 | Keyword | Missing host system |

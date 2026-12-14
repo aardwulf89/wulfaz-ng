@@ -10,7 +10,7 @@ unit id="goblin" {
     die {
         face "damage" 1
         face "damage" 1
-        face "damage" 2
+        face "damage" 2 keywords="poison"
         face "damage" 2
         face "blank"
         face "blank"

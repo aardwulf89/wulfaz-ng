@@ -7,7 +7,7 @@ unit id="rogue" role="rogue" level=1 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 2
+        face "damage" 2 keywords="vulnerable"
         face "damage" 2 keywords="copycat"
         face "damage" 3 keywords="cruel"
         face "shield" 2
@@ -25,7 +25,7 @@ unit id="rogue_2" role="rogue" level=2 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 3
+        face "damage" 3 keywords="vulnerable"
         face "damage" 3 keywords="copycat"
         face "damage" 4 keywords="cruel"
         face "shield" 3
@@ -43,7 +43,7 @@ unit id="rogue_3" role="rogue" level=3 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 4
+        face "damage" 4 keywords="vulnerable"
         face "damage" 4 keywords="copycat"
         face "damage" 5 keywords="cruel"
         face "shield" 4

@@ -114,16 +114,21 @@ func TestRealContent(t *testing.T) {
 		}
 	}
 
-	// The keyword sides, at every level: Q2's content pass, then Q3's
-	// (Q3 design: Content pass). Every other face has no keywords.
+	// The keyword sides, at every level: Q2's content pass, then Q3's and
+	// Q4's (their designs: Content pass). Every other face has no keywords.
 	type side = map[int][]entity.Keyword
 	k := func(ks ...entity.Keyword) []entity.Keyword { return ks }
 	sides := map[string]side{
-		"warrior":     {3: k(entity.KeywordCleave), 1: k(entity.KeywordDoubleUse)},
-		"knight":      {2: k(entity.KeywordSteel), 4: k(entity.KeywordFierce, entity.KeywordSingleUse)},
-		"rogue":       {2: k(entity.KeywordCruel), 1: k(entity.KeywordCopycat)},
-		"cleric":      {2: k(entity.KeywordRescue), 5: k(entity.KeywordPair)},
-		"archer":      {3: k(entity.KeywordCantrip)},
+		"warrior":     {0: k(entity.KeywordWeaken), 3: k(entity.KeywordCleave), 1: k(entity.KeywordDoubleUse)},
+		"knight":      {0: k(entity.KeywordSmith), 2: k(entity.KeywordSteel), 4: k(entity.KeywordFierce, entity.KeywordSingleUse)},
+		"rogue":       {0: k(entity.KeywordVulnerable), 2: k(entity.KeywordCruel), 1: k(entity.KeywordCopycat)},
+		"cleric":      {0: k(entity.KeywordCleanse), 1: k(entity.KeywordRegen), 2: k(entity.KeywordRescue), 5: k(entity.KeywordPair)},
+		"archer":      {0: k(entity.KeywordPoison), 3: k(entity.KeywordCantrip)},
+		"goblin":      {2: k(entity.KeywordPoison)},
+		"bog_shaman":  {4: k(entity.KeywordWeaken)},
+		"ice_slinger": {0: k(entity.KeywordPetrify)},
+		"hag":         {1: k(entity.KeywordInflictPain)},
+		"bog_hulk":    {2: k(entity.KeywordExert)},
 		"goblin_king": {2: k(entity.KeywordBloodlust)},
 		"ogre":        {2: k(entity.KeywordHeavy)},
 		"warg":        {4: k(entity.KeywordEliminate)},

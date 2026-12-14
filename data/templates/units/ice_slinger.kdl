@@ -8,7 +8,7 @@ unit id="ice_slinger" {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 3
+        face "damage" 3 keywords="petrify"
         face "damage" 4
         face "damage" 5
         face "blank"

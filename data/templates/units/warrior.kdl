@@ -7,7 +7,7 @@ unit id="warrior" role="warrior" level=1 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 1
+        face "damage" 1 keywords="weaken"
         face "damage" 2 keywords="double_use"
         face "damage" 2
         face "damage" 3 keywords="cleave"
@@ -25,7 +25,7 @@ unit id="warrior_2" role="warrior" level=2 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 2
+        face "damage" 2 keywords="weaken"
         face "damage" 3 keywords="double_use"
         face "damage" 3
         face "damage" 4 keywords="cleave"
@@ -43,7 +43,7 @@ unit id="warrior_3" role="warrior" level=3 {
         attribute name="shields" base=0 min=0
     }
     die {
-        face "damage" 3
+        face "damage" 3 keywords="weaken"
         face "damage" 4 keywords="double_use"
         face "damage" 4
         face "damage" 5 keywords="cleave"
