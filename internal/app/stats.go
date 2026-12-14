@@ -154,41 +154,25 @@ func shownDiceFaces(combat model.CombatModel, inFight bool, unit entity.Unit) []
 // turn)" marks a status whose next upkeep tick passes it by. It is empty
 // for a unit with no status.
 func statusLine(st model.UnitStatus) string {
-	var parts []string
-	add := func(cond bool, s string) {
-		if cond {
-			parts = append(parts, s)
-		}
-	}
-	timed := func(valued bool) {
-		for _, t := range st.Timed {
-			if t.Kind.HasValue() != valued {
-				continue
-			}
-			s := t.Kind.Label(t.Value)
-			if t.Kind == model.StatusExert {
-				s = "exerted"
-			}
-			if t.SkipTick {
-				s += " (next turn)"
-			}
-			parts = append(parts, s)
-		}
-	}
-	add(st.Poison > 0, fmt.Sprintf("poison %d", st.Poison))
-	add(st.Regen > 0, fmt.Sprintf("regen %d", st.Regen))
-	timed(true)
-	add(st.PermaBoost > 0, fmt.Sprintf("perma boost %d", st.PermaBoost))
-	stones := 0
-	for _, f := range st.Petrified {
-		if f >= 0 {
-			stones++
-		}
-	}
-	add(stones > 0, fmt.Sprintf("petrified %d", stones))
-	timed(false)
-	if len(parts) == 0 {
+	entries := st.Entries()
+	if len(entries) == 0 {
 		return ""
+	}
+	parts := make([]string, 0, len(entries))
+	for _, e := range entries {
+		var s string
+		switch e.Kind {
+		case model.StatusExert:
+			s = "exerted"
+		case model.StatusPetrify:
+			s = fmt.Sprintf("petrified %d", e.Value)
+		default:
+			s = e.Kind.Label(e.Value)
+		}
+		if e.SkipTick {
+			s += " (next turn)"
+		}
+		parts = append(parts, s)
 	}
 	return "Statuses: " + strings.Join(parts, ", ")
 }

@@ -133,6 +133,48 @@ func (s UnitStatus) Total(k StatusKind) int {
 	return n
 }
 
+// StatusEntry is one status a unit shows: its kind, its amount (the stone
+// count for petrify; 0 for a kind without a value) and whether the next
+// upkeep tick passes it by.
+type StatusEntry struct {
+	Kind     StatusKind
+	Value    int
+	SkipTick bool
+}
+
+// Entries lists s's statuses in display order: poison, regen, the timed
+// statuses with a value, perma boost, petrify (its stones), then the timed
+// statuses without one. Timed statuses keep their order; zero amounts are
+// left out. The hover line and the board's status marker both read it.
+func (s UnitStatus) Entries() []StatusEntry {
+	var out []StatusEntry
+	add := func(k StatusKind, v int) {
+		if v > 0 {
+			out = append(out, StatusEntry{Kind: k, Value: v})
+		}
+	}
+	timed := func(valued bool) {
+		for _, t := range s.Timed {
+			if t.Kind.HasValue() == valued {
+				out = append(out, StatusEntry{Kind: t.Kind, Value: t.Value, SkipTick: t.SkipTick})
+			}
+		}
+	}
+	add(StatusPoison, s.Poison)
+	add(StatusRegen, s.Regen)
+	timed(true)
+	add(StatusPermaBoost, s.PermaBoost)
+	stones := 0
+	for _, f := range s.Petrified {
+		if f >= 0 {
+			stones++
+		}
+	}
+	add(StatusPetrify, stones)
+	timed(false)
+	return out
+}
+
 // Has reports whether s has a timed status of kind k.
 func (s UnitStatus) Has(k StatusKind) bool {
 	return slices.ContainsFunc(s.Timed, func(t TimedStatus) bool { return t.Kind == k })
