@@ -124,7 +124,8 @@ func unitAlive(units []entity.Unit, id string) bool {
 }
 
 // intentLineEnds returns the line's ends: the source panel's left-edge
-// midpoint and the target panel's right-edge midpoint. A dead unit has no
+// midpoint and the target's mid Y, at the target panel's right edge or just
+// past its unlocked die, whichever is further right. A dead unit has no
 // panel, so its line is not drawn (its ghost rect may hold a survivor).
 func intentLineEnds(l Layout, line IntentLine) (x0, y0, x1, y1 float32, ok bool) {
 	src, ok := l.Panels[line.SourceUnitID]
@@ -135,8 +136,15 @@ func intentLineEnds(l Layout, line IntentLine) (x0, y0, x1, y1 float32, ok bool)
 	if !ok {
 		return 0, 0, 0, 0, false
 	}
+	// A hero's unlocked die sits beside its panel at the panel's mid Y, so
+	// the line stops just past that die rather than crossing it (spec Q,
+	// Q5). An enemy's die is inside its panel, so its end is the edge.
+	end := dst.Max.X
+	if a, ok := l.Dice[line.TargetUnitID]; ok {
+		end = max(end, a.Out.X+DieBoxSize+DieGap)
+	}
 	return float32(src.Min.X), float32(src.Min.Y+src.Max.Y) / 2,
-		float32(dst.Max.X), float32(dst.Min.Y+dst.Max.Y) / 2, true
+		float32(end), float32(dst.Min.Y+dst.Max.Y) / 2, true
 }
 
 // drawIntentLines draws each line as scrolling dashes, s pixels per virtual

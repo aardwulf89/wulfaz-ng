@@ -182,6 +182,45 @@ func TestIntentLineEnds(t *testing.T) {
 	}
 }
 
+func TestIntentLineEnds_PastHeroDie(t *testing.T) {
+	l := Layout{
+		Panels: map[string]image.Rectangle{
+			"e1": image.Rect(600, 100, 700, 140),
+			"A":  image.Rect(50, 100, 150, 140),
+		},
+		Dice: map[string]DiceAnchor{"A": {In: image.Pt(82, 102), Out: image.Pt(154, 102)}},
+	}
+	_, _, x1, y1, ok := intentLineEnds(l, IntentLine{SourceUnitID: "e1", TargetUnitID: "A"})
+	if want := float32(154 + DieBoxSize + DieGap); !ok || x1 != want || y1 != 120 {
+		t.Errorf("end = (%v,%v) ok=%v, want (%v,120) ok", x1, y1, ok, want)
+	}
+}
+
+func TestIntentLineEnds_EnemyTargetUnchanged(t *testing.T) {
+	l := Layout{
+		Panels: map[string]image.Rectangle{
+			"e1": image.Rect(600, 100, 700, 140),
+			"e2": image.Rect(600, 200, 700, 240),
+		},
+		Dice: map[string]DiceAnchor{"e2": {In: image.Pt(604, 202), Out: image.Pt(604, 202)}},
+	}
+	_, _, x1, _, ok := intentLineEnds(l, IntentLine{SourceUnitID: "e1", TargetUnitID: "e2"})
+	if !ok || x1 != 700 {
+		t.Errorf("x1 = %v ok=%v, want 700 (the panel's right edge)", x1, ok)
+	}
+}
+
+func TestIntentLineEnds_ClearOfOutDice(t *testing.T) {
+	l := CombatLayout(minCenter, fivePlayers(), fullEnemies())
+	for _, id := range []string{"p1", "p2", "p3", "p4", "p5"} {
+		out := dieRect(l.Dice[id].At(0, 1))
+		_, _, x1, _, ok := intentLineEnds(l, IntentLine{SourceUnitID: "e1", TargetUnitID: id})
+		if !ok || x1 < float32(out.Max.X+DieGap) {
+			t.Errorf("%s: line ends at x %v ok=%v, want >= out die right %d + DieGap", id, x1, ok, out.Max.X)
+		}
+	}
+}
+
 func TestIncomingBadges(t *testing.T) {
 	c := intentCombat()
 	got := IncomingBadges(c)

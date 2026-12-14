@@ -10,7 +10,7 @@
     {
       "id": 1,
       "subject": "Q5.2: Bigger die boxes that overlap nothing",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** `DieBoxSize` is 36, and layout tests prove each die at rest overlaps no panel text row, badge, other panel or the spell bar, at both test windows.\n\n**Files:**\n- Modify: `ui/renderer/ebiten.go` (`DieBoxSize`)\n- Test: `ui/renderer/combatlayout_test.go`, `ui/renderer/spellbar_test.go` (fix any literal that assumed 24)\n\n**Acceptance Criteria:**\n- [ ] `DieBoxSize == 36`.\n- [ ] For each player panel at `minCenter` and `bigCenter`: the in-die is inside the panel shrunk by `FrameStroke`, and is y-disjoint from the name row `[Min.Y+textPadding, +FontSize)`, the HP row `[Max.Y-unitStatTextYOffset, +FontSize)` and the badge row `[Min.Y+2, +FontSize)`.\n- [ ] For each enemy of width 1, 2 and 3 at both centers: the die is inside the panel shrunk by `FrameStroke`, and its `Max.X <= panel.Min.X+panelTextInset+textPadding`.\n- [ ] The out die (`At(0,1)`) does not overlap its panel, any enemy panel, or `SpellBarLayout(center, \u2026)`'s rects.\n- [ ] `go test ./ui/...` passes.\n\n**Verify:** `go test ./ui/renderer -run 'TestCombatLayout|TestSpellBar|TestLightPanel|TestDiePanel'` \u2192 ok\n\n```json:metadata\n{\"files\": [\"ui/renderer/ebiten.go\", \"ui/renderer/combatlayout_test.go\", \"ui/renderer/spellbar_test.go\"], \"verifyCommand\": \"go test ./ui/...\", \"acceptanceCriteria\": [\"`DieBoxSize == 36`.\", \"For each player panel at `minCenter` and `bigCenter`: the in-die is inside the panel shrunk by `FrameStroke`, and is y-disjoint from the name row `[Min.Y+textPadding, +FontSize)`, the HP row `[Max.Y-unitStatTextYOffset, +FontSize)` and the badge row `[Min.Y+2, +FontSize)`.\", \"For each enemy of width 1, 2 and 3 at both centers: the die is inside the panel shrunk by `FrameStroke`, and its `Max.X <= panel.Min.X+panelTextInset+textPadding`.\", \"The out die (`At(0,1)`) does not overlap its panel, any enemy panel, or `SpellBarLayout(center, \\u2026)`'s rects.\", \"`go test ./ui/...` passes.\"], \"modelTier\": \"standard\"}\n```"
     },
     {
@@ -55,5 +55,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-14T00:50:01.132093+00:00"
+  "lastUpdated": "2026-12-14T00:51:32.728487+00:00"
 }
