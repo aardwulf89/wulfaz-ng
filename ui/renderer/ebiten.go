@@ -112,7 +112,12 @@ func drawDieBox(screen *ebiten.Image, x, y float32, face entity.DieFace, pips, s
 		drawDieLabel(screen, x, y, face, pips)
 	}
 
-	return image.Rect(int(x), int(y), int(x)+DieBoxSize, int(y)+DieBoxSize)
+	box := image.Rect(int(x), int(y), int(x)+DieBoxSize, int(y)+DieBoxSize)
+	markers := KeywordMarkers(face)
+	for i, r := range KeywordMarkerRects(box, len(markers)) {
+		vector.FillRect(screen, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), markers[i], false)
+	}
+	return box
 }
 
 // drawDieLabel draws the die's label (e.g. "D3") centered in the box,

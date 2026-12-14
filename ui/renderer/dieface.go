@@ -2,7 +2,9 @@ package renderer
 
 import (
 	"fmt"
+	"image"
 	"image/color"
+	"slices"
 
 	"wulfaz/internal/entity"
 )
@@ -60,4 +62,76 @@ func DieTypeColor(t entity.DieType) color.Color {
 	default: // any unknown type
 		return colorDieBlankType
 	}
+}
+
+// Keyword marker colors, one per stage group (spec Q, Q5: Slice & Dice
+// gives each keyword its own icon; with no icon art, the group's color
+// stands in and the hover sidebar names the keyword).
+var (
+	markerTargeting = color.RGBA{255, 140, 40, 255}  // orange: who a face hits
+	markerPips      = color.RGBA{255, 215, 60, 255}  // gold: pips, rewrite, copy
+	markerHit       = color.RGBA{255, 90, 200, 255}  // magenta: on the hit
+	markerSelf      = color.RGBA{80, 200, 255, 255}  // sky: on the user
+	markerOther     = color.RGBA{225, 225, 225, 255} // light gray: dice, sides, after use, death
+)
+
+const (
+	maxKeywordMarkers = 4 // corners of a face (Slice & Dice draws no more)
+	markerSize        = 7
+	markerInset       = 3 // clear of the 2px frame
+)
+
+// KeywordMarkers is the marker color of each distinct keyword on face, in
+// authored order, at most maxKeywordMarkers. A blank face has none: its red
+// X runs corner to corner.
+func KeywordMarkers(face entity.DieFace) []color.RGBA {
+	if face.Type == entity.DieBlank {
+		return nil
+	}
+	var seen []entity.Keyword
+	var out []color.RGBA
+	for _, k := range face.Keywords {
+		if len(out) == maxKeywordMarkers {
+			break
+		}
+		if slices.Contains(seen, k) {
+			continue
+		}
+		seen = append(seen, k)
+		out = append(out, keywordMarkerColor(k))
+	}
+	return out
+}
+
+// keywordMarkerColor is k's stage group color; the first matching group in
+// the order targeting, pips (with rewrite and copy), hit, self wins.
+func keywordMarkerColor(k entity.Keyword) color.RGBA {
+	st := k.Info().Stages
+	switch {
+	case st&entity.StageTargeting != 0:
+		return markerTargeting
+	case st&(entity.StagePips|entity.StageRewrite|entity.StageCopy) != 0:
+		return markerPips
+	case st&entity.StageHit != 0:
+		return markerHit
+	case st&entity.StageSelf != 0:
+		return markerSelf
+	}
+	return markerOther
+}
+
+// KeywordMarkerRects places n markers (clamped to 0..4) in box's corners,
+// in Slice & Dice's order: bottom-left, top-left, top-right, bottom-right.
+// Each sits markerInset inside the box, clear of the frame and of the
+// centered pips label.
+func KeywordMarkerRects(box image.Rectangle, n int) []image.Rectangle {
+	n = min(max(n, 0), maxKeywordMarkers)
+	lo, hiX, hiY := markerInset, box.Dx()-markerInset-markerSize, box.Dy()-markerInset-markerSize
+	corners := [maxKeywordMarkers]image.Point{{lo, hiY}, {lo, lo}, {hiX, lo}, {hiX, hiY}}
+	out := make([]image.Rectangle, n)
+	for i := range n {
+		p := box.Min.Add(corners[i])
+		out[i] = image.Rectangle{Min: p, Max: p.Add(image.Pt(markerSize, markerSize))}
+	}
+	return out
 }

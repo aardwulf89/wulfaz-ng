@@ -16,7 +16,7 @@
     {
       "id": 2,
       "subject": "Q5.3: Intent lines stop short of the hero's die",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** an intent line aimed at a unit with a dice anchor ends at `max(dst.Max.X, anchor.Out.X+DieBoxSize+DieGap)`, so it never crosses an unlocked hero die.\n\n**Files:**\n- Modify: `ui/renderer/intent.go` (`intentLineEnds`)\n- Test: `ui/renderer/intent_test.go`\n\n**Acceptance Criteria:**\n- [ ] A hero target whose anchor has `Out.X = 154`: `x1 == 154+DieBoxSize+DieGap`, `y1` unchanged.\n- [ ] An enemy target whose anchor sits inside its panel: `x1 == dst.Max.X`.\n- [ ] A target with no anchor: `x1 == dst.Max.X` (the existing `TestIntentLineEnds` passes unchanged).\n- [ ] On `CombatLayout(minCenter, \u2026)` with heroes and an enemy aiming at each hero, every line end's x is \u2265 the hero's out-die `Max.X + DieGap`.\n\n**Verify:** `go test ./ui/renderer -run 'TestIntentLine'` \u2192 ok\n\n```json:metadata\n{\"files\": [\"ui/renderer/intent.go\", \"ui/renderer/intent_test.go\"], \"verifyCommand\": \"go test ./ui/renderer -run 'TestIntentLine'\", \"acceptanceCriteria\": [\"A hero target whose anchor has `Out.X = 154`: `x1 == 154+DieBoxSize+DieGap`, `y1` unchanged.\", \"An enemy target whose anchor sits inside its panel: `x1 == dst.Max.X`.\", \"A target with no anchor: `x1 == dst.Max.X` (the existing `TestIntentLineEnds` passes unchanged).\", \"On `CombatLayout(minCenter, \\u2026)` with heroes and an enemy aiming at each hero, every line end's x is \\u2265 the hero's out-die `Max.X + DieGap`.\"], \"modelTier\": \"standard\"}\n```",
       "blockedBy": [
         1
@@ -55,5 +55,5 @@
       ]
     }
   ],
-  "lastUpdated": "2026-12-14T00:51:32.728487+00:00"
+  "lastUpdated": "2026-12-14T00:51:53.589756+00:00"
 }

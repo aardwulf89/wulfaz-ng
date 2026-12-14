@@ -1,7 +1,9 @@
 package renderer
 
 import (
+	"image"
 	"image/color"
+	"slices"
 	"testing"
 
 	"wulfaz/internal/core"
@@ -112,5 +114,78 @@ func TestPipsLabel_Steel(t *testing.T) {
 	}
 	if got := PipsLabel(resolve.CurrentPips(c, "A")); got != "S3" {
 		t.Errorf("label = %q, want S3", got)
+	}
+}
+
+func TestKeywordMarkers(t *testing.T) {
+	face := func(kw ...entity.Keyword) entity.DieFace {
+		return entity.DieFace{Type: entity.DieDamage, Value: 2, Keywords: kw}
+	}
+	tests := []struct {
+		name     string
+		face     entity.DieFace
+		expected []color.RGBA
+	}{
+		{"no keywords", face(), nil},
+		{"targeting is orange", face(entity.KeywordCleave), []color.RGBA{markerTargeting}},
+		{"pips is gold", face(entity.KeywordPair), []color.RGBA{markerPips}},
+		{"rewrite is gold", face(entity.KeywordEcho), []color.RGBA{markerPips}},
+		{"copy is gold", face(entity.KeywordCopycat), []color.RGBA{markerPips}},
+		{"hit is magenta", face(entity.KeywordPoison), []color.RGBA{markerHit}},
+		{"self is sky", face(entity.KeywordSelfShield), []color.RGBA{markerSelf}},
+		{"dice is light gray", face(entity.KeywordDoubleUse), []color.RGBA{markerOther}},
+		{"repeat drawn once", face(entity.KeywordPair, entity.KeywordPair, entity.KeywordPoison), []color.RGBA{markerPips, markerHit}},
+		{
+			"past four not drawn",
+			face(entity.KeywordCleave, entity.KeywordPair, entity.KeywordPoison, entity.KeywordSelfShield, entity.KeywordDoubleUse, entity.KeywordEcho),
+			[]color.RGBA{markerTargeting, markerPips, markerHit, markerSelf},
+		},
+		{"blank face draws none", entity.DieFace{Type: entity.DieBlank, Keywords: []entity.Keyword{entity.KeywordStasis}}, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := KeywordMarkers(tt.face); !slices.Equal(got, tt.expected) {
+				t.Errorf("KeywordMarkers = %v, want %v", got, tt.expected)
+			}
+		})
+	}
+	if markerTargeting != (color.RGBA{255, 140, 40, 255}) || markerPips != (color.RGBA{255, 215, 60, 255}) ||
+		markerHit != (color.RGBA{255, 90, 200, 255}) || markerSelf != (color.RGBA{80, 200, 255, 255}) ||
+		markerOther != (color.RGBA{225, 225, 225, 255}) {
+		t.Error("marker colors differ from plan Q5's Design table")
+	}
+}
+
+func TestKeywordMarkerRects(t *testing.T) {
+	box := image.Rect(10, 10, 46, 46)
+	all := KeywordMarkerRects(box, 4)
+	want := []image.Rectangle{
+		image.Rect(13, 36, 20, 43), // bottom-left
+		image.Rect(13, 13, 20, 20), // top-left
+		image.Rect(36, 13, 43, 20), // top-right
+		image.Rect(36, 36, 43, 43), // bottom-right
+	}
+	if !slices.Equal(all, want) {
+		t.Fatalf("KeywordMarkerRects(4) = %v, want %v", all, want)
+	}
+	for _, n := range []int{-1, 0, 1, 6} {
+		got := KeywordMarkerRects(box, n)
+		if wantN := min(max(n, 0), 4); len(got) != wantN || !slices.Equal(got, want[:wantN]) {
+			t.Errorf("KeywordMarkerRects(%d) = %v, want the first %d", n, got, wantN)
+		}
+	}
+	label := image.Rect(box.Min.X, box.Min.Y+DieBoxSize/2-FontSize/2, box.Max.X, box.Min.Y+DieBoxSize/2+FontSize/2)
+	for i, r := range all {
+		if !r.In(box.Inset(FrameStroke)) {
+			t.Errorf("marker %d %v crosses the frame of %v", i, r, box)
+		}
+		if r.Overlaps(label) {
+			t.Errorf("marker %d %v overlaps the label band %v", i, r, label)
+		}
+		for j := range i {
+			if r.Overlaps(all[j]) {
+				t.Errorf("markers %d and %d overlap", j, i)
+			}
+		}
 	}
 }
