@@ -340,7 +340,7 @@
           "Q5: statuses now show on the combat panel as coded chips after the HP text (ui/renderer/statusmark.go, StatusMarks). Bears on Q4's partner item about a per-unit status marker.",
           "Q5: first-roll cantrips fire when the monsters commit (handleAITargetsComputed in internal/tea/model.go, FireCantrips with initial true), in the preview, with no input, as Slice & Dice fires them on landing (oracle 2026-12-13); the round's start time rides as a Timestamp from ChoiceSelected and RoundEndClicked to AITargetsComputed. The preview counts as the player's turn (sim mana-bounds invariant). SaveVersion is 6 for this."
         ],
-        "replan": null
+        "replan": []
       }
     }
   ]
