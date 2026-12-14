@@ -35,16 +35,20 @@ the ruling.
 
 ## Decided
 
-1. **One press.** Backspace and Z undo when there is something to undo;
-   the undo drops any selection. With nothing to undo and rerolls left,
-   they go back to rolling (`UnlockAllDiceRequested`, which already
-   drops any selection). With neither, they only drop the selection.
+1. **One press.** Z undoes when there is something to undo; the undo
+   drops any selection. With nothing to undo and rerolls left, it goes
+   back to rolling (`UnlockAllDiceRequested`, which already drops any
+   selection). With neither, it only drops the selection. Backspace is
+   no longer an undo key: in combat it only answers the end-turn prompt.
 2. **Undo under the end-turn prompt.** Z acts under the prompt exactly as
    above, and the prompt always closes, even when the press does nothing
    else (nothing to undo, no reroll left).
-5. **End-turn prompt keys.** Enter and numpad Enter answer yes
-   (`EndTurnConfirmed`); Backspace answers cancel (`EndTurnCanceled`); Y
-   and N no longer answer it. Escape is unchanged (`EndTurnCanceled`).
+5. **Two-button prompt keys.** Every yes/no prompt, the end-turn prompt
+   and the menu's confirms (Abandon, New Campaign, Quit unsaved, Exit
+   unsaved) alike, takes Enter and numpad Enter as yes and Backspace as
+   no. Y and N no longer answer any prompt. Escape is unchanged
+   (`EndTurnCanceled`, `ConfirmCanceled`). The menu confirm's 400 ms
+   guard against an early yes (`confirmGuard`) now applies to Enter.
 3. **Back to rolling matches.** It needs no change of its own once item 4
    lands: with nothing to undo, no die has been used this turn.
 4. **Right-click never unlocks.** The single-die unlock in dice use goes,
@@ -69,9 +73,11 @@ the ruling.
 
 ## Design
 
-- `internal/app/keys.go` `backspaceAction`: order becomes undo (depth >
-  0), else `UnlockAllDiceRequested` (rerolls > 0), else the deselect.
-  The all-dice-locked condition stays.
+- `internal/app/keys.go` `backspaceAction` becomes the Z key's action
+  (renamed to fit): order becomes undo (depth > 0), else
+  `UnlockAllDiceRequested` (rerolls > 0), else the deselect. The
+  all-dice-locked condition stays. `pollCombatInput` reads it for Z
+  only.
 - `internal/tea/model.go` `blockedByEndTurnPrompt`: also passes
   `UndoRequested` and `UnlockAllDiceRequested`.
   `handleUnlockAllDiceRequested` clears `EndTurnConfirmPending`. Undo
@@ -79,7 +85,7 @@ the ruling.
   action, so the replay stops before it.
 - `internal/app/app.go` prompt branch (Y/N today), after closing the
   panels: Enter or numpad Enter sends `EndTurnConfirmed`; Backspace
-  sends `EndTurnCanceled`; Z runs `backspaceAction` and, when it has
+  sends `EndTurnCanceled`; Z runs the Z action and, when it has
   nothing to send, sends `EndTurnCanceled`, so one press is one action
   and the prompt still closes. Y and N are no longer read there. One
   action per press: the branch is a switch.
@@ -89,26 +95,28 @@ the ruling.
 - `internal/model/msg.go`, `internal/tea/model.go`, `undo.go`,
   `actions.go`: delete `DieUnlocked` and every use. `save.go`:
   `SaveVersion` 7, with its history line.
-- Hints (`internal/app/app.go`): the prompt's `"(y/n)"` names Enter and
-  Backspace; `"RClick unit to unlock"` goes; `"BKSP/Z - Cancel"` reflects
-  the new order (with something to undo the line is the undo line).
-  Wording is the builder's call; the hint tests follow.
+- `internal/app/menu.go` `pollMenuInput`, confirm up: Enter or numpad
+  Enter runs `confirmYes` (guard kept), Backspace sends
+  `ConfirmCanceled`; Y and N go. The click on Yes/No is unchanged.
+- Hints: the end-turn prompt's `"(y/n)"` (`internal/app/app.go`) and the
+  confirm lines `"Y=Yes  N/ESC=No"` (`internal/app/menu.go`) and
+  `"Y = Yes    N / ESC = No"` (`ui/renderer/menu.go`) name Enter and
+  Backspace; `"RClick unit to unlock"` goes; the `"BKSP/Z - …"` lines
+  name Z only and follow the new order (with something to undo the line
+  is the undo line). Wording is the builder's call; the hint tests
+  follow.
 - Specs F and P: replace right-click-to-unlock and the prompt's Y/N input
   with this behaviour.
 
 ## Builder's calls
 
-- Outside the prompt Backspace keeps its combat role beside Z (undo,
-  back to rolling, deselect), though Slice & Dice's Backspace does
-  nothing there: our existing binding, kept for now.
-- The pause menu's confirms keep Y/N; only the end-turn prompt changes.
 - `handleUnlockAllDiceRequested`'s skip of activated and partly used
   dice stays: no longer reachable in play, but harmless and covered.
 
 ## Acceptance
 
-- A selected die or spell plus an undoable action: one Backspace (or Z)
-  press undoes it and nothing is selected.
+- A selected die or spell plus an undoable action: one Z press undoes it
+  and nothing is selected. Backspace outside a prompt does nothing.
 - A selection, nothing to undo, rerolls left: one press returns to
   rolling with every non-sticky die unlocked and nothing selected.
 - The end-turn prompt up after a die use: one Z press undoes the use and
@@ -117,6 +125,9 @@ the ruling.
   press closes the prompt and the turn goes on.
 - Under the prompt, Enter or numpad Enter ends the turn, Backspace
   cancels, and Y and N do nothing.
+- On each menu confirm, Enter or numpad Enter says yes (not within
+  400 ms of the confirm appearing), Backspace and Escape say no, and Y
+  and N do nothing.
 - Right-click on a locked, unused hero die in dice use, nothing
   selected, opens or closes its die panel and unlocks nothing.
 - `DieUnlocked` no longer exists (`grep -rn DieUnlocked` over `*.go`
@@ -131,5 +142,5 @@ the ruling.
 - Any change to left-click, lock toggling in rolling, or monster input.
 - The rest of the keymap comparison: Space and numpad Enter for done
   rolling and end turn, one-press Escape, number keys 1–9, spell keys
-  beyond Q, the I key, the menu's own keys, and Enter/Backspace on other
-  prompts.
+  beyond Q, the I key, and the menu's own navigation keys. The title's N
+  (New Campaign) stays.
