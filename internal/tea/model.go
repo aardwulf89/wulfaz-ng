@@ -1212,6 +1212,7 @@ func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (M
 
 	// Clear selection and confirmation state (returning to lock phase)
 	combat.EndTurnConfirmPending = false // spec R: going back closes the prompt
+	combat.UsableDiceRemaining = 0
 	combat.SelectedUnitID = ""
 	combat.SelectedSpell = ""
 	combat.EndTurnConfirmPending = false
