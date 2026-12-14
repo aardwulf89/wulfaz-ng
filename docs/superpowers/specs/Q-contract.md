@@ -11,9 +11,9 @@ One JSON entry per feature. IDs are stable: never delete an entry, change its `s
 - `deps`: IDs that must be `verified:*` before this entry can be.
 - `status`: `not_started` | `verified:<phase>` | `deferred:<reason>` | `closed:<reason>` | `merged:<id>`.
 - `wz`: Wulfaz state on 2026-12-14 (main @ 21b4afa).
-- `facts`: Slice & Dice 3.3.14 behaviour. Tags: [V] verified, [L] likely, [U] unsure. Sources: `Ref§n` = Q-reference; `O1`–`O4` = the oracle rounds of 2026-12-14 (one conversation, later rounds supersede earlier ones).
+- `facts`: Slice & Dice 3.3.14 behaviour. Tags: [V] verified, [L] likely, [U] unsure. Sources: `Ref§n` = Q-reference; `O1`–`O5` = the oracle rounds of 2026-12-14 (one conversation, later rounds supersede earlier ones).
 - `src`: where S&D content carries it ("base" means S&D's base game, not Wulfaz content).
-- `host: free`: needs no system Wulfaz lacks, only engine work and a scope decision (D1).
+- `host: free`: needs no system Wulfaz lacks, only engine work. D1 was widened on 2026-12-14 so that these ship.
 - Side types are not keywords: a side has exactly one type plus a keyword list. "Pips" means the side's number; a pipless type rejects pip-needing keywords (Q4 fact 1 fit rules) [L O4].
 
 ## Corrections to existing docs (O1–O4)
@@ -63,7 +63,7 @@ host-free (no edges in): KW-COND, KW-SEQ, KW-PIPBONUS, KW-REWRITE, KW-KVIEW, KW-
 
 | Cut | Ships | Needs | Size |
 |---|---|---|---|
-| C1 | Host-free KW-* batches, split by family: C1a conditions, sequences, combos, treble; C1b pip bonuses, rewriters, keyword view; C1c after-use, self, group, inflict, target, effect, use, copy, survive, death-link, mana cost. Partner decision first: D1 scoped Q to keywords on base sides | — | large, parallel |
+| C1 | Host-free KW-* batches, split by family: C1a conditions, sequences, combos, treble; C1b pip bonuses, rewriters, keyword view; C1c after-use, self, group, inflict, target, effect, use, copy, survive, death-link, mana cost. In scope: D1 widened 2026-12-14 | — | large, parallel |
 | C2 | HOST-FLEEHERO | — | trivial |
 | C3 | STEP-ORDER, STEP-DODGE, STEP-REDIRECT, STEP-UNDYING, SIDE-DODGE, SIDE-REDIRECT, SIDE-UNDYING | — | medium |
 | C4 | HOST-RANDKW, KW-RANDOM (activates D14), SIDE-BLANKVAR (fumbled) | — | small |
@@ -245,21 +245,21 @@ host-free (no edges in): KW-COND, KW-SEQ, KW-PIPBONUS, KW-REWRITE, KW-KVIEW, KW-
 
   {"id":"KW-COND","deps":[],"status":"not_started","host":"free","keywords":["armoured","wham","terminal","century","serrated","tall","underdog","overdog","dog","hyena","patient","first","sixth","duel","ego","moxie","bully","squish","uppercut","sloth"],"facts":["Ref§5.1; patient on monsters [U] (D22)","serrated needs 'blocked nothing this turn' tracking","No base content: uppercut, squish, armoured, moxie, bully, hyena, sloth [L O2]; others item-sourced; first from Me First"]},
   {"id":"KW-SEQ","deps":[],"status":"not_started","host":"free","keywords":["step","run","sprint","quin","sept"],"facts":["Ref§5.2; step, run: no base content; sprint: Pipe Dream; quin, sept: items [O2]"]},
-  {"id":"KW-COMBO","deps":["KW-COND","KW-SEQ"],"status":"not_started","host":"free","keywords":["engine","underocus","priswish","paxin","engarged","cruesh","pristeel","deathlust","trill","duegue","halve engage","halve deathwish","halve duel","anti engage","anti pristine","anti dog","anti deathwish","anti pair","swap deathwish","swap cruel","swap engage","swap terminal"],"facts":["Ref§5.3, §4.1 halve arithmetic, Q8"]},
+  {"id":"KW-COMBO","deps":["KW-COND","KW-SEQ"],"status":"not_started","host":"free","keywords":["engine","underocus","priswish","paxin","engarged","cruesh","pristeel","deathlust","trill","duegue","halve engage","halve deathwish","halve duel","anti engage","anti pristine","anti dog","anti deathwish","anti pair","swap deathwish","swap cruel","swap engage","swap terminal"],"facts":["Ref§5.3, §4.1 halve arithmetic, Q8","No base source except swap terminal (Relic item, tier 3, no side restriction) [V O5]; no automatic merge of parent keywords into a combo [L O5]"]},
   {"id":"KW-TREBLE","deps":["KW-COND","KW-SEQ","KW-COMBO"],"status":"not_started","host":"free","facts":["Ref§4.1, E5, Q7; src item Clef (left two)"]},
-  {"id":"KW-PIPBONUS","deps":[],"status":"not_started","host":"free","keywords":["fizz","skill","flesh","minus flesh","minus era","rainbow","hoard","acidic","vigil","flurry","affected","buffed","equipped","rite"],"facts":["Ref§6; frozen at action start","skill = hero tier (base 1–3, +1 per level-up), 0 on monsters [V O2]; wz UnitLine.Level","hoard: wz has a bag","fizz counts spells+tactics; counting spells alone is parity while no tactics exist","rite: other living allies' dice marked used after it resolves","No base content: fashionable, equipped, buffed, affected, flurry [L O2]"]},
+  {"id":"KW-PIPBONUS","deps":[],"status":"not_started","host":"free","keywords":["fizz","skill","flesh","minus flesh","minus era","rainbow","hoard","acidic","vigil","flurry","affected","buffed","equipped","rite"],"facts":["Ref§6; frozen at action start","skill = hero tier (base 1–3, +1 per level-up), 0 on monsters [V O2]; wz UnitLine.Level","hoard: wz has a bag","fizz counts spells+tactics; counting spells alone is parity while no tactics exist","rite: other living allies' dice marked used after it resolves","No base content: fashionable, equipped, buffed, affected, flurry, minus flesh, minus era [V O5]","rainbow: Prism item, middle side [V O5]"]},
   {"id":"KW-REWRITE","deps":[],"status":"not_started","host":"free","keywords":["rev diff","doub diff"],"facts":["Ref§7; no base content [L O2]"]},
   {"id":"KW-KVIEW","deps":[],"status":"not_started","host":"free","keywords":["fault","plus","doubled","squared","onesie","threesy","zeroed"],"facts":["Ref§4.2; fault on poison [U]","src: squared Economancy, threesy one spell + Threesy Street, zeroed items; fault, plus, doubled, onesie none [O2]"]},
   {"id":"KW-AFTERUSE","deps":[],"status":"not_started","host":"free","keywords":["lead","double growth","hyper growth","undergrowth"],"facts":["Ref§9; lead Sceptre, undergrowth Wild Seeds; double/hyper growth none [O2]"]},
   {"id":"KW-GROUP","deps":[],"status":"not_started","host":"free","keywords":["group growth","group decay","group single use","group exert","group groooooowth"],"facts":["Ref§9; group growth item Botany; the rest none [O2]","Unrelated to the group targeting mode (HOST-TARGETMODE)"]},
   {"id":"KW-SELF","deps":[],"status":"not_started","host":"free","keywords":["self repel","self petrify","self poison","self regen","self vulnerable"],"facts":["None in base content [L O2]"]},
   {"id":"KW-INFLICT","deps":[],"status":"not_started","host":"free","keywords":["inflict nothing","inflict inflict nothing","inflict inflict death","inflict self shield"],"facts":["inflict-inflict nothing/death: one item each; others none [O2]"]},
-  {"id":"KW-TARGET","deps":[],"status":"not_started","host":"free","keywords":["generous","scared","picky"],"facts":["Ref§8.3; picky items; scared none; generous unused [O2]"]},
+  {"id":"KW-TARGET","deps":[],"status":"not_started","host":"free","keywords":["generous","scared","picky"],"facts":["Ref§8.3; picky items; scared none [V O5]; generous: the Backstab side, via items Backstab (forced equip) and Sleeper Agent [V O5]"]},
   {"id":"KW-EFFECT","deps":[],"status":"not_started","host":"free","keywords":["hypnotise","wither","share","annul"],"facts":["Ref§8.2; none in base content [L O2]"]},
-  {"id":"KW-USE","deps":[],"status":"not_started","host":"free","keywords":["hyper use","unusable","nothing"],"facts":["Ref§10; hyper use items; unusable none; nothing unused side definition [O2]"]},
+  {"id":"KW-USE","deps":[],"status":"not_started","host":"free","keywords":["hyper use","unusable","nothing"],"facts":["Ref§10; hyper use: Taboo item; nothing: Paper item (left); unusable none [V O5]"]},
   {"id":"KW-COPY","deps":[],"status":"not_started","host":"free","keywords":["dejavu","spy","resonate"],"facts":["Ref§10; dejavu needs per-user last-turn used sides; spy reads the first planned enemy attack; resonate takes the previous die's side type (so every SIDE-* type is a possible result); resonate Bronze Bell, spy items, dejavu none [O2]"]},
   {"id":"KW-SURVIVE","deps":[],"status":"not_started","host":"free","keywords":["enduring","dogma","resilient"],"facts":["When a side is replaced: keeps keywords / all but pips / pips (Ref§10)","wz items set_side fold at fight start (D21); which replacements count [U]","enduring: Insidious Whispers only; dogma, resilient items [O2]"]},
-  {"id":"KW-DEATHLINK","deps":[],"status":"not_started","host":"free","keywords":["evil"],"facts":["If the action saved a hero, the user dies (Ref§9)"]},
-  {"id":"KW-MANACOST","deps":[],"status":"not_started","host":"free","keywords":["mana cost"],"facts":["Ref§9, Q9, E8"]}
+  {"id":"KW-DEATHLINK","deps":[],"status":"not_started","host":"free","keywords":["evil"],"facts":["If the action saved a hero, the user dies (Ref§9)","src: Corruption item (heal sides get evil +1), Insidious Whispers tweak (left, with enduring) [V O5]"]},
+  {"id":"KW-MANACOST","deps":[],"status":"not_started","host":"free","keywords":["mana cost"],"facts":["Ref§9, Q9, E8","src: item-only sides Mana Bomb, Infused Herbs; Hidden Strength item (bottom, damage 10 to all); no base hero or monster side [V O5]"]}
 ]
 ```

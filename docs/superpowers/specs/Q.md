@@ -48,6 +48,7 @@ These would make Q a failure even if it technically worked:
 
 **Scope and parity**
 - **D1 Scope:** keywords on hero and monster die sides. Item-, spell- and curse-granted keywords are cataloged, not built.
+  *Amended 2026-12-14: widened to every keyword whose host systems exist, whatever grants it in Slice & Dice. The granting sources themselves (items, spells, curses, traits) are still not built here. See [Q-contract.md](Q-contract.md).*
 - **D2 Quirks** are ported faithfully by default. D10 then decided them all: every quirk in Ref §17 ships as Slice & Dice behaves.
 - **D3 Parity bar:** the same start state plus the same actions gives the same observable end state. Internals are free. Ordering visible to the player *during* resolution is locked only where it matters.
 - **D4 Parity proof:** each of Ref's worked examples whose keywords a phase ships becomes a golden scenario test. The sim is a sanity check, not the proof.
