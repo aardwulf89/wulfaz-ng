@@ -270,12 +270,13 @@ func TestSaveVersion_EnumsPinned(t *testing.T) {
 }
 
 func TestResume_Exact(t *testing.T) {
-	paused := midFightModel(t)
-	paused.Menu = model.Menu{Open: true}
+	prompted := midFightModel(t)
+	prompted.Combat.EndTurnConfirmPending = true
 	for name, saved := range map[string]Model{
-		"hub":            hubModel(),
-		"between fights": interModel(model.ChoiceReward),
-		"paused fight":   paused,
+		"hub":             hubModel(),
+		"between fights":  interModel(model.ChoiceReward),
+		"fight":           midFightModel(t),
+		"end-turn prompt": prompted,
 	} {
 		t.Run(name, func(t *testing.T) {
 			data := mustEncode(t, saved)
@@ -299,7 +300,7 @@ func TestResume_MenuNormalised(t *testing.T) {
 		saved Model
 		want  model.Menu
 	}{
-		"fight": {fight, model.Menu{Open: true}},
+		"fight": {fight, model.Menu{}},
 		"hub":   {hub, model.Menu{}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -311,18 +312,17 @@ func TestResume_MenuNormalised(t *testing.T) {
 	}
 }
 
-// Final review Critical 1: a fight saved with the end-turn prompt up comes
-// back under the menu without it, so the menu's Msgs act: the two guards
-// would otherwise refuse every input.
-func TestResume_EndTurnPromptCleared(t *testing.T) {
+// A fight saved with the end-turn prompt up comes back with the prompt up
+// and the menu closed, so the prompt's answers act.
+func TestResume_EndTurnPromptKept(t *testing.T) {
 	fight := midFightModel(t)
 	fight.Combat.EndTurnConfirmPending = true
 	m, _ := titleModel().Update(model.CampaignResumed{Data: mustEncode(t, fight), Content: testContent(), SavePath: "/p"})
-	if m.Combat.EndTurnConfirmPending || m.Menu != (model.Menu{Open: true}) {
-		t.Fatalf("prompt %v menu %+v, want the menu open and no prompt", m.Combat.EndTurnConfirmPending, m.Menu)
+	if !m.Combat.EndTurnConfirmPending || m.Menu != (model.Menu{}) {
+		t.Fatalf("prompt %v menu %+v, want the prompt up and the menu closed", m.Combat.EndTurnConfirmPending, m.Menu)
 	}
-	if !Accepts(m, model.MenuClosed{}) {
-		t.Error("MenuClosed refused after resume: the player is locked out")
+	if !Accepts(m, model.EndTurnCanceled{}) {
+		t.Error("EndTurnCanceled refused after resume: the player is locked out")
 	}
 }
 
@@ -647,11 +647,8 @@ func TestResume_MidFightPlaysOnLikeTheOriginal(t *testing.T) {
 	}
 	playFirst(t, r, 3)
 	resumed := NewRuntime(resumeFrom(t, path, c))
-	if !resumed.DoKey(KeyFor[model.MenuClosed](ActionKey{}), now) {
-		t.Fatal("the resumed fight did not open paused")
-	}
 	if !bytes.Equal(mustEncode(t, resumed.Model()), mustEncode(t, r.Model())) {
-		t.Fatal("resumed and unpaused, the fight differs from the original")
+		t.Fatal("resumed, the fight differs from the original")
 	}
 	for i := range 40 {
 		for _, k := range playFirst(t, r, 1) {
@@ -687,8 +684,8 @@ func TestResume_UndoSurvives(t *testing.T) {
 		t.Fatal("fixture: the activation changed nothing")
 	}
 	resumed := NewRuntime(resumeFrom(t, m.SavePath, testContent()))
-	if !resumed.DoKey(KeyFor[model.MenuClosed](ActionKey{}), now) || !resumed.DoKey(KeyFor[model.UndoRequested](ActionKey{}), now) {
-		t.Fatal("resume then undo not listed")
+	if !resumed.DoKey(KeyFor[model.UndoRequested](ActionKey{}), now) {
+		t.Fatal("undo not listed after resume")
 	}
 	if got := resumed.Model().Combat.ActivatedDice; len(got) != len(before) || !maps.Equal(got, before) {
 		t.Errorf("activated after undo %v, want %v", got, before)

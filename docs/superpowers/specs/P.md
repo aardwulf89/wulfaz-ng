@@ -443,7 +443,9 @@ confirm stay as they are.
     nothing; no close handler.
   - Continue resumes exactly where the save was made: hub, between
     fights, results, or mid-fight with dice, locks, rerolls and undo
-    intact. A fight resumes with the pause menu open.
+    intact. Every screen, a fight included, resumes with the pause menu
+    closed (amended 2026-12-13; P3a had a fight resume under the open
+    menu).
   - A resumed run keeps its units and items as saved. A save is refused
     only when an id it references is missing.
   - No migration and no compatibility code: a save the build can't read

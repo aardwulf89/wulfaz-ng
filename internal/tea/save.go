@@ -233,10 +233,9 @@ func (m Model) autosave() model.Cmd {
 
 // resume handles CampaignResumed: on the title, a save that decodes with
 // msg's content replaces the Model, which continues in its saved phase. The
-// running Version and Settings stay. Every menu action saves, so the menu is
-// set afresh: open on a fight (P3a), closed elsewhere, never in a confirm.
-// A fight's end-turn prompt is dropped: the menu can't open over it, and
-// under it the menu's Msgs would wait (final review Critical 1).
+// running Version and Settings stay. Every menu action saves, so the menu a
+// save holds is the one the player left by: it comes back closed, on every
+// screen, and never in a confirm.
 func (m Model) resume(msg model.CampaignResumed) (Model, model.Cmd) {
 	if m.Phase != model.PhaseMenu {
 		return m, nil
@@ -247,7 +246,6 @@ func (m Model) resume(msg model.CampaignResumed) (Model, model.Cmd) {
 	}
 	saved.Version, saved.Settings = m.Version, m.Settings
 	saved.SavePath, saved.SaveNotice = msg.SavePath, ""
-	saved.Menu = model.Menu{Open: saved.Phase == model.PhaseCombat}
-	saved.Combat.EndTurnConfirmPending = false
+	saved.Menu = model.Menu{}
 	return saved, nil
 }

@@ -390,12 +390,10 @@ func TestCampaignSmoke_CloseMidFightAndContinue(t *testing.T) {
 	intoFight(t, a)
 	b := continueApp(t, a)
 	m := b.rt.Model()
-	if m.Phase != model.PhaseCombat || m.Menu != (model.Menu{Open: true}) {
-		t.Fatalf("phase %d menu %+v, want the fight under the open menu", m.Phase, m.Menu)
+	if m.Phase != model.PhaseCombat || m.Menu != (model.Menu{}) {
+		t.Fatalf("phase %d menu %+v, want the fight with the menu closed", m.Phase, m.Menu)
 	}
-	orig := a.rt.Model()
-	orig.Menu = model.Menu{Open: true}
-	want, err := orig.EncodeSave()
+	want, err := a.rt.Model().EncodeSave()
 	if err != nil {
 		t.Fatal(err)
 	}
