@@ -323,10 +323,10 @@ func combatHint(combat model.CombatModel, now int64, undoDepth int) string {
 			if combat.UsableDiceRemaining == 1 {
 				diceWord = "die"
 			}
-			hint = fmt.Sprintf("End turn and skip %d %s? (y/n)",
+			hint = fmt.Sprintf("End turn and skip %d %s? (ENTER=Yes  BKSP=No)",
 				combat.UsableDiceRemaining, diceWord)
 			if combat.UsableDiceRemaining == 0 {
-				hint = "End turn? (y/n)"
+				hint = "End turn? (ENTER=Yes  BKSP=No)"
 			}
 			if combat.Mana > model.MaxStoredMana {
 				hint += fmt.Sprintf("\nYou can only keep %d max mana", model.MaxStoredMana)
@@ -609,15 +609,24 @@ func (a *App) pollCombatInput() {
 
 	// PLAYER COMMAND PHASE
 	if combat.DicePhase == model.DicePhasePlayerCommand {
-		// Confirmation blocks all other input
+		// The end-turn prompt blocks all other input (spec R): Enter says
+		// yes, Backspace no; Z undoes or goes back to rolling, which closes
+		// the prompt, and else just closes it. One press acts once.
 		if combat.EndTurnConfirmPending {
-			if in.IsKeyJustPressed(ebiten.KeyY) {
+			switch {
+			case in.IsKeyJustPressed(ebiten.KeyEnter) || in.IsKeyJustPressed(ebiten.KeyNumpadEnter):
 				a.closePanels()
 				a.do(tea.KeyFor[model.EndTurnConfirmed](tea.ActionKey{}))
-			}
-			if in.IsKeyJustPressed(ebiten.KeyN) {
+			case in.IsKeyJustPressed(ebiten.KeyBackspace):
 				a.closePanels()
 				a.do(tea.KeyFor[model.EndTurnCanceled](tea.ActionKey{}))
+			case in.IsKeyJustPressed(ebiten.KeyZ):
+				a.closePanels()
+				k, ok := undoKeyAction(combat, tea.UndoDepth(a.shown()))
+				if !ok {
+					k = tea.KeyFor[model.EndTurnCanceled](tea.ActionKey{})
+				}
+				a.do(k)
 			}
 			return
 		}

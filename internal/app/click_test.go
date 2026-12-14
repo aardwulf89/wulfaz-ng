@@ -528,3 +528,18 @@ func TestCombatHint_MandatoryUnused(t *testing.T) {
 		t.Errorf("hint = %q, want the mandatory notice", got)
 	}
 }
+
+// The end-turn prompt names its keys: Enter says yes, Backspace no (spec R).
+func TestCombatHint_EndTurnPromptNamesKeys(t *testing.T) {
+	combat := keyCombat(false)
+	combat.DicePhase = model.DicePhasePlayerCommand
+	combat.EndTurnConfirmPending = true
+	combat.UsableDiceRemaining = 1
+	if got, want := combatHint(combat, 0, 0), "End turn and skip 1 die? (ENTER=Yes  BKSP=No)"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	combat.UsableDiceRemaining = 0
+	if got, want := combatHint(combat, 0, 0), "End turn? (ENTER=Yes  BKSP=No)"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

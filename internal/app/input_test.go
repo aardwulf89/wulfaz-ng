@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	"wulfaz/internal/entity"
 	"wulfaz/internal/model"
 	"wulfaz/internal/tea"
 	"wulfaz/ui/layout"
@@ -203,8 +204,8 @@ func TestPollCombatInput_ConsumedClickKeepsKeys(t *testing.T) {
 		pt         image.Point
 		wantPanels []renderer.LightPanel
 	}{
-		// N closes every panel on its press (spec P), the one this click
-		// opened included.
+		// Backspace closes every panel on its press (spec P), the one this
+		// click opened included.
 		{name: "panel click", pt: ptE1},
 		{name: "target button click", pt: ptTarget},
 	}
@@ -214,11 +215,11 @@ func TestPollCombatInput_ConsumedClickKeepsKeys(t *testing.T) {
 			combat.EndTurnConfirmPending = true
 			a, in := inputApp(combat)
 			clickAt(a, in, ebiten.MouseButtonLeft, tt.pt)
-			in.key(ebiten.KeyN)
+			in.key(ebiten.KeyBackspace)
 			a.pollCombatInput()
 			assertPanels(t, &a.panels, tt.wantPanels...)
 			if a.rt.Model().Combat.EndTurnConfirmPending {
-				t.Error("the N key was dropped: end-turn confirm still pending")
+				t.Error("the Backspace key was dropped: end-turn confirm still pending")
 			}
 		})
 	}
@@ -362,8 +363,9 @@ func TestPollCombatInput_ActingInputsClosePanels(t *testing.T) {
 		{name: "backspace in dice use does nothing", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyBackspace) }, wantOpen: true},
 		{name: "z in dice use with nothing to undo", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyZ) }},
 		{name: "enter in dice use", act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyEnter) }},
-		{name: "y on the confirm", setup: confirm, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyY) }},
-		{name: "n on the confirm", setup: confirm, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyN) }},
+		{name: "enter on the confirm", setup: confirm, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyEnter) }},
+		{name: "backspace on the confirm", setup: confirm, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyBackspace) }},
+		{name: "z on the confirm", setup: confirm, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyZ) }},
 		{name: "r while rolling", setup: rolling, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyR) }, wantOpen: true},
 		{name: "backspace while rolling", setup: rolling, act: func(_ *App, in *fakeInput) { in.key(ebiten.KeyBackspace) }, wantOpen: true},
 	}
@@ -660,5 +662,87 @@ func TestPollCombatInput_ReleaseElsewhere(t *testing.T) {
 				t.Errorf("open panels = %+v, want none", open)
 			}
 		})
+	}
+}
+
+// Under the end-turn prompt Enter and numpad Enter end the turn, Backspace
+// cancels, and Z goes back to rolling or else just closes the prompt; Y and
+// N do nothing (spec R).
+func TestPollCombatInput_EndTurnPromptKeys(t *testing.T) {
+	tests := []struct {
+		name       string
+		key        ebiten.Key
+		rerolls    int
+		wantPrompt bool
+		wantEnded  bool
+		wantHLock  bool
+	}{
+		{name: "enter ends the turn", key: ebiten.KeyEnter, wantEnded: true, wantHLock: true},
+		{name: "numpad enter ends the turn", key: ebiten.KeyNumpadEnter, wantEnded: true, wantHLock: true},
+		{name: "backspace cancels", key: ebiten.KeyBackspace, wantHLock: true},
+		{name: "y does nothing", key: ebiten.KeyY, wantPrompt: true, wantHLock: true},
+		{name: "n does nothing", key: ebiten.KeyN, wantPrompt: true, wantHLock: true},
+		{name: "z goes back to rolling", key: ebiten.KeyZ, rerolls: 1},
+		{name: "z with nothing to undo or reroll cancels", key: ebiten.KeyZ, wantHLock: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			combat := panelCombat()
+			combat.EndTurnConfirmPending = true
+			combat.RerollsRemaining = tt.rerolls
+			a, in := inputApp(combat)
+			in.key(tt.key)
+			a.pollCombatInput()
+			got := a.rt.Model().Combat
+			if got.EndTurnConfirmPending != tt.wantPrompt {
+				t.Errorf("prompt = %v, want %v", got.EndTurnConfirmPending, tt.wantPrompt)
+			}
+			if ended := got.DicePhase != model.DicePhasePlayerCommand; ended != tt.wantEnded {
+				t.Errorf("turn ended = %v (phase %v), want %v", ended, got.DicePhase, tt.wantEnded)
+			}
+			if !tt.wantEnded && got.RolledDice["H"].Locked != tt.wantHLock {
+				t.Errorf("H locked = %v, want %v", got.RolledDice["H"].Locked, tt.wantHLock)
+			}
+		})
+	}
+}
+
+// Z under the end-turn prompt, after a die use, undoes it and the prompt
+// goes (spec R).
+func TestPollCombatInput_ZUndoesUnderPrompt(t *testing.T) {
+	combat := panelCombat()
+	delete(combat.ActivatedDice, "A")
+	combat.RolledDice["A"] = rolled(true, entity.DieDamage)
+	m := tea.Model{Version: 1, Phase: model.PhaseCombat, FightNumber: 1, Combat: combat, HasUndo: true, UndoBase: combat}
+	m, _ = m.Update(model.DieSelected{UnitID: "A"})
+	m, _ = m.Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1"})
+	if tea.UndoDepth(m) != 1 {
+		t.Fatalf("fixture: undo depth %d, want 1", tea.UndoDepth(m))
+	}
+	m.Combat.EndTurnConfirmPending = true
+	a, in := inputApp(m.Combat)
+	a.rt = tea.NewRuntime(m)
+	in.key(ebiten.KeyZ)
+	a.pollCombatInput()
+	got := a.rt.Model()
+	if got.Combat.EndTurnConfirmPending {
+		t.Error("the prompt is still up")
+	}
+	if tea.UndoDepth(got) != 0 || got.Combat.ActivatedDice["A"] {
+		t.Errorf("undo depth %d, A used %v: want the use undone", tea.UndoDepth(got), got.Combat.ActivatedDice["A"])
+	}
+}
+
+// The Enter that asks to end the turn with usable dice left opens the
+// prompt and does not also answer it, on that frame or the next.
+func TestPollCombatInput_EnterOpensPromptOnly(t *testing.T) {
+	a, in := inputApp(panelCombat())
+	in.key(ebiten.KeyEnter)
+	a.pollCombatInput()
+	in.frame()
+	a.pollCombatInput()
+	got := a.rt.Model().Combat
+	if !got.EndTurnConfirmPending || got.DicePhase != model.DicePhasePlayerCommand {
+		t.Errorf("prompt %v, phase %v: want the prompt up and the turn on", got.EndTurnConfirmPending, got.DicePhase)
 	}
 }
