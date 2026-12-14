@@ -716,10 +716,10 @@ func TestPollCombatInput_ZUndoesUnderPrompt(t *testing.T) {
 	m := tea.Model{Version: 1, Phase: model.PhaseCombat, FightNumber: 1, Combat: combat, HasUndo: true, UndoBase: combat}
 	m, _ = m.Update(model.DieSelected{UnitID: "A"})
 	m, _ = m.Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1"})
-	if tea.UndoDepth(m) != 1 {
-		t.Fatalf("fixture: undo depth %d, want 1", tea.UndoDepth(m))
+	m, _ = m.Update(model.EndTurnRequested{UsableDiceCount: 1})
+	if tea.UndoDepth(m) != 1 || !m.Combat.EndTurnConfirmPending {
+		t.Fatalf("fixture: undo depth %d, prompt %v; want 1 and up", tea.UndoDepth(m), m.Combat.EndTurnConfirmPending)
 	}
-	m.Combat.EndTurnConfirmPending = true
 	a, in := inputApp(m.Combat)
 	a.rt = tea.NewRuntime(m)
 	in.key(ebiten.KeyZ)
@@ -744,5 +744,26 @@ func TestPollCombatInput_EnterOpensPromptOnly(t *testing.T) {
 	got := a.rt.Model().Combat
 	if !got.EndTurnConfirmPending || got.DicePhase != model.DicePhasePlayerCommand {
 		t.Errorf("prompt %v, phase %v: want the prompt up and the turn on", got.EndTurnConfirmPending, got.DicePhase)
+	}
+}
+
+// Enter and Z in one frame act once: the Enter that opens the end-turn
+// prompt ends the frame, so Z does not also undo under the prompt it just
+// raised (R1 final review).
+func TestPollCombatInput_EnterAndZActOnce(t *testing.T) {
+	combat := panelCombat()
+	delete(combat.ActivatedDice, "A")
+	combat.RolledDice["A"] = rolled(true, entity.DieDamage)
+	m := tea.Model{Version: 1, Phase: model.PhaseCombat, FightNumber: 1, Combat: combat, HasUndo: true, UndoBase: combat}
+	m, _ = m.Update(model.DieSelected{UnitID: "A"})
+	m, _ = m.Update(model.DiceActivated{SourceUnitID: "A", TargetUnitID: "e1"})
+	a, in := inputApp(m.Combat)
+	a.rt = tea.NewRuntime(m)
+	in.key(ebiten.KeyEnter)
+	in.key(ebiten.KeyZ)
+	a.pollCombatInput()
+	got := a.rt.Model()
+	if !got.Combat.EndTurnConfirmPending || tea.UndoDepth(got) != 1 {
+		t.Errorf("prompt %v, undo depth %d: want only the prompt opened", got.Combat.EndTurnConfirmPending, tea.UndoDepth(got))
 	}
 }

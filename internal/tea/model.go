@@ -1191,7 +1191,6 @@ func (m Model) handleUnlockAllDiceRequested(msg model.UnlockAllDiceRequested) (M
 	combat.UsableDiceRemaining = 0
 	combat.SelectedUnitID = ""
 	combat.SelectedSpell = ""
-	combat.EndTurnConfirmPending = false
 	m.Combat = combat
 	return m.logUndo(msg), nil
 }

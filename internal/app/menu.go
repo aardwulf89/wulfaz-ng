@@ -79,8 +79,9 @@ func (a *App) escapeCombat() bool {
 
 // pollMenuInput drives the open menu or a confirm at now: Up/Down move,
 // Left/Right cycle a setting, Enter activates an action row; Enter (or
-// numpad Enter) and Backspace answer a confirm (spec R). A left click on a row moves the cursor there and acts as Right
-// on a setting or Enter on an action row; a click on Yes or No answers.
+// numpad Enter) and Backspace answer a confirm (spec R). A left click on a
+// row moves the cursor there and acts as Right on a setting or Enter on an
+// action row; a click on Yes or No answers.
 func (a *App) pollMenuInput(now int64) {
 	in := a.in()
 	if a.shown().Menu.Confirm != model.ConfirmNone {

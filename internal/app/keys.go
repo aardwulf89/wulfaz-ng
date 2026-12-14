@@ -65,7 +65,7 @@ func unitForSlot(units []entity.Unit, slot int) (string, bool) {
 // a unit dead in the model stays in the column until its hit lands.
 func slotAction(combat model.CombatModel, slot int, shift bool, now int64) (tea.ActionKey, bool) {
 	drawn := renderer.PresentedCombat(combat, now)
-	// The end-turn y/n prompt takes only Y/N.
+	// The end-turn prompt takes only its own keys (spec R).
 	if combat.EndTurnConfirmPending {
 		return tea.ActionKey{}, false
 	}

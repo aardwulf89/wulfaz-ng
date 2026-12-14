@@ -416,7 +416,7 @@ func TestMenu_ExitUnsavedConfirms(t *testing.T) {
 	}
 	press(a, in, ebiten.KeyEnter, ms(520))
 	if !a.exit {
-		t.Error("Y on the unsaved-exit confirm did not exit")
+		t.Error("Enter on the unsaved-exit confirm did not exit")
 	}
 }
 

@@ -73,7 +73,7 @@ type CombatModel struct {
 	EnemyDefenseTargets map[string]string           // SourceUnitID -> AllyTargetID (AI shield/heal assignments)
 
 	// End turn confirmation state
-	EndTurnConfirmPending bool // True when waiting for y/n response
+	EndTurnConfirmPending bool // True while the end-turn prompt waits for an answer
 	UsableDiceRemaining   int  // Cached count for display during confirmation
 
 	// Visualization state (Wave 7)

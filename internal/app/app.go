@@ -651,11 +651,13 @@ func (a *App) pollCombatInput() {
 			return
 		}
 
-		// ENTER key = Done Rolling or End Turn
+		// ENTER key = Done Rolling or End Turn. When it acts it takes the
+		// frame, like a slot key: a Z in the same frame must not undo under
+		// the prompt this Enter just raised.
 		if in.IsKeyJustPressed(ebiten.KeyEnter) {
 			a.closePanels()
-			if k, ok := enterAction(combat); ok {
-				a.do(k)
+			if k, ok := enterAction(combat); ok && a.do(k) {
+				return
 			}
 		}
 
@@ -755,8 +757,7 @@ func activationHint(combat model.CombatModel, undoDepth int) string {
 // lockToggleTarget returns the player unit whose lock a lock-phase click at pt toggles.
 // The panel counts as well as the die: dice move between the dice column
 // (unlocked) and the panel's center (locked), so die rects alone leave the
-// spot a die just left unclickable (spec B). Right-click unlock uses the same
-// whole-box match (spec F Q4).
+// spot a die just left unclickable (spec B).
 func lockToggleTarget(regions []renderer.HitRegion, pt image.Point, combat model.CombatModel) (string, bool) {
 	for _, region := range regions {
 		if (region.Type != "die" && region.Type != "unit") || !pt.In(region.Rect) {

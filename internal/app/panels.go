@@ -62,7 +62,7 @@ func panelClick(regions []renderer.HitRegion, pt image.Point, combat model.Comba
 			return panelAction{}, false // the target button, Burst: their own handling
 		}
 	}
-	// D3: spec F's right-click (deselect, unlock) wins where it applies.
+	// D3: right-click's deselect (spec F; spec R dropped its unlock) wins where it applies.
 	if right && combat.DicePhase == model.DicePhasePlayerCommand {
 		if _, ok := rightClickAction(combat); ok {
 			return panelAction{}, false

@@ -15,7 +15,7 @@ import (
 )
 
 // The title screen (spec N, N2): Continue when a usable save exists, New
-// Campaign always, and a Y/N confirm (the menu's, P3b) before New Campaign
+// Campaign always, and a yes/no confirm (the menu's, P3b) before New Campaign
 // replaces a usable save. An unusable save has nothing to keep: New
 // Campaign replaces it at once.
 // This is view state, read from disk each time the title opens.
@@ -73,7 +73,7 @@ const (
 )
 
 // chooseTitle acts on a title-screen input. New Campaign over a usable save
-// opens its confirm; Y on it starts the campaign (confirmYes).
+// opens its confirm; Enter or Yes on it starts the campaign (confirmYes).
 func (a *App) chooseTitle(c titleChoice) {
 	switch c {
 	case titleContinue:
