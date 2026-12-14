@@ -32,6 +32,31 @@ func TestBumpOffsets_Curve(t *testing.T) {
 	}
 }
 
+// A staggered action (several events) ends after its bump is back at rest:
+// the unit must stay at rest until End, never swing past it (finding of the
+// Q5 hand check: a poison side's bump stuttered back and forth).
+func TestBumpOffsets_StaggeredActionRestsAfterBump(t *testing.T) {
+	a := model.ScheduledAction{
+		SourceUnitID: "p1", PlayAt: 1000,
+		Events: []model.Event{{Kind: model.EventDamaged}, {Kind: model.EventStatusGained}, {Kind: model.EventDamaged}},
+	}
+	s := []model.ScheduledAction{a}
+	prev := float32(math.MaxFloat32)
+	for now := a.Impact(); now < a.End(); now += 5_000_000 {
+		got := BumpOffsets(s, now)["p1"]
+		if got < 0 || got > model.BumpDistance {
+			t.Fatalf("at impact+%dms = %v, want within [0, %v]", (now-a.Impact())/1e6, got, model.BumpDistance)
+		}
+		if got > prev {
+			t.Fatalf("at impact+%dms = %v, up from %v: the return isn't monotone", (now-a.Impact())/1e6, got, prev)
+		}
+		prev = got
+	}
+	if got := BumpOffsets(s, a.Impact()+model.BumpBackDuration)["p1"]; got != 0 {
+		t.Errorf("after the back phase = %v, want 0 (at rest)", got)
+	}
+}
+
 func TestBumpOffsets_OverlapSums(t *testing.T) {
 	a := model.ScheduledAction{SourceUnitID: "p1", PlayAt: 1000}
 	s := []model.ScheduledAction{a, a}

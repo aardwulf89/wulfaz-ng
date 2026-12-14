@@ -34,7 +34,9 @@ func BumpOffsets(schedule []model.ScheduledAction, now int64) map[string]float32
 			p := float32(now-a.PlayAt) / float32(model.BumpOutDuration)
 			off = model.BumpDistance * easeOutCubic(p)
 		} else {
-			q := float32(now-a.Impact()) / float32(model.BumpBackDuration)
+			// A staggered action ends after the bump is back (End covers
+			// its later events), so q passes 1; the unit rests until End.
+			q := min(float32(now-a.Impact())/float32(model.BumpBackDuration), 1)
 			off = model.BumpDistance * (1 - easeInOutCubic(q))
 		}
 		if out == nil {
